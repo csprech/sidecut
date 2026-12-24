@@ -1,11 +1,11 @@
 // Settings, progress and saved mountains. Everything stays in this browser; sharing is by copy-and-paste code.
 import { clamp, b64enc, b64dec } from './util.js';
-import { defaultSetup, ASSIST } from './physics.js'; import { CATALOG } from './features.js'; import { LOCATIONS } from './world.js';
+import { defaultSetup, ASSIST } from './physics.js'; import { CATALOG } from './features.js'; import { LOCATIONS } from './world.js'; import { CAMERA } from './camera.js';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del = k => { try { localStorage.removeItem(k); } catch { } };
 const DEF = () => ({
   look: 1, setup: { ...defaultSetup, outfit: 9, boardGfx: 4, size: null, wear: null }, assist: 'standard', help: { spin: 'same', rail: 'same' },
   gfx: { preset: 'high', tuned: false, custom: {}, dynamic: true, target: 60, cap: false, blur: true, exposure: 0, fov: 1, dpr: 1.5 },
-  input: { deadzone: .12, swap: false, invert: false, rumble: true }, audio: { volume: .8 }, hud: { speed: true, trick: 'full', sticks: true, map: true }, view: 0, weather: 'live', last: 'mammoth', run: 0, runs: {}, lessons: {}, book: {}, style: { spin: 0, flip: 0, grab: 0, butter: 0, rail: 0, switch: 0 },
+  input: { deadzone: .12, swap: false, invert: false, rumble: true }, audio: { volume: .8 }, hud: { speed: true, trick: 'full', sticks: true, map: true }, view: 0, cam: { ...CAMERA }, weather: 'live', last: 'mammoth', run: 0, runs: {}, lessons: {}, book: {}, style: { spin: 0, flip: 0, grab: 0, butter: 0, rail: 0, switch: 0 },
 });
 export function loadOpt() {
   const d = DEF(); let s = {}; try { s = JSON.parse(get('sidecut.opt')) || {}; } catch { }
