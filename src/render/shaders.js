@@ -7,7 +7,7 @@ export const G = {
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uWind: { value: V2(2, 0) },
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
   uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
-  uSurf: { value: null }, uGI: { value: null }, uSV: { value: null }, uPath: { value: null },
+  uSurf: { value: null }, uGI: { value: null }, uPath: { value: null },
   uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 },
   uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uGrain: { value: null }, uCrumb: { value: null }, uLines: { value: null }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
   uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) },
@@ -49,9 +49,11 @@ vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); vec3 r = 
   c = c*T + ins*(1. - T); return valley > .001 ? mix(c, mix(skyLod(vec3(r.x, .12, r.z), 5.)*.95 + uSunCol*.02*max(uSun.y, 0.), ins, smoothstep(.0002, .0022, uFog.x)), valley) : c; }
 `;
 
+// the shadow of the very clouds you see: look up along the sun to where the cloud layer is
+export const CLOUDSHADE = /* glsl */`float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(2900. - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = mix(.67, .30, uCloud) - .32*smoothstep(.72, .95, uCloud); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }`;
 export const LIGHT = /* glsl */`
 uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; uniform vec4 uShTexel; uniform float uShRes;
-uniform sampler2D uGI, uSV, uMidN; uniform float uGlint;
+uniform sampler2D uGI, uMidN; uniform float uGlint;
 float tap(vec3 s){ return texture(uShadow, s); }
 float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
   for (int c = 0; c < 4; c++){ if (c >= uShN) break; float tx = uShTexel[c]; vec3 s = (uShM[c]*vec4(P + N*tx*1.6, 1.)).xyz; vec2 q = abs(s.xy - .5);
@@ -67,14 +69,22 @@ float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
   return 1.; }
 bool inPlay(vec2 p){ return abs(p.x) < 508. && abs(p.y) < 1020.; }
 vec2 playUV(vec2 p){ return vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.); }
-// the shadow of the very clouds you see: look up along the sun to where the cloud layer is
-float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(2900. - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = mix(.67, .30, uCloud) - .32*smoothstep(.72, .95, uCloud); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }
+${CLOUDSHADE}
+float gSun = 1., gCl = 1.; // set by sunVis: how much sun arrives before the marks in the snow shade each other, and how much of it the clouds let through
+// the light field (gi.js), four pictures in one: what comes from each side in red, green and blue (average, then x y z), and the sun, the open sky and the height of the snow
+vec4 fieldQ(vec2 u, vec2 k){ return textureLod(uGI, (u + k)*.5, 0.); }
+vec3 fieldE(vec2 u, vec3 n){ vec4 k = vec4(1., 2.*n); vec3 a = vec3(fieldQ(u, vec2(0.)).x, fieldQ(u, vec2(1., 0.)).x, fieldQ(u, vec2(0., 1.)).x); return max(vec3(dot(fieldQ(u, vec2(0.)), k), dot(fieldQ(u, vec2(1., 0.)), k), dot(fieldQ(u, vec2(0., 1.)), k)), a*.06); }
 float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far;
-  if (inPlay(P.xz)){ vec2 s = textureLod(uSV, playUV(P.xz), 0.).rg; far = mix(min(s.r, s.g), s.g, ins); } else far = textureLod(uMidN, P.xz/8192. + .5, 0.).b;
-  return mix(1., c, ins)*far*cloudShade(P); }
-vec4 giAt(vec3 P){ if (inPlay(P.xz)) return textureLod(uGI, playUV(P.xz), 0.); float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(shAmb(vec3(0., 1., 0.))*(v + (1. - v)*.62), v); }
-// ambient radiance arriving at an object standing on the snow: sky from above, lit snow from below
-vec3 ambient(vec3 P, vec3 N, float sv){ vec4 g = giAt(P); vec3 up = vec3(0., 1., 0.); vec3 bounce = .86*(uSunCol*max(uSun.y, .0)/PI*sv + g.rgb); return shAmb(N)*mix(.35, 1., g.a)*(.5 + .5*N.y*.6 + .2) + bounce*(.5 - .5*N.y)*.85; }
+  if (inPlay(P.xz)){ vec2 s = fieldQ(playUV(P.xz), vec2(1.)).rg; far = mix(min(s.r, s.g), s.g, ins); } else far = textureLod(uMidN, P.xz/8192. + .5, 0.).b;
+  gCl = cloudShade(P); return gSun = mix(1., c, ins)*far*gCl; }
+vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(u, vec3(0., 1., 0.)), fieldQ(u, vec2(1.)).b); } float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(shAmb(vec3(0., 1., 0.))*(v + (1. - v)*.62), v); }
+// everything but the sun itself, on snow that lies along Nm and whose grain points to N
+vec3 snowAmb(vec3 P, vec3 Nm, vec3 N){ vec3 a, c; if (inPlay(P.xz)){ vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), k = vec4(1., 2.*Nm), m = vec4(1., 2.*N); vec3 lo = vec3(r.x, g.x, b.x)*.1; a = max(vec3(dot(r, k), dot(g, k), dot(b, k)), lo); c = max(vec3(dot(r, m), dot(g, m), dot(b, m)), lo); }
+  else { a = giAt(P).rgb; c = a*clamp(shAmb(N)/max(shAmb(Nm), vec3(1e-4)), vec3(.4), vec3(1.6)); } vec3 q = clamp(c/a, vec3(.4), vec3(1.7)); return a*mix(q*sqrt(q), q, smoothstep(.5, .8, uCloud))*clamp(1. + (N.y - Nm.y)*.55, .6, 1.); }
+// light from all round on something that stands on the snow: the field near the ground, and higher up the open sky above and the lit snow below
+vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(N), sun = uSunCol*max(uSun.y, 0.)/PI*gCl;
+  if (!inPlay(P.xz)){ vec4 g = giAt(P); return sk*mix(.35, 1., g.a)*up + .84*(sun*.8 + g.rgb)*(1. - up)*.8; }
+  vec2 u = playUV(P.xz); vec4 s = fieldQ(u, vec2(1.)); vec3 e = fieldE(u, N); float lift = smoothstep(2.5, 24., P.y - uFog.z - s.a); if (lift > 0.) e = mix(e, sk*up + .84*(sun*s.r*s.g + fieldE(u, vec3(0., 1., 0.)))*(1. - up), lift); return e*mix(.88, 1., sv); }
 float D_ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return a2/(PI*d*d); }
 vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float sv, vec3 amb, float wrap){
   vec3 H = normalize(V + uSun); float nl = dot(N, uSun), nv = max(dot(N, V), .02), nh = sat(dot(N, H)), vh = sat(dot(V, H)), a = rough*rough;
@@ -85,12 +95,12 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float
   return c + ao*(alb*amb + env*Fe*sat(.35 + ao*.65)*mix(.5, 1., sat(amb.g*2.))); }
 `;
 
-// snow: soft wrap with blue-shifted scatter, faint grain specular and view-dependent crystal glints
+// snow: light goes a few centimetres into it and comes out white, so the shade of a crumb or a groove is filled in by the lit snow round it and only a big shadow turns blue. Then faint grain specular and view-dependent crystal glints
 export const SNOW = /* glsl */`
 vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float ao, float sparkle, vec3 tint){
-  vec3 alb = vec3(.915, .93, .95)*tint; float nl = dot(N, uSun), wrap = .18; vec3 sss = vec3(sat((nl + wrap)/(1. + wrap)), sat((nl + wrap*1.35)/(1. + wrap*1.35)), sat((nl + wrap*1.8)/(1. + wrap*1.8)));
+  vec3 alb = vec3(.915, .93, .95)*tint; float nl = dot(N, uSun), sss = sat((nl + .14)/1.14), nm = sat((dot(Nm, uSun) + .06)/1.06), deep = .36*smoothstep(150., 50., d);
   vec3 H = normalize(V + uSun); float nh = sat(dot(N, H)), fr = .02 + .98*pow(1. - sat(dot(V, H)), 5.);
-  vec3 c = uSunCol*sv*(alb/PI*sss + fr*D_ggx(nh, .34)*.22*sat(nl*4.));
+  vec3 c = uSunCol*(alb/PI*(sv*sss*(1. - deep) + min(gSun, sv + deep*3.)*nm*deep*mix(1., ao, .6)) + sv*fr*D_ggx(nh, .34)*.22*sat(nl*4.));
   // forward scatter when looking into the sun across the snow
   c += uSunCol*sv*vec3(1., .97, .92)*pow(sat(dot(-V, uSun)), 6.)*.035*sat(1.2 - abs(nl));
   #ifdef GLINTS
@@ -111,7 +121,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 `;
 
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
-export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uGI', 'uSV', 'uMidN', 'uGlint');
+export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uGI', 'uMidN', 'uGlint');
 
 export const snowUniforms = () => use('uTrack', 'uTrackO', 'uFine', 'uFineO', 'uGrain', 'uCrumb', 'uLines');
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0 }; const all = new Set();
