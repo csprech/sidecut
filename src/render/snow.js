@@ -67,14 +67,14 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   #endif
   if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); }
   if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); o.s += l.xy*wS; lt += l.z*wS; deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS;
-    // from further off the single scrapes run together into broad ones
-    if (d > 12.){ const mat2 R4 = RB*.24; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = wS*smoothstep(12., 45., d); o.s += (l.xy*RB)*a*.6; o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
+    // broader scrapes and the low swells between them, which is what is left to see from further off
+    if (d > 4.){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = wS*smoothstep(4., 26., d); o.s += (l.xy*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
   if (wW > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW; lt += l.z*wW; o.hard = max(o.hard, wW*.45*smoothstep(.35, .8, l.w));
     // the same shapes again five times larger, for what you see from further off: wind carves at every size
     if (d > 9.){ const mat2 R5 = RW*.21; l = tile(R5*p + .37, R5*gX, R5*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW*.55*smoothstep(9., 34., d); } }
   if (wC > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_crust, L_crust); o.s += (l.xy*RW)*wC; lt += l.z*wC; o.hard = max(o.hard, wC*l.w*.9); }
   if (k.ice > .01){ // bare ice: cloudy where a little snow is frozen on, scratched by edges, and lying a finger lower than the snow around it
-    const mat2 R3 = mat2(2.9, .5, -.5, 2.9); vec4 l = tile(R3*q + .21, R3*gX, R3*gY, T_skied, L_skied); o.glaze = smoothstep(.78, .26, l.w + (.5 - k.ice)*.25); o.s += (l.xy*R3)*k.ice*left*.10; float det = gX.x*gY.y - gX.y*gY.x; if (d < 30. && abs(det) > 1e-9){ vec2 e = vec2(gY.y*di.x - gX.y*di.y, gX.x*di.y - gY.x*di.x)/det*.011*smoothstep(30., 12., d); o.s -= e*min(1., .7/max(length(e), 1e-4)); }
+    const mat2 R3 = mat2(2.9, .5, -.5, 2.9); vec4 l = tile(R3*q + .21, R3*gX, R3*gY, T_skied, L_skied); o.glaze = smoothstep(.78, .26, l.w + (.5 - k.ice)*.25); o.s += (l.xy*R3)*k.ice*left*.10; float det = gX.x*gY.y - gX.y*gY.x; if (d < 30. && abs(det) > 1e-9){ vec2 e = vec2(gY.y*di.x - gX.y*di.y, gX.x*di.y - gY.x*di.x)/det*.008*smoothstep(26., 9., d); o.s -= e*min(1., .7/max(length(e), 1e-4)); }
     o.hard = max(o.hard, k.ice*(.35 + .65*o.glaze)); }
   if (wP > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder); o.s += (l.xy*RW)*wP*1.5; lm += l.z*wP*.9; }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
