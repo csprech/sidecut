@@ -1,7 +1,7 @@
 // The generated snow surfaces: seven seamless height tiles, drawn once by the graphics card into the layers of one texture. Nothing here is a photograph.
 // Each texel holds the slope (rg), the height (b) and one extra value (a) that means something else in every layer.
 import * as THREE from 'three';
-import { G, fsq } from './shaders.js';
+import { G, fsq, rt } from './shaders.js';
 
 // layer order, metres one tile covers, and how it is packed into 8 bits: slope range, height range, height offset
 export const TILES = {
@@ -66,16 +66,17 @@ const cam = new THREE.Camera(), mesh = new THREE.Mesh(tri), sc = new THREE.Scene
 // draw one full-screen pass into one layer of an array texture
 export function toLayer(r, m, target, layer) { mesh.material = m; r.setRenderTarget(target, layer); r.render(sc, cam); }
 
+// Shaders are built on other threads from the moment they are asked for. Asking early, while the mountain is being made, means that the first picture does not have to wait for them
+// flat: materials for shapes without normals, lit: with them (three.js builds the two differently)
+const wT = rt(4, 4), wG = new THREE.PlaneGeometry(2, 2); export function warm(r, flat, lit = []) { const s = new THREE.Scene(), t = r.getRenderTarget(); for (const m of flat) s.add(new THREE.Mesh(tri, m)); for (const m of lit) s.add(new THREE.Mesh(wG, m)); r.setRenderTarget(wT); r.compile(s, cam); r.setRenderTarget(t); }
+const field = NAMES.map(k => fsq(`#define TS ${TILES[k].size.toFixed(2)}\n` + NOISE + `vec4 field(vec2 p){ ${HEIGHTS[k]} } void main(){ gl_FragColor = field(vUv); }`, {})), slopes = fsq(`uniform sampler2D t; uniform vec4 k;
+#define A(x, y) texelFetch(t, ((p + ivec2(x, y)) + s) % s, 0)
+      void main(){ ivec2 s = textureSize(t, 0), p = ivec2(gl_FragCoord.xy); vec4 c = A(0, 0); vec2 g = vec2(A(1, 0).r - A(-1, 0).r, A(0, 1).r - A(0, -1).r)*float(s.x)/(2.*k.x); gl_FragColor = vec4(clamp(g/k.y, -1., 1.)*.5 + .5, clamp(c.r/k.z + k.w, 0., 1.), c.g); }`, { t: { value: null }, k: { value: new THREE.Vector4() } });
+export const tileMats = [...field, slopes];
 export function bakeTiles(r, n) {
   const N = NAMES.length, opt = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, a = new THREE.WebGLRenderTarget(n, n, opt);
   const out = new THREE.WebGLArrayRenderTarget(n, n, N, { type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(8, r.capabilities.getMaxAnisotropy()) });
-  NAMES.forEach((k, i) => {
-    const { size, pack: [S, H, O] } = TILES[k];
-    const m1 = fsq(`#define TS ${size.toFixed(2)}\n` + NOISE + `vec4 field(vec2 p){ ${HEIGHTS[k]} } void main(){ gl_FragColor = field(vUv); }`, {}), m2 = fsq(`uniform sampler2D t;
-#define A(x, y) texelFetch(t, ((p + ivec2(x, y)) + s) % s, 0)
-      void main(){ ivec2 s = textureSize(t, 0), p = ivec2(gl_FragCoord.xy); vec4 c = A(0, 0); vec2 g = vec2(A(1, 0).r - A(-1, 0).r, A(0, 1).r - A(0, -1).r)*float(s.x)/(2.*${size.toFixed(2)}); gl_FragColor = vec4(clamp(g/${S.toFixed(2)}, -1., 1.)*.5 + .5, clamp(c.r/${H.toFixed(3)} + ${O.toFixed(3)}, 0., 1.), c.g); }`, { t: { value: a.texture } });
-    toLayer(r, m1, a, 0); out.texture.mipmapsAutoUpdate = i === N - 1; toLayer(r, m2, out, i); m1.dispose(); m2.dispose();
-  });
+  slopes.uniforms.t.value = a.texture; NAMES.forEach((k, i) => { const { size, pack: [S, H, O] } = TILES[k]; toLayer(r, field[i], a, 0); slopes.uniforms.k.value.set(size, S, H, O); out.texture.mipmapsAutoUpdate = i === N - 1; toLayer(r, slopes, out, i); });
   a.dispose(); r.setRenderTarget(null); return out;
 }
 G.uSnowT = { value: null };

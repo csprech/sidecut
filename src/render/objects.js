@@ -1,7 +1,7 @@
 // Everything standing on the snow: shaped features, rails, lifts, markers, rocks and the forest.
 import * as THREE from 'three';
 import { G, use, material, rt, ROCKS } from './shaders.js';
-import { SNOWMAP, SNOWLOOK, snowMaps } from './snow.js';
+import { SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js';
 import { rng, lerp, clamp, fbm, noise, smooth } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -179,7 +179,7 @@ function chairGeo(who, id) {
 // ---------------------------------------------------------------- static world built from the feature list
 export class Props {
   constructor(engine) {
-    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uPath: G.uPath, uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint') }); this.dep = plainDepth(); this.idep = plainDepth();
+    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uPath: G.uPath, uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uPath: G.uPath, uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint') }); this.dep = plainDepth(); this.idep = plainDepth(); early.lit.push(this.snowMat, this.pm);
     const mk = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; engine.scene.add(q); q.cast = engine.caster(q, this.dep, 3); return q; }; this.snow = mk(this.snowMat); this.hard = mk(this.pm); this.rock = mk(this.rm); this.dug = mk(this.snowMat); this.lift = null;
   }
   set(mesh, g) { mesh.geometry.dispose(); mesh.geometry = g; mesh.cast.m.geometry = g; mesh.visible = !!(g.attributes.position?.count); }

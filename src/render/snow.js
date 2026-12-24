@@ -1,17 +1,21 @@
 // The snow surface in the shader: which kind of snow lies where, its height and slope up close, the light that soaks through it, and its crystals.
 // The height tiles come from snowTiles.js, the marks of boards and bodies from marks.js. Terrain (ground.js) and shaped jumps (objects.js) both use this.
 import { G } from './shaders.js';
-import { TILES, LAYER, bakeTiles } from './snowTiles.js';
+import { TILES, LAYER, bakeTiles, tileMats, warm } from './snowTiles.js';
 import { Marks, FINE } from './marks.js';
 export { FINE };
 
 // what the game asks for when the quality changes
 export class SnowMaps {
   constructor(r, marks) { this.r = r; this.marks = marks; }
-  bake(size) { if (this.size === size) return; this.size = size; this.t?.dispose(); this.t = bakeTiles(this.r, size); G.uSnowT.value = this.t.texture; }
+  // the first time only the shaders are started: the tiles are drawn when the mountain is there (finish)
+  bake(size) { if (this.size === size) return; this.size = size; if (this.t) this.draw(); else warm(this.r, [...tileMats, ...early.flat], early.lit); }
+  draw() { this.t?.dispose(); this.t = bakeTiles(this.r, this.size); G.uSnowT.value = this.t.texture; }
+  finish() { if (!this.t) this.draw(); }
   fine(n) { this.marks.size(n, 0); }
 }
 export { Marks };
+export const early = { flat: [], lit: [] }; // big materials that every mountain needs: their shaders are started first
 export const snowMaps = () => ({ uSnowT: G.uSnowT, uFine: G.uFine, uFineO: G.uFineO, uTrack: G.uTrack, uTrackO: G.uTrackO, uTrkF: G.uTrkF });
 
 export const TRACKS = /* glsl */`
