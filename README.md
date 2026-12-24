@@ -108,6 +108,10 @@ Each jump shows the speed it needs, the speed riders arrive with, and how hard t
 
 The first start measures your computer and picks Low, Medium, High or Ultra. Settings > Graphics has each option on its own, a frame rate limit, and automatic resolution that holds the frame rate.
 
+**Upscaling** draws fewer pixels and rebuilds the full picture from the frames before it: Quality draws 67% of the width and height, Balanced 58%, Performance 50%. Native draws all of them and only calms the edges, and Off shows each frame as it is. **Resolution** is the size of the finished picture, whatever the upscaling. High and Ultra start at Native, Medium at Quality, Low at Performance.
+
+Pause a replay and hold the view still, and the game takes a photograph: in about four seconds it adds up 256 frames with real lens blur and soft shadows.
+
 Menus are set in one typeface, all capitals, on a twelve-column grid: black on white for pages, white on black over the mountain. Orange is only ever you: your place on the run and your weight on the board. The rules are at the top of `src/style.css`.
 
 The snow is generated, not photographed. Grain, chunks, groomer lines and old tracks are made when the game loads. Close to the rider, the track map is 1 cm per pixel on High and Ultra and 2 cm on Low and Medium, and the marks are real dents with their own light and shadow. A flat board presses a shallow lane, an edge cuts a groove, a skid scrapes a wide patch and piles snow beside it, and a landing leaves a crater. Falls, boots and the snowmobile leave marks too.

@@ -13,7 +13,7 @@ const halton = (i, b) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / b)
 const FIXED = /^(uEye|uCam|uFoc|uLod|uSun|uRes)/; // these follow the camera or the light: a card that turns to face you has not moved
 
 // runs a vertex shader twice in one: once as it is, once with every uniform and matrix it had a frame ago
-function twice(src, inst) {
+export function twice(src, inst) {
   src = src.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, ''); const own = [], names = new Set(['main']), T = '(?:void|float|int|uint|bool|[iu]?vec[234]|mat[234])';
   for (const m of src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);/g)) if (!/sampler/.test(m[1])) for (const d of m[2].split(',')) { const [, n, a = ''] = /(\w+)\s*(\[[^\]]*\])?/.exec(d.trim()); own.push([m[1], n, a]); names.add(n); }
   for (const m of src.matchAll(/varying\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;]+);/g)) for (const d of m[1].split(',')) names.add(d.trim().replace(/\[.*/, ''));
