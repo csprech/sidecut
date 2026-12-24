@@ -36,23 +36,24 @@ export const COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uCam, uFogTint, uSH[9]; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
 uniform sampler2D uSky, uNoise;
 vec2 eq(vec3 d){ return vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5); }
-vec3 skyLod(vec3 d, float l){ return textureLod(uSky, eq(d), l).rgb; }
+vec3 skyLod(vec3 d, float l){ return textureLod(uSky, eq(d), max(l - 1., .9)).rgb; } // l counts from a picture 2048 wide; the real one has half of that
 vec3 shAmb(vec3 n){ // irradiance / pi
   return max(vec3(0.), uSH[0] + uSH[1]*n.y + uSH[2]*n.z + uSH[3]*n.x + uSH[4]*n.x*n.y + uSH[5]*n.y*n.z + uSH[6]*(3.*n.z*n.z - 1.) + uSH[7]*n.x*n.z + uSH[8]*(n.x*n.x - n.y*n.y)) + uWx.w*uSunCol*max(uSun.y, .05)/PI*(.75 + .25*n.y); }
 float hash1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
 vec3 hash3(vec3 p){ p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx)*p.zyx); }
 // aerial perspective: uFog = (density, height falloff, reference height, valley fog amount)
 // what a thick bank of fog looks like from inside: all the light that falls into it, stirred together, and a glow round the sun
-vec3 fogLight(vec3 r){ vec3 a = skyLod(normalize(vec3(r.x, max(r.y, 0.)*.6 + .06, r.z)), 5.)*uFogTint; float mu = max(dot(r, uSun), 0.), k = smoothstep(.0002, .0022, uFog.x); vec3 e = vec3(.97, 1., 1.035)*uSunCol*(max(uSun.y, .05)/PI*(1. + .35*uWx.w) + .035*(1. + uWx.w)*pow(mu, 5.)) + vec3(.975, 1., 1.03)*shAmb(vec3(0., 1., 0.))*.90; return mix(a + uSunCol*.012*pow(mu, 8.)*(1. + uFog.x*4000.), e, k); }
+vec3 fogLight(vec3 r){ vec3 a = skyLod(normalize(vec3(r.x, max(r.y, 0.)*.6 + .06, r.z)), 5.)*uFogTint; a = mix(a, shAmb(vec3(0., 1., 0.))*vec3(.86, .9, .95), .8*smoothstep(.62, .82, uCloud)); float mu = max(dot(r, uSun), 0.), k = smoothstep(.0002, .0022, uFog.x); vec3 e = vec3(.97, 1., 1.035)*mix(uSunCol, vec3(dot(uSunCol, vec3(.27, .67, .06))), .7)*(max(uSun.y, .05)/PI*(1. + .35*uWx.w) + .035*(1. + uWx.w)*pow(mu, 5.)) + vec3(.975, 1., 1.03)*shAmb(vec3(0., 1., 0.))*.90; return mix(a + uSunCol*.012*pow(mu, 8.)*(1. + uFog.x*4000.), e, k); }
 vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
   float od = uFog.x*exp(-max(h0, -900.)*k)*(abs(r.y*k*d) < 1e-3 ? d : (1. - exp(-r.y*k*d))/(r.y*k)); if (uWx.z > .01){ vec2 m = mix(P.xz, uCam.xz, .35) - uWindO; od *= max(.3, 1. + uWx.z*exp(-d*.0011)*((textureLod(uNoise, m*.00061 + P.y*.0011, 0.).r - .5)*5.2 + (textureLod(uNoise, m*.0023 - P.y*.003, 0.).r - .5)*2.2)); } od = clamp(od, 0., 60.);
   float valley = uFog.w*smoothstep(-60., -420., P.y - uFog.z)*smoothstep(300., 3500., d);
-  vec3 T = exp(-od*mix(vec3(.62, .8, 1.15), vec3(.95), smoothstep(.0001, .0016, uFog.x))); vec3 ins = fogLight(r);
+  vec3 T = exp(-od*mix(vec3(.88, 1., 1.14), vec3(.95), smoothstep(.0001, .0016, uFog.x)) - d*exp((uCam.y + P.y)*-6.25e-5)*vec3(5.8e-6, 13.6e-6, 33.1e-6)); vec3 ins = fogLight(r); // haze and fog, then the air itself
   c = c*T + ins*(1. - T); return valley > .001 ? mix(c, mix(skyLod(vec3(r.x, .12, r.z), 5.)*.95 + uSunCol*.02*max(uSun.y, 0.), ins, smoothstep(.0002, .0022, uFog.x)), valley) : c; }
 `;
 
 // the shadow of the very clouds you see: look up along the sun to where the cloud layer is
-export const CLOUDSHADE = /* glsl */`float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(2900. - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = mix(.67, .30, uCloud) - .32*smoothstep(.72, .95, uCloud); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }`;
+export const COVER = /* glsl */`float coverFrom(){ return mix(.73, .30, uCloud) - .05*smoothstep(.0, .35, uCloud) + .05*smoothstep(.5, .7, uCloud) - .32*smoothstep(.72, .95, uCloud); }\n`; // cloud noise above this is cloud
+export const CLOUDSHADE = COVER + /* glsl */`float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(mix(2150., 1380., smoothstep(.62, .82, uCloud)) - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = coverFrom(); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }`;
 export const LIGHT = /* glsl */`
 uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; uniform vec4 uShTexel; uniform float uShRes, uJit;
 uniform sampler2D uGI, uMidN; uniform float uGlint;
@@ -85,13 +86,15 @@ float gSun = 1., gCl = 1.; // set by sunVis: how much sun arrives before the mar
 // the light field (gi.js), four pictures in one: what comes from each side in red, green and blue (average, then x y z), and the sun, the open sky and the height of the snow
 vec4 fieldQ(vec2 u, vec2 k){ return textureLod(uGI, (u + k)*.5, 0.); }
 vec3 fieldE(vec2 u, vec3 n){ vec4 k = vec4(1., 2.*n); vec3 a = vec3(fieldQ(u, vec2(0.)).x, fieldQ(u, vec2(1., 0.)).x, fieldQ(u, vec2(0., 1.)).x); return max(vec3(dot(fieldQ(u, vec2(0.)), k), dot(fieldQ(u, vec2(1., 0.)), k), dot(fieldQ(u, vec2(0., 1.)), k)), a*.06); }
-float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far;
-  if (inPlay(P.xz)){ vec2 s = fieldQ(playUV(P.xz), vec2(1.)).rg; far = mix(min(s.r, s.g), s.g, ins); } else far = textureLod(uMidN, P.xz/8192. + .5, 0.).b;
+float inW(vec2 p){ return smoothstep(4., 48., min(512. - abs(p.x), 1024. - abs(p.y))); } // fades from the field to the coarser figures for the land outside it
+vec4 giOut(vec3 P){ float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(shAmb(vec3(0., 1., 0.))*(v + (1. - v)*.62) + uSunCol*max(uSun.y, 0.)*(1. - v)*.12, v); }
+float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far = 1.;
+  float w = inW(P.xz); if (w > 0.){ vec2 s = fieldQ(playUV(P.xz), vec2(1.)).rg; far = mix(min(s.r, s.g), s.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, P.xz/8192. + .5, 0.).b, far, w);
   gCl = cloudShade(P); return gSun = mix(1., c, ins)*far*gCl; }
-vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(u, vec3(0., 1., 0.)), fieldQ(u, vec2(1.)).b); } float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(shAmb(vec3(0., 1., 0.))*(v + (1. - v)*.62), v); }
+vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(u, vec3(0., 1., 0.)), fieldQ(u, vec2(1.)).b); } return giOut(P); }
 // everything but the sun itself, on snow that lies along Nm and whose grain points to N
-vec3 snowAmb(vec3 P, vec3 Nm, vec3 N){ vec3 a, c; if (inPlay(P.xz)){ vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), k = vec4(1., 2.*Nm), m = vec4(1., 2.*N); vec3 lo = vec3(r.x, g.x, b.x)*.1; a = max(vec3(dot(r, k), dot(g, k), dot(b, k)), lo); c = max(vec3(dot(r, m), dot(g, m), dot(b, m)), lo); }
-  else { a = giAt(P).rgb; c = a*clamp(shAmb(N)/max(shAmb(Nm), vec3(1e-4)), vec3(.4), vec3(1.6)); } vec3 q = clamp(c/a, vec3(.4), vec3(1.7)); return a*mix(q*sqrt(q), q, smoothstep(.5, .8, uCloud))*clamp(1. + (N.y - Nm.y)*.55, .6, 1.); }
+vec3 snowAmb(vec3 P, vec3 Nm, vec3 N){ vec3 a, c; float w = inW(P.xz); if (w > 0.){ vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), k = vec4(1., 2.*Nm), m = vec4(1., 2.*N); vec3 lo = vec3(r.x, g.x, b.x)*.1; a = max(vec3(dot(r, k), dot(g, k), dot(b, k)), lo); c = max(vec3(dot(r, m), dot(g, m), dot(b, m)), lo); }
+  if (w < 1.){ vec3 o = giOut(P).rgb; a = w > 0. ? mix(o, a, w) : o; o *= clamp(shAmb(N)/max(shAmb(Nm), vec3(1e-4)), vec3(.4), vec3(1.6)); c = w > 0. ? mix(o, c, w) : o; } vec3 q = clamp(c/a, vec3(.4), vec3(1.7)); return a*mix(q*sqrt(q), q, smoothstep(.5, .8, uCloud))*clamp(1. + (N.y - Nm.y)*.55, .6, 1.); }
 // light from all round on something that stands on the snow: the field near the ground, and higher up the open sky above and the lit snow below
 vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(N), sun = uSunCol*max(uSun.y, 0.)/PI*gCl;
   if (!inPlay(P.xz)){ vec4 g = giAt(P); return sk*mix(.35, 1., g.a)*up + .84*(sun*.8 + g.rgb)*(1. - up)*.8; }
@@ -145,5 +148,5 @@ export function material({ vert, frag, uniforms = {}, defines = {}, light = true
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mesh = new THREE.Mesh(tri); mesh.frustumCulled = false; const sc = new THREE.Scene(); sc.add(mesh); sc.matrixWorldAutoUpdate = false;
 export function fsq(frag, uniforms, defines = {}, extra = {}) { return new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy*.5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG_HEAD + 'varying vec2 vUv;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, ...extra }); }
-export function pass(r, m, target) { mesh.material = m; r.setRenderTarget(target); r.render(sc, cam); }
+export function pass(r, m, target, layer = 0) { mesh.material = m; r.setRenderTarget(target, layer); r.render(sc, cam); }
 export function rt(w, h, o = {}) { return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o }); }

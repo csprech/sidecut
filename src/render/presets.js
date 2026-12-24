@@ -14,10 +14,10 @@ const image = {
 };
 // shadows, bounced light, sky
 const light = {
-  low: {},
-  medium: {},
-  high: { soft: 1 },
-  ultra: { soft: 1, taps: 12 },
+  low: { sky: 1536 },
+  medium: { sky: 2048 },
+  high: { soft: 1, sky: 4096, slices: 1, steps: 6 },
+  ultra: { soft: 1, taps: 12, sky: 5120, slices: 2, steps: 7 },
 };
 // snow surface and spray
 const snow = {

@@ -23,7 +23,7 @@ export class Field {
     // even rays over the whole sphere from just above the snow. The sum of what they see, and of what they see times where they looked, is the first two bands of the light there
     this.giPass = fsq(`#define PI 3.14159265\nlayout(location = 0) out vec4 oR; layout(location = 1) out vec4 oG; layout(location = 2) out vec4 oB;\n` + HF + `uniform sampler2D uGI, uSV, uSky, uNoise; uniform vec3 uSun, uSunCol, uCloudO; uniform float uFrame, uCloud, uSnowLoad; uniform vec4 uFog, uWx;
       ${CLOUDSHADE}
-      float hs(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); } vec3 sky(vec3 d){ return textureLod(uSky, vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5), 4.).rgb; }
+      float hs(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); } vec3 sky(vec3 d){ return textureLod(uSky, vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5), 3.).rgb; }
       vec3 gath(vec2 u, vec3 n){ u = clamp(u, vec2(.001), vec2(.999))*.5; vec4 k = vec4(1., 2.*n); return max(vec3(dot(textureLod(uGI, u, 0.), k), dot(textureLod(uGI, u + vec2(.5, 0.), 0.), k), dot(textureLod(uGI, u + vec2(0., .5), 0.), k)), 0.); }
       void main(){ vec2 p = (vUv - .5)*vec2(1024., 2048.); vec3 n = NN(p, 2.), o = vec3(p.x, H(p), p.y) + n*.35; float cs = cloudShade(o); vec2 j0 = vec2(hs(vec3(gl_FragCoord.xy, 3.)), hs(vec3(gl_FragCoord.yx + 17., 9.))); oR = oG = oB = vec4(0.);
       for (int k = 0; k < RAYS; k++){ vec2 u = fract(j0 + (uFrame*float(RAYS) + float(k))*vec2(.7548776662, .5698402910)); float y = 1. - 2.*u.x, s = sqrt(1. - y*y), a = 6.2831853*u.y, t = 1.2; vec3 d = vec3(s*cos(a), y, s*sin(a)), L; int hit = 0; vec2 q;
