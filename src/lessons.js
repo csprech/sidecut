@@ -1,0 +1,32 @@
+// Thirteen short lessons, all on Mammoth but the last. Each has a start, a sentence or two of instruction, and a live check.
+// {ls} {rt} and so on are replaced by the glyphs of whatever controller is in use.
+export const LESSONS = [
+  { id: 'steer', name: 'Lean to carve', at: [975, 0], v: 4, text: 'Lean with {ls}. The board turns because its edge bites, so ease on and off the stick instead of snapping it.', goal: 'Link four turns, left and right', n: 4, tick(S, R) { const s = Math.abs(R.edge) > .24 && R.speed > 3 ? Math.sign(R.edge) : 0; if (s && s !== S.last) { S.last = s; S.k++; } } },
+  { id: 'stop', name: 'Slide to a stop', at: [890, 0], v: 5, text: 'Hold {lt} to pivot the board across your direction. Lean while you hold it to choose the side. This is your brake and your speed check.', goal: 'Get above 25 km/h, then stop', n: 2, tick(S, R) { if (S.k === 0 && R.speed > 7) S.k = 1; if (S.k === 1 && R.speed < .7) S.k = 2; } },
+  { id: 'carve', name: 'A clean edge', at: [850, 0], v: 8, text: 'More lean needs more speed. If the edge washes out into a skid, you asked for too much. Find the point where the board leaves one thin line.', goal: 'Hold a clean carve for one second', n: 1, tick(S, R, dt) { const ok = R.mode === 'ground' && Math.abs(R.edge) > .3 && Math.abs(R.slip) < .8 && R.speed > 6; S.h = ok ? (S.h || 0) + dt : 0; S.k = Math.max(S.k, Math.min(1, S.h)); } },
+  { id: 'ollie', name: 'Load and pop', at: [845, 0], v: 6, text: 'Hold {rt} to compress, then let go to pop off the tail. The deeper you load, the higher you go. Let go while you press the nose with {ls} and you nollie instead.', goal: 'Pop two ollies', n: 2, trick(S, t, e) { if (e.type === 'land' && e.air > .28) S.k++; } },
+  { id: 'air', name: 'First jump', on: ['kicker', 0, 32], v: 5, text: 'Ride straight at the lip and stay centred. In the air, let {ls} go back to the middle and the rider levels out for the landing.', goal: 'Land the small table cleanly', n: 1, trick(S, t, e) { if (e.type === 'land' && e.air > .5 && e.clean > .5) S.k++; } },
+  { id: 'spin180', name: 'Wind up, throw, 180', on: ['kicker', 0, 32], v: 5, text: 'On the run-in, hold {rs} to one side to wind up your shoulders. The orange ring shows how far they have come. As the board reaches the lip, throw {rs} to the other side and let go of {rt}. How far you throw it decides how far you turn.', goal: 'Land a 180, either way', n: 1, trick(S, t) { if (t?.rot >= 180 && !t.rail) S.k++; } },
+  { id: 'grab', name: 'Get hold of it', on: ['kicker', 1, 40], v: 5, text: 'In the air, hold {rb} and point {rs}. Right is Indy, left is Melon, up is Nose, down is Tail, and the diagonals are the rest. Let go before you land.', goal: 'Hold a grab for half a second and land it', n: 1, trick(S, t) { if (t?.g?.some(g => g[1].t > .45)) S.k++; } },
+  { id: 'butter', name: 'Butter', at: [655, 8], v: 7, text: 'Wind {rs} to one side, throw it to the other, and push {ls} up (nose) or down (tail) as you throw. Hold {rs} over to keep the spin going. All the way up or down is too far, so ease off if you start to tip.', goal: 'Butter through 180 or more', n: 1, trick(S, t) { if (/Butter/.test(t?.name || '')) S.k++; } },
+  { id: 'box', name: 'Fifty-fifty', on: ['box', 0, 20], v: 4, text: 'You have to jump onto it. Line the board up with the box, hold {rt} on the way in, and let go about two board lengths before it. Once you are on, use light touches of {ls} to stay on top, or push it up or down to press the nose or tail. The orange ring shows where your weight is.', goal: 'Ride the box to the end', n: 1, trick(S, t) { if (t?.rail && t.land === 'To the end') S.k++; } },
+  { id: 'board', name: 'Boardslide', on: ['box', 0, 20], v: 4, text: 'Hop onto the box the same way. As soon as you are off the snow, push {ls} all the way to one side and hold it: your feet turn the board and it lands across the box. Hold it there to slide. Let go near the end and the board comes back straight.', goal: 'Slide the box sideways', n: 1, trick(S, t) { if (t?.rail && /slide/i.test(t.name)) S.k++; } },
+  { id: 'flip', name: 'Upside down', on: ['kicker', 2, 66], v: 4, text: 'On the run-in, hold {rs} up to wind forward. At the lip, throw it all the way down and let go of {rt}: that is a backflip. Down, then up, is a frontflip. If it is coming round slowly, hold {rt} to tuck, and let go when you see the landing. On a jump that is too small, the rider will not go for it.', goal: 'Land any flip', n: 1, trick(S, t, e) { if (e.type === 'land' && e.inv >= 1) S.k++; } },
+  { id: 'cork', name: 'Put it together', on: ['kicker', 5, 70], v: 8, text: 'Wind {rs} up and to one side, then throw it down and across at the lip. The diagonal sets how far off axis you go, and {ls} leans it a little more. Find a grab, watch the landing come around, and open up to stop it.', goal: 'Land an off-axis 540 or bigger with a grab', n: 1, trick(S, t) { if (t?.rot >= 540 && /Cork|Off-axis/.test(t.name) && t.g?.length) S.k++; } },
+  { id: 'pipe', name: 'The halfpipe', loc: 'genting', event: /pipe/i, text: 'Ride at each wall halfway between straight down and straight across. Hold {rt} over the flat and let go as the wall bends up: that pump is what gets you higher. Keep {ls} in the middle in the air and you drop back in. Aim further down the hill when you need speed.', goal: 'Get a metre above the lip twice and ride away', n: 2, trick(S, t, e) { if (e.type === 'land' && e.wall && e.height > 1 && e.clean > .3) S.k++; } },
+];
+export class Lesson {
+  constructor(i) { this.i = i; this.L = LESSONS[i]; this.S = { k: 0 }; this.done = false; }
+  start(g) {
+    if (this.L.event) { g.marker = null; g.drop(g.spawn); return; }
+    const { at, on, v } = this.L; if (on) { const f = g.T.features.filter(o => o.f.t === on[0])[on[1]], h = f.f.r; g.marker = { x: f.x - Math.sin(h) * on[2], z: f.z + Math.cos(h) * on[2], h, v }; g.drop(); return; }
+    const [z, u] = at, X = g.T.pathX; g.marker = { x: X[z + 1024] + u, z, h: Math.atan2(X[z + 1018] - X[z + 1030], 12), v }; g.drop();
+  }
+  // returns true on the frame the goal is reached
+  update(R, dt, events, trick) {
+    if (this.done) return false; if (R.mode !== 'bail') this.L.tick?.(this.S, R, dt);
+    if (this.L.trick) { let any = false; for (const e of events) if (e.type === 'land' || e.type === 'railOff') { any = true; this.L.trick(this.S, trick, e); } if (trick && !any) this.L.trick(this.S, trick, {}); }
+    return this.done = this.S.k >= this.L.n;
+  }
+  get k() { return Math.min(1, this.S.k / this.L.n); }
+}

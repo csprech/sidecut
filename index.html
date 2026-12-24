@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidecut</title>
+<meta name="claude:search" content="Sidecut, a freestyle snowboarding simulator with real mountains, twin-stick controls and a mountain editor">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M4 23Q16 7 28 23' fill='none' stroke='%23f4f4f4' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preload" href="./assets/heros-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<main id="ui"></main>
+<div id="fade"></div>
+<div id="load" role="status"><p class="step">Starting</p><p class="at"></p><div class="fitbox"><h1 class="fit">Sidecut</h1></div><p class="tip"></p></div>
+<noscript>Sidecut needs JavaScript.</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

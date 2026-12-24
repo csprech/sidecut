@@ -1,0 +1,3 @@
+S='const ui=app.ui,go=async(n,a)=>{ui.clear();ui.open("home");if(n)ui.open(n,a);for(let i=0;i<90;i++)await raf();};'
+node tools/shot.mjs "test=ui&q=high" shots/u.png "${S} await go() @@ ${S} await go('locations') @@ ${S} await go('build') @@ ${S} await go('rider') @@ ${S} await go('settings') @@ ${S} await go('settings','Controls') @@ ${S} await go('learn') @@ ${S} await go('learn','Grabs')" ${1:-1600} ${2:-900}
+node tools/sheet.mjs shots/us.png 750 shots/u_0.png shots/u_1.png shots/u_2.png shots/u_3.png; node tools/sheet.mjs shots/ut.png 750 shots/u_4.png shots/u_5.png shots/u_6.png shots/u_7.png

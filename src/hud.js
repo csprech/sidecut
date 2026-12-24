@@ -1,0 +1,56 @@
+// Riding overlay: speed, position on the run, trick readout, stick display, lesson card, replay bar.
+import { h, rich, svg } from './ui.js'; import { GRABS, GRABS2 } from './physics.js'; import { clamp } from './util.js'; import { CATALOG } from './features.js'; import { TOOLS } from './foot.js';
+const DIRS = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'];
+const stick = () => { const g = svg('<svg viewBox="-42 -42 84 84" aria-hidden="true"><circle r="34" fill="#0a0a0a66" stroke="#fff"/><path d="M-34 0h7M27 0h7M0 -34v7M0 27v7" stroke="#fff"/><path d="M0 0" stroke="#fff"/><circle r="8" fill="#fff"/><circle r="5" fill="none" stroke="#ff5b1f" stroke-width="3.5" visibility="hidden"/></svg>'), l = h('div'); return { el: h('.stk', {}, g, l), dot: g.children[3], ln: g.children[2], mk: g.children[4], l }; };
+export class Hud {
+  constructor(app) {
+    this.app = app; const E = this.E = { L: stick(), R: stick() }, root = document.getElementById('ui'), rp = () => app.game.rp; this.t = 0; this.mt = 0;
+    this.el = h('div', { id: 'hud', hidden: true }, E.fall = h('.fall'), E.spd = h('.spd', {}, E.sv = h('span', {}, '0'), h('small', {}, 'km/h')), E.msg = h('.msg.off'), E.trick = h('.trick.off'), E.sticks = h('.sticks', {}, E.L.el, E.R.el), E.les = h('.lesson.ink', { hidden: true }), E.foot = h('.fpanel', { hidden: true }, E.fp = h('.ink'), E.fh = h('.hint'))); root.prepend(this.el);
+    E.rep = h('.rbar.ink', { hidden: true }, h('button.btn.sm', { onclick: () => { rp().play = !rp().play; } }, E.play = h('span', {}, 'Pause')), E.scrub = h('input', { type: 'range', min: 0, max: 1, step: .001, 'aria-label': 'Replay position', oninput: () => { const r = rp(); r.play = false; r.t = E.scrub.value * r.n / 60; app.game.e.cut = true; } }),
+      h('.row', {}, E.rate = h('button.btn.sm', { onclick: () => app.rate(1) }), E.cam = h('button.btn.sm', { onclick: () => { rp().auto = !rp().auto; } }), h('button.btn.sm', { onclick: () => app.endReplay() }, 'Close')), h('.hint', {}, [['a', 'Play'], ['ls', 'Scrub'], ['rs', 'Orbit'], ['lb', 'Slower'], ['rb', 'Faster'], ['x', 'Camera'], ['b', 'Close']].map(([g, t]) => h('span', {}, rich(app.input, `{${g}} `), t)))); root.append(E.rep);
+    this.apply();
+  }
+  apply() { const o = this.app.opt.hud, E = this.E; E.spd.hidden = !o.speed; E.sticks.hidden = !o.sticks; E.fall.hidden = !o.map; }
+  load(T, run = null) { // elevation strip for the current run, with marks where the jumps are
+    const n = 200, P = []; let lo = 1e9, hi = -1e9; this.R = run || { along: k => { const z = 1000 - k * 2000; return [T.pathX[clamp(z + 1024 | 0, 0, 2047)], z]; }, k: (x, z) => clamp((1000 - z) / 2000) }; for (let i = 0; i <= n; i++) { const y = T.ground(...this.R.along(i / n)); P.push(y); lo = Math.min(lo, y); hi = Math.max(hi, y); } this.y = y => 32 - (y - lo) / (hi - lo) * 28;
+    const X = i => (i / n * 1000).toFixed(1), marks = T.features.filter(o => CATALOG[o.f.t].lip || o.d.pipe).map(o => { const k = this.R.k(o.x, o.z), i = k * n, q = this.R.along(k); return i > 0 && i < n && Math.hypot(q[0] - o.x, q[1] - o.z) < (run ? 30 : 400) ? `<path d="M${X(i)} ${(this.y(P[Math.round(i)]) - 1).toFixed(1)}v-5" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ''; }).join('');
+    this.E.fall.replaceChildren(svg(`<svg viewBox="0 0 1000 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${P.map((y, i) => X(i) + ',' + this.y(y).toFixed(1)).join(' ')}" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${marks}</svg>`), this.E.dot = h('i', { style: { position: 'absolute', width: '13px', height: '13px', margin: '-6.5px', borderRadius: '50%', background: '#ff5b1f' } }));
+  }
+  show(on) { this.el.hidden = !on; }
+  replay(on) { this.E.rep.hidden = !on; }
+  trick(t, line) {
+    const m = this.app.opt.hud.trick; if (m === 'off') return; const E = this.E, bar = (n, v, mx) => h('span', { style: { '--w': clamp(v / mx) * 100 + '%' } }, h('i'), h('b', {}, String(Math.round(v))), n), sub = [t.land, !t.rail && t.dist > 1.5 && `${t.dist.toFixed(1)} m`, t.air > .3 && `${t.air.toFixed(1)} s of air`, t.rail && t.dist > 0 && `${t.dist.toFixed(1)} m`].filter(Boolean).join(', ');
+    const full = m === 'full' && h('.bars', {}, t.amp ? bar('Height', t.amp, 24) : null, bar('Trick', t.diff, 32), bar('Style', t.style, 20), bar('Landing', t.exec, 24), bar('Total', t.total, 100));
+    E.trick.replaceChildren(...[line.length > 1 && h('.line', {}, line.slice(-5, -1).map(x => x.name).join(', ')), h('.n', {}, t.name), h('.l', {}, sub), full].filter(Boolean)); E.trick.classList.remove('off'); this.t = 4.2;
+  }
+  msg(big, small, sec = 3, card = false, tip = '') { const E = this.E; E.msg.classList.toggle('card', card); E.msg.replaceChildren(...[big && h('b', {}, big), tip && h('span', {}, rich(this.app.input, tip)), tip && h('br'), small && h('span', {}, rich(this.app.input, small))].filter(Boolean)); E.msg.classList.remove('off'); this.mt = sec; }
+  clearMsg() { this.mt = this.t = 0; this.E.msg.classList.add('off'); this.E.trick.classList.add('off'); }
+  // on foot: the shovel panel and what each button does right now
+  foot(g) {
+    const E = this.E, W = g.walk, on = g.on !== 'board', w = g.works, near = g.sled.live && g.sled.p.distanceTo(W.p) < 4.5, i = w.info, key = [g.on, W.tool, w.k, near, this.app.input.kind, i && Object.values(i).map(v => typeof v === 'number' ? v.toFixed(1) : v).join()].join('|'); if (key === this.fk) return; this.fk = key; const board = !on; E.sticks.style.display = board ? '' : 'none'; E.spd.style.display = g.on === 'foot' ? 'none' : ''; E.foot.hidden = board || g.on === 'fall'; E.foot.classList.toggle('drive', g.on === 'sled'); if (E.foot.hidden) return;
+    const m = v => v.toFixed(1) + ' m', row = (a, b) => [h('span', {}, a), h('b', {}, b)], hint = L => E.fh.replaceChildren(...L.filter(Boolean).map(([g, t]) => h('span', {}, rich(this.app.input, `{${g}} `), t))); E.fp.hidden = !W.tool || g.on !== 'foot';
+    if (g.on === 'sled') { hint([['rt', 'Drive'], ['lt', 'Brake, reverse'], ['ls', 'Steer'], ['x', 'Get off'], ['up', 'Save spawn point'], ['down', 'Map']]); return; } if (!W.tool) { hint([['act', 'Shovel'], ['x', 'Strap in'], ['lb', near ? 'Get on the snowmobile' : 'Call a snowmobile'], ['lt', 'Run'], ['up', 'Save spawn point'], ['down', 'Map']]); return; }
+    const jump = i?.t, lines = !jump ? [h('p', {}, w.tool === 'raise' ? 'Heap snow in the circle. Pack it smooth when you have enough.' : 'Dig snow out of the circle, for a landing or a flat run-in.')] : [h('.stat', {}, row(i.built ? 'Height' : 'Height at first', m(i.h)), row('Steepness', Math.round(i.ang) + '°'), i.t === 'lip' ? row('Width', m(i.w)) : row('Length', m(i.len)), i.t === 'lip' && i.dist ? [row('Best run-in', `${i.back} m, ${Math.round(i.v * 3.6)} km/h`), row('Then you fly', m(i.dist)), row('Lands like a drop of', m(i.drop)), i.sp ? row('From your spawn point', Math.round(i.sp * 3.6) + ' km/h') : null, i.drop > 2.6 ? h('.warn', {}, 'Flat landing. Move it to where the slope drops away.') : i.sp > i.v * 1.25 ? h('.warn', {}, 'You arrive too fast from your spawn point. Brake first, or save one closer.') : i.sp < i.v * .7 ? h('.warn', {}, 'Too slow from your spawn point. Save one further up.') : h('.ok', {}, i.drop > 1.6 ? 'A firm landing.' : 'A soft landing.')] : i.t === 'lip' ? h('.warn', {}, 'Too slow here to clear the lip. Move it to steeper ground.') : null)];
+    E.fp.replaceChildren(h('.tools', {}, TOOLS.map(([k, n]) => h('span' + (k === w.tool ? '.on' : ''), {}, n))), ...lines); hint([['rt', jump && !i.built ? 'Hold to start it here' : w.tool === 'lower' ? 'Hold to dig' : 'Hold to shovel'], ['lt', 'Pack smooth'], jump && ['lb', 'Hold to shape:'], jump && ['rs', i.t === 'lip' ? 'steepness and width' : 'steepness and length'], ['right', 'Next tool'], ['act', 'Put it away']]);
+  }
+  lesson(les) { const E = this.E.les; E.hidden = !les; if (!les) return; E.replaceChildren(h('h3', {}, h('i', {}, String(les.i + 1)), les.L.name), h('p', {}, rich(this.app.input, les.L.text)), h('.goal', {}, les.L.goal), h('.prog', {}, this.pg = h('i'))); this.pk = -1; }
+  update(dt, I) {
+    const g = this.app.game, R = g.rider, E = this.E, o = this.app.opt.hud; if (this.t > 0 && (this.t -= dt) <= 0) E.trick.classList.add('off'); if (this.mt > 0 && (this.mt -= dt) <= 0) E.msg.classList.add('off'); this.foot(g);
+    const H = g.here, v = Math.round(H.speed * 3.6); if (v !== this.lv) { this.lv = v; E.sv.textContent = v; }
+    if (o.map && E.dot) { const f = this.R.k(H.x, H.z); E.dot.style.left = f * 100 + '%'; E.dot.style.top = this.y(g.T.ground(...this.R.along(f))) + 'px'; }
+    if (o.sticks) {
+      const put = (s, x, y, t) => { const a = (x * 26).toFixed(1), b = (-y * 26).toFixed(1); s.dot.setAttribute('transform', `translate(${a} ${b})`); s.ln.setAttribute('d', `M0 0L${a} ${b}`); if (s.t !== t) { s.t = t; s.l.textContent = t; } }, air = R.mode === 'air'; const over = Math.abs(I.lx) > .42; let r = air ? (R.tail > 0 ? 'Throw' : 'Shifty') : Math.abs(R.bend) > .4 ? (Math.abs(R.twist) > .4 ? 'Wound off axis' : R.bend > 0 ? 'Wound forward' : 'Wound back') : Math.abs(R.twist) > .5 ? 'Wound up' : 'Shoulders';
+      if (air && (I.grab || I.alt)) { const m = Math.hypot(I.rx, I.ry), d = m > .35 ? DIRS[(Math.round(Math.atan2(I.ry, I.rx * (R.setup.goofy ? -1 : 1)) / (Math.PI / 4)) + 8) % 8] : 'r'; r = R.grab ? R.grab[0] : (I.alt ? GRABS2 : GRABS)[d][0]; }
+      put(E.L, I.lx, I.ly, air ? (R.toRail && over ? 'Board across' : 'Lean') : R.mode === 'rail' && Math.abs(R.bal) > .55 ? 'Tipping' : R.mode === 'rail' && Math.abs(R.press) < .4 ? (over ? 'Board across' : 'Balance') : I.lt > .2 ? 'Slide' : Math.abs(R.press) > .4 ? (R.over > .35 ? 'Too far' : R.press * R.sw > 0 ? 'Nose press' : 'Tail press') : Math.abs(I.lx) > .15 ? 'Carve' : 'Lean'); put(E.R, I.rx, I.ry, r);
+      // on a rail or in a press a ring shows where the rider's weight is; the dot is where you push it
+      const rl = R.mode === 'rail', pr = R.mode !== 'air' && Math.abs(R.press) > .3, show = rl || pr ? 'visible' : 'hidden'; if (show !== this.mk) E.L.mk.setAttribute('visibility', this.mk = show); if (rl || pr) E.L.mk.setAttribute('transform', `translate(${(rl ? clamp(R.bal, -1, 1) * 28 : 0).toFixed(1)} ${(pr ? -clamp(R.press / 1.25, -1, 1) * R.sw * 28 : 0).toFixed(1)})`);
+      // and while you wind up, where the shoulders have got to: they follow the stick, they do not jump to it
+      const sx = clamp(-R.twist / 1.35, -1, 1), sy = clamp(R.bend, -1, 1), wd = R.mode === 'ground' && Math.hypot(sx, sy) > .14 ? 'visible' : 'hidden'; if (wd !== this.wk) E.R.mk.setAttribute('visibility', this.wk = wd); if (wd === 'visible') E.R.mk.setAttribute('transform', `translate(${(sx * 26).toFixed(1)} ${(-sy * 26).toFixed(1)})`);
+    }
+    const les = this.app.les; if (les && this.pg && this.pk !== les.k) { this.pk = les.k; this.pg.style.width = les.k * 100 + '%'; }
+  }
+  updateReplay() {
+    const E = this.E, r = this.app.game.rp; if (!r) return; E.scrub.value = r.t / (r.n / 60); E.scrub.style.setProperty('--v', E.scrub.value * 100 + '%'); const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+    set(E.play, r.play ? 'Pause' : 'Play'); set(E.rate, r.rate === 1 ? 'Full speed' : `${r.rate}× speed`); set(E.cam, r.auto ? 'Follow camera' : 'Orbit camera');
+  }
+}

@@ -1,0 +1,142 @@
+# Sidecut
+
+A freestyle snowboarding sandbox that runs in the browser. The left stick is your feet and the board, the right stick is your shoulders. How far and which way you throw your shoulders at the lip decides the trick, and the physics carry it out.
+
+## Run it
+
+Double-click `play.cmd` on Windows, or run `npm start` and open http://localhost:5178. You need Node.js for the small local server. There is nothing to build.
+
+Use Chrome or Edge with hardware acceleration on. Other browsers have not been tested. Plug in the controller, then press any button on it so the browser can see it.
+
+## Controls
+
+| | Xbox | PlayStation | Keyboard | On snow | In the air |
+|---|---|---|---|---|---|
+| Left stick: feet and board | LS | LS | WASD | Lean, carve, press the nose or tail. On a rail: turn the board across | Lean a spin or flip. Above a rail: land across it |
+| Right stick: shoulders | RS | RS | Left, right arrows | Wind up, then throw the other way at the lip | Choose and tweak the grab |
+| Right stick, up and down | RS | RS | Up, down arrows | Up, then throw down: backflip. Down, then throw up: frontflip. Diagonal: off axis | Choose and tweak the grab |
+| Right trigger | RT | R2 | Space | Compress, let go to ollie. Out of a nose press: nollie | Tuck to turn faster |
+| Left trigger | LT | L2 | Shift | Slide sideways, brake | |
+| Right bumper | RB | R1 | E | | Grab |
+| Left bumper | LB | L1 | Q | | Second set of grabs |
+| Top face button | Y | △ | R | Back to your spawn point | |
+| D-pad up / down | | | T / M | Save a spawn point / open the map | |
+| Left face button | X | □ | X | Step off the board | |
+| D-pad left / right | | | C | Change camera | |
+| View | View | Create | V | Replay | |
+| Menu | Menu | Options | Esc | Pause | |
+
+## Off the board
+
+Press X to step off. If you are moving, the rider brakes first. Press X again to strap in.
+
+| On foot | Xbox | PlayStation | Keyboard |
+|---|---|---|---|
+| Walk, run | LS, hold LT | LS, hold L2 | WASD, hold Shift |
+| Take out the shovel, put it away | A | ✕ | F |
+| Shovel | Hold RT | Hold R2 | Hold Space |
+| Pack smooth | LT | L2 | Shift |
+| Change the shape | Hold LB + RS | Hold L1 + RS | Hold Q + arrows |
+| Next tool | RB | R1 | C |
+| Call a snowmobile, get on it | LB | L1 | Q |
+
+**Shovelling.** The four tools are Kicker, Side hit, Pile snow and Dig down. An outline shows what you are about to build. For a kicker, the panel shows the best run-in, how far you will fly and how hard the landing is. A 1.2 m kicker takes about ten seconds. Your digging stays on that mountain until you pick **Clear my digging** in the pause menu, and it carries over if you open the mountain in the editor.
+
+**Mountain map.** The camera pulls out in steps to the whole run. Move the crosshair, zoom, and start anywhere, on your board, on foot or on a snowmobile. The black dots are jumps and rails: pick one to start above it. Save as many spawn points as you like.
+
+**Snowmobile.** RT drives, LT brakes and reverses, LS steers and tips the nose in the air. Trees and heavy landings throw you off.
+
+## Contest courses
+
+**Choose a mountain** has eight contest venues next to the six parks. Pick one, then pick an event.
+
+| Place | Events |
+|---|---|
+| Baldface, British Columbia (Red Bull Supernatural 2012) | One top-to-bottom run |
+| Selector, Jackson Hole (Natural Selection Tour) | One top-to-bottom run |
+| Montana Bowl, Revelstoke (Natural Selection Tour) | One top-to-bottom run |
+| Buttermilk, Aspen (X Games) | Slopestyle, SuperPipe, Big Air, Knuckle Huck |
+| Livigno (Milano Cortina 2026) | Slopestyle, halfpipe, big air |
+| Genting (Beijing 2022) | Slopestyle, halfpipe |
+| Phoenix Park (PyeongChang 2018) | Slopestyle, halfpipe |
+| Rosa Khutor (Sochi 2014) | Slopestyle, halfpipe |
+
+Cross the finish and your score is the average of your best tricks on that run, out of 100. In the pipe, Big Air and Knuckle Huck only airs count. The game keeps your best score for each event. Change events from the pause menu or from the map.
+
+**What is real and what is ours.** The mountains come from survey elevation. Slopestyle length and drop match the published figures at Livigno, Phoenix Park and Rosa Khutor. The size of each jump, and which rail sits where, are our reading of course previews and reports, not copied from build plans. The slope under each course is graded, as it is in real life. The three backcountry runs are in the right area, but their exact lines are approximate and we placed every feature.
+
+## Weight
+
+The rider weighs 76 kg, and the board only does what that weight makes it do.
+
+- **Turning.** Hold the left stick all the way over and the board comes round hard: 90 degrees takes 0.8 s at 18 km/h, 1.4 s at 43 km/h and 2.3 s at 79 km/h. A hard turn costs speed. Half stick is a long carve that keeps it. On the keyboard, tap or briefly hold A or D to carve, and keep holding for a hard turn.
+- **Rails.** You have to jump onto them. Ride into the end of one and it stops the board, not you. The knees take the hit, the board bends over the steel, and you hear and feel the contact. On the rail the left stick is your feet: all the way to one side lays the board across, let go and it comes back straight, a light touch keeps your balance, and up or down presses the nose or tail. Hold it over while you are still in the air and you land sideways. The right stick is your shoulders: a full throw turns you round to the other foot, and a wind-up and throw as you pop spins you off. The orange ring inside the left-stick circle shows where your weight is. Push too far and you go over.
+- **Spins and flips.** The game looks at the whole throw: where the stick started, where it went and how fast. From the middle out is a small throw, from edge to edge is a full one. Only the throw at the lip counts. The wind-up before it does nothing on its own, and neither does the stick springing back. It may come a little early or late. Direction sets the axis: sideways spins, up or down flips, diagonal corks. Off a 14 m jump at 37 km/h, letting go of a full wind-up is a 180, a throw from the middle is a 360 and a full throw is a 720. On Chill and Standard the rider then does what a rider does, tucking or opening up a little so that it comes round by the landing. If there is not enough air for a flip, they do not go for it, and the game says so. On Simulation what you throw is what you get.
+- **Landings.** Come down on the steep part of the landing with the board pointing the way you travel. A little off and the board skids round under you. Come down across the line and it depends on the edge: on the uphill edge you slide it out, on the downhill edge you get thrown.
+- **Halfpipe.** Ride at each wall halfway between straight down and straight across. Stay low over the flat and stand up as the wall bends: that pump is where the height comes from. Keep the left stick in the middle in the air and you drop back in.
+- **Falls.** After a fall, the game says what went wrong and by how much, for example how many degrees short you were. You get up at a spot with a clear way down.
+
+## Weather
+
+Clouds, wind, fog and snowfall change while you ride. New snow piles up, fills in old tracks, slows you a little and softens landings. **Settings > Riding > Weather**, or **Weather** in the pause menu, lets you keep what is typical for the place or hold one kind: clear, broken cloud, windy, overcast, fog, light snow or storm. Lessons keep the weather of the place.
+
+## Rider and clothes
+
+The rider is a rigged human model, and the jacket, trousers and hood were cut and draped over that body with a cloth simulation. The game blends between the draped shapes as the rider bends, so folds land where they would.
+
+**Rider and board** in the main menu has eleven outfits. **Cut** picks regular, baggy or extra baggy, and four sliders set jacket fit, jacket length, trouser fit and trouser length to anything in between. Then change any part: shell, anorak or hoodie with bibs; plain, check, camo or two-tone; helmet, beanie or hood; mitts or gloves; neck warmer up or down; a backpack or none; and the colours and board graphic. In a contest the rider always wears a helmet and leaves the pack at the start. Clothes do not change how the board rides.
+
+## Lessons
+
+Start with **Learn to ride**. The thirteen lessons go from edging to corks, and end in the halfpipe at Genting.
+
+## Difficulty
+
+Settings > Riding has three assist levels. Chill forgives bad angles, hard landings and rough timing, and aims your jump at the rail. Standard is the default: it helps a little less, and you can slide off the side of a rail. Simulation corrects almost nothing for you. **Spins and flips** and **Rails** can each be set to another level than the rest.
+
+## Building
+
+**Build a mountain** starts from a blank slope, a template or one of the fourteen real places. You can:
+
+- place jumps, hips, rollers, pipes, spines, rails, boxes, logs, rocks and trees, and change their dimensions
+- raise, lower, smooth, flatten and roughen the snow, and paint powder, ice and groomed runs
+- plant or clear trees, reshape the mountain, and change the time of day and weather
+
+Each jump shows the speed it needs, the speed riders arrive with, and how hard the landing is. **Ride into this** drops you in above it. Mountains are saved in the browser. **Copy code** gives you text that someone else can paste into their game.
+
+## Graphics
+
+The first start measures your computer and picks Low, Medium, High or Ultra. Settings > Graphics has each option on its own, a frame rate limit, and automatic resolution that holds the frame rate.
+
+Menus are set in one typeface, all capitals, on a twelve-column grid: black on white for pages, white on black over the mountain. Orange is only ever you: your place on the run and your weight on the board. The rules are at the top of `src/style.css`.
+
+The snow is generated, not photographed. Grain, chunks, groomer lines and old tracks are made when the game loads. Close to the rider, the track map is 1 cm per pixel on High and Ultra and 2 cm on Low and Medium, and the marks are real dents with their own light and shadow. A flat board presses a shallow lane, an edge cuts a groove, a skid scrapes a wide patch and piles snow beside it, and a landing leaves a crater. Falls, boots and the snowmobile leave marks too.
+
+The bounced light is a real-time approximation. It is not ray tracing.
+
+## Tests
+
+- `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, and that rails neither pull nor spin you
+- `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile
+- `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
+- `npm run test:line`: rides every jump at the speed riders naturally reach
+
+`node tools/playtest.mjs` rides every place with an imperfect rider that reacts late and misjudges, then counts falls per minute and what caused them. `WHY=1` prints the advice after each fall `CAM=1` checks that the camera keeps the rider and the landing in view, and `BODY=1` reports moments where a hand, knee or the head moves faster than a person could. `node tools/attempts.mjs` counts how often each trick is landed at a given skill. `node tools/steady.mjs` repeats each throw with the timing errors a person makes and counts how often the same trick comes out. `node tools/fuzz.mjs` mashes every control at random and looks for states that should never happen, `node test/sides.mjs` rides at every feature from every side, `node tools/monkey.mjs` presses every button at random through menus, map, shovel and snowmobile, and `node tools/hitch.mjs` measures the longest frames in real time from a cold start.
+
+## Recording a run
+
+`node tools/plan.mjs` searches for a clean Livigno slopestyle run and saves its stick inputs. `node tools/video.mjs <path to ffmpeg> out.mp4` plays them back in the game and writes a 1080p, 60 fps video with sound.
+
+## Matching real riders
+
+`node tools/angles.mjs` prints the rider's joint angles in plain riding, to compare with angles measured from footage. `node tools/feet.mjs out.png slash` takes close pictures of the boots and bindings during a move. `node tools/grabs.mjs out.png` puts every grab on one sheet, seen from the toe side and the heel side. `node tools/rail.mjs shots/s slide` takes close pictures of a rail ride (`5050`, `slide`, `pop90`, `onto`). `node tools/close.mjs <ffmpeg> out.jpg nose` lays one move out frame by frame (`ollie`, `nollie`, `nose`, `tail`, `butterL`, `nosepress`, `tailslide`, `side`, `end`, and off a jump `indy`, `method`, `backflip`, `frontflip`, `cork9`, `spin5` and more), to hold against reference video. `node tools/reel.mjs <ffmpeg> out.mp4` films the same moves with sound, captions and the sticks. `node tools/wear.mjs <ffmpeg> out.jpg 0,4` takes pictures of the outfits. `node tools/feel.mjs` prints turning, landing and ollie numbers. `node tools/perf.mjs` times frames for each place, weather and quality.
+
+`node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
+
+## Rebuilding the rider
+
+The game loads `assets/rider/rider.png`, a data file stored as a picture: bones, body, boots, and the clothes draped in several sizes and poses. The scripts in `tools/human` make it in Blender 5.3: `body.py` reduces the body model to the bones the game moves, `parts.py` makes the small parts, `drape.py` simulates each garment, `pack.py` writes one file and `topng.py` turns it into the picture. `look.py` renders a check. You only need them to change the cut of the clothes.
+
+## Credits
+
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. Textures from Poly Haven (CC0). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.

@@ -1,0 +1,9 @@
+// Close pictures of one move, laid out as a contact sheet, for checking against reference video:
+//   node tools/close.mjs <ffmpeg> out.jpg <move> [side metres] [every n frames] [first frame] [assist] [ahead metres] [cols]
+// W, H: picture size. HUD=1 keeps the on-screen display. Side 'f' uses the game's own follow camera.
+// The moves are listed in moves.mjs.
+import { chromium } from 'playwright-core'; import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { stage, ARGS } from './moves.mjs';
+const [ff, out, what = 'nose', side = -3, step = 5, first = 0, as = 'standard', far = 0, cols = 6, rows = 4] = process.argv.slice(2), port = 5700 + 1000 * (process.env.LANE || 0) + (Math.random() * 90 | 0), srv = spawn(process.execPath, ['serve.mjs'], { env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.once('data', r));
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS }), p = await b.newPage({ viewport: { width: +process.env.W || 330, height: +process.env.H || +process.env.W || 330 } }); console.log(await stage(p, port, what, { side, as, far, hud: !!process.env.HUD }));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'close')), N = cols * rows, want = +first + N * step; let k = 0; const notes = []; for (let i = 0; i < want; i++) { const q = await p.evaluate('go()'); if (i >= first && (i - first) % step === 0) { await p.screenshot({ path: `${dir}/${String(k++).padStart(3, '0')}.jpg`, type: 'jpeg', quality: 90 }); notes.push(q.join(' ')); } }
+execFileSync(ff, ['-y', '-loglevel', 'error', '-i', `${dir}/%03d.jpg`, '-vf', `tile=${cols}x${rows}:padding=3`, '-frames:v', '1', '-q:v', '3', out]); console.log(notes.join(' | ')); console.log(await p.evaluate('window.log.join("\\n")')); await b.close(); srv.kill(); fs.rmSync(dir, { recursive: true }); process.exit(0);

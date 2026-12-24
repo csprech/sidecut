@@ -1,0 +1,1 @@
+node tools/shot.mjs "loc=${1:-mammoth}" shots/r.png "g.menuCam={yaw:2.75,d:2.6,h:.25,x:0,fov:26,y:.45};g.mode='menu';g.spawn.z=965;g.mc=null;await step(90)@@g.menuCam={yaw:2.2,d:4.2,h:.35,x:.2,fov:30,y:.0};g.mc=null;await step(60)"

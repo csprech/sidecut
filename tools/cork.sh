@@ -1,0 +1,6 @@
+JS=$(sed -n 's/^await p.evaluate(`\(window.near0.*\)`);$/\1/p' test/flow.mjs); JS=${JS//await step(/await window.step(}
+INIT=$(cat <<'X'
+const P={id:'Xbox',connected:true,mapping:'standard',timestamp:1,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};navigator.getGamepads=()=>[P];const B={a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7};window.set=o=>{const a=P.axes;if('lx' in o)a[0]=o.lx;if('ly' in o)a[1]=-o.ly;if('rx' in o)a[2]=o.rx;if('ry' in o)a[3]=-o.ry;for(const k in B)if(k in o)P.buttons[B[k]].value=+o[k]};window.rest=()=>{P.axes.fill(0);for(const q of P.buttons)q.value=0};window.step=async(n,f)=>{for(let i=0;i<n;i++){f?.(i);P.timestamp++;app.tick(1/60);if(i%30==29)await new Promise(r=>requestAnimationFrame(r))}};
+X
+)
+node tools/shot.mjs "loc=mammoth&q=low" shots/x.png "$INIT $JS const res=[];const oe=app.event.bind(app),l0=app.land.bind(app);let seen=[];app.land=t=>{seen.push(t.name+' '+Math.round(t.total)+' '+t.land);l0(t)};app.event=(e,r)=>{if(e.type==='bail')seen.push('bail '+e.why);oe(e,r)};for(const th of [.6,.8,1])for(const fl of [-.3,-.6,.4])for(const sd of [-.5,0,.5]){rest();seen=[];await app.lesson(11);await jump({wind:-th,thr:th,flip:fl,side:sd,grab:1});res.push([th,fl,sd,app.les.done?'DONE':'',seen.slice(0,2).join(' | ')].join(' '))} return res.join('\n')" 480 270

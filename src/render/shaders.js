@@ -1,0 +1,128 @@
+// Shared uniforms and GLSL. Every material in the game lights itself with the same model:
+// sun (cascades + ray-marched mountain shadow) + sky/bounce irradiance from the heightfield GI + prefiltered sky reflections + aerial perspective.
+import * as THREE from 'three';
+const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
+
+export const G = {
+  uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uWind: { value: V2(2, 0) },
+  uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
+  uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
+  uSurf: { value: null }, uGI: { value: null }, uSV: { value: null }, uPath: { value: null },
+  uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 },
+  uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uGrain: { value: null }, uCrumb: { value: null }, uLines: { value: null }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
+  uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) },
+};
+export const use = (...k) => Object.fromEntries(k.map(n => [n, G[n]]));
+
+export const HEIGHT = /* glsl */`
+uniform highp sampler2D uPlayH, uMidH, uFarH;
+float bs(highp sampler2D t, vec2 p, vec2 sz){ p -= .5; vec2 i = floor(p), f = p - i, f2 = f*f, f3 = f2*f;
+  vec2 w0 = (1. - 3.*f + 3.*f2 - f3)/6., w1 = (4. - 6.*f2 + 3.*f3)/6., w3 = f3/6., w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3;
+  vec2 a = (i - .5 + w1/g0)/sz, b = (i + 1.5 + w3/g1)/sz;
+  return g0.y*(g0.x*textureLod(t, a, 0.).r + g1.x*textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y*(g0.x*textureLod(t, vec2(a.x, b.y), 0.).r + g1.x*textureLod(t, b, 0.).r); }
+float midH(vec2 p){ return bs(uMidH, p/8. + 512., vec2(1024.)); }
+float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
+float groundH(vec2 p){ vec2 a = abs(p); float e = min(512. - a.x, 1024. - a.y), m = max(a.x, a.y);
+  if (e > 26.) return bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.));
+  float w = m > 4000. ? farH(p) : m < 3400. ? midH(p) : mix(midH(p), farH(p), smoothstep(3400., 4000., m));
+  if (e > 2.) w = mix(w, bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.)), smoothstep(2., 26., e)); return w; }
+`;
+
+export const COMMON = /* glsl */`
+#define PI 3.14159265
+#define sat(x) clamp(x, 0., 1.)
+uniform vec3 uSun, uSunCol, uCam, uFogTint, uSH[9]; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+uniform sampler2D uSky, uNoise;
+vec2 eq(vec3 d){ return vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5); }
+vec3 skyLod(vec3 d, float l){ return textureLod(uSky, eq(d), l).rgb; }
+vec3 shAmb(vec3 n){ // irradiance / pi
+  return max(vec3(0.), uSH[0] + uSH[1]*n.y + uSH[2]*n.z + uSH[3]*n.x + uSH[4]*n.x*n.y + uSH[5]*n.y*n.z + uSH[6]*(3.*n.z*n.z - 1.) + uSH[7]*n.x*n.z + uSH[8]*(n.x*n.x - n.y*n.y)) + uWx.w*uSunCol*max(uSun.y, .05)/PI*(.75 + .25*n.y); }
+float hash1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
+vec3 hash3(vec3 p){ p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx)*p.zyx); }
+// aerial perspective: uFog = (density, height falloff, reference height, valley fog amount)
+// what a thick bank of fog looks like from inside: all the light that falls into it, stirred together, and a glow round the sun
+vec3 fogLight(vec3 r){ vec3 a = skyLod(normalize(vec3(r.x, max(r.y, 0.)*.6 + .06, r.z)), 5.)*uFogTint; float mu = max(dot(r, uSun), 0.), k = smoothstep(.0002, .0022, uFog.x); vec3 e = vec3(.97, 1., 1.035)*uSunCol*(max(uSun.y, .05)/PI*(1. + .35*uWx.w) + .035*(1. + uWx.w)*pow(mu, 5.)) + vec3(.975, 1., 1.03)*shAmb(vec3(0., 1., 0.))*.90; return mix(a + uSunCol*.012*pow(mu, 8.)*(1. + uFog.x*4000.), e, k); }
+vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
+  float od = uFog.x*exp(-max(h0, -900.)*k)*(abs(r.y*k*d) < 1e-3 ? d : (1. - exp(-r.y*k*d))/(r.y*k)); if (uWx.z > .01){ vec2 m = mix(P.xz, uCam.xz, .35) - uWindO; od *= max(.3, 1. + uWx.z*exp(-d*.0011)*((textureLod(uNoise, m*.00061 + P.y*.0011, 0.).r - .5)*5.2 + (textureLod(uNoise, m*.0023 - P.y*.003, 0.).r - .5)*2.2)); } od = clamp(od, 0., 60.);
+  float valley = uFog.w*smoothstep(-60., -420., P.y - uFog.z)*smoothstep(300., 3500., d);
+  vec3 T = exp(-od*mix(vec3(.62, .8, 1.15), vec3(.95), smoothstep(.0001, .0016, uFog.x))); vec3 ins = fogLight(r);
+  c = c*T + ins*(1. - T); return valley > .001 ? mix(c, mix(skyLod(vec3(r.x, .12, r.z), 5.)*.95 + uSunCol*.02*max(uSun.y, 0.), ins, smoothstep(.0002, .0022, uFog.x)), valley) : c; }
+`;
+
+export const LIGHT = /* glsl */`
+uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; uniform vec4 uShTexel; uniform float uShRes;
+uniform sampler2D uGI, uSV, uMidN; uniform float uGlint;
+float tap(vec3 s){ return texture(uShadow, s); }
+float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
+  for (int c = 0; c < 4; c++){ if (c >= uShN) break; float tx = uShTexel[c]; vec3 s = (uShM[c]*vec4(P + N*tx*1.6, 1.)).xyz; vec2 q = abs(s.xy - .5);
+    if (max(q.x, q.y) < .485 && s.z < 1. && s.z > 0.){ inside = c == uShN - 1 ? 1. - smoothstep(.40, .485, max(q.x, q.y)) : 1.;
+      vec2 o = vec2(float(c & 1), float(c >> 1))*.5; vec2 uv = o + s.xy*.5; float z = s.z - .00018*float(c + 1);
+      float a = hash1(gl_FragCoord.xy + fract(uTime)*61.)*6.2831, r = 0.; vec2 e = vec2(cos(a), sin(a))*uShRes*1.55;
+      #if SHADOW_TAPS > 4
+      r += tap(vec3(uv + e*.3, z)) + tap(vec3(uv - e.yx*vec2(1., -1.)*.55, z)) + tap(vec3(uv - e*.8, z)) + tap(vec3(uv + e.yx*vec2(1., -1.), z)) + tap(vec3(uv + (e + e.yx*vec2(1., -1.))*.9, z)) + tap(vec3(uv - (e + e.yx*vec2(1., -1.))*.9, z)) + tap(vec3(uv + (e - e.yx*vec2(1., -1.))*.9, z)) + tap(vec3(uv - (e - e.yx*vec2(1., -1.))*.9, z)); r /= 8.;
+      #else
+      r += tap(vec3(uv + e*.5, z)) + tap(vec3(uv - e*.5, z)) + tap(vec3(uv + e.yx*vec2(.5, -.5), z)) + tap(vec3(uv - e.yx*vec2(.5, -.5), z)); r *= .25;
+      #endif
+      return r; } }
+  return 1.; }
+bool inPlay(vec2 p){ return abs(p.x) < 508. && abs(p.y) < 1020.; }
+vec2 playUV(vec2 p){ return vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.); }
+// the shadow of the very clouds you see: look up along the sun to where the cloud layer is
+float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(2900. - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = mix(.67, .30, uCloud) - .32*smoothstep(.72, .95, uCloud); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }
+float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far;
+  if (inPlay(P.xz)){ vec2 s = textureLod(uSV, playUV(P.xz), 0.).rg; far = mix(min(s.r, s.g), s.g, ins); } else far = textureLod(uMidN, P.xz/8192. + .5, 0.).b;
+  return mix(1., c, ins)*far*cloudShade(P); }
+vec4 giAt(vec3 P){ if (inPlay(P.xz)) return textureLod(uGI, playUV(P.xz), 0.); float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(shAmb(vec3(0., 1., 0.))*(v + (1. - v)*.62), v); }
+// ambient radiance arriving at an object standing on the snow: sky from above, lit snow from below
+vec3 ambient(vec3 P, vec3 N, float sv){ vec4 g = giAt(P); vec3 up = vec3(0., 1., 0.); vec3 bounce = .86*(uSunCol*max(uSun.y, .0)/PI*sv + g.rgb); return shAmb(N)*mix(.35, 1., g.a)*(.5 + .5*N.y*.6 + .2) + bounce*(.5 - .5*N.y)*.85; }
+float D_ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return a2/(PI*d*d); }
+vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float sv, vec3 amb, float wrap){
+  vec3 H = normalize(V + uSun); float nl = dot(N, uSun), nv = max(dot(N, V), .02), nh = sat(dot(N, H)), vh = sat(dot(V, H)), a = rough*rough;
+  float dl = sat((nl + wrap)/(1. + wrap)); float k = a*.5 + .02; float l1 = sat(nl);
+  vec3 F = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - vh, 5.); vec3 sp = F*D_ggx(nh, max(a, .02))*.25/max((l1*(1. - k) + k)*(nv*(1. - k) + k), .02);
+  vec3 c = uSunCol*sv*(alb/PI*dl + sp*l1); vec3 R = reflect(-V, N); vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - nv, 5.);
+  vec3 env = skyLod(R.y < 0. ? vec3(R.x, -R.y*.2, R.z) : R, 1. + rough*6.); if (R.y < 0.) env = mix(env, amb*1.1, sat(-R.y*3.));
+  return c + ao*(alb*amb + env*Fe*sat(.35 + ao*.65)*mix(.5, 1., sat(amb.g*2.))); }
+`;
+
+// snow: soft wrap with blue-shifted scatter, faint grain specular and view-dependent crystal glints
+export const SNOW = /* glsl */`
+vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float ao, float sparkle, vec3 tint){
+  vec3 alb = vec3(.915, .93, .95)*tint; float nl = dot(N, uSun), wrap = .18; vec3 sss = vec3(sat((nl + wrap)/(1. + wrap)), sat((nl + wrap*1.35)/(1. + wrap*1.35)), sat((nl + wrap*1.8)/(1. + wrap*1.8)));
+  vec3 H = normalize(V + uSun); float nh = sat(dot(N, H)), fr = .02 + .98*pow(1. - sat(dot(V, H)), 5.);
+  vec3 c = uSunCol*sv*(alb/PI*sss + fr*D_ggx(nh, .34)*.22*sat(nl*4.));
+  // forward scatter when looking into the sun across the snow
+  c += uSunCol*sv*vec3(1., .97, .92)*pow(sat(dot(-V, uSun)), 6.)*.035*sat(1.2 - abs(nl));
+  #ifdef GLINTS
+  if (d < 45. && sv > .1){ float gl = 0.; float lv = log2(max(d*.55, 1.)), fl = floor(lv); for (int i = 0; i < 2; i++){ float s = 210./exp2(fl + float(i)); vec3 q = P*s, id = floor(q); vec3 h = hash3(id), f = fract(q) - .5 - (h - .5)*.5; vec3 mn = normalize(N + (hash3(id + 71.) - .5)*1.7); float g = pow(sat(dot(mn, H)), 380.); gl += g*smoothstep(.36, .05, length(f))*step(.3, h.x)*(i == 0 ? 1. - fract(lv) : fract(lv)); }
+    c += uSunCol*sv*gl*11.*sparkle*uGlint*smoothstep(45., 22., d)*sat(nl*3.); }
+  #endif
+  c += amb*alb*ao; vec3 R = reflect(-V, N); c += skyLod(vec3(R.x, abs(R.y), R.z), 6.)*.05*pow(1. - sat(dot(N, V)), 4.)*ao; return c; }
+`;
+
+// bare rock: dark, broken up at four sizes, with snow on every ledge and caught in the cracks
+export const ROCKS = /* glsl */`
+uniform sampler2D uRock, uRockN; uniform vec3 uRockTint;
+void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if (k < .004) return; vec3 a = texture2D(uRockN, P.zy*s).rgb*2. - 1., b = texture2D(uRockN, P.xz*s + .37).rgb*2. - 1., c = texture2D(uRockN, P.xy*s + .71).rgb*2. - 1.; g += k*(vec3(0., a.y, a.x)*w.x + vec3(b.x, 0., b.y)*w.y + vec3(c.x, c.y, 0.)*w.z); float t = dot(texture2D(uRock, P.zy*s).rgb*w.x + texture2D(uRock, P.xz*s + .37).rgb*w.y + texture2D(uRock, P.xy*s + .71).rgb*w.z, vec3(.33)); l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
+vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
+  vec3 w = pow(abs(Nm), vec3(5.)); w /= w.x + w.y + w.z; vec3 g = vec3(0.); float l = 1.; rockTri(P, w, .62, .75*smoothstep(55., 9., d), g, l); rockTri(P, w, .085, .95*smoothstep(1500., 250., d), g, l); rockTri(P, w, .0135, .9*smoothstep(9000., 1500., d), g, l); rockTri(P, w, .0026, .8*smoothstep(150., 900., d), g, l);
+  vec3 N = normalize(Nm + g*1.05); float n = texture2D(uNoise, P.xz*.031 + P.y*.017).r; vec3 alb = mix(vec3(.050, .046, .045), vec3(.30, .27, .245), sat(l*.36))*mix(vec3(.82, .9, 1.05), vec3(1.18, 1., .84), smoothstep(.42, .60, n))*uRockTint*1.15; float cav = sat(.35 + l*.55);
+  float sn = smoothstep(.0, .16, N.y - .74 + (n - .5)*.7 + (1. - cav)*.45 + cover); vec3 c = lit(P, N, V, alb, .78, vec3(.035), cav, sv*mix(.55, 1., cav), amb*.9, .02); if (sn > .003) c = mix(c, snowLit(P, normalize(mix(N, Nm, .45)), Nm, V, d, sv, amb, 1., .6, vec3(1.)), sn); return c; }
+`;
+
+export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
+export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uGI', 'uSV', 'uMidN', 'uGlint');
+
+export const snowUniforms = () => use('uTrack', 'uTrackO', 'uFine', 'uFineO', 'uGrain', 'uCrumb', 'uLines');
+let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0 }; const all = new Set();
+export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }
+export function material({ vert, frag, uniforms = {}, defines = {}, light = true, ...o }) {
+  const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: FRAG_HEAD + (light ? COMMON + LIGHT + SNOW : '') + frag, uniforms: { ...(light ? lightUniforms() : {}), ...uniforms }, defines: { ...defines, ...DEF }, ...o });
+  m.userData.own = defines; all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m;
+}
+// fullscreen pass helper
+const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mesh = new THREE.Mesh(tri); mesh.frustumCulled = false; const sc = new THREE.Scene(); sc.add(mesh); sc.matrixWorldAutoUpdate = false;
+export function fsq(frag, uniforms, defines = {}, extra = {}) { return new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy*.5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG_HEAD + 'varying vec2 vUv;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, ...extra }); }
+export function pass(r, m, target) { mesh.material = m; r.setRenderTarget(target); r.render(sc, cam); }
+export function rt(w, h, o = {}) { return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o }); }

@@ -1,0 +1,10 @@
+// Small static server. Usage: npm start   (or double-click play.cmd on Windows)
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { exec } from 'node:child_process';
+const root = path.dirname(fileURLToPath(import.meta.url)), port = +(process.env.PORT || 5178), T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+const srv = http.createServer((q, r) => {
+  let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; } if (p === '/') p = '/index.html'; const f = path.join(root, p);
+  if (!f.startsWith(root + path.sep) || !T[path.extname(f)]) { r.writeHead(404).end('Not found'); return; }
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404).end('Not found'); return; } r.writeHead(200, { 'content-type': T[path.extname(f)], 'cache-control': 'no-cache' }).end(d); });
+});
+srv.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. SIDECUT may already be running at http://localhost:${port}` : e.message); process.exit(1); });
+srv.listen(port, '127.0.0.1', () => { const u = `http://localhost:${port}`; console.log(`SIDECUT is running at ${u}\nLeave this window open while you play. Press Ctrl+C to stop.`); if (process.argv.includes('--open')) exec(process.platform === 'win32' ? `start "" "${u}"` : process.platform === 'darwin' ? `open ${u}` : `xdg-open ${u}`); });

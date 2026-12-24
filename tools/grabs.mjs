@@ -1,0 +1,11 @@
+// Every grab at its highest point, seen from the toe side and the heel side, on one sheet: node tools/grabs.mjs out.png [grabs, comma list] [seconds in the air] [goofy 0 or 1]
+import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import { PNG } from 'pngjs'; import { stage, ARGS, GRAB } from './moves.mjs';
+const [out, list = '', at = 1, goofy = 0] = process.argv.slice(2), names = list ? list.split(',') : Object.keys(GRAB).slice(0, 16), port = 5700 + 1000 * (process.env.LANE || 0) + (Math.random() * 90 | 0), srv = spawn(process.execPath, ['serve.mjs'], { env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.once('data', r));
+const W = +process.env.W || 400, cols = Math.min(names.length, +process.env.COLS || 4), rows = Math.ceil(names.length / cols), O = new PNG({ width: W * cols, height: W * rows * 2 }), b = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS });
+for (let n = 0; n < names.length; n++) {
+  const p = await b.newPage({ viewport: { width: W, height: W } }); await stage(p, port, names[n], { side: 'f' }); if (+goofy) await p.evaluate('Object.assign(app.opt.setup,{goofy:true});g.setup(true)');
+  await p.evaluate(`(()=>{const F=g.cam,up=F.update.bind(F);window.SD=1;F.update=(S,T,dt)=>{up(S,T,dt);const P=g.body.P,c=F.cam,f=g.rider.f.clone(),u=g.rider.u,s=f.clone().cross(u).normalize();const o=P.board.clone().addScaledVector(u,.36);c.position.copy(o).addScaledVector(s,SD*${process.env.D || 2.3}).addScaledVector(f,${process.env.F || .5}).addScaledVector(u,${process.env.HI || .25});c.up.copy(u);c.lookAt(o.x,o.y,o.z);c.fov=${process.env.FOV || 36};c.updateProjectionMatrix()}})()`);
+  const done = await p.evaluate(`(()=>{for(let i=0;i<400;i++){go();const r=g.rider;if(r.mode==='air'&&r.airT>${at})return r.grab?.[0]+' '+r.grabAmt.toFixed(2)}return 'never'})()`); console.log(names[n], done);
+  for (const [j, s] of [[0, +goofy ? -1 : 1], [1, +goofy ? 1 : -1]]) { await p.evaluate(`SD=${s};app.tick(0);app.tick(0)`); PNG.bitblt(PNG.sync.read(await p.screenshot()), O, 0, 0, W, W, n % cols * W, (Math.floor(n / cols) * 2 + j) * W); } await p.close();
+}
+fs.writeFileSync(out, PNG.sync.write(O)); await b.close(); srv.kill(); process.exit(0);

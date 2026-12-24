@@ -1,0 +1,29 @@
+export const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+export const lerp=(a,b,t)=>a+(b-a)*t;
+export const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
+export const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
+export const DEG=Math.PI/180;
+export const wrap=a=>{a=(a+Math.PI)%(2*Math.PI);return a<0?a+Math.PI:a-Math.PI};
+export function rng(seed){let s=seed>>>0||1;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const P=new Uint8Array(512);{const r=rng(1337),p=[...Array(256).keys()];for(let i=255;i>0;i--){const j=r()*(i+1)|0;[p[i],p[j]]=[p[j],p[i]]}for(let i=0;i<512;i++)P[i]=p[i&255]}
+const G=[1,1,-1,1,1,-1,-1,-1,1,0,-1,0,0,1,0,-1];
+export function noise(x,y){ // gradient noise, about -1..1
+ const X=Math.floor(x),Y=Math.floor(y),fx=x-X,fy=y-Y,u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);
+ const a=P[(X&255)+P[Y&255]]&7,b=P[(X+1&255)+P[Y&255]]&7,c=P[(X&255)+P[Y+1&255]]&7,d=P[(X+1&255)+P[Y+1&255]]&7;
+ const g=(h,x,y)=>G[h*2]*x+G[h*2+1]*y;
+ const n0=g(a,fx,fy),n1=g(b,fx-1,fy),n2=g(c,fx,fy-1),n3=g(d,fx-1,fy-1);
+ return(n0+(n1-n0)*u+(n2-n0+(n0-n1-n2+n3)*u)*v)*1.4}
+export function fbm(x,y,o=5,g=.5){let s=0,a=1,n=0;for(let i=0;i<o;i++){s+=noise(x,y)*a;n+=a;a*=g;const t=x*1.6+y*1.2;y=-x*1.2+y*1.6;x=t+13.7}return s/n}
+export function ridged(x,y,o=5,g=.5){let s=0,a=1,n=0,p=1;for(let i=0;i<o;i++){let v=1-Math.abs(noise(x,y));v*=v;s+=v*a*p;p=v;n+=a;a*=g;const t=x*1.6+y*1.2;y=-x*1.2+y*1.6;x=t+7.3}return s/n}
+// Quadratic-smooth cubic B-spline sampling on a texel-centred grid. Must match bspline() in the shaders.
+export function bspline(a,w,h,px,py,out){
+ px-=.5;py-=.5;const ix=Math.floor(px),iy=Math.floor(py),x=px-ix,y=py-iy;
+ const x2=x*x,x3=x2*x,y2=y*y,y3=y2*y;
+ const wx0=(1-3*x+3*x2-x3)/6,wx1=(4-6*x2+3*x3)/6,wx2=(1+3*x+3*x2-3*x3)/6,wx3=x3/6;
+ const wy=[(1-3*y+3*y2-y3)/6,(4-6*y2+3*y3)/6,(1+3*y+3*y2-3*y3)/6,y3/6];
+ const X=[ix-1,ix,ix+1,ix+2];for(let i=0;i<4;i++)X[i]=X[i]<0?0:X[i]>=w?w-1:X[i];
+ let s=0;
+ for(let j=0;j<4;j++){let r=iy+j-1;r=(r<0?0:r>=h?h-1:r)*w;s+=wy[j]*(a[r+X[0]]*wx0+a[r+X[1]]*wx1+a[r+X[2]]*wx2+a[r+X[3]]*wx3)}
+ return s}
+export function b64enc(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
+export function b64dec(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
