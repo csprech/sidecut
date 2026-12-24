@@ -27,6 +27,10 @@ if (process.argv[1].endsWith('rail.mjs')) {
   { // a bend asks for a lean. Too fast for it, the rail turns away under you and you go straight on, past the outside
     let t = 0; const q = ride('sim', (I, R) => { if (R.mode === 'rail') t = R.railT; }, { kind: 'curve', len: 14, v0: 5, p: { bend: 60, w: .1 } }), P = q.R.p, pts = q.R.ter.features[0].rails[0].pts, at = pts.reduce((m, p) => Math.abs(p[2] - P.z) < Math.abs(m[2] - P.z) ? p : m); ok('a bend taken too fast throws the rider past the outside', t > 0 && t < .8 && !q.off?.full && P.x < at[0] - .1, `on for ${t.toFixed(2)} s, ends ${((at[0] - P.x) * 100).toFixed(0)} cm outside the rail`);
   }
+  { // the side you push the stick to in the air is the side the board lies across, however you come in
+    const seen = {}; for (const as of A) for (const x of [-.3, 0, .3]) for (const lx of [-1, -.7, .7, 1]) { let y = null; ride(as, (I, R) => { if (R.mode === 'air') I.lx = lx; if (R.mode === 'rail' && y === null) y = R.ryw; }, { v0: 6, steep: 12, x, len: 12 }); if (y !== null) (seen[Math.sign(lx)] ||= []).push(Math.sign(y)); }
+    ok('the stick picks the side of a slide, not a few centimetres of drift', seen[1].length > 12 && seen[-1].length > 12 && seen[1].every(y => y < 0) && seen[-1].every(y => y > 0), `right ${seen[1].filter(y => y < 0).length}/${seen[1].length}, left ${seen[-1].filter(y => y > 0).length}/${seen[-1].length}`);
+  }
   { // a bent tube has no corners: in a slide the push of the bend grows evenly, and at bend speed you can ride a slide to the end
     let last = 0, dip = 0, n = 0; const q = ride('sim', (I, R) => { if (R.mode === 'air' && !n) I.lx = .9; if (R.mode !== 'rail') return; n++; I.lx = R.rail.len - R.rs > 3 ? .9 : 0; const g = Math.abs(R.turnG); if (R.railT > .15 && R.rail.len - R.rs > 1.5) { dip = Math.max(dip, last - g); last = Math.max(last, g); } }, { kind: 'curve', len: 16, v0: 5, steep: 7, p: { bend: -40, w: .1 } });
     ok('a slide through a bent tube is pushed evenly and gets to the end', q.off?.full && dip < .6, `force drops back by ${dip.toFixed(2)} m/s2 at most, ${q.off?.names}`);

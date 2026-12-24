@@ -238,7 +238,7 @@ export class Rider {
     }
   }
   // which way the board should lie on the rail: straight, or across to the side the left stick is pushed to. How far it is off that, coming in at angle h
-  offRail(h, lx) { const S = this, a = Math.abs(lx || 0); if (a > .42) return wrap((h + Math.sign(lx) * Q90 * clamp((a - .3) / .45)) * 2) / 2; const s = wrap(h * 2) / 2; return Math.abs(s) < (S.thr ? .79 : 1.1) ? s : wrap(h * 4) / 4; }
+  offRail(h, lx) { const S = this, a = Math.abs(lx || 0); const s = wrap(h * 2) / 2; if (a > .42) { const e = s + Math.sign(lx) * Q90 * clamp((a - .3) / .45); return Math.abs(e) > Q90 * 1.5 ? e - Math.sign(e) * Math.PI : e; } /* the stick picks the side, unless the board is already nearly across on the other one */ return Math.abs(s) < (S.thr ? .79 : 1.1) ? s : wrap(h * 4) / 4; }
 
   // how far the board will be turned away from the way you are going when it comes down, either end first, radians
   offLine() { const S = this, nf = _c.copy(S.landV).addScaledVector(S.landN, -S.landV.dot(S.landN)); if (nf.lengthSq() < 4) return 0; nf.normalize(); return wrap((Math.atan2(_d.crossVectors(nf, S.f).dot(S.u), S.f.dot(nf)) + S.L.dot(S.u) / S.Is * Math.max(0, S.tLand)) * 2) / 2; }
