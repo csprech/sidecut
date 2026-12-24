@@ -27,11 +27,11 @@ const snow = {
   ultra: {},
 };
 // trees, rocks, lifts, buildings, people
-const world = {
-  low: {},
-  medium: {},
-  high: {},
-  ultra: {},
+const world = { // crowd: how many of the people are there, crowdNear: metres within which they get the fine body
+  low: { crowd: .4, crowdNear: 10 },
+  medium: { crowd: .7, crowdNear: 17 },
+  high: { crowd: 1, crowdNear: 26 },
+  ultra: { crowd: 1, crowdNear: 36 },
 };
 // body, clothes, board
 const rider = {

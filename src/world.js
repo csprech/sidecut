@@ -24,7 +24,7 @@ export const LOCATIONS = {
   laax: {
     name: 'Laax', region: 'Graubünden, Switzerland', elev: [2245, 1704], level: 2, blurb: 'A 180 m superpipe cut into the Crap Sogn Gion side, then a freestyle line to the valley.',
     lat: 46.83, spec: {
-      groom: { width: 62, smooth: 60, x0: 0 }, rough: .8, powder: .35, ice: .22, trees: { density: .5, line: 1960, size: 1 }, lift: { x: -84 }, spawn: { z: 992 },
+      groom: { width: 62, smooth: 60, x0: 0 }, rough: .8, powder: .35, ice: .22, trees: { density: .5, line: 1960, size: 1 }, markers: true, lift: { x: -84 }, spawn: { z: 992 },
       env: { hour: 15, cloud: .3, haze: .9, wind: 1, snow: 0, seed: .52 },
       layout: place([
         ['gate', 984, 0, { w: 8 }], ['pipe', 950, 0, { h: 6.7, w: 20, len: 190, ang: 82, flat: 5 }], ['cannonball', 960, 30, { on: 0 }], ['kicker', 655, -12, J(1.7, 22, 15, 18, 6)], ['rail', 650, 8, { len: 10, h0: .6, h1: .6 }], ['box', 648, 17, { len: 8, w: .5 }],
