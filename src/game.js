@@ -92,7 +92,7 @@ export class Game {
   }
   tumble(dt) { // snow knocked up each time a falling body hits: a cloud in powder, a scatter of chips on packed snow
     this.dent(Math.min(dt, .05));
-    this.rung = Math.max(0, (this.rung || 0) - dt); if (this.rag.clang > 1 && !this.rung) { this.rung = .12; const R = this.T.near(this.rag.x[0].x, this.rag.x[0].z)?.find(o => o.rails.length)?.rails[0]; this.hooks.event?.({ type: 'clank', v: 1 + this.rag.clang, kind: R?.kind }, this.rider); }
+    this.rung = Math.max(0, (this.rung || 0) - dt); if (this.rag.clang > 1 && !this.rung) { this.rung = .12; this.hooks.event?.({ type: 'clank', v: 1 + this.rag.clang, kind: this.rag.stuff }, this.rider); }
     this.dust = Math.max(0, (this.dust || 0) - dt); const h = this.rag.hit, p = this.rag.x[0]; if (h < 2.5 || this.dust > 0) return; const pw = this.T.surface(p.x, p.z, this.rsf ||= {}).powder || 0; this.dust = .05 + .12 * (1 - Math.min(1, pw * 2)); this.fx.burst(p, V(0, 1, 0), V(), clamp(h / 14) * (.3 + .4 * Math.min(1, pw * 2)), pw);
   }
   callSled() { const W = this.walk, S = this.sled; if (S.live && S.p.distanceTo(W.p) < 4.5) { this.mount(); return 'mount'; } const a = W.yaw, p = this.clearSpot(W.p.x + Math.sin(a) * 2.6 + Math.cos(a) * 1.4, W.p.z - Math.cos(a) * 2.6 + Math.sin(a) * 1.4, 1.5); S.place(this.T, p.x, p.z, a); this.fx.burst(S.p, V(0, 1, 0), V(), .5, .5); return 'call'; }

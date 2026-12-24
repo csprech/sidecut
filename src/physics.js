@@ -1,7 +1,7 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
 const HALF_X = 512, HALF_Z = 1024;
@@ -42,6 +42,9 @@ const SPIN = 15.5, FLIP = 24; // the most a full throw of the shoulders gives: a
 const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), UP = new V3(0, 1, 0), _q = new Q(), _m = new Matrix4(), _qf = new Q(), _u = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _r = new V3(), _l = new V3(), FLY = { up: 0, head: 0 };
 
+// The rider as rods, for running into things: part, the speed in m/s that puts you down when it hits, how much of the knock the whole rider feels, thickness
+const LIMBS = [['board', 3.5, 1, .02], ['shin', 3.2, 1, .065], ['shin', 3.2, 1, .065], ['thigh', 3.6, 1, .085], ['thigh', 3.6, 1, .085], ['trunk', 4.2, 1, .16], ['head', 2.8, .6, .125], ['arm', 9, .22, .05], ['arm', 9, .22, .05]], _A = [0, 0, 0], _B = [0, 0, 0];
+
 export class Rider {
   constructor(ter) {
     this.ter = ter; this.setup = { ...defaultSetup }; this.assist = ASSIST.standard; this.events = []; this.sf = {};
@@ -74,6 +77,7 @@ export class Rider {
       latG: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. arms: how much of a swing is used up. clear: how long the legs may be to get over an edge
       ly: 0, lyv: 0, bv: 0, lx: 0, lxv: 0, psh: 0, pfx: 0, arms: 0, clear: 1, turnG: 0,
+      fell: null, why: '', look: 0, hx: 0, hz: 0, held: 0, heldT: -9,
     });
     this.co.set(0, 0, 0); this.camF.copy(this.f); this.events.length = 0; this.com();
   }
@@ -344,7 +348,7 @@ export class Rider {
     const y0 = p.y, n0 = _d.copy(n); p.addScaledVector(v, dt); const h = S.normal(p, n), pen = h - p.y;
     if (pen >= 0) {
       if (pen * n.y > .34 || (pen > .5 && n0.dot(n) < .4)) { // ran into something upright
-        const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n), into = -v.dot(hz);
+        const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n); S.held = S.t - S.heldT < .02 ? S.held + 1 : 0; S.heldT = S.t; if (S.held > 12) hz.set(-v.x, 0, -v.z).normalize(); /* wedged between two banks: back out */ const into = -v.dot(hz);
         if (into > (hit?.soft ? 9.5 : 5)) return S.bail(hit?.rock ? 'Hit a rock' : 'Hit a wall'); /* a snow pillow gives, a wall does not */ if (into > 0) { v.addScaledVector(hz, into * 1.25); v.multiplyScalar(1 - clamp(into * .7 / Math.max(1, sp), 0, .5)); /* it scrapes past, and loses what the scraping costs */ if (into > .8) { S.sketch = Math.max(S.sketch, .2 + into * .1); S.emit('slap', { v: 1 + into, end: 0 }); } } S.basis(); return;
       }
       const vn = v.dot(n); if (vn < -(A.lvl > 1 ? 8.5 : 6.5) - (S.ter.hit?.d.soft ? 3 : 0) && n0.dot(n) < .86) { n.copy(n0); return S.bail(S.ter.hit?.d.rock ? 'Hit a rock' : 'Hit a wall'); } // rode straight into something steep
@@ -535,10 +539,7 @@ export class Rider {
         }
         if (R.kind === 'tube') continue; deep = depth; if (depth < .3) { side = -Math.sign(m.across ? m.z * m.lf || 1 : -m.d || 1); gap = m.across ? (TIP - Math.abs(m.z)) * Math.abs(m.lf) : R.r + .13 - Math.abs(m.d); if (end && m.along > hard) return S.bail('Hit the end of the rail'); }
       } else if (R.kind === 'tube') continue;
-      if (!side) { // the board is well under the rail: shins and knees meet it instead
-        const q = nearRail(R, p); if (!q || Math.abs(q.d) > R.r + .1) continue; const dy = q.y - p.y; if (dy < .1 || dy > 1.2) continue; deep = dy; side = Math.sign(q.d) || 1; gap = R.r + .1 - Math.abs(q.d);
-        const t = v.x * q.tx + v.z * q.tz; if (q.s < .5 && t > hard + 1) return S.bail('Hit the end of the rail'); if (q.s < .02 || q.s > R.len - .02) continue;
-      }
+      if (!side) continue;
       const q = m?.q || nearRail(R, p), hl = Math.hypot(q.tx, q.tz) || 1, ox = -q.tz / hl, oz = q.tx / hl; into = -(v.x * ox + v.z * oz) * side;
       if (into > hard) return S.bail('Clipped the rail');
       if (into > 0) { v.x += ox * side * into * 1.25; v.z += oz * side * into * 1.25; if (into > .5) { S.emit('clank', { v: 1 + into, kind: R.kind }); S.sketch = Math.max(S.sketch, .2 + into * .12); if (air) S.L.addScaledVector(_c.crossVectors(UP, _b.set(ox * side, 0, oz * side)), -into * 1.6); else S.lrv -= clamp(into, 0, 3) * Math.sign(S.r.x * ox * side + S.r.z * oz * side) * .8; } }
@@ -659,16 +660,36 @@ export class Rider {
   }
 
   collide() {
-    const S = this, T = S.ter, p = S.p;
-    T.treesNear(p.x, p.z, t => {
-      if (S.mode === 'bail') return; const r = .34 + t.s * .012, dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz); if (d >= r || p.y > t.y + t.s * .85) return;
-      const nx = dx / (d || 1), nz = dz / (d || 1), into = -(S.v.x * nx + S.v.z * nz); if (into > 4.2) return S.bail('Tree');
-      if (into > 0) { S.v.x += nx * into * 1.4; S.v.z += nz * into * 1.4; S.sketch = .4; } p.x = t.x + nx * r; p.z = t.z + nz * r; if (S.mode === 'air') { S.c.x = p.x + S.u.x * S.leg; S.c.z = p.z + S.u.z * S.leg; }
-    });
+    const S = this, T = S.ter, p = S.p, H = S.hard ||= []; if (--S.look > 0 && Math.abs(p.x - S.hx) + Math.abs(p.z - S.hz) < .9); else { S.look = 90; S.hx = p.x; S.hz = p.z; solids(T, p.x, p.z, 2.7, H); }
+    if (H.length) S.bump(H); if (S.mode === 'bail') return;
     const X = HALF_X - 8, Z = HALF_Z - 8; if (Math.abs(p.x) > X && S.v.x * p.x > 0) S.v.x *= -.3; if (p.z > Z && S.v.z > 0) S.v.z *= -.2;
     if (p.z < -Z + 5 && S.mode === 'ground') { S.v.multiplyScalar(.985); if (p.z < -Z) { p.z = -Z; S.v.z = Math.max(0, S.v.z); } }
   }
-  bail(why, res) { if (this.mode === 'bail') return; this.mode = 'bail'; this.emit('bail', { why, res, impact: this.v.length() }); }
+  // Solid things and the rider's own body: board, shins, thighs, trunk, head and arms, each a rod with a thickness. A knock pushes that part away and turns the rest round it; too hard a knock and you are down.
+  // What the base of the board does on steel is not decided here but in meet and checkRail.
+  bump(H) {
+    const S = this, { p, c, f, r, v } = S, toe = S.setup.goofy ? -1 : 1, air = S.mode === 'air', k = clamp((S.leg - LOW) / (TALL - LOW)), ax = (c.x - p.x) / S.leg, ay = (c.y - p.y) / S.leg, az = (c.z - p.z) / S.leg, fold = (1 - k) * .30 * toe, up = .30 + .16 * k;
+    const at = (o, a, b, d) => { o[0] = p.x + ax * a + f.x * b + r.x * d; o[1] = p.y + ay * a + f.y * b + r.y * d; o[2] = p.z + az * a + f.z * b + r.z * d; return o; }, L = S.leg, hip = L - .10, kn = L * .52, out = (1 - k) * .28 * toe;
+    for (const [i, [part, limit, lin, th]] of LIMBS.entries()) {
+      const s = i & 1 ? -1 : 1; if (i === 0) { at(_A, .05, -.70, 0); at(_B, .05, .70, 0); } else if (part === 'shin') { at(_A, .20, s * .27, 0); at(_B, kn, s * .24, out); } else if (part === 'thigh') { at(_A, kn, s * .24, out); at(_B, hip, s * .09, 0); } else if (part === 'trunk') { at(_A, hip, 0, 0); at(_B, L + up, 0, fold); } else if (part === 'head') { at(_A, L + up + .16, .02, fold * 1.3); at(_B, L + up + .22, .03, fold * 1.4); } else { at(_A, L + up - .05, s * .20, fold); at(_B, L + up - .30, s * .50, fold + .1 * toe); }
+      const ux = _B[0] - _A[0], uy = _B[1] - _A[1], uz = _B[2] - _A[2];
+      for (const q of H) {
+        if ((p.x - q.mx) ** 2 + (p.z - q.mz) ** 2 > (q.far + 1.9) ** 2) continue; const rail = isRail(q) || !!q.R, top = rail && !q.leg && !(q.end && q.k === 'post'); if (rail && (S.mode === 'rail' && q.R === S.rail || S.railCd > 0) || i === 0 && top || !sweeps(_A[0], _A[1], _A[2], ux, uy, uz, th, q, v.x * DT, v.y * DT, v.z * DT)) continue;
+        const nx = HIT.x, ny = HIT.y, nz = HIT.z, deep = HIT.pen, x = _A[0] + ux * HIT.s, y = _A[1] + uy * HIT.s, z = _A[2] + uz * HIT.s, ox = x - (air ? c.x : p.x), oy = y - (air ? c.y : p.y), oz = z - (air ? c.z : p.z), w = air ? S.w : _d.copy(S.u).multiplyScalar(S.yawRate);
+        const into = -((v.x + w.y * oz - w.z * oy) * nx + (v.y + w.z * ox - w.x * oz) * ny + (v.z + w.x * oy - w.y * ox) * nz);
+        if (into > limit) return S.bail(q.R ? q.end || HIT.t * q.R.len < .4 && part === 'shin' && Math.abs(v.x * q.vx + v.z * q.vz) > .8 * Math.hypot(v.x, v.z) * Math.hypot(q.vx, q.vz) ? 'Hit the end of the rail' : 'Clipped the rail' : { tree: 'Tree', net: 'Hit the fence', tower: 'Hit a lift tower', house: 'Hit a hut' }[q.k] || 'Hit a post');
+        const e = Math.min(deep, .02); p.x += nx * e; p.z += nz * e; if (air) { p.y += ny * e; c.x += nx * e; c.y += ny * e; c.z += nz * e; } if (into <= 0) continue;
+        const J = into * lin * (q.k === 'net' ? .7 : 1.2), hl = Math.hypot(nx, nz) || 1; v.x += nx * J; v.z += nz * J; if (air) { v.y += ny * J; S.L.add(_c.set(oy * nz - oz * ny, oz * nx - ox * nz, ox * ny - oy * nx).multiplyScalar(into * .9)); }
+        else { const h = clamp((y - p.y) / S.leg, 0, 1.6) - .5, b = into * h * 1.1; S.lfv += (nx * f.x + nz * f.z) / hl * b; S.lrv += (nx * r.x + nz * r.z) / hl * b; S.yawRate = clamp(S.yawRate + (oz * nx - ox * nz) * into * (part === 'arm' ? 1.0 : .7), -6, 6); }
+        if (into > .4) { S.sketch = Math.max(S.sketch, .2 + into * .12); if (q.k === 'net') S.emit('slap', { v: 1 + into }); else S.emit('clank', { v: 1 + into * lin, kind: q.k === 'tree' ? 'log' : q.R ? q.R.kind : 'wood' }); }
+      }
+    }
+  }
+  bail(why, res) { // what the body was doing goes on: turning with the board, and tipping over the feet if there was something under them
+    const S = this, m = S.mode; if (m === 'bail') return;
+    if (m === 'ground') S.w.crossVectors(S.u, _a.copy(S.f).multiplyScalar(S.lfv).addScaledVector(S.r, S.lrv)).addScaledVector(S.u, S.yawRate); else if (m === 'rail') { const way = Math.sign(S.rv || 1), k = way / S.leg; _a.copy(S.rt).multiplyScalar(S.lxv * k); _a.x += S.latx * (S.lyv - S.bv) * k; _a.z += S.latz * (S.lyv - S.bv) * k; S.w.crossVectors(UP, _a).addScaledVector(UP, S.yawRate); }
+    S.fell = m; S.why = why; S.mode = 'bail'; S.emit('bail', { why, res, impact: S.v.length() });
+  }
 }
 
 function nearRail(R, p) {
