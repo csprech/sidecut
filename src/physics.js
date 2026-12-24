@@ -464,7 +464,7 @@ export class Rider {
     const soft = 1 + S.ter.surface(p.x, p.z, S.sf).powder * .28, imp = vn / soft, cap = A.impact * (I.rt > .4 ? 1.1 : 1), small = vn < 2.6 && S.airT < .7 || S.airT < .15 && vn < (A.lvl > 1 ? 4 : 5.2); /* rode into a bank rather than fell onto it */
     const res = {
       tilt, beta, impact: vn, air: S.airT, spin: S.spin / DEG, inv: S.inv, minUp: S.minUp, flip: S.flipA / DEG, roll: S.rollA / DEG, grabs: S.grabbed, height: S.airH,
-      dist: Math.hypot(p.x - S.tkP.x, p.z - S.tkP.z), tkSw: S.tkSw, nose: S.tkNose, speed: sp, fromRail: S.fromRail, late: S.grabAmt > .6, tkV: S.tkV, wall: S.wallAir, turn: (S.turnedBy + S.path) / DEG,
+      dist: Math.hypot(p.x - S.tkP.x, p.z - S.tkP.z), tkSw: S.tkSw, nose: S.tkNose, speed: sp, fromRail: S.fromRail, late: S.grabAmt > .6, tkV: S.tkV, wall: S.wallAir, turn: (S.turnedBy + S.path) / DEG, thr: S.thr,
     };
     if (sp > 1.5) { const a = wrap(Math.atan2(_a.crossVectors(fT, vt).dot(n), fT.dot(vt)) * 2) / 2 / DEG; res.off = a * (Math.sign(S.spin) || 1); } /* how far the board still had to turn to point down the line: plus is short, minus is past it */
     let bad = null;

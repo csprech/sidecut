@@ -19,7 +19,7 @@ export class Hud {
   show(on) { this.el.hidden = !on; }
   replay(on) { this.E.rep.hidden = !on; }
   trick(t, line) {
-    const m = this.app.opt.hud.trick; if (m === 'off') return; const E = this.E, bar = (n, v, mx) => h('span', { style: { '--w': clamp(v / mx) * 100 + '%' } }, h('i'), h('b', {}, String(Math.round(v))), n), sub = [t.land, !t.rail && t.dist > 1.5 && `${t.dist.toFixed(1)} m`, t.air > .3 && `${t.air.toFixed(1)} s of air`, t.rail && t.dist > 0 && `${t.dist.toFixed(1)} m`].filter(Boolean).join(', ');
+    const m = this.app.opt.hud.trick; if (m === 'off') return; const E = this.E, bar = (n, v, mx) => h('span', { style: { '--w': clamp(v / mx) * 100 + '%' } }, h('i'), h('b', {}, String(Math.round(v))), n), sub = [t.land, !t.rail && t.dist > 1.5 && `${t.dist.toFixed(1)} m`, t.held > .3 ? `held ${t.held.toFixed(1)} of ${t.air.toFixed(1)} s` : t.air > .3 && `${t.air.toFixed(1)} s of air`, t.rail && t.dist > 0 && `${t.dist.toFixed(1)} m`].filter(Boolean).join(', ');
     const full = m === 'full' && h('.bars', {}, t.amp ? bar('Height', t.amp, 24) : null, bar('Trick', t.diff, 32), bar('Style', t.style, 20), bar('Landing', t.exec, 24), bar('Total', t.total, 100));
     E.trick.replaceChildren(...[line.length > 1 && h('.line', {}, line.slice(-5, -1).map(x => x.name).join(', ')), h('.n', {}, t.name), h('.l', {}, sub), full].filter(Boolean)); E.trick.classList.remove('off'); this.t = 4.2; this.fresh = true;
   }

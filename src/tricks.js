@@ -11,20 +11,25 @@ export function nameAir(r, goofy, into) { // r.spin > 0 is counter-clockwise (le
   const fl = Math.abs(r.flip), ro = Math.abs(r.roll), flipOnly = r.inv > 0 && Math.hypot(r.flip, r.roll) > 235 * r.inv && rot <= 360 * r.inv + 60 && Math.max(fl, ro) > 215 * r.inv;
   if (flipOnly) { if (swIn) parts.push('Switch'); parts.push((MULT[r.inv] || '') + (fl >= ro ? (r.flip < 0 ? 'Tamedog' : 'Wildcat') : ((r.roll > 0) !== goofy) !== swIn ? 'Frontflip' : 'Backflip')); }
   else if (rot >= 180) {
-    if (oop) parts.push('Alley-Oop'); if (swIn && fs && !oop) parts.push('Cab'); else { if (swIn) parts.push('Switch'); parts.push(fs ? 'Frontside' : 'Backside'); }
-    if (r.inv > 0) parts.push((MULT[r.inv] || '') + 'Cork'); else if (r.minUp < .55 && rot >= 360 && !pipe) parts.push('Off-axis'); parts.push(String(rot));
+    if (oop) parts.push('Alley-Oop'); if (swIn && fs && !oop) parts.push(rot === 180 ? 'Half Cab' : 'Cab'); else { if (swIn) parts.push('Switch'); parts.push(fs ? 'Frontside' : 'Backside'); }
+    if (r.inv > 0) parts.push((MULT[r.inv] || '') + (r.inv === 1 && r.thr && r.thr.a > 1 && rot <= 900 ? r.thr.flip > 0 ? 'Rodeo' : 'Misty' : 'Cork')); /* thrown more over than round it is a flip with a spin in it: backward a rodeo, forward a misty. The other way about it is a cork */ else if (r.minUp < .55 && rot >= 360 && !pipe) parts.push('Off-axis'); if (parts.at(-1) !== 'Half Cab') parts.push(String(rot));
   } else if (r.inv > 0) parts.push((MULT[r.inv] || '') + 'Flip');
   const g = r.grabs ? Object.entries(r.grabs).filter(a => a[1].t > .12).sort((a, b) => b[1].t - a[1].t) : [];
   if (g.length) parts.push(g.slice(0, 2).map(a => (a[1].tw > .85 && a[1].t > .5 && a[0] !== 'Method' ? 'Tweaked ' : '') + a[0] + (/^(Nose|Tail)$/.test(a[0]) ? ' Grab' : '')).join(' to '));
-  if (!parts.length) return into ? null : { name: r.air > .7 || pipe ? 'Straight Air' : 'Ollie', rot: 0, g, pipe };
+  if (!parts.length) return into ? null : { name: r.shifty > .75 && r.air > .7 ? 'Shifty' : r.air > .7 || pipe ? 'Straight Air' : 'Ollie', rot: 0, g, pipe };
   return { name: parts.join(' '), rot, g, pipe };
 }
 export function judge(r, goofy) {
   const n = nameAir(r, goofy), amp = clamp(r.air / (n.pipe ? 2.1 : 2.6)) * 24, diff = clamp(((n.pipe && !r.inv ? n.rot : Math.abs(r.spin)) / 360 * .62 + r.inv * .75 + (r.tkSw < 0 && Math.abs(r.spin) > 90 ? .35 : 0)) / 4) * 32;
-  const held = n.g.reduce((s, a) => s + a[1].t, 0), hold = clamp(held / Math.max(.35, r.air * .62)), tw = n.g.length ? n.g[0][1].tw : 0, style = (hold * .62 + hold * tw * .38) * 20, exec = (r.clean ?? 0) * 24;
-  return { ...n, amp, diff, style, exec, total: Math.min(100, amp + diff + style + exec) };
+  const held = n.g.reduce((s, a) => s + a[1].t, 0), hold = clamp(held / Math.max(.35, r.air * .62)), tw = n.g.length ? n.g[0][1].tw : 0, shift = n.name === 'Shifty' ? clamp((r.shifty - .5) / .8) * .45 : 0, style = Math.max(shift, hold * .62 + hold * tw * .38) * 20 * (r.missed && !held ? .5 : 1), /* a judge asks how long and how hard the grab was held, and sees it when the hand came up empty */ exec = (r.clean ?? 0) * 24;
+  return { ...n, amp, diff, style, exec, total: Math.min(100, amp + diff + style + exec), held };
 }
-export const landingWord = r => r.clean > .88 ? 'Stomped' : r.clean > .62 ? 'Clean' : r.clean > .42 ? 'Rode away' : 'Sketchy';
+// how it came down, and if it was not clean, the one thing a judge would write down for it
+export const landingWord = r => r.clean > .88 ? 'Stomped' : r.clean > .62 ? 'Clean' : (r.clean > .42 ? 'Rode away' : 'Sketchy') + landingFault(r);
+export function landingFault(r) {
+  const a = Math.abs(r.off || 0), t = (r.tilt || 0) / 26, b = (r.beta || 0) / 34, i = Math.max(0, (r.impact || 0) - 5.5) / 4, n = Math.round(a / 5) * 5; if (r.late && Math.max(t, b, i) < 1) return ', held the grab too long'; if (Math.max(t, b, i) < .5) return '';
+  if (b >= t && b >= i) return a < 13 ? '' : `, ${n}° ${Math.abs(r.spin) > 100 ? r.off > 0 ? 'short' : 'past it' : 'across'}`; if (i > t) return ', flat and heavy'; const p = r.pitch || 0, s = r.side || 0; return Math.abs(p) > Math.abs(s) ? p > 0 === (r.sw ?? 1) > 0 ? ', in the back seat' : ', over the nose' : s > 0 !== !!r.goofy ? ', on the heel edge' : ', on the toe edge';
+}
 
 // One short piece of advice after a fall, from what really went wrong
 export function coach(why, r) {
@@ -48,13 +53,15 @@ export const unthrown = R => R.short ? 'Not enough air to get a flip round here.
 export class TrickLog {
   constructor() { this.reset(); }
   reset() { this.line = []; this.butter = this.pre = this.done = null; this.best = 0; this.all = []; }
+  // what the event of the landing cannot know: how far the body was twisted against the board and brought back, and whether a hand went for the board without getting there
+  watch(R, dt) { const a = this.fl ||= { tw: 0, t: 0, reach: 0, got: 0 }; if (R.mode !== 'air') { a.go = 0; return; } if (!a.go) Object.assign(a, { go: 1, tw: 0, reach: 0, got: 0 }); if (!R.grab && R.airT > .15 && Math.abs(R.sx) > .4 && Math.abs(R.twist) > a.tw) a.tw = Math.abs(R.twist); if (R.grab) { a.reach += dt; a.got = Math.max(a.got, R.grabAmt); } }
   update(R, dt, out) {
-    const goofy = R.setup.goofy;
+    const goofy = R.setup.goofy, fl = this.fl; if (fl) for (const e of R.events) if (e.type === 'land') { e.shifty = Math.abs(R.twist) < .6 && !e.grabs ? fl.tw : 0; e.missed = fl.reach > .12 && fl.got < .85; e.goofy = goofy; } this.watch(R, dt);
     for (const e of R.events) {
       if (e.type === 'land') {
         let pre = this.pre; this.pre = null; if (e.nose && pre && !pre.s && pre.t < .9) pre = null; /* a short press that only loads the nose is a nollie */ if (e.air < .22 && Math.abs(e.spin) < 120) { this.spread(pre, out); continue; } const j = judge(e, goofy), plain = j.rot < 180 && !j.g.length && !e.inv;
         if (plain && (e.air < .6 && !e.wall || e.fromRail)) { this.spread(pre, out); continue; } if (e.nose && !pre && !e.fromRail && !e.inv) j.name = j.name === 'Ollie' ? 'Nollie' : 'Nollie ' + j.name; if (pre) { j.name = `${pre.name} to ${j.name}`; j.style = Math.min(20, j.style + 6); j.diff = Math.min(32, j.diff + 3 + pre.s / 60); j.total = Math.min(100, j.amp + j.diff + j.style + j.exec); }
-        this.add({ ...j, name: e.fromRail ? j.name + ' out' : j.name, air: e.air, height: e.height, dist: e.dist, land: landingWord(e) + (e.clean < .62 && Math.abs(e.spin) > 100 && Math.abs(e.off) > 15 ? `, ${Math.round(Math.abs(e.off) / 5) * 5}° ${e.off > 0 ? 'short' : 'past it'}` : ''), clean: e.clean, beta: e.beta, tilt: e.tilt, impact: e.impact }, out);
+        this.add({ ...j, name: e.fromRail ? j.name + ' out' : j.name, air: e.air, height: e.height, dist: e.dist, land: landingWord(e) + (e.missed && !j.held ? ', missed the grab' : ''), clean: e.clean, beta: e.beta, tilt: e.tilt, impact: e.impact }, out);
       } else if (e.type === 'railOff') {
         if (!e.names.length || e.time < .12) continue; const nm = [], a = e.into && nameAir(e.into, goofy, /slide/i.test(e.names[0]) ? 'across' : 'along'); if (a && a.rot >= 180) nm.push(a.name + ' to');
         nm.push(e.names.slice(0, 3).join(' to ')); const s = Math.round(Math.abs(e.spin) / 180) * 180; if (s >= 180) nm.push(s + ' on');
