@@ -46,7 +46,7 @@ export class Input {
     radial(p.axes[sw * 2], -p.axes[sw * 2 + 1], S[0], turnY(c(sw)), o.L); radial(p.axes[2 - sw * 2], -p.axes[3 - sw * 2], S[1], turnY(c(1 - sw)), o.R); for (const n of BTN) H[n] = b(own ? this.phys(n) : BTN.indexOf(n)) > .5;
     const t = n => { const i = own ? this.phys(n) : BTN.indexOf(n); return trigger(b(i), i === 6 || i === 7 ? C?.t?.[i - 6] : null); }; return { lx: o.L[0], ly: o.L[1], rx: o.R[0], ry: o.R[1], lt: t('lt'), rt: t('rt'), H, b: (H.rb ? 1 : 0) | (H.lb ? 2 : 0) };
   }
-  press(H) { for (const n of BTN) { if (H[n] && !this.held[n]) this.hit[n] = true; this.held[n] = H[n]; } }
+  press(H) { for (const n of BTN) { if (H[n] && !this.held[n]) { this.hit[n] = true; if (n === 'rb') this.grabs = (this.grabs || 0) + 1; } this.held[n] = H[n]; } }
   sample() { const p = this.find(); if (!p) return; const s = this.read(p), now = performance.now(), age = now - p.timestamp; this.press(s.H); this.sm.put(age > 0 && age < 30 ? p.timestamp : now, s); }
   // hands off after a real push, again and again in the same wrong place: that is where this stick rests now
   wear(p, dt) { if (this.cal(p.id)) return; const D = (this.opt.deadzone ?? .12) * .6; [0, 1].forEach(i => { const m = this.drift[i].add(p.axes[i * 2], p.axes[i * 2 + 1], dt); if (!m) return; const w = this.worn?.id === p.id ? this.worn : this.worn = { id: p.id, c: [null, null] }; w.c[i] = Math.hypot(m.x, m.y) > D ? { ...m, r: 1 } : null; }); }
@@ -60,7 +60,7 @@ export class Input {
       const to = (n, t, up) => { const v = K[n], s = (Math.abs(t) > Math.abs(v) && t * v >= 0 ? up : up * 1.4) * dt; return K[n] = Math.abs(t - v) < s ? t : v + Math.sign(t - v) * s; }, press = (n, t, w) => leg(K, n, n + 'v', t, Math.abs(t) > Math.abs(K[n]) && t * K[n] >= 0 ? w : 26, dt);
       { const s = Math.sign(a); this.lean = s && s === this.side ? (this.lean || 0) + dt : 0; this.side = s; const w = s && !b && !brake && this.lean < .45 ? s * .78 : a; I.lx = press('lx', w, 18); } I.ly = press('ly', b, 17); I.rx = to('rx', c, 9); I.ry = to('ry', d, 9); { const t = q('rt'); K.rt = t ? Math.min(1, K.rt + dt * 7) : Math.max(0, K.rt - dt * 22); I.rt = K.rt; } /* the legs load slowly and let go at once */ I.lt = press('lt', brake, 16); grab = !!q('rb'); alt = !!q('lb'); I.digital = true; Object.assign(this.raw, { lx: I.lx, ly: I.ly, rx: I.rx, ry: I.ry }); this.sm.t = now; this.sm.L.length = 0; this.sm.last = null;
     }
-    if (this.opt.hold === 'toggle' && this.riding) { if (grab && !this.grab0) this.stay = !this.stay; this.grab0 = grab; if (I.sub) for (const q of I.sub) q.grab = this.stay; grab = !!this.stay; } else this.stay = false; I.grab = grab; I.alt = alt; if (this.opt.invert) I.ly = -I.ly;
+    if (this.opt.hold === 'toggle' && this.riding) { const n = usePad ? this.grabs || 0 : (this.grabK || 0) + (grab && !this.grab0 ? 1 : 0); if (!usePad) this.grabK = n; if (this.grabN !== undefined && usePad === this.grabP && (n - this.grabN) % 2) this.stay = !this.stay; /* counted, so that a press shorter than a picture is not lost */ this.grabN = n; this.grabP = usePad; this.grab0 = grab; if (I.sub) for (const q of I.sub) q.grab = this.stay; grab = !!this.stay; } else { this.stay = false; this.grabN = this.grabs || 0; this.grabP = usePad; if (!usePad) this.grabN = this.grabK || 0; this.grab0 = grab; } I.grab = grab; I.alt = alt; if (this.opt.invert) I.ly = -I.ly;
     // menu navigation with key repeat
     const N = this.navv = {}, H = s?.H || {}, lx = this.still?.() ? 0 : s?.lx || 0, ly = this.still?.() ? 0 : s?.ly || 0; const dir = { up: H.up || ly > .6 || k('ArrowUp'), down: H.down || ly < -.6 || k('ArrowDown'), left: H.left || lx < -.6 || k('ArrowLeft'), right: H.right || lx > .6 || k('ArrowRight') };
     for (const n in dir) { if (!dir[n]) this.rep[n] = 0; else { const o = this.rep[n] || 0; this.rep[n] = o + dt; if (o === 0 || this.rep[n] > .42) { N[n] = true; if (o) this.rep[n] = .32; } } } this.tap.clear();
@@ -68,6 +68,7 @@ export class Input {
     return I;
   }
   letGo() { this.stay = false; } // a grab that was switched on ends when the board is back on something
+  busy() { const I = this.I; return Math.hypot(I.lx, I.ly) > .15 || Math.hypot(I.rx, I.ry) > .15 || I.lt > .1 || I.rt > .1 || this.k.size > 0 || Object.values(this.held).some(Boolean); }
   take(n) { const h = this.hit[n]; this.hit[n] = false; return !!h; }
   flush() { this.hit = {}; this.tap.clear(); this.sm.L.length = 0; for (const n in this.rep) this.rep[n] ||= .001; }
   feel(R, dt, T, body) { this.hx.update(R, dt, T, body); }

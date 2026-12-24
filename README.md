@@ -26,6 +26,29 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 | View | View | Create | V | Replay | |
 | Menu | Menu | Options | Esc | Pause | |
 
+**Settings > Controls** shows both sticks live beside their curves. Each stick has its own sensitivity and curve. You can move every button and key, swap the sticks or the whole pad for left-handed use, press once for a grab instead of holding it, measure a worn stick or trigger, and set how strong the vibration is. Button names follow the controller you hold.
+
+**After a try**, a small panel under the trick name shows what your sticks did beside a clean version: when you threw and how far, when you let go of the trigger, and how you came down. The one thing to change is marked. Settings > Riding turns it off or shows it only when something went wrong. The lessons measure what they teach in the same way.
+
+**Tricks** are named by how you threw them, not only by how they turned: a diagonal throw backward is a rodeo, forward a misty, and more turns than that a cork. The score has height, difficulty, style (how long you held the grab, and how far you tweaked it) and landing. The text says why a landing was not clean. In a contest run, a repeated trick counts for less.
+
+## Cameras and replay
+
+While you ride there are five cameras: Follow, Filmer (closer and lower), Wide, Helmet and Drone. Settings > Camera sets distance, height, shake, lean and field of view.
+
+The replay keeps the last twenty seconds and starts just before your last trick. It is filmed by cameras on tripods beside the run, one for each jump and rail, placed where the lip, the flight and the landing can all be seen. You can change to a camera that rides along, the drone, the helmet, or one you turn yourself. The time line shows where each trick is.
+
+| In the replay | Xbox | PlayStation | Keyboard |
+|---|---|---|---|
+| Play and pause | A | ✕ | Enter |
+| Move through time | LS | LS | WASD |
+| One picture back or forward | D-pad left, right | D-pad left, right | , and . |
+| Trick before, trick after | D-pad up, down | D-pad up, down | T, M |
+| Slower, faster (down to a tenth) | LB, RB | L1, R1 | Q, E |
+| Next camera | X | □ | X |
+| Turn the camera yourself | RS | RS | Arrows |
+| Zoom | LT, RT | L2, R2 | Shift, Space |
+
 ## Off the board
 
 Press X to step off. If you are moving, the rider brakes first. Press X again to strap in.
@@ -116,8 +139,8 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 ## Tests
 
-- `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, and that rails neither pull nor spin you
-- `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile
+- `npm test`: physics, features and full runs on every mountain, the follow camera and the replay cameras, stick curves and timing, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, and that rails neither pull nor spin you
+- `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile, `test/settings.mjs` the control settings, the panel after a try and the replay
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
 - `npm run test:line`: rides every jump at the speed riders naturally reach
 
@@ -129,7 +152,8 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 ## Matching real riders
 
-`node tools/angles.mjs` prints the rider's joint angles in plain riding, to compare with angles measured from footage. `node tools/feet.mjs out.png slash` takes close pictures of the boots and bindings during a move. `node tools/grabs.mjs out.png` puts every grab on one sheet, seen from the toe side and the heel side. `node tools/rail.mjs shots/s slide` takes close pictures of a rail ride (`5050`, `slide`, `pop90`, `onto`). `node tools/close.mjs <ffmpeg> out.jpg nose` lays one move out frame by frame (`ollie`, `nollie`, `nose`, `tail`, `butterL`, `nosepress`, `tailslide`, `side`, `end`, and off a jump `indy`, `method`, `backflip`, `frontflip`, `cork9`, `spin5` and more), to hold against reference video. `node tools/reel.mjs <ffmpeg> out.mp4` films the same moves with sound, captions and the sticks. `node tools/wear.mjs <ffmpeg> out.jpg 0,4` takes pictures of the outfits. `node tools/feel.mjs` prints turning, landing and ollie numbers. `node tools/perf.mjs` times frames for each place, weather and quality.
+`node tools/angles.mjs` prints the rider's joint angles in plain riding, to compare with angles measured from footage. `node tools/feet.mjs out.png slash` takes close pictures of the boots and bindings during a move. `node tools/grabs.mjs out.png` puts every grab on one sheet, seen from the toe side and the heel side. `node tools/rail.mjs shots/s slide` takes close pictures of a rail ride (`5050`, `slide`, `pop90`, `onto`). `node tools/close.mjs <ffmpeg> out.jpg nose` lays one move out frame by frame (`ollie`, `nollie`, `nose`, `tail`, `butterL`, `nosepress`, `tailslide`, `side`, `end`, and off a jump `indy`, `method`, `backflip`, `frontflip`, `cork9`, `spin5` and more), to hold against reference video.
+ `node tools/reel.mjs <ffmpeg> out.mp4` films the same moves with sound, captions and the sticks. `node tools/wear.mjs <ffmpeg> out.jpg 0,4` takes pictures of the outfits. `node tools/feel.mjs` prints turning, landing and ollie numbers. `node tools/perf.mjs` times frames for each place, weather and quality.
 
 `node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 

@@ -6,8 +6,8 @@ export class Hud {
   constructor(app) {
     this.app = app; const E = this.E = { L: stick(), R: stick() }, root = document.getElementById('ui'), rp = () => app.game.rp; this.t = 0; this.mt = 0;
     this.el = h('div', { id: 'hud', hidden: true }, E.fall = h('.fall'), E.spd = h('.spd', {}, E.sv = h('span', {}, '0'), h('small', {}, 'km/h')), E.msg = h('.msg.off'), E.trick = h('.trick.off'), E.sticks = h('.sticks', {}, E.L.el, E.R.el), E.les = h('.lesson.ink', { hidden: true }), E.foot = h('.fpanel', { hidden: true }, E.fp = h('.ink'), E.fh = h('.hint'))); root.prepend(this.el);
-    E.rep = h('.rbar.ink', { hidden: true }, h('button.btn.sm', { onclick: () => { rp().play = !rp().play; } }, E.play = h('span', {}, 'Pause')), E.scrub = h('input', { type: 'range', min: 0, max: 1, step: .001, 'aria-label': 'Replay position', oninput: () => { const r = rp(); r.play = false; r.t = E.scrub.value * r.n / 60; app.game.e.cut = true; } }),
-      h('.row', {}, E.rate = h('button.btn.sm', { onclick: () => app.rate(1) }), E.cam = h('button.btn.sm', { onclick: () => { rp().auto = !rp().auto; } }), h('button.btn.sm', { onclick: () => app.endReplay() }, 'Close')), h('.hint', {}, [['a', 'Play'], ['ls', 'Scrub'], ['rs', 'Orbit'], ['lb', 'Slower'], ['rb', 'Faster'], ['x', 'Camera'], ['b', 'Close']].map(([g, t]) => h('span', {}, rich(app.input, `{${g}} `), t)))); root.append(E.rep);
+    E.rep = h('.rbar.ink', { hidden: true }, h('button.btn.sm', { onclick: () => { rp().play = !rp().play; } }, E.play = h('span', {}, 'Pause')), h('.tl', {}, E.marks = h('.mk'), E.time = h('output'), E.scrub = h('input', { type: 'range', min: 0, max: 1, step: .001, 'aria-label': 'Replay position', oninput: () => { app.seek(E.scrub.value * rp().len); app.game.e.cut = true; } })),
+      h('.row', {}, E.rate = h('button.btn.sm', { onclick: () => app.rate(1) }), E.cam = h('button.btn.sm', { onclick: () => app.shot(1) }), h('button.btn.sm', { onclick: () => app.endReplay() }, 'Close')), h('.hint', {}, [['{a}', 'Play'], ['{ls}', 'Scrub'], ['{left} {right}', 'One picture', 'pad'], [', .', 'One picture', 'key'], ['{up} {down}', 'Trick'], ['{lb} {rb}', 'Speed'], ['{x}', 'Camera'], ['{rs}', 'Orbit'], ['{lt} {rt}', 'Zoom'], ['{b}', 'Close']].map(([g, t, k]) => h('span', k ? { 'data-k': k } : {}, k === 'key' ? [h('kbd', {}, ','), ' ', h('kbd', {}, '.')] : rich(app.input, g), ' ', t)))); root.append(E.rep); for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, () => { this.woke = performance.now(); });
     this.apply();
   }
   apply() { const o = this.app.opt.hud, E = this.E; E.spd.hidden = !o.speed; E.sticks.hidden = !o.sticks; E.fall.hidden = !o.map; }
@@ -17,7 +17,9 @@ export class Hud {
     this.E.fall.replaceChildren(svg(`<svg viewBox="0 0 1000 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${P.map((y, i) => X(i) + ',' + this.y(y).toFixed(1)).join(' ')}" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${marks}</svg>`), this.E.dot = h('i', { style: { position: 'absolute', width: '13px', height: '13px', margin: '-6.5px', borderRadius: '50%', background: '#ff5b1f' } }));
   }
   show(on) { this.el.hidden = !on; }
-  replay(on) { this.E.rep.hidden = !on; }
+  replay(on) {
+    const E = this.E, r = this.app.game.rp; E.rep.hidden = !on; this.woke = performance.now(); if (!on || !r) return; const L = r.marks, X = t => clamp(t / r.len); E.marks.replaceChildren(...L.map((m, i) => { const a = X(m.a), b = X(L[i + 1]?.a ?? r.len); return h('button', { 'aria-label': `${m.n}, go there`, style: { '--a': a, '--w': b - a, '--b': X(m.b) - a }, onclick: () => this.app.seek(m.a - 1.6, r.play) }, h('i'), m.n); }));
+  }
   trick(t, line) {
     const m = this.app.opt.hud.trick; if (m === 'off') return; const E = this.E, bar = (n, v, mx) => h('span', { style: { '--w': clamp(v / mx) * 100 + '%' } }, h('i'), h('b', {}, String(Math.round(v))), n), sub = [t.land, !t.rail && t.dist > 1.5 && `${t.dist.toFixed(1)} m`, t.held > .3 ? `held ${t.held.toFixed(1)} of ${t.air.toFixed(1)} s` : t.air > .3 && `${t.air.toFixed(1)} s of air`, t.rail && t.dist > 0 && `${t.dist.toFixed(1)} m`].filter(Boolean).join(', ');
     const full = m === 'full' && h('.bars', {}, t.amp ? bar('Height', t.amp, 24) : null, bar('Trick', t.diff, 32), bar('Style', t.style, 20), bar('Landing', t.exec, 24), bar('Total', t.total, 100));
@@ -57,7 +59,7 @@ export class Hud {
     const les = this.app.les; if (les && this.pg && this.pk !== les.k) { this.pk = les.k; this.pg.style.width = les.k * 100 + '%'; } if (les) this.measure(les.rows);
   }
   updateReplay() {
-    const E = this.E, r = this.app.game.rp; if (!r) return; E.scrub.value = r.t / (r.n / 60); E.scrub.style.setProperty('--v', E.scrub.value * 100 + '%'); const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-    set(E.play, r.play ? 'Pause' : 'Play'); set(E.rate, r.rate === 1 ? 'Full speed' : `${r.rate}× speed`); set(E.cam, r.auto ? 'Follow camera' : 'Orbit camera');
+    const E = this.E, r = this.app.game.rp; if (!r) return; if (!r.play || this.app.input.busy()) this.woke = performance.now(); E.rep.classList.toggle('idle', performance.now() - this.woke > 2600); /* leave the picture alone while somebody is watching */ E.scrub.value = r.t / r.len; E.rep.dataset.k = this.app.input.kind === 'key' ? 'key' : 'pad'; E.scrub.style.setProperty('--v', E.scrub.value * 100 + '%'); const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+    set(E.play, r.play ? 'Pause' : 'Play'); set(E.rate, r.rate === 1 ? 'Full speed' : `${r.rate}× speed`); set(E.cam, r.cam + ' camera'); set(E.time, `${r.t.toFixed(2)} of ${r.len.toFixed(1)} s`);
   }
 }
