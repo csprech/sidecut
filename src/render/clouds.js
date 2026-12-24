@@ -33,7 +33,8 @@ vec4 heaps(vec3 d, vec3 sky, vec3 zen, float j){
     if (k <= 0.){ if (++miss > 6) { in_ = false; t += big*.5; } else t += ds; continue; } miss = 0;
     float od = 0., a0 = 0.; for (int m = 0; m < uFar; m++){ float a1 = m == 0 ? 35. : a0*2.15 + 25.; vec3 s = x + uSun*(a0 + a1)*.5; od += body(s, h + uSun.y*(a0 + a1)*.5, m < 2)*(a1 - a0); a0 = a1; } od *= K;
     float y = clamp((h - uDeck.x)/uDeck.y, 0., 1.), e = k*K, a = 1. - exp(-e*ds); // light straight from the sun, light passed on by many droplets, the sky above and the snow below
-    vec3 c = uSunCol*(exp(-od)*ph + exp(-od*.32)*ph2*.4 + .135/(1. + .12*od)) + zen*(.16 + .62*y)*mix(1., .34, D) + low*(1. - y)*mix(.34, .42, D)*mix(1., .6, k);
+    float oth = exp(-max((uDeck.x + uDeck.y*.8 - h)/max(uSun.y, .03) - 4000., 0.)*uCloud*1.9e-4*(1. - D)); // a low sun shines through many other clouds before it gets to this one: only the tops stay bright
+    vec3 c = uSunCol*oth*(exp(-od)*ph + exp(-od*.32)*ph2*.4 + .135/(1. + .12*od)) + zen*(.16 + .62*y)*mix(1., .34, D) + low*(1. - y)*mix(.34, .42, D)*mix(1., .6, k);
     L += T*a*c; tm += T*a*t; w += T*a; T *= 1. - a; t += ds*(k < .15 ? 1.6 : 1.); }
   if (w < .002) return vec4(0., 0., 0., 1.); if (T < .02) T = 0.; tm /= w; float hm = uAlt + uDeck.x*.5; vec3 A = exp(-tm*(vec3(5.8e-6, 13.6e-6, 33.1e-6)*exp(-hm/8000.) + 4e-6*uHaze*exp(-hm/2600.))); A *= 1. - smoothstep(55e3, 92e3, tm); return vec4(L*A + sky*(1. - T)*(1. - A), T); }
 // ice cloud, 8 km up: combed out by the wind, in patches, bright towards the sun
