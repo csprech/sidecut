@@ -7,10 +7,10 @@ const core = {
 };
 // anti-aliasing, upscaling, lens and film
 const image = {
-  low: { up: .58 },
-  medium: { up: .67 },
-  high: { up: 1 },
-  ultra: { up: 1 },
+  low: { scale: 1, up: .5, mip: -.4 }, // up: 0 off, 1 native, less: drawn smaller and rebuilt. scale is then the size of the finished picture
+  medium: { scale: 1, up: .67, lens: 1 },
+  high: { up: 1, lens: 1 },
+  ultra: { up: 1, lens: 1 },
 };
 // shadows, bounced light, sky
 const light = {

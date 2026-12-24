@@ -1,7 +1,7 @@
 // Frame graph: cascaded shadows -> HDR scene (MSAA) -> screen-space GI/AO -> temporal anti-aliasing and upscaling -> motion blur -> particles -> bloom, exposure, film tonemap.
 import * as THREE from 'three';
 import { G, use, fsq, pass, rt, setDefines, material, spin as turn } from './shaders.js';
-import { clamp } from '../util.js'; import { Temporal } from './temporal.js'; import { Photo, aperture } from './photo.js';
+import { clamp } from '../util.js'; import { Temporal } from './temporal.js'; import { Photo, aperture } from './photo.js'; import { Lens } from './lens.js';
 
 import { PRESETS } from './presets.js'; export { PRESETS };
 const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
@@ -12,7 +12,7 @@ export class Engine {
     r.autoClear = false; r.info.autoReset = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; const gl = r.getContext(); for (const e of ['OES_texture_float_linear', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float']) gl.getExtension(e);
     r.capabilities.maxTextures = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS); /* vertex and fragment stages have 16 each */ this.floatLinear = !!gl.getExtension('OES_texture_float_linear'); const di = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'unknown';
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.fxScene = new THREE.Scene(); this.shadowScene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, 1, .12, 60000); this.lcam = RAD.map(() => new THREE.OrthographicCamera());
-    this.casters = []; this.dyn = 1; this.frame = 0; this.expo = [rt(1, 1), rt(1, 1)]; this.prevVP = new THREE.Matrix4(); this.expBias = 0; this.stop = 1.4; this.photo = false; this.cut = true; this.fxOn = true; this.ft = 16; this.uDepth = { value: null }; this.uProjI = { value: new THREE.Matrix4() }; this.uRes = { value: new THREE.Vector2() }; this.uNF = { value: new THREE.Vector2(.12, 60000) };
+    this.casters = []; this.dyn = 1; this.frame = 0; this.expo = [rt(1, 1), rt(1, 1)]; this.prevVP = new THREE.Matrix4(); this.expBias = 0; this.stop = 1.4; this.photo = false; this.open = false; this.lens = new Lens(); this.cut = true; this.fxOn = true; this.ft = 16; this.uDepth = { value: null }; this.uProjI = { value: new THREE.Matrix4() }; this.uRes = { value: new THREE.Vector2() }; this.uNF = { value: new THREE.Vector2(.12, 60000) };
     this.build(); this.tm = new Temporal(this); this.ph = new Photo(this); this.q = { ...PRESETS.high };
   }
   build() {
@@ -56,7 +56,7 @@ export class Engine {
     const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0, SAMPLES: q.msaa }; if (q.glints) d.GLINTS = 1; if (q.up) d.MIP = (Math.log2(q.up) - (q.mip ?? 0)).toFixed(2); setDefines(d); if (q.ssgi) { this.mGI.defines.NS = q.ssgi; this.mGI.needsUpdate = true; } this.mComp.defines = q.blur && !q.up ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.tm.mOut.defines = q.blur ? { BLUR: 1 } : {}; this.tm.mOut.needsUpdate = true; this.dyn = 1; this.resize(true);
   }
   resize(force) {
-    const c = this.r.domElement, w = Math.max(320, Math.round(c.clientWidth * Math.min(devicePixelRatio, this.q.dpr ?? 1.5))), h = Math.max(180, Math.round(c.clientHeight * Math.min(devicePixelRatio, this.q.dpr ?? 1.5))); if (!force && w === this.W && h === this.H) return; this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.targets();
+    const c = this.r.domElement, k = Math.min(devicePixelRatio, this.q.dpr ?? 1.5) * (this.q.up ? this.q.scale : 1), w = Math.max(320, Math.round(c.clientWidth * k)), h = Math.max(180, Math.round(c.clientHeight * k)); if (!force && w === this.W && h === this.H) return; this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.targets();
   }
   targets(inner) { // inner: only what is drawn at the changing resolution. The finished picture and its memory of earlier frames stay, so a change of resolution cannot be seen
     const up = this.q.up, s = this.ph.on ? 1 : (up || this.q.scale) * this.dyn, w = this.w = Math.max(2, Math.round(this.W * s / 2) * 2), h = this.h = Math.max(2, Math.round(this.H * s / 2) * 2); this.rts?.forEach(t => t.dispose()); const L = this.rts = [], mk = (...a) => { const t = rt(...a); L.push(t); return t; }, W = this.W, H = this.H;
@@ -86,9 +86,9 @@ export class Engine {
     if (q.ssgi) { const u = this.mGI.uniforms; u.t.value = this.main.texture; u.uRes.value.set(this.w >> 1, this.h >> 1); u.uT.value = spin * .618034 % 1; u.uP.value = .5 * cam.projectionMatrix.elements[5]; pass(r, this.mGI, this.g1); const b = this.mGIb.uniforms; b.t.value = this.g1.texture; b.o.value.set(2 / this.w, 0); pass(r, this.mGIb, this.g2); b.t.value = this.g2.texture; b.o.value.set(0, 2 / this.h); pass(r, this.mGIb, this.g1); }
     const c = this.mComp.uniforms; c.t.value = this.main.texture; c.g.value = q.ssgi ? this.g1.texture : null; c.uAO.value = q.ssgi ? 1 : 0; const inv = vp.clone().invert(); c.uRe.value.multiplyMatrices(this.cut && !ta ? vp : this.prevVP, inv); c.uBlur.value = this.cut || ta || P ? 0 : clamp(.0042 / Math.max(dt, .002), .1, 1) * (this.blurK ?? 1); this.prevVP.copy(vp); pass(r, this.mComp, this.comp);
     if (q.rays && (G.uFog.value.x > 6e-4 && G.uSunCol.value.y > 1.2 || this.warm > 0)) { this.warm--; const y = this.mRay.uniforms, b = this.mRayB.uniforms, k = this.mRayC.uniforms; y.uCamM.value.copy(cam.matrixWorld); pass(r, this.mRay, this.y1); b.t.value = this.y1.texture; b.o.value.set(4 / this.w, 0); pass(r, this.mRayB, this.y2); b.t.value = this.y2.texture; b.o.value.set(0, 4 / this.h); pass(r, this.mRayB, this.y1); k.t.value = this.y1.texture; k.e.value.set(4 / this.w, 4 / this.h); const ac = r.autoClear; r.autoClear = false; pass(r, this.mRayC, this.comp); r.autoClear = ac; }
-    let src = this.comp; if (ta) { this.gather(fresh, dt); src = this.out; for (const o of this.fxScene.children) o.material.uniforms.uRes?.value.set(this.W, this.H); }
+    let src = this.comp; if (ta) { this.gather(fresh, dt); src = this.out; if (this.open && q.lens) { const f = this.far(focus); src = this.lens.draw(this, aperture(cam.fov, this.stop) * cam.projectionMatrix.elements[5] * this.H * .5 / f, f); } else this.lens.free(); for (const o of this.fxScene.children) o.material.uniforms.uRes?.value.set(this.W, this.H); }
     if (this.fxOn) { r.setRenderTarget(src); r.render(this.fxScene, cam); }
-    if (P) { ph.undo(cam); this.prevVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); ph.add(r, src.texture, this.W, this.H); src = ph.show(r, q.up ? this.out.texture : null); } this.develop(dt, src); if (ta) { tm.keep(cam); tm.dir.copy(dir); tm.seen = true; } this.cut = false;
+    if (P) { ph.undo(cam); this.prevVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); ph.add(r, src.texture, this.W, this.H); src = ph.show(r, q.up ? (this.lens.b || this.out).texture : null); } this.develop(dt, src); if (ta) { tm.keep(cam); tm.dir.copy(dir); tm.seen = true; } this.cut = false;
   }
   far(p) { const v = this.cam.matrixWorldInverse.elements; return Math.max(.4, -(v[2] * p.x + v[6] * p.y + v[10] * p.z + v[14])); } // distance to a point along the view: where the lens is focused
   // from light to picture: bloom, exposure, film
@@ -102,7 +102,7 @@ export class Engine {
   gather(fresh, dt) {
     const r = this.r, tm = this.tm, a = tm.mAux.uniforms, u = tm.mRes.uniforms, o = tm.mOut.uniforms, W = this.W, H = this.H, w = this.w, h = this.h; a.v.value = this.vel.texture; a.t.value = this.main.texture; a.uRe.value.copy(this.mComp.uniforms.uRe.value); a.px.value.set(1 / w, 1 / h); pass(r, tm.mAux, this.aux[0]);
     u.c.value = this.comp.texture; u.a.value = this.aux[0].texture; u.h.value = this.hist[0].texture; u.w.value = this.aux[1].texture; u.uIn.value.set(w, h, 1 / w, 1 / h); u.uOut.value.set(W, H, 1 / W, 1 / H); u.uJ.value.set(tm.jit.x, tm.jit.y, tm.was.x, tm.was.y); u.uS.value.set(this.q.msaa ? 1 : 3, this.q.msaa ? 4 : 1.5); u.uK.value.set(5, fresh ? 1 : 0, this.auxOk ? 1 : 0, W / w); pass(r, tm.mRes, this.hist[1]); this.hist.reverse();
-    o.t.value = this.hist[0].texture; o.a.value = this.aux[0].texture; o.uOut.value.copy(u.uOut.value); o.uBlur.value = fresh || this.cut || !dt ? 0 : Math.min(1.25, .5 * Math.max(dt, 1 / 60) / dt) * (this.blurK ?? 1); pass(r, tm.mOut, this.out); this.aux.reverse(); this.auxOk = true;
+    o.t.value = this.hist[0].texture; o.a.value = this.aux[0].texture; o.uOut.value.copy(u.uOut.value); o.uBlur.value = fresh || this.cut || !dt ? 0 : Math.min(1.25, .5 * Math.max(this.wall || dt, 1 / 60) / (this.wall || dt)) * (this.blurK ?? 1); pass(r, tm.mOut, this.out); this.aux.reverse(); this.auxOk = true;
   }
   // dynamic resolution: hold the target frame rate by trading pixels, slowly enough not to be seen
   govern(ms, target) {
