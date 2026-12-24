@@ -2,7 +2,7 @@
 // Knees: 50 to 90 degrees bent all through a carve, about as much in front as behind (Klous, Mueller, Schwameder, ISBS 2007). Landings: the back knee and ankle are bent further
 // than the front ones, the back ankle to about 29 degrees and the front one to 12 (McAlpine and others, ISBS 2012, 152 jumps). Arms out to the side are a fault, not a style (PSIA visual cues)
 import { Vector3 as V3 } from 'three';
-import { clamp, lerp, smooth, damp, noise, DEG } from './util.js'; import { TH, SH } from './skeleton.js';
+import { clamp, lerp, smooth, damp, noise, rng, DEG } from './util.js'; import { TH, SH } from './skeleton.js';
 const a = new V3(), b = new V3(), c = new V3();
 // ---------------------------------------------------------------- the snow under the feet
 // A slope that is drawn smooth still has ruts, ridges and chop on it, millimetres to a few centimetres high. This is their height at a place, so they are fixed to the mountain: they come as fast as
@@ -11,7 +11,7 @@ const relief = (x, z, firm, loose) => noise(x * 1.9, z * 1.9) * .0075 * firm + n
 // The board follows it and shakes, the legs take it up, and the body is a pole balanced on top: pushed over by every change under the feet, brought back by the ankles and hips a tenth of a second
 // later, as people do. So nobody ever stands dead still, and nothing repeats
 export class Footing {
-  constructor() { this.reset(); }
+  constructor() { this.rnd = rng(1); this.reset(); }
   reset() { this.heave = this.pitch = this.roll = 0; this.x = this.v = this.y = this.w = this.xd = this.vd = this.yd = this.wd = 0; this.puff = 0; this.breath = 1; }
   // f, toe, n: the length of the board, toward the toes, up from the snow. on: standing on snow. Gives heave (m), pitch and roll (radians, nose up, toes up) and the lean x (toward the toes), y (toward the nose)
   step(R, toe, dt, on, still) {
@@ -19,7 +19,7 @@ export class Footing {
     if (go > .01) { const firm = (.75 + .5 * (1 - (sf.groom ?? 1)) + .4 * (sf.ice || 0)) * (1 - .85 * pw) + 1.1 * skid, loose = .65 + .55 * (1 - (sf.groom ?? 1)), at = (u, v) => relief(p.x + f.x * u + toe.x * v, p.z + f.z * u + toe.z * v, firm, loose), n1 = at(.5, 0), n2 = at(-.5, 0), s1 = at(0, .12), s2 = at(0, -.12); h = (n1 + n2) / 2; pi = (n1 - n2) * 1.1; ro = (s1 - s2) / .24 * .45; }
     const k = 1 - Math.exp(-42 * dt); this.heave += (h * go - this.heave) * k; this.pitch += (pi * go - this.pitch) * k; this.roll += (ro * go - this.roll) * k; // a board has weight and a flex of its own, so the sharpest edges are rounded off
     const m = Math.max(1, Math.round(dt * 120)), e = dt / m, q = still * .6, load = clamp(R.gl ?? 1, .3, 2.4); if (!on) { for (const c of ['x', 'v', 'y', 'w', 'xd', 'vd', 'yd', 'wd']) this[c] *= Math.exp(-5 * dt); }
-    else for (let i = 0; i < m; i++) { const g = () => (Math.random() - .5) * q / Math.sqrt(e) * .55; this.v += (10.9 * (this.x - this.roll * 2.2) * load - 34 * this.xd - 8.5 * this.vd + g()) * e; this.w += (10.9 * (this.y - this.pitch * 1.6) * load - 34 * this.yd - 8.5 * this.wd + g()) * e; this.x += this.v * e; this.y += this.w * e; const d = 1 - Math.exp(-e / .09); this.xd += (this.x - this.xd) * d; this.vd += (this.v - this.vd) * d; this.yd += (this.y - this.yd) * d; this.wd += (this.w - this.wd) * d; }
+    else for (let i = 0; i < m; i++) { const g = () => (this.rnd() - .5) * q / Math.sqrt(e) * .55; this.v += (10.9 * (this.x - this.roll * 2.2) * load - 34 * this.xd - 8.5 * this.vd + g()) * e; this.w += (10.9 * (this.y - this.pitch * 1.6) * load - 34 * this.yd - 8.5 * this.wd + g()) * e; this.x += this.v * e; this.y += this.w * e; const d = 1 - Math.exp(-e / .09); this.xd += (this.x - this.xd) * d; this.vd += (this.v - this.vd) * d; this.yd += (this.y - this.yd) * d; this.wd += (this.w - this.wd) * d; }
     this.puff = damp(this.puff, clamp((R.gl || 1) * .25 + (R.carveG || 0) * .45 + (on ? 0 : .35) - .2), .12, dt); this.breath += dt * (1.6 + 2.6 * this.puff); return this; // hard riding makes for hard breathing
   }
 }
