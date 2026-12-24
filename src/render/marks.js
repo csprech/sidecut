@@ -7,7 +7,7 @@ import { toLayer } from './snowTiles.js';
 
 const MAXS = 1024, CELLS = 16, LOG = 40000, W = 16, BIN = 8; export const FINE = 20.48, WIDE = 81.92, FAR = 327.68;
 G.uTrkF = { value: new THREE.Vector4(0, 0, FAR, 1) };
-const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }, MAXB = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
+const stale = l => { l.ids.fill(NaN); l.cx = NaN; }, quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }, MAXB = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 
 export class Marks {
   constructor(renderer) {
@@ -36,8 +36,8 @@ export class Marks {
   }
   size(fine, wide) {
     const [f, a, b] = this.lv, o = { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
-    if (fine && fine !== this.fN) { f.t?.dispose(); this.fN = fine; f.t = rt(fine, fine, { ...o, anisotropy: 4 }); f.t.texture.mipmapsAutoUpdate = false; G.uFine.value = f.t.texture; f.u.value.set(0, 0, FINE, 1 / fine); f.ids.fill(NaN); }
-    if (wide && wide !== this.wN) { a.t?.dispose(); this.wN = wide; a.t = b.t = new THREE.WebGLArrayRenderTarget(wide, wide, 2, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.LinearFilter, ...o, anisotropy: 4 }); a.t.texture.mipmapsAutoUpdate = false; G.uTrack.value = a.t.texture; a.u.value.set(0, 0, WIDE, 1 / wide); b.u.value.set(0, 0, FAR, 1 / wide); a.ids.fill(NaN); b.ids.fill(NaN); }
+    if (fine && fine !== this.fN) { f.t?.dispose(); this.fN = fine; f.t = rt(fine, fine, { ...o, anisotropy: 4 }); f.t.texture.mipmapsAutoUpdate = false; G.uFine.value = f.t.texture; f.u.value.set(0, 0, FINE, 1 / fine); stale(f); }
+    if (wide && wide !== this.wN) { a.t?.dispose(); this.wN = wide; a.every = wide > 512 ? 5 : 12; b.every = wide > 512 ? 30 : 60; a.t = b.t = new THREE.WebGLArrayRenderTarget(wide, wide, 2, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.LinearFilter, ...o, anisotropy: 4 }); a.t.texture.mipmapsAutoUpdate = false; G.uTrack.value = a.t.texture; a.u.value.set(0, 0, WIDE, 1 / wide); b.u.value.set(0, 0, FAR, 1 / wide); stale(a); stale(b); }
   }
   // x z, forward; half length, half width, depth, rim; tilt (-1..1, + means the right edge is the deep one), berm (-1..1, which side the snow goes), loose chunks 0..1, packed 0..1; travel direction, skid 0..1
   add(x, z, fx, fz, len, wid, dep, rim, tilt = 0, berm = 0, deb = 0, pack = 1, dx = fx, dz = fz, skid = 0) { if (this.L.length < MAXS / 2) this.L.push([x, z, fx, fz, len, wid, dep, rim, tilt, berm, deb, pack, dx, dz, skid]); }
@@ -50,7 +50,7 @@ export class Marks {
   draw(lv) { if (!this.k) return; const u = lv.u.value; this.uO.value.set(u.x, u.y, lv.S, lv.S / lv.t.width); for (const t of [...this.at, this.ae]) { t.clearUpdateRanges(); t.addUpdateRange(0, this.k * t.itemSize); t.needsUpdate = true; } this.g.instanceCount = this.k; this.r.setRenderTarget(lv.t, lv.layer); this.r.render(this.scene, this.cam); this.k = 0; }
   // bring one map to where the rider is
   scroll(lv, focus) {
-    const c = lv.S / CELLS, cx = Math.round(focus.x / c), cz = Math.round(focus.z / c), h = CELLS / 2, A = this.ca.array, u = lv.u.value; let n = 0; u.x = cx * c; u.y = cz * c; const put = [], T = ++this.token;
+    const c = lv.S / CELLS, cx = Math.round(focus.x / c), cz = Math.round(focus.z / c); if (lv.cx === cx && lv.cz === cz) return false; lv.cx = cx; lv.cz = cz; const h = CELLS / 2, A = this.ca.array, u = lv.u.value; let n = 0; u.x = cx * c; u.y = cz * c; const put = [], T = ++this.token;
     for (let j = cz - h; j < cz + h; j++) for (let i = cx - h; i < cx + h; i++) { const a = ((i % CELLS) + CELLS) % CELLS, b = ((j % CELLS) + CELLS) % CELLS, id = i * 65536 + j, k = b * CELLS + a; if (lv.ids[k] === id) continue; lv.ids[k] = id; A[n * 2] = a; A[n * 2 + 1] = b; n++;
       const m = 1.6; for (let p = Math.floor((i * c - m) / BIN); p <= Math.floor(((i + 1) * c + m) / BIN); p++) for (let q = Math.floor((j * c - m) / BIN); q <= Math.floor(((j + 1) * c + m) / BIN); q++) { const key = p * 65536 + q; if (this.bins.size && !put.includes(key)) put.push(key); } }
     if (!n) return false; this.ca.needsUpdate = true; this.wipe.geometry.instanceCount = n; this.r.setRenderTarget(lv.t, lv.layer); this.r.render(this.wScene, this.cam); for (const key of put) for (const i of this.bins.get(key) || []) if (this.seen[i] !== T) { this.seen[i] = T; this.put(i, lv); } return true;
@@ -65,6 +65,6 @@ export class Marks {
   // falling snow fills old marks in: k is how much of them is left
   fade(k) { this.F *= k; const m = this.fd ||= fsq('uniform float k; void main(){ gl_FragColor = vec4(k); }', { k: { value: 1 } }, {}, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor }), r = this.r, ac = r.autoClear; r.autoClear = false; m.uniforms.k.value = k; pass(r, m, this.lv[0].t); for (const l of [0, 1]) toLayer(r, m, this.lv[1].t, l); r.autoClear = ac; if (this.F < 1e-3) { for (let i = 0; i < Math.min(this.n, LOG); i++) this.log[i * W + 15] /= this.F; this.F = 1; } }
   // back at the top: your last lines are still there, a little softer each time
-  redraw(k = 1) { this.F *= k; for (const l of this.lv) l.ids.fill(NaN); }
-  forget() { this.bins.clear(); this.n = 0; this.F = 1; this.L.length = 0; for (const l of this.lv) { l.at = 0; l.ids.fill(NaN); } }
+  redraw(k = 1) { this.F *= k; for (const l of this.lv) stale(l); }
+  forget() { this.bins.clear(); this.n = 0; this.F = 1; this.L.length = 0; for (const l of this.lv) { l.at = 0; stale(l); } }
 }
