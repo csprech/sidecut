@@ -7,10 +7,10 @@ const core = {
 };
 // anti-aliasing, upscaling, lens and film
 const image = {
-  low: {},
-  medium: {},
-  high: {},
-  ultra: {},
+  low: { up: .58 },
+  medium: { up: .67 },
+  high: { up: 1 },
+  ultra: { up: 1 },
 };
 // shadows, bounced light, sky
 const light = {

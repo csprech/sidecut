@@ -1,7 +1,7 @@
-// Frame graph: cascaded shadows -> HDR scene (MSAA) -> screen-space GI/AO -> motion blur -> particles -> bloom, exposure, film tonemap.
+// Frame graph: cascaded shadows -> HDR scene (MSAA) -> screen-space GI/AO -> temporal anti-aliasing and upscaling -> motion blur -> particles -> bloom, exposure, film tonemap.
 import * as THREE from 'three';
-import { G, use, fsq, pass, rt, setDefines, material } from './shaders.js';
-import { clamp } from '../util.js';
+import { G, use, fsq, pass, rt, setDefines, material, spin as turn } from './shaders.js';
+import { clamp } from '../util.js'; import { Temporal } from './temporal.js'; import { Photo, aperture } from './photo.js';
 
 import { PRESETS } from './presets.js'; export { PRESETS };
 const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
@@ -12,8 +12,8 @@ export class Engine {
     r.autoClear = false; r.info.autoReset = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; const gl = r.getContext(); for (const e of ['OES_texture_float_linear', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float']) gl.getExtension(e);
     r.capabilities.maxTextures = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS); /* vertex and fragment stages have 16 each */ this.floatLinear = !!gl.getExtension('OES_texture_float_linear'); const di = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'unknown';
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.fxScene = new THREE.Scene(); this.shadowScene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, 1, .12, 60000); this.lcam = RAD.map(() => new THREE.OrthographicCamera());
-    this.casters = []; this.dyn = 1; this.frame = 0; this.expo = [rt(1, 1), rt(1, 1)]; this.prevVP = new THREE.Matrix4(); this.expBias = 0; this.cut = true; this.fxOn = true; this.ft = 16; this.uDepth = { value: null }; this.uProjI = { value: new THREE.Matrix4() }; this.uRes = { value: new THREE.Vector2() }; this.uNF = { value: new THREE.Vector2(.12, 60000) };
-    this.build(); this.q = { ...PRESETS.high };
+    this.casters = []; this.dyn = 1; this.frame = 0; this.expo = [rt(1, 1), rt(1, 1)]; this.prevVP = new THREE.Matrix4(); this.expBias = 0; this.stop = 1.4; this.photo = false; this.cut = true; this.fxOn = true; this.ft = 16; this.uDepth = { value: null }; this.uProjI = { value: new THREE.Matrix4() }; this.uRes = { value: new THREE.Vector2() }; this.uNF = { value: new THREE.Vector2(.12, 60000) };
+    this.build(); this.tm = new Temporal(this); this.ph = new Photo(this); this.q = { ...PRESETS.high };
   }
   build() {
     const D = `uniform highp sampler2D uDepth; uniform mat4 uProjI; uniform vec2 uNF; float lin(float z){ return uNF.x*uNF.y/(uNF.y - z*(uNF.y - uNF.x)); } vec3 vpos(vec2 uv){ float z = textureLod(uDepth, uv, 0.).r; vec4 p = uProjI*vec4(uv*2. - 1., z*2. - 1., 1.); return p.xyz/p.w; }\n`; this.depthLib = D;
@@ -51,15 +51,16 @@ export class Engine {
   setQuality(q) {
     this.q = { ...q }; const s = q.shadow * 2; this.shadow?.dispose(); const dt = new THREE.DepthTexture(s, s, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter;
     this.shadow = new THREE.WebGLRenderTarget(s, s, { depthTexture: dt, depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); G.uShadow.value = dt; G.uShRes.value = 1 / s; G.uShN.value = q.cascades; this.shInit = 0;
-    const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0 }; if (q.glints) d.GLINTS = 1; setDefines(d); if (q.ssgi) { this.mGI.defines.NS = q.ssgi; this.mGI.needsUpdate = true; } this.mComp.defines = q.blur ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.dyn = 1; this.resize(true);
+    const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0, SAMPLES: q.msaa }; if (q.glints) d.GLINTS = 1; if (q.up) d.MIP = (Math.log2(q.up) - (q.mip ?? 0)).toFixed(2); setDefines(d); if (q.ssgi) { this.mGI.defines.NS = q.ssgi; this.mGI.needsUpdate = true; } this.mComp.defines = q.blur && !q.up ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.tm.mOut.defines = q.blur ? { BLUR: 1 } : {}; this.tm.mOut.needsUpdate = true; this.dyn = 1; this.resize(true);
   }
   resize(force) {
     const c = this.r.domElement, w = Math.max(320, Math.round(c.clientWidth * Math.min(devicePixelRatio, this.q.dpr ?? 1.5))), h = Math.max(180, Math.round(c.clientHeight * Math.min(devicePixelRatio, this.q.dpr ?? 1.5))); if (!force && w === this.W && h === this.H) return; this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.targets();
   }
-  targets() {
-    const s = this.q.scale * this.dyn, w = this.w = Math.max(2, Math.round(this.W * s / 2) * 2), h = this.h = Math.max(2, Math.round(this.H * s / 2) * 2); this.rts?.forEach(t => t.dispose()); const L = this.rts = [], mk = (...a) => { const t = rt(...a); L.push(t); return t; };
+  targets(inner) { // inner: only what is drawn at the changing resolution. The finished picture and its memory of earlier frames stay, so a change of resolution cannot be seen
+    const up = this.q.up, s = this.ph.on ? 1 : (up || this.q.scale) * this.dyn, w = this.w = Math.max(2, Math.round(this.W * s / 2) * 2), h = this.h = Math.max(2, Math.round(this.H * s / 2) * 2); this.rts?.forEach(t => t.dispose()); const L = this.rts = [], mk = (...a) => { const t = rt(...a); L.push(t); return t; }, W = this.W, H = this.H;
     const dt = new THREE.DepthTexture(w, h, THREE.FloatType); this.main = mk(w, h, { depthBuffer: true, depthTexture: dt, samples: this.q.msaa }); this.uDepth.value = dt; this.comp = mk(w, h); if (this.q.ssgi) { this.g1 = mk(w >> 1, h >> 1); this.g2 = mk(w >> 1, h >> 1); }
-    if (this.q.rays) { this.y1 = mk(w >> 2, h >> 2); this.y2 = mk(w >> 2, h >> 2); } this.bl = []; let a = w, b = h; for (let i = 0; i < this.q.bloom; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.bl.push([mk(a, b), mk(a, b)]); } this.ldr = this.q.msaa ? null : mk(this.W, this.H, { type: THREE.UnsignedByteType }); this.cam.aspect = this.W / this.H; this.cam.updateProjectionMatrix(); this.cut = true;
+    if (this.q.rays) { this.y1 = mk(w >> 2, h >> 2); this.y2 = mk(w >> 2, h >> 2); } if (up) { this.vel = mk(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.aux = [mk(w, h), mk(w, h)]; this.auxOk = false; if (inner) return; }
+    this.rto?.forEach(t => t.dispose()); const O = this.rto = [], mo = (...a) => { const t = rt(...a); O.push(t); return t; }; if (up) { this.hist = [mo(W, H), mo(W, H)]; this.out = mo(W, H); } this.bl = []; let a = up ? W : w, b = up ? H : h; for (let i = 0; i < this.q.bloom; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.bl.push([mo(a, b), mo(a, b)]); } this.ldr = this.q.msaa || up ? null : mo(W, H, { type: THREE.UnsignedByteType }); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); if (inner) return; this.cut = true; this.tm.seen = false;
   }
   caster(mesh, depth, maxC = 3, minC = 0) { const m = new THREE.Mesh(mesh.geometry, depth); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld = mesh.matrixWorld; m.frustumCulled = false; const c = { mesh, m, minC, maxC }; this.shadowScene.add(m); this.casters.push(c); return c; }
   uncast(c) { const i = this.casters.indexOf(c); if (i >= 0) { this.casters.splice(i, 1); this.shadowScene.remove(c.m); } }
@@ -76,23 +77,36 @@ export class Engine {
     }
   }
   render(dt, focus, ground, onCull) {
-    const r = this.r, cam = this.cam, q = this.q; this.resize(); this.frame++; r.info.reset(); cam.updateMatrixWorld(); G.uCam.value.copy(cam.position); G.uTime.value += dt; const T = G.uTime.value; ground.updateGI(this.frame < 30 ? 3 : 1); ground.foc.copy(focus); this.shadows(focus, ground);
-    const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), fr = new THREE.Frustum().setFromProjectionMatrix(vp); ground.select(cam.position, fr); onCull?.(fr); this.uProjI.value.copy(cam.projectionMatrixInverse); this.uNF.value.set(cam.near, cam.far);
-    r.setRenderTarget(this.main); r.setClearColor(0, 1); r.clear(true, true, false); r.render(this.scene, cam); this.tris = r.info.render.triangles;
-    if (q.ssgi) { const u = this.mGI.uniforms; u.t.value = this.main.texture; u.uRes.value.set(this.w >> 1, this.h >> 1); u.uT.value = 0; u.uP.value = .5 * cam.projectionMatrix.elements[5]; pass(r, this.mGI, this.g1); const b = this.mGIb.uniforms; b.t.value = this.g1.texture; b.o.value.set(2 / this.w, 0); pass(r, this.mGIb, this.g2); b.t.value = this.g2.texture; b.o.value.set(0, 2 / this.h); pass(r, this.mGIb, this.g1); }
-    const c = this.mComp.uniforms; c.t.value = this.main.texture; c.g.value = q.ssgi ? this.g1.texture : null; c.uAO.value = q.ssgi ? 1 : 0; const inv = vp.clone().invert(); c.uRe.value.multiplyMatrices(this.cut ? vp : this.prevVP, inv); c.uBlur.value = this.cut ? 0 : clamp(.0042 / Math.max(dt, .002), .1, 1) * (this.blurK ?? 1); this.prevVP.copy(vp); pass(r, this.mComp, this.comp);
+    const r = this.r, cam = this.cam, q = this.q; this.resize(); this.frame++; r.info.reset(); cam.updateMatrixWorld(); const ph = this.ph, P = ph.ask(this.photo, dt, cam); if (P && ph.done) return this.develop(dt, ph.out); G.uCam.value.copy(cam.position); G.uPix.value = 2 / (cam.projectionMatrix.elements[5] * this.h); G.uTime.value += dt; ground.updateGI(this.frame < 30 ? 3 : 1); ground.foc.copy(focus); if (P) ph.aim(cam, this.w, this.h, this.far(focus), aperture(cam.fov, this.stop)); this.shadows(focus, ground);
+    const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), fr = new THREE.Frustum().setFromProjectionMatrix(vp); ground.select(cam.position, fr); onCull?.(fr); this.uNF.value.set(cam.near, cam.far); const ta = !!q.up && !P, tm = this.tm, spin = P ? ph.n : ta ? this.frame % 64 : 0; if (ta) tm.shift(cam, this.w, this.h, this.W / this.w); if (ta || P) this.uProjI.value.copy(cam.projectionMatrix).invert(); else this.uProjI.value.copy(cam.projectionMatrixInverse); this.mRay.uniforms.uT.value = spin * 5.588238; turn(spin);
+    const dir = cam.getWorldDirection(new THREE.Vector3()), fresh = !tm.seen || this.cut && (cam.position.distanceTo(tm.uEye.value) > .02 + .1 * cam.position.distanceTo(focus) || dir.dot(tm.dir) < .995); // a cut starts from nothing, unless the view hardly moved
+    r.setRenderTarget(this.main); r.setClearColor(0, 1); r.clear(true, true, false); r.render(this.scene, cam); this.tris = r.info.render.triangles; if (ta) { tm.motion(ground, this.vel, fresh); tm.unshift(cam); }
+    if (q.ssgi) { const u = this.mGI.uniforms; u.t.value = this.main.texture; u.uRes.value.set(this.w >> 1, this.h >> 1); u.uT.value = spin * .618034 % 1; u.uP.value = .5 * cam.projectionMatrix.elements[5]; pass(r, this.mGI, this.g1); const b = this.mGIb.uniforms; b.t.value = this.g1.texture; b.o.value.set(2 / this.w, 0); pass(r, this.mGIb, this.g2); b.t.value = this.g2.texture; b.o.value.set(0, 2 / this.h); pass(r, this.mGIb, this.g1); }
+    const c = this.mComp.uniforms; c.t.value = this.main.texture; c.g.value = q.ssgi ? this.g1.texture : null; c.uAO.value = q.ssgi ? 1 : 0; const inv = vp.clone().invert(); c.uRe.value.multiplyMatrices(this.cut && !ta ? vp : this.prevVP, inv); c.uBlur.value = this.cut || ta || P ? 0 : clamp(.0042 / Math.max(dt, .002), .1, 1) * (this.blurK ?? 1); this.prevVP.copy(vp); pass(r, this.mComp, this.comp);
     if (q.rays && (G.uFog.value.x > 6e-4 && G.uSunCol.value.y > 1.2 || this.warm > 0)) { this.warm--; const y = this.mRay.uniforms, b = this.mRayB.uniforms, k = this.mRayC.uniforms; y.uCamM.value.copy(cam.matrixWorld); pass(r, this.mRay, this.y1); b.t.value = this.y1.texture; b.o.value.set(4 / this.w, 0); pass(r, this.mRayB, this.y2); b.t.value = this.y2.texture; b.o.value.set(0, 4 / this.h); pass(r, this.mRayB, this.y1); k.t.value = this.y1.texture; k.e.value.set(4 / this.w, 4 / this.h); const ac = r.autoClear; r.autoClear = false; pass(r, this.mRayC, this.comp); r.autoClear = ac; }
-    if (this.fxOn) { r.setRenderTarget(this.comp); r.render(this.fxScene, cam); }
-    let src = this.comp; const d = this.mDown.uniforms; for (let i = 0; i < this.bl.length; i++) { d.t.value = src.texture; d.e.value.set(1 / src.width, 1 / src.height); d.k.value = i === 0 ? 1 : 0; pass(r, this.mDown, this.bl[i][0]); src = this.bl[i][0]; }
+    let src = this.comp; if (ta) { this.gather(fresh, dt); src = this.out; for (const o of this.fxScene.children) o.material.uniforms.uRes?.value.set(this.W, this.H); }
+    if (this.fxOn) { r.setRenderTarget(src); r.render(this.fxScene, cam); }
+    if (P) { ph.undo(cam); this.prevVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); ph.add(r, src.texture, this.W, this.H); src = ph.show(r, q.up ? this.out.texture : null); } this.develop(dt, src); if (ta) { tm.keep(cam); tm.dir.copy(dir); tm.seen = true; } this.cut = false;
+  }
+  far(p) { const v = this.cam.matrixWorldInverse.elements; return Math.max(.4, -(v[2] * p.x + v[6] * p.y + v[10] * p.z + v[14])); } // distance to a point along the view: where the lens is focused
+  // from light to picture: bloom, exposure, film
+  develop(dt, pic) {
+    const r = this.r, q = this.q, T = G.uTime.value, ta = !!q.up || this.ph.on; let src = pic; const d = this.mDown.uniforms; for (let i = 0; i < this.bl.length; i++) { d.t.value = src.texture; d.e.value.set(1 / src.width, 1 / src.height); d.k.value = i === 0 ? 1 : 0; pass(r, this.mDown, this.bl[i][0]); src = this.bl[i][0]; }
     const x = this.mExp.uniforms; x.t.value = this.bl[Math.min(2, this.bl.length - 1)][0].texture; x.p.value = this.expo[0].texture; x.a.value = this.cut || this.frame < 8 ? 1 : 1 - Math.exp(-dt * 1.6); pass(r, this.mExp, this.expo[1]); this.expo.reverse();
     let up = this.bl[this.bl.length - 1][0]; const w = this.mUp.uniforms; for (let i = this.bl.length - 2; i >= 0; i--) { w.t.value = up.texture; w.b.value = this.bl[i][0].texture; w.e.value.set(1 / up.width, 1 / up.height); pass(r, this.mUp, this.bl[i][1]); up = this.bl[i][1]; }
-    const f = this.mFinal.uniforms; f.t.value = this.comp.texture; f.b.value = up.texture; f.e.value = this.expo[0].texture; f.uT.value = (T * 60) % 97; f.uBias.value = this.expBias + (this.evK || 0); f.px.value.set(1 / this.w, 1 / this.h); f.uSharp.value = q.scale * this.dyn < .99 ? .7 : .28; pass(r, this.mFinal, this.ldr); if (this.ldr) { this.mFxaa.uniforms.t.value = this.ldr.texture; this.mFxaa.uniforms.px.value.set(1 / this.W, 1 / this.H); pass(r, this.mFxaa, null); } this.cut = false;
+    const f = this.mFinal.uniforms; f.t.value = pic.texture; f.b.value = up.texture; f.e.value = this.expo[0].texture; f.uT.value = (T * 60) % 97; f.uBias.value = this.expBias + (this.evK || 0); f.px.value.set(1 / pic.width, 1 / pic.height); f.uSharp.value = this.ph.on ? .45 : ta ? .55 + .5 * clamp((this.W / this.w - 1) * 2) : q.scale * this.dyn < .99 ? .7 : .28; const ldr = this.ph.on ? null : this.ldr; pass(r, this.mFinal, ldr); if (ldr) { this.mFxaa.uniforms.t.value = this.ldr.texture; this.mFxaa.uniforms.px.value.set(1 / this.W, 1 / this.H); pass(r, this.mFxaa, null); }
+  }
+  // adds this frame to the ones before it, then smears what moved while the shutter was open
+  gather(fresh, dt) {
+    const r = this.r, tm = this.tm, a = tm.mAux.uniforms, u = tm.mRes.uniforms, o = tm.mOut.uniforms, W = this.W, H = this.H, w = this.w, h = this.h; a.v.value = this.vel.texture; a.t.value = this.main.texture; a.uRe.value.copy(this.mComp.uniforms.uRe.value); a.px.value.set(1 / w, 1 / h); pass(r, tm.mAux, this.aux[0]);
+    u.c.value = this.comp.texture; u.a.value = this.aux[0].texture; u.h.value = this.hist[0].texture; u.w.value = this.aux[1].texture; u.uIn.value.set(w, h, 1 / w, 1 / h); u.uOut.value.set(W, H, 1 / W, 1 / H); u.uJ.value.set(tm.jit.x, tm.jit.y, tm.was.x, tm.was.y); u.uK.value.set(5, fresh ? 1 : 0, this.auxOk ? 1 : 0, W / w); pass(r, tm.mRes, this.hist[1]); this.hist.reverse();
+    o.t.value = this.hist[0].texture; o.a.value = this.aux[0].texture; o.uOut.value.copy(u.uOut.value); o.uBlur.value = fresh || this.cut || !dt ? 0 : Math.min(1.25, .5 * Math.max(dt, 1 / 60) / dt) * (this.blurK ?? 1); pass(r, tm.mOut, this.out); this.aux.reverse(); this.auxOk = true;
   }
   // dynamic resolution: hold the target frame rate by trading pixels, slowly enough not to be seen
   govern(ms, target) {
     this.ft += (ms - this.ft) * .06; this.gT = (this.gT || 0) + ms; if (!this.q.dynamic || this.gT < 1500) return; const b = 1000 / target, up = this.raised && this.gT < 9000; let n = this.dyn;
     if (this.ft > b * 1.14) { n = Math.max(.5, this.dyn - .1); if (up) this.hold = 90000; this.raised = false; } // that raise was too much: stay put for a while
     else if (this.ft < b * 1.03 && this.dyn < 1 && this.gT > 9000 + (this.hold || 0)) { n = Math.min(1, this.dyn + .1); this.raised = true; this.hold = 0; }
-    if (Math.abs(n - this.dyn) > .01) { this.dyn = n; this.gT = 0; this.targets(); }
+    if (Math.abs(n - this.dyn) > .01) { this.dyn = n; this.gT = 0; this.targets(true); }
   }
 }
