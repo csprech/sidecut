@@ -12,6 +12,9 @@ export const GLYPH = {
   switch: { a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', view: '−', menu: '+', ls: 'LS', rs: 'RS', up: 'D-pad up', down: 'D-pad down', left: 'D-pad left', right: 'D-pad right', l3: 'LS press', r3: 'RS press' },
   key: { a: 'Enter', b: 'Backspace', x: 'X', y: 'R', lb: 'Q', rb: 'E', lt: 'Shift', rt: 'Space', view: 'V', menu: 'Esc', ls: 'W A S D', rs: 'Arrow keys', up: 'T', down: 'M', left: 'C', right: 'C', l3: 'F', r3: 'F' },
 };
+// put action n on a button or a key. If something else sat there, the two change places
+export const bindPad = (o, n, i) => { const at = q => o.map[q] ?? BTN.indexOf(q), was = at(n), other = BTN.find(q => q !== n && at(q) === i), m = { ...o.map, [n]: i }; if (other) m[other] = was; for (const q in m) if (m[q] === BTN.indexOf(q)) delete m[q]; o.map = m; };
+export const bindKey = (o, n, c) => { const at = q => o.keys[q] || KEYB[q], was = at(n), other = Object.keys(KEYB).find(q => q !== n && at(q) === c), m = { ...o.keys, [n]: c }; if (other) m[other] = was; for (const q in m) if (m[q] === KEYB[q]) delete m[q]; o.keys = m; };
 const KEYN = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right shift', ControlLeft: 'Ctrl', ControlRight: 'Right ctrl', AltLeft: 'Alt', AltRight: 'Right alt', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', CapsLock: 'Caps', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
 export const keyName = c => KEYN[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 export const padKind = id => /057e|nintendo|joy-?con|(switch )?pro controller/i.test(id) && !/xbox|045e/i.test(id) ? 'switch' : /054c|playstation|dualsense|dualshock|wireless controller/i.test(id) && !/xbox|045e/i.test(id) ? 'ps' : 'xbox';
@@ -59,9 +62,9 @@ export class Input {
     }
     if (this.opt.hold === 'toggle' && this.riding) { if (grab && !this.grab0) this.stay = !this.stay; this.grab0 = grab; if (I.sub) for (const q of I.sub) q.grab = this.stay; grab = !!this.stay; } else this.stay = false; I.grab = grab; I.alt = alt; if (this.opt.invert) I.ly = -I.ly;
     // menu navigation with key repeat
-    const N = this.navv = {}, H = s?.H || {}, lx = s?.lx || 0, ly = s?.ly || 0; const dir = { up: H.up || ly > .6 || k('ArrowUp'), down: H.down || ly < -.6 || k('ArrowDown'), left: H.left || lx < -.6 || k('ArrowLeft'), right: H.right || lx > .6 || k('ArrowRight') };
+    const N = this.navv = {}, H = s?.H || {}, lx = this.still?.() ? 0 : s?.lx || 0, ly = this.still?.() ? 0 : s?.ly || 0; const dir = { up: H.up || ly > .6 || k('ArrowUp'), down: H.down || ly < -.6 || k('ArrowDown'), left: H.left || lx < -.6 || k('ArrowLeft'), right: H.right || lx > .6 || k('ArrowRight') };
     for (const n in dir) { if (!dir[n]) this.rep[n] = 0; else { const o = this.rep[n] || 0; this.rep[n] = o + dt; if (o === 0 || this.rep[n] > .42) { N[n] = true; if (o) this.rep[n] = .32; } } } this.tap.clear();
-    if (this.catch && s && usePad) { for (let i = 0; i < 16; i++) if ((p.buttons[i]?.value ?? 0) > .6 && !(this.was0?.[i] > .4)) { if (i === 9) { const f = this.catch; this.catch = null; f(null); } else { const f = this.catch; this.catch = null; f(i); } this.hit = {}; break; } } this.was0 = p ? p.buttons.map(b => b.value) : null;
+    if (this.catch && s && usePad) { for (let i = 0; i < 16; i++) if ((p.buttons[i]?.value ?? 0) > .6 && !(this.was0?.[i] > .4)) { if (i === 9) { const f = this.catch; this.catch = null; f(null); } else { const f = this.catch; this.catch = null; f(i); } this.hit = {}; this.navv = {}; break; } } this.was0 = p ? p.buttons.map(b => b.value) : null;
     return I;
   }
   letGo() { this.stay = false; } // a grab that was switched on ends when the board is back on something
