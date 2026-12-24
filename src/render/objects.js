@@ -1,7 +1,7 @@
 // Everything standing on the snow: shaped features, rails, lifts, markers, rocks and the forest.
 import * as THREE from 'three';
-import { G, use, material, rt, ROCKS, snowUniforms } from './shaders.js';
-import { SNOWMAP } from './snow.js';
+import { G, use, material, rt, ROCKS } from './shaders.js';
+import { SNOWMAP, SNOWLOOK, snowMaps } from './snow.js';
 import { rng, lerp, clamp, fbm, noise, smooth } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -32,16 +32,18 @@ export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE
  gl_Position = projectionMatrix*viewMatrix*M*vec4(position, 1.); }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }' });
 
 const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye; varying vec3 vP, vN, vDye; varying vec2 vUv2; void main(){ vP = position; vN = normal; vUv2 = uv; vDye = dye; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-  frag: `varying vec3 vP, vN, vDye; varying vec2 vUv2; uniform float uGhost;
-` + SNOWMAP + `
+  frag: `varying vec3 vP, vN, vDye; varying vec2 vUv2; uniform float uGhost; uniform sampler2D uPath;
+` + SNOWMAP + SNOWLOOK + `
   void main(){ vec3 P = vP, V = normalize(uCam - P), Nm = normalize(vN), N = Nm; float d = distance(P, uCam), mic = smoothstep(80., 8., d); vec3 T = normalize(cross(Nm, vec3(0., 0., 1.)) + 1e-4), B = cross(T, Nm);
   { vec3 p1 = dFdx(P), p2 = dFdy(P); vec2 u1 = dFdx(vUv2), u2 = dFdy(vUv2); vec3 a2 = cross(p2, Nm), a1 = cross(Nm, p1), t = a2*u1.x + a1*u2.x, b = a2*u1.y + a1*u2.y; if (dot(t, t) > 1e-14 && dot(b, b) > 1e-14){ T = normalize(t); B = normalize(b); } }
-  float n1 = texture2D(uNoise, vUv2*.013 + .2).r, wob = texture2D(uNoise, vUv2*vec2(.3, .02)).r, fw = fwidth(vUv2.x), worn = smoothstep(.38, .55, n1); vec2 sel = n1 > .5 ? vec2(1., 0.) : vec2(0., 1.); sel = vec2(smoothstep(.44, .56, n1), smoothstep(.56, .44, n1));
-  Snow sn = snowAt(P.xz, mat2(T.xz, B.xz), vUv2, vUv2 + P.y*0., mix(.35, .85, worn)*mix(.5, 1., vDye.z)*(1. - .7*uWx.x), (1. - vDye.z)*.25 + smoothstep(.9, .6, Nm.y)*.06, .25 + .6*(1. - vDye.z), vec3(dot(uSun, T), dot(uSun, B), dot(uSun, Nm)), d, sel);
-  vec2 sl = sn.s*1.35*smoothstep(260., 120., d) + vec2(cos(vUv2.x*2.*PI/.062 + wob*2.)*.24*smoothstep(.031, .008, fw)*(.7 + .5*wob), 0.)*vDye.z*(1. - worn*.8)*(1. - sn.pack)*(1. - sat(sn.dep*60.)); N = normalize(Nm - T*sl.x - B*sl.y); float ao = sn.ao, sp = .7*(1. - .5*sn.pack);
-  float sv = sunVis(P, Nm)*sn.sh; vec4 gi = giAt(P); vec3 amb = gi.rgb*clamp(shAmb(N)/max(shAmb(vec3(0., 1., 0.)), vec3(1e-4)), vec3(.5), vec3(1.35)) + .86*(uSunCol*max(uSun.y, 0.)/PI*.7 + gi.rgb)*(1. - max(Nm.y, 0.))*.32;
-  vec3 tint = mix(vec3(1.), vec3(.93, .97, 1.), (1. - Nm.y)*.8); vec3 c = snowLit(P, N, Nm, V, d, sv, amb, ao, sp, tint);
-  float dn = .7 + .3*smoothstep(.3, .6, texture2D(uNoise, vUv2*1.7).r), d1 = smoothstep(.13, .07, abs(vDye.x))*dn, d2 = smoothstep(.16, .08, abs(vDye.y))*dn; c = mix(c, c*vec3(.05, .3, .85), d1*.8); c = mix(c, c*vec3(1., .12, .3), d2*.75);
+  gX = dFdx(vUv2); gY = dFdy(vUv2); float n1 = texture2D(uNoise, vUv2*.013 + .2).r, n3 = texture2D(uNoise, vUv2*.13).r, fresh = uWx.x, shaped = vDye.z; vec2 qw = vec2(P.x - textureLod(uPath, vec2((P.z + 1024.)/2048., .5), 0.).r, P.z); float worn = wornAt(qw).x;
+  // the last steps before a lip are raked and shaved by hand and stay hard; past the knuckle the landing is chewed up and soft
+  float shave = shaped*smoothstep(4.5, 1.5, abs(vDye.x)), chewed = shaped*smoothstep(-1., 4., vDye.y)*step(vDye.y, 8.99); Kind k; k.lane = 0.; k.ice = 0.; k.cord = shaped*(1. - worn*.94)*(1. - shave*.7)*(1. - chewed)*(1. - fresh*.85); k.tracks = shaped*mix(.22, .85, worn)*(1. - shave*.8)*(1. - .7*fresh); k.skied = sat(shaped*worn*.55 + chewed*.6)*(1. - shave)*(1. - fresh); k.loose = chewed*.38*smoothstep(.3, .6, n3) + (1. - shaped)*.03; k.wind = 0.; k.crust = 0.; k.pow = max(1. - shaped, fresh*.8); k.sel = vec2(smoothstep(.44, .56, n1), smoothstep(.56, .44, n1)); k.sel /= max(max(k.sel.x, k.sel.y), .5);
+  Snow sn = snowAt(P.xz, mat2(T.xz, B.xz), vUv2, vUv2, k, vec3(dot(uSun, T), dot(uSun, B), dot(uSun, Nm)), d); sn.hard = max(sn.hard, shave*.45*(1. - fresh));
+  vec2 sl = sn.s*smoothstep(260., 120., d); N = normalize(Nm - T*sl.x - B*sl.y); vec3 Gn = normalize(Nm - T*(sl.x + sn.g.x) - B*(sl.y + sn.g.y)), Hh = normalize(V + uSun);
+  float sv = sunVis(P, Nm)*sn.dim; vec4 gi = giAt(P); vec3 amb = gi.rgb*clamp(shAmb(normalize(N*1.6 - Nm*.6))/max(shAmb(vec3(0., 1., 0.)), vec3(1e-4)), vec3(.5), vec3(1.35)) + .86*(uSunCol*max(uSun.y, 0.)/PI*.7 + gi.rgb)*(1. - max(Nm.y, 0.))*.32;
+  vec3 tint = mix(vec3(1.), vec3(.93, .97, 1.), (1. - Nm.y)*.8)*mix(vec3(1.), vec3(.955, .975, .99), sn.hard); vec3 c = snowShade(P, N, Gn, Nm, V, d, sv*sn.sh, amb, sn, tint, 0., vUv2, vec3(vec2(dot(Hh, T), dot(Hh, B))/max(dot(Hh, Nm), .05) + sl, 1.));
+  float px = 8.*max(length(gX), length(gY)), dn = .7 + .3*smoothstep(.3, .6, texture2D(uNoise, vUv2*1.7).r), d1 = smoothstep(.13, .07, abs(vDye.x))*dn*step(fwidth(vDye.x), px), d2 = smoothstep(.16, .08, abs(vDye.y))*dn*step(fwidth(vDye.y), px); c = mix(c, c*vec3(.05, .3, .85), d1*.8); c = mix(c, c*vec3(1., .12, .3), d2*.75);
   c = mix(c, vec3(1.2, 3.4, 5.), uGhost*(.35 + .35*step(.5, fract((P.x + P.y + P.z)*1.5)))); gl_FragColor = vec4(applyFog(c, P), 1.); }` };
 
 export function shapedGeometry(list, ter) {
@@ -177,7 +179,7 @@ function chairGeo(who, id) {
 // ---------------------------------------------------------------- static world built from the feature list
 export class Props {
   constructor(engine) {
-    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowUniforms(), uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowUniforms(), uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint') }); this.dep = plainDepth(); this.idep = plainDepth();
+    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uPath: G.uPath, uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint') }); this.dep = plainDepth(); this.idep = plainDepth();
     const mk = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; engine.scene.add(q); q.cast = engine.caster(q, this.dep, 3); return q; }; this.snow = mk(this.snowMat); this.hard = mk(this.pm); this.rock = mk(this.rm); this.dug = mk(this.snowMat); this.lift = null;
   }
   set(mesh, g) { mesh.geometry.dispose(); mesh.geometry = g; mesh.cast.m.geometry = g; mesh.visible = !!(g.attributes.position?.count); }

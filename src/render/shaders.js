@@ -9,7 +9,7 @@ export const G = {
   uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
   uSurf: { value: null }, uGI: { value: null }, uSV: { value: null }, uPath: { value: null },
   uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 },
-  uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uGrain: { value: null }, uCrumb: { value: null }, uLines: { value: null }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
+  uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
   uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) },
 };
 export const use = (...k) => Object.fromEntries(k.map(n => [n, G[n]]));
@@ -113,7 +113,6 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
 export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uGI', 'uSV', 'uMidN', 'uGlint');
 
-export const snowUniforms = () => use('uTrack', 'uTrackO', 'uFine', 'uFineO', 'uGrain', 'uCrumb', 'uLines');
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0 }; const all = new Set();
 export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }
 export function material({ vert, frag, uniforms = {}, defines = {}, light = true, ...o }) {
