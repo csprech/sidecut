@@ -1,5 +1,5 @@
 // Riding overlay: speed, position on the run, trick readout, stick display, lesson card, replay bar.
-import { h, rich, svg } from './ui.js'; import { GRABS, GRABS2 } from './physics.js'; import { clamp } from './util.js'; import { CATALOG } from './features.js'; import { TOOLS } from './foot.js';
+import { h, rich, svg } from './ui.js'; import { GRABS, GRABS2 } from './physics.js'; import { clamp } from './util.js'; import { CATALOG } from './features.js'; import { TOOLS } from './foot.js'; import { draw } from './tape.js';
 const DIRS = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'];
 const stick = () => { const g = svg('<svg viewBox="-42 -42 84 84" aria-hidden="true"><circle r="34" fill="#0a0a0a66" stroke="#fff"/><path d="M-34 0h7M27 0h7M0 -34v7M0 27v7" stroke="#fff"/><path d="M0 0" stroke="#fff"/><circle r="8" fill="#fff"/><circle r="5" fill="none" stroke="#ff5b1f" stroke-width="3.5" visibility="hidden"/></svg>'), l = h('div'); return { el: h('.stk', {}, g, l), dot: g.children[3], ln: g.children[2], mk: g.children[4], l }; };
 export class Hud {
@@ -21,7 +21,12 @@ export class Hud {
   trick(t, line) {
     const m = this.app.opt.hud.trick; if (m === 'off') return; const E = this.E, bar = (n, v, mx) => h('span', { style: { '--w': clamp(v / mx) * 100 + '%' } }, h('i'), h('b', {}, String(Math.round(v))), n), sub = [t.land, !t.rail && t.dist > 1.5 && `${t.dist.toFixed(1)} m`, t.air > .3 && `${t.air.toFixed(1)} s of air`, t.rail && t.dist > 0 && `${t.dist.toFixed(1)} m`].filter(Boolean).join(', ');
     const full = m === 'full' && h('.bars', {}, t.amp ? bar('Height', t.amp, 24) : null, bar('Trick', t.diff, 32), bar('Style', t.style, 20), bar('Landing', t.exec, 24), bar('Total', t.total, 100));
-    E.trick.replaceChildren(...[line.length > 1 && h('.line', {}, line.slice(-5, -1).map(x => x.name).join(', ')), h('.n', {}, t.name), h('.l', {}, sub), full].filter(Boolean)); E.trick.classList.remove('off'); this.t = 4.2;
+    E.trick.replaceChildren(...[line.length > 1 && h('.line', {}, line.slice(-5, -1).map(x => x.name).join(', ')), h('.n', {}, t.name), h('.l', {}, sub), full].filter(Boolean)); E.trick.classList.remove('off'); this.t = 4.2; this.fresh = true;
+  }
+  // what the sticks did in the last try against a clean one: under the trick, gone with it. A plain air where nothing was tried and nothing went wrong needs no comment
+  review(r) {
+    const o = this.app.opt.hud.review ?? 'always', E = this.E; if (!r || o === 'off' || !this.app.les && (o === 'lessons' || !r.cells.some(c => c.bad) && (o === 'faults' || !r.win && r.kind === 'jump'))) return; if (!this.fresh) E.trick.replaceChildren();
+    E.trick.querySelector('.rev')?.remove(); E.trick.append(h('.rev', {}, svg(draw(r)), h('.cells', {}, h('span'), h('.key', {}, 'You'), h('.key.c', {}, 'Clean'), r.cells.flatMap(c => [h(c.bad ? '.bad' : 'div', {}, c.n), h(c.bad ? '.bad' : 'div', {}, c.v), h('.c', {}, c.c)])))); E.trick.classList.remove('off'); this.t = r.fell ? 60 : 6;
   }
   msg(big, small, sec = 3, card = false, tip = '') { const E = this.E; E.msg.classList.toggle('card', card); E.msg.replaceChildren(...[big && h('b', {}, big), tip && h('span', {}, rich(this.app.input, tip)), tip && h('br'), small && h('span', {}, rich(this.app.input, small))].filter(Boolean)); E.msg.classList.remove('off'); this.mt = sec; }
   clearMsg() { this.mt = this.t = 0; this.E.msg.classList.add('off'); this.E.trick.classList.add('off'); }
@@ -33,9 +38,11 @@ export class Hud {
     const jump = i?.t, lines = !jump ? [h('p', {}, w.tool === 'raise' ? 'Heap snow in the circle. Pack it smooth when you have enough.' : 'Dig snow out of the circle, for a landing or a flat run-in.')] : [h('.stat', {}, row(i.built ? 'Height' : 'Height at first', m(i.h)), row('Steepness', Math.round(i.ang) + '°'), i.t === 'lip' ? row('Width', m(i.w)) : row('Length', m(i.len)), i.t === 'lip' && i.dist ? [row('Best run-in', `${i.back} m, ${Math.round(i.v * 3.6)} km/h`), row('Then you fly', m(i.dist)), row('Lands like a drop of', m(i.drop)), i.sp ? row('From your spawn point', Math.round(i.sp * 3.6) + ' km/h') : null, i.drop > 2.6 ? h('.warn', {}, 'Flat landing. Move it to where the slope drops away.') : i.sp > i.v * 1.25 ? h('.warn', {}, 'You arrive too fast from your spawn point. Brake first, or save one closer.') : i.sp < i.v * .7 ? h('.warn', {}, 'Too slow from your spawn point. Save one further up.') : h('.ok', {}, i.drop > 1.6 ? 'A firm landing.' : 'A soft landing.')] : i.t === 'lip' ? h('.warn', {}, 'Too slow here to clear the lip. Move it to steeper ground.') : null)];
     E.fp.replaceChildren(h('.tools', {}, TOOLS.map(([k, n]) => h('span' + (k === w.tool ? '.on' : ''), {}, n))), ...lines); hint([['rt', jump && !i.built ? 'Hold to start it here' : w.tool === 'lower' ? 'Hold to dig' : 'Hold to shovel'], ['lt', 'Pack smooth'], jump && ['lb', 'Hold to shape:'], jump && ['rs', i.t === 'lip' ? 'steepness and width' : 'steepness and length'], ['right', 'Next tool'], ['act', 'Put it away']]);
   }
-  lesson(les) { const E = this.E.les; E.hidden = !les; if (!les) return; E.replaceChildren(h('h3', {}, h('i', {}, String(les.i + 1)), les.L.name), h('p', {}, rich(this.app.input, les.L.text)), h('.goal', {}, les.L.goal), h('.prog', {}, this.pg = h('i'))); this.pk = -1; }
+  lesson(les) { const E = this.E.les; E.hidden = !les; if (!les) return; E.replaceChildren(h('h3', {}, h('i', {}, String(les.i + 1)), les.L.name), h('p', {}, rich(this.app.input, les.L.text)), h('.goal', {}, les.L.goal), h('.prog', {}, this.pg = h('i')), this.lm = h('.meas', { hidden: true })); this.pk = -1; this.lk = ''; }
+  // what the lesson measured in the last try, beside what a clean one looks like
+  measure(m) { const k = m ? m.map(r => r[1]).join('|') : ''; if (k === this.lk || !this.lm) return; this.lk = k; this.lm.hidden = !m; if (m) this.lm.replaceChildren(h('span'), h('.key', {}, 'You'), h('.key.c', {}, 'Clean'), ...m.flatMap(([n, v, c, ok]) => [h(ok === false ? '.bad' : 'div', {}, n), h(ok === false ? '.bad' : 'div', {}, v), h('.c', {}, c || '')])); }
   update(dt, I) {
-    const g = this.app.game, R = g.rider, E = this.E, o = this.app.opt.hud; if (this.t > 0 && (this.t -= dt) <= 0) E.trick.classList.add('off'); if (this.mt > 0 && (this.mt -= dt) <= 0) E.msg.classList.add('off'); this.foot(g);
+    const g = this.app.game, R = g.rider, E = this.E, o = this.app.opt.hud; this.fresh = false; if (this.t > 0 && (this.t -= dt) <= 0) E.trick.classList.add('off'); if (this.mt > 0 && (this.mt -= dt) <= 0) E.msg.classList.add('off'); this.foot(g);
     const H = g.here, v = Math.round(H.speed * 3.6); if (v !== this.lv) { this.lv = v; E.sv.textContent = v; }
     if (o.map && E.dot) { const f = this.R.k(H.x, H.z); E.dot.style.left = f * 100 + '%'; E.dot.style.top = this.y(g.T.ground(...this.R.along(f))) + 'px'; }
     if (o.sticks) {
@@ -47,7 +54,7 @@ export class Hud {
       // and while you wind up, where the shoulders have got to: they follow the stick, they do not jump to it
       const sx = clamp(-R.twist / 1.35, -1, 1), sy = clamp(R.bend, -1, 1), wd = R.mode === 'ground' && Math.hypot(sx, sy) > .14 ? 'visible' : 'hidden'; if (wd !== this.wk) E.R.mk.setAttribute('visibility', this.wk = wd); if (wd === 'visible') E.R.mk.setAttribute('transform', `translate(${(sx * 26).toFixed(1)} ${(-sy * 26).toFixed(1)})`);
     }
-    const les = this.app.les; if (les && this.pg && this.pk !== les.k) { this.pk = les.k; this.pg.style.width = les.k * 100 + '%'; }
+    const les = this.app.les; if (les && this.pg && this.pk !== les.k) { this.pk = les.k; this.pg.style.width = les.k * 100 + '%'; } if (les) this.measure(les.rows);
   }
   updateReplay() {
     const E = this.E, r = this.app.game.rp; if (!r) return; E.scrub.value = r.t / (r.n / 60); E.scrub.style.setProperty('--v', E.scrub.value * 100 + '%'); const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
