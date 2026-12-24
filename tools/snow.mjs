@@ -4,7 +4,7 @@ const [out, only = 'all', q = 'high', ds = '1,5,20,100', w = 800, h = 500] = pro
 // kind: place, metres down the run, metres to the side of the middle, which way to look (degrees, 0 is down the hill), extra set-up
 const S = {
   cord: ['mammoth', 726, 21, -20], piste: ['mammoth', 905, 3, 0], worn: ['mammoth', 640, 3, 25], sun: ['mammoth', 905, 3, 'sun'], edge: ['mammoth', 760, 27, 60],
-  wild: ['mammoth', 640, -62, 0], ice: ['laax', 700, 6, 10], kicker: ['mammoth', 0, 0, 0, `const k=g.T.features.filter(o=>o.f.t==='kicker')[3];spot=[k.x+Math.sin(k.f.r)*3,k.z-Math.cos(k.f.r)*3]`],
+  wild: ['mammoth', 640, -62, 0], ice: ['laax', 700, 6, 10], glaze: ['laax', 0, 0, 'sun', `let m=0;for(let z=-700;z<900;z+=4)for(let x=-14;x<=14;x+=4){const X=g.T.pathX[1024+z]+x,i=(Math.round(z+1024)*1024+Math.round(X+512))*4,b=g.T.surf[i+2]+Math.random();if(b>m){m=b;spot=[X,z]}}console.log(m,spot)`], kicker: ['mammoth', 0, 0, 0, `const k=g.T.features.filter(o=>o.f.t==='kicker')[3];spot=[k.x+Math.sin(k.f.r)*3,k.z-Math.cos(k.f.r)*3]`],
   pipe: ['aspen', 0, 0, 70, `const k=g.T.features.find(o=>o.f.t==='pipe');spot=[k.x+Math.sin(k.f.r)*40,k.z-Math.cos(k.f.r)*40]`],
   powder: ['baldface', 560, 6, 0], ridge: ['thompson', 0, 0, 30, `let m=0;for(let z=-700;z<900;z+=6)for(let x=-420;x<420;x+=6){const h=(a,b)=>g.T.height(x+a,z+b),c=(4*h(0,0)-h(9,0)-h(-9,0)-h(0,9)-h(0,-9))/81,s=Math.hypot(h(3,0)-h(-3,0),h(0,3)-h(0,-3))/6;if(s<.6&&c>m){m=c;spot=[x,z]}}`], storm: ['niseko', 800, 0, 0],
 };

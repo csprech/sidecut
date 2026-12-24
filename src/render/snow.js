@@ -40,8 +40,8 @@ vec2 tileH(vec2 p, float fp, vec4 k, float l){ vec2 t = textureLod(uSnowT, vec3(
 const mat2 RA = mat2(.8253, .5646, -.5646, .8253), RB = mat2(-.9553, .2955, -.2955, -.9553), RW = mat2(.8, -.6, .6, .8); // two turns that hide the repeat, and the one that lays x along the usual wind
 // how much there is of each: corduroy, other people's tracks, skidded and scraped, loose pieces, wind-carved, powder, sun crust, bare ice. lane: 1 where a groomer drove in passes. sel: which of two copies of the tracks
 struct Kind { float cord, lane, tracks, skied, loose, wind, pow, crust, ice; vec2 sel; };
-// s: slope of what you can see the shape of. g: slope of single grains. sh: sunlight that gets there. hard: scraped or glazed. grain: brightness of this one grain. bare: how much corduroy is left here
-struct Snow { vec2 s, g; float ao, pack, dep, hard, grain, fluff, dim; vec3 sh; };
+// s: slope of what you can see the shape of. g: slope of single grains. sh: sunlight that gets there. hard: scraped or glazed. grain: brightness of this one grain. glaze: how clear the ice is here
+struct Snow { vec2 s, g; float ao, pack, dep, hard, grain, fluff, dim, glaze; vec3 sh; };
 // a rib is broad and round on top with a narrow groove beside it. Height averaged over nothing: ribS takes the exact mean slope between two points, so ribs never flicker
 const float RIB = .025, PASS = 5.4;
 float ribH(float u){ float t = abs(fract(u/RIB)*2. - 1.); return .0072*(.76 - t*t*t); }
@@ -56,7 +56,7 @@ vec3 wornAt(vec2 q){ float a = texture2D(uNoise, q*.0091 + .17).r, b = texture2D
 float iceAt(vec2 q, float b, float amount){ return amount < .02 ? 0. : smoothstep(0., .07, b*.45 + texture2D(uNoise, q*.083 + .29).r*.55 + (texture2D(uNoise, q*vec2(.93, .31)).r - .5)*.14 - .80 + amount*1.15); }
 // w: position on the map and M: how a step over the surface moves on it. p: metres over the surface, q: the same measured along the piste. L: the sun over the surface (xy) and above it (z)
 Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
-  Snow o; float fp = max(length(gX), length(gY)), near = smoothstep(40., 14., d), h0 = 0., deb = k.loose, lm = 0.; o.s = o.g = vec2(0.); o.hard = 0.; o.dim = 1.;
+  Snow o; float fp = max(length(gX), length(gY)), near = smoothstep(40., 14., d), h0 = 0., deb = k.loose, lm = 0.; o.s = o.g = vec2(0.); o.hard = 0.; o.dim = o.glaze = 1.; vec2 di = vec2(dFdx(k.ice), dFdy(k.ice));
   // marks. Most of the mountain has none: one coarse look settles that
   vec4 T0 = vec4(0.), Tm = trkL(w, .18); wM = Tm.r + Tm.g + Tm.b > 1e-5 ? 1. : 0.;
   if (wM > 0.){ vec2 a = M*gX, b = M*gY; float e = max(mix(uTrackO.w*uTrackO.z, uFineO.w*uFineO.z, inMap(w, uFineO)), .5*fp); T0 = trk(w, a, b); o.s = (vec2(trkH(trk(w + vec2(e, 0.), a, b)) - trkH(trk(w - vec2(e, 0.), a, b)), trkH(trk(w + vec2(0., e), a, b)) - trkH(trk(w - vec2(0., e), a, b)))/(2.*e))*M; h0 = trkH(T0); lm = h0 - trkH(Tm); deb = max(deb*(1. - T0.a*.75), T0.b*mix(1., .15, smoothstep(.002, .010, T0.r)*smoothstep(.09, .05, T0.r))); } // pieces lie beside a mark, not on the floor that was just scraped
@@ -73,11 +73,13 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
     // the same shapes again five times larger, for what you see from further off: wind carves at every size
     if (d > 9.){ const mat2 R5 = RW*.21; l = tile(R5*p + .37, R5*gX, R5*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW*.55*smoothstep(9., 34., d); } }
   if (wC > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_crust, L_crust); o.s += (l.xy*RW)*wC; lt += l.z*wC; o.hard = max(o.hard, wC*l.w*.9); }
-  o.hard = max(o.hard, k.ice);
+  if (k.ice > .01){ // bare ice: cloudy where a little snow is frozen on, scratched by edges, and lying a finger lower than the snow around it
+    const mat2 R3 = mat2(2.9, .5, -.5, 2.9); vec4 l = tile(R3*q + .21, R3*gX, R3*gY, T_skied, L_skied); o.glaze = smoothstep(.78, .26, l.w + (.5 - k.ice)*.25); o.s += (l.xy*R3)*k.ice*left*.10; float det = gX.x*gY.y - gX.y*gY.x; if (d < 30. && abs(det) > 1e-9){ vec2 e = vec2(gY.y*di.x - gX.y*di.y, gX.x*di.y - gY.x*di.x)/det*.011*smoothstep(30., 12., d); o.s -= e*min(1., .7/max(length(e), 1e-4)); }
+    o.hard = max(o.hard, k.ice*(.35 + .65*o.glaze)); }
   if (wP > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder); o.s += (l.xy*RW)*wP*1.5; lm += l.z*wP*.9; }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
   float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03; wR = 0.;
-  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = texture2D(uNoise, q*vec2(.9, .21)).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.22, .40, n)*(1. - .85*seam);
+  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(5., log2(fp*512.))).r + (texture2D(uNoise, q*vec2(2.3, 1.1)).r - .5)*.04, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.24, .45, n)*(1. - .85*seam);
     ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a - sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55, k.lane*way*.045*c*smoothstep(8., 30., d)); h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
     o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
@@ -89,7 +91,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
     #endif
     o.g = (g.xy*.8*smoothstep(16., 8., d) + g2)*soft*smoothstep(60., 14., d); o.grain = mix(g.w, .5, 1. - soft); }
   // hollows see less sky, but the light bounces about in them, so they never go black
-  o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*smoothstep(90., 20., d) - cav*.35, .5, 1.08)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
+  o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, .5, 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
   #if SNOW_MARCH > 0
   // a short walk toward the sun. What counts is how much snow the light has to come through: a thin lip glows, a thick bank throws a shadow
   float hl = length(L.xy); if (d < 34. && hl > .02 && wM + wT + wS + wW + wC + wR + wV > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, thick = 0., j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t0 = 0., t = .005 + d*.0011;
@@ -126,5 +128,5 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
   c += uSunCol*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
   // skylight. Deep inside a hole the light has come a long way through ice and has lost its red
-  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao; vec3 r = reflect(-V, N); float ed = pow(1. - sat(dot(N, V)), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
+  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.12 + .30*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - sat(dot(N, V)), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
 `;

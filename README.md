@@ -110,13 +110,17 @@ The first start measures your computer and picks Low, Medium, High or Ultra. Set
 
 Menus are set in one typeface, all capitals, on a twelve-column grid: black on white for pages, white on black over the mountain. Orange is only ever you: your place on the run and your weight on the board. The rules are at the top of `src/style.css`.
 
-The snow is generated, not photographed. Grain, chunks, groomer lines and old tracks are made when the game loads. Close to the rider, the track map is 1 cm per pixel on High and Ultra and 2 cm on Low and Medium, and the marks are real dents with their own light and shadow. A flat board presses a shallow lane, an edge cuts a groove, a skid scrapes a wide patch and piles snow beside it, and a landing leaves a crater. Falls, boots and the snowmobile leave marks too.
+The snow is generated, not photographed. Seven height tiles are made when the game loads: grain, chunks, old tracks, skied-out piste, wind-carved snow, powder and sun crust. Where each one lies follows the mountain. The run has 2.5 cm corduroy in 5.4 m passes, worn away where people ride and down to ice where the base shows. Ridges and windward slopes are blown hard, sunny slopes have a crust, and hollows stay soft. Light goes through thin edges and gets lost in thick banks, and crystals flash when they happen to mirror the sun.
+
+Every mark is kept for the whole session. Three maps show the marks around the rider: 20 m wide at 1 cm per pixel (2 cm on Low and Medium), 82 m and 328 m. Ride away and back, and your line is still there. After a restart the old lines are softer, and falling snow fills them in. A flat board presses a shallow lane, an edge cuts a clean groove, a skid scrapes a combed lane and piles snow on its outside, and a landing leaves a crater. Falls, boots and the snowmobile leave marks too.
+
+Spray leaves the board the way the board pushes it, and flies by its own weight: pieces keep going and roll, fine snow stops and drifts. There is little of it on groomed runs. On steep powder, small slides of loose snow run beside you. Wind carries snow along the ground and off the ridges.
 
 The bounced light is a real-time approximation. It is not ray tracing.
 
 ## Tests
 
-- `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, and that rails neither pull nor spin you
+- `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, and that marks in the snow stay where they were made
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
 - `npm run test:line`: rides every jump at the speed riders naturally reach
@@ -131,7 +135,7 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 `node tools/angles.mjs` prints the rider's joint angles in plain riding, to compare with angles measured from footage. `node tools/feet.mjs out.png slash` takes close pictures of the boots and bindings during a move. `node tools/grabs.mjs out.png` puts every grab on one sheet, seen from the toe side and the heel side. `node tools/rail.mjs shots/s slide` takes close pictures of a rail ride (`5050`, `slide`, `pop90`, `onto`). `node tools/close.mjs <ffmpeg> out.jpg nose` lays one move out frame by frame (`ollie`, `nollie`, `nose`, `tail`, `butterL`, `nosepress`, `tailslide`, `side`, `end`, and off a jump `indy`, `method`, `backflip`, `frontflip`, `cork9`, `spin5` and more), to hold against reference video. `node tools/reel.mjs <ffmpeg> out.mp4` films the same moves with sound, captions and the sticks. `node tools/wear.mjs <ffmpeg> out.jpg 0,4` takes pictures of the outfits. `node tools/feel.mjs` prints turning, landing and ollie numbers. `node tools/perf.mjs` times frames for each place, weather and quality.
 
-`node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
+`node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/snow.mjs out.png all` shows every kind of snow alone from 1, 5, 20 and 100 m. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 
 ## Rebuilding the rider
 

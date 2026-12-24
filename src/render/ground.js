@@ -32,7 +32,7 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz)
   float st = slope + (n1 - .5)*.5 + (n2 - .5)*.45 + (n3 - .5)*.2; rk = smoothstep(play ? .98 : .72, play ? 1.18 : .90, st - (play ? .5*smoothstep(75., 22., abs(P.x - vPath)) : 0.))*(1. - sf.r);
   // forest carpet beyond the instanced trees
   float fo = 0.; if (!play){ float box = max(abs(P.x) - 900., abs(P.z) - 1500.); float line = uTreeLine + (n1 - .5)*260.; fo = sat(.55 + uForest*.6)*step(.06, uForest)*smoothstep(-.12, .12, (box + 95.)/260. + (n1 - .5)*1.1 + (n2 - .5)*.5)*smoothstep(line + 60., line - 160., P.y)*smoothstep(.95, .7, slope)*smoothstep(.40, .56, ns(P.zx*.000093 + 2.1)*.4 + ns(P.xz*.00047 + 7.3)*.3 + n1*.17 + n2*.17 + .16*(uForest - .4) - .17*smoothstep(.12, .02, length(g))); }
-  float path = play ? vPath : 0., ice = 0.; Snow sn; sn.s = sn.g = vec2(0.); sn.ao = sn.fluff = sn.dim = 1.; sn.pack = sn.dep = sn.hard = 0.; sn.grain = .5; sn.sh = vec3(1.);
+  float path = play ? vPath : 0., ice = 0.; Snow sn; sn.s = sn.g = vec2(0.); sn.ao = sn.fluff = sn.dim = sn.glaze = 1.; sn.pack = sn.dep = sn.hard = 0.; sn.grain = .5; sn.sh = vec3(1.);
   float fresh = uWx.x, groom = sf.r*smoothstep(.95, .6, slope), wild = 1. - sf.r;
   if (d < 900.){ // long low drifts, 10 to 30 m, lying across the wind
     vec2 wp = RW*P.xz*vec2(.046, .017) + 2.; float h0 = ns(wp); vec2 dr = vec2(ns(wp + vec2(.014, 0.)) - h0, ns(wp + vec2(0., .014)) - h0)/.014*vec2(.046, .017); N = normalize(N - vec3(dr*RW, 0.).xzy*(.30 - .22*sf.r)*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))); }
@@ -48,7 +48,7 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz)
     vec3 Lt = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); sn = snowAt(P.xz, mat2(1.), P.xz, q, k, Lt, d);
     vec2 sl = sn.s*fade; Gn = normalize(N + vec3(-sl.x - sn.g.x, 0., -sl.y - sn.g.y)); N = normalize(N + vec3(-sl.x, 0., -sl.y));
     ice *= 1. - .6*sn.pack; tint = mix(vec3(1.), vec3(.955, .975, .99), sat(sn.hard*.8 + sn.pack*.4)); tint *= .985 + .03*n3; }
-  tint = mix(tint, vec3(.765, .82, .855), ice*.8); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
+  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.74, .805, .85), ice*.85); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
   vec4 gi = giAt(P); vec3 shM = shAmb(Nm), shN = shAmb(normalize(N*(1.6 + 1.2*uCloud) - Nm*(.6 + 1.2*uCloud))); vec3 rt_ = clamp(shN/max(shM, vec3(1e-4)), vec3(.4), vec3(1.6)); vec3 amb = gi.rgb*mix(rt_*sqrt(rt_), sqrt(rt_), smoothstep(.5, .8, uCloud))*clamp(1. + (N.y - Nm.y)*.55, .6, 1.);
   sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.));
   if (rk > .002) c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.35), rk);
