@@ -1,7 +1,8 @@
 // Everything standing on the snow: shaped features, rails, lifts, markers, rocks and the forest.
 import * as THREE from 'three';
-import { G, use, material, rt, ROCKS, snowUniforms } from './shaders.js';
+import { G, use, material, ROCKS, snowUniforms } from './shaders.js';
 import { SNOWMAP } from './snow.js';
+export { Forest } from './forest.js';
 import { rng, lerp, clamp, fbm, noise, smooth } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -101,61 +102,6 @@ export function rockGeo(list, ter) { // a boulder split along flat faces, cut fr
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(X); g.computeVertexNormals(); return g;
 }
 const ROCK = { side: THREE.DoubleSide, vert: 'varying vec3 vP, vN; void main(){ vP = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }', frag: `varying vec3 vP, vN; ${ROCKS} void main(){ vec3 V = normalize(uCam - vP), N = normalize(vN); if (N.y < -.2) N = -N; float sv = sunVis(vP, N); gl_FragColor = vec4(applyFog(rockLit(vP, N, V, distance(uCam, vP), sv, ambient(vP, N, sv), .06), vP), 1.); }` };
-
-// ---------------------------------------------------------------- forest
-const CARDS = [[0, .469, .23, .595], [.469, .927, .175, .545], [.497, .898, .635, .955]];
-function treeGeo(seed, lod) {
-  const r = rng(seed), P = [], N = [], U = [], A = [], X = []; const levels = lod ? 17 : 24, slim = .155 + r() * .05;
-  const put = (p, n, u, v, ao, sn, sw) => { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); U.push(u, v); A.push(ao, sn, sw); return P.length / 3 - 1; };
-  const seg = lod ? 5 : 8; for (let j = 0; j <= 4; j++) for (let i = 0; i <= seg; i++) { const y = j / 4 * .97, a = i / seg * 6.2832, R = .0125 * (1 - y) + .001; put(V(Math.cos(a) * R, y - .03, Math.sin(a) * R), V(Math.cos(a), 0, Math.sin(a)), i / seg, y * 6, .5 + y * .4, 0, -1); }
-  for (let j = 0; j < 4; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; X.push(a, b, a + 1, a + 1, b, b + 1); }
-  for (let l = 0; l < levels; l++) {
-    const t = l / (levels - 1), y = lerp(.07, .965, Math.pow(t, .92)), R0 = slim * Math.pow(1 - t, .82) + .012, n = Math.round(lerp(lod ? 6 : 8, 3, t)), ph = r() * 6.28;
-    for (let b = 0; b < n; b++) {
-      const a = ph + (b + r() * .55) / n * 6.2832, R = R0 * (.72 + r() * .5), dir = V(Math.cos(a), 0, Math.sin(a)), side = V(-dir.z, 0, dir.x), droop = lerp(.42, -.25, t) * (.7 + r() * .6), C = CARDS[(r() * 3) | 0], w = R * (lod ? .85 : .58), yy = y + (r() - .5) * .03;
-      for (const roll of lod ? [(b & 1 ? .75 : -.75) + .3 * (r() - .5)] : [.55, -.55]) { const sv = side.clone().multiplyScalar(Math.cos(roll)).add(V(0, Math.sin(roll), 0)), k0 = P.length / 3; for (let s = 0; s <= 2; s++) { const f = s / 2, c = dir.clone().multiplyScalar(R * f).add(V(0, yy - droop * R * f * (1.25 - .45 * f), 0)); for (const q of [-1, 1]) { const p = c.clone().addScaledVector(sv, q * w); put(p, dir.clone().multiplyScalar(.75).add(V(0, .85, 0)).addScaledVector(side, q * .35).normalize(), q < 0 ? C[0] : C[1], lerp(C[2], C[3], f), lerp(.32, 1, f) * (.8 + .2 * t), 1, f * (1 - y * .3)); } } for (let s = 0; s < 2; s++) { const o = k0 + s * 2; X.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
-    }
-  }
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aA', new THREE.Float32BufferAttribute(A, 3)); g.setIndex(X); return g;
-}
-const TREE_V = bake => `attribute vec3 aA; ${bake ? '' : 'attribute vec4 iA, iB; uniform float uTime; uniform vec2 uWind;'} varying vec3 vP, vN, vL; varying vec2 vT; varying vec3 vA; varying float vS;
-  void main(){ vT = uv; vA = aA; vL = position; ${bake ? 'vP = position; vN = normal; vS = .5; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.);' : `float c = cos(iB.x), s = sin(iB.x); mat2 R = mat2(c, s, -s, c); vec3 p = position*iA.w; p.xz = R*p.xz; float sw = max(aA.z, 0.); float g = sin(uTime*1.7 + iA.x*.3 + iA.z*.2) + sin(uTime*3.9 + iA.x + position.y*9.)*.4; p.xz += uWind*g*(.004*sw + .0035*position.y*position.y)*iA.w*.5; vN = normal; vN.xz = R*vN.xz; vP = iA.xyz + p; vS = iB.z; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.);`} }`;
-const TREE_ALB = `uniform sampler2D uTwig; uniform float uSnowLoad; varying vec3 vP, vN, vL; varying vec2 vT; varying vec3 vA; varying float vS;
-  vec4 treeAlb(float up){ if (vA.z < -.5){ float n = texture2D(uNoise, vT*vec2(3., 1.)).r; return vec4(vec3(.13, .095, .07)*(.6 + n*.8), 1.); } vec4 t = texture2D(uTwig, vT); vec3 g = pow(t.rgb, vec3(1.9))*vec3(.50, .60, .46)*(.75 + vS*.5); g = mix(vec3(dot(g, vec3(.3, .6, .1)))*vec3(.92, 1., .96), g, .62); float n = texture2D(uNoise, vL.xz*3.1 + vL.y*2.3 + vS).r; float sn = smoothstep(.62, .3, n - uSnowLoad*.55 + (1. - vA.y)*.6 + (1. - up)*.34 + (1. - vA.x)*.25); return vec4(mix(g, vec3(.86, .89, .93), sn*.94), t.a); }`;
-
-export class Forest {
-  constructor(engine) {
-    this.e = engine; this.scale = 1; const max = [700, 2600, 64000]; this.geo = []; this.sets = [];
-    const tu = () => ({ ...use('uTwig', 'uSnowLoad', 'uTime', 'uWind') });
-    const frag = TREE_ALB + `void main(){ bool f = gl_FrontFacing; vec4 a = treeAlb(f ? 1. : .0); a.a *= 1. + .3*max(0., log2(max(fwidth(vT.x)*512., 1e-3))); float al = vA.z < -.5 ? 1. : clamp((a.a - .42)/max(fwidth(a.a), .08) + .5, 0., 1.); if (al < .15) discard; vec3 V = normalize(uCam - vP), N = normalize(vN); float sv = sunVis(vP + vec3(0., .1, 0.), N); vec3 am = ambient(vP, N, sv); float tr = pow(sat(dot(-V, uSun)), 3.)*.5; vec3 c = lit(vP, N, V, a.rgb, .85, vec3(.02), vA.x, sv*mix(.45, 1., vA.x), am*mix(.4, 1., vA.x), .45); c += a.rgb*uSunCol*sv*tr*.12; gl_FragColor = vec4(applyFog(c, vP), al); }`;
-    this.matNear = material({ vert: TREE_V(0), frag, uniforms: tu(), side: THREE.DoubleSide, alphaToCoverage: true });
-    this.depNear = new THREE.ShaderMaterial({ vertexShader: TREE_V(0), fragmentShader: 'uniform sampler2D uTwig; varying vec2 vT; varying vec3 vA; void main(){ if (vA.z > -.5 && texture2D(uTwig, vT).a < .4) discard; gl_FragColor = vec4(1.); }', uniforms: tu(), side: THREE.DoubleSide });
-    for (const lod of [0, 1]) for (const v of [0, 1]) this.add(treeGeo(11 + v * 7, lod), this.matNear, max[lod], this.depNear, lod ? 2 : 1);
-    // far trees: impostors baked from the near mesh, lit with their stored normals
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.atlas = new THREE.WebGLRenderTarget(1024, 512, { count: 2, type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-    const iv = sh => `attribute vec4 iA, iB; uniform vec3 uEye2, uSun; varying vec2 vT; varying vec3 vP; varying vec4 vB; void main(){ vec3 to = ${sh ? 'uSun' : 'uEye2 - iA.xyz'}; to.y = 0.; to = normalize(to); vec3 r = vec3(to.z, 0., -to.x); float a = atan(to.x, to.z) + iB.x; float k = floor(fract(a/6.28318 + .0625)*8.); vec2 q = vec2(position.x*.5 + .5, position.y); vT = vec2((k + q.x)/8., (iB.y + q.y)/2.); vP = iA.xyz + (r*position.x*.25 + vec3(0., position.y*1.03 - .03, 0.))*iA.w; vB = vec4(iB.x, iB.z, position.y, iB.w); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
-    this.matImp = material({ vert: iv(0).replace('uniform vec3 uEye2, uSun;', 'uniform vec3 uEye2;'), side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { uEye2: { value: new THREE.Vector3() }, tA: { value: this.atlas.textures[0] }, tN: { value: this.atlas.textures[1] } }, frag: `uniform sampler2D tA, tN; varying vec2 vT; varying vec3 vP; varying vec4 vB; void main(){ vec4 a = texture2D(tA, vT); float lod = max(0., log2(max(fwidth(vT.x)*1024., 1e-3))); float al = clamp((a.a*(1. + lod*.22) - .36)/max(fwidth(a.a), .12) + .5, 0., 1.); if (al < .2) discard; vec4 q = texture2D(tN, vT); vec3 n = q.rgb*2. - 1.; float c = cos(vB.x), s = sin(vB.x); n.xz = mat2(c, s, -s, c)*n.xz; n = normalize(n); vec3 V = normalize(uCam - vP); float sv = sunVis(vP + V*.8, n); vec3 am = ambient(vP, n, sv); vec3 c3 = lit(vP, n, V, a.rgb/max(a.a, .3)*(.48 + vB.y*.34), .9, vec3(.02), q.a, sv*mix(.45, 1., q.a), am*mix(.4, 1., q.a), .45); gl_FragColor = vec4(applyFog(c3, vP), al); }` });
-    this.depImp = new THREE.ShaderMaterial({ vertexShader: iv(1), side: THREE.DoubleSide, uniforms: { uEye2: { value: new THREE.Vector3() }, uSun: G.uSun, tA: { value: this.atlas.textures[0] } }, fragmentShader: 'uniform sampler2D tA; varying vec2 vT; void main(){ if (texture2D(tA, vT).a < .4) discard; gl_FragColor = vec4(1.); }' });
-    this.add(g, this.matImp, max[2], this.depImp, 3, 1); this.trees = []; this.last = new THREE.Vector3(1e9, 0, 0);
-  }
-  add(geo, mat, max, dep, maxC, minC = 0) { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iA', a); geo.setAttribute('iB', b); geo.instanceCount = 0; const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; this.e.scene.add(m); this.e.caster(m, dep, maxC, minC); this.sets.push({ geo, a, b, max, n: 0, m }); }
-  bakeAtlas() { // redrawn when the trees gain or lose snow, so everything it needs is kept
-    const r = this.e.r, B = this.bk ||= (() => { const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-.25, .25, 1, -.03, .1, 10);
-      const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: use('uTwig', 'uSnowLoad', 'uNoise'), vertexShader: TREE_V(1), fragmentShader: 'precision highp float; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; uniform sampler2D uNoise;\n#define texture2D texture\n' + TREE_ALB + 'void main(){ vec4 a = treeAlb(gl_FrontFacing ? 1. : 0.); if (a.a < .4 && vA.z > -.5) discard; o0 = vec4(a.rgb, 1.); o1 = vec4(normalize(vN)*.5 + .5, vA.x); }' });
-      const me = [0, 1].map(v => { const src = this.sets[v].geo, g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aA']) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); const q = new THREE.Mesh(g, m); q.frustumCulled = false; sc.add(q); return q; }); return { sc, cam, me }; })();
-    const { sc, cam, me } = B, A = this.atlas; r.setRenderTarget(A); r.setClearColor(0, 0); r.clear(true, true, false);
-    for (const v of [0, 1]) { me[v].visible = true; me[1 - v].visible = false; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28318; cam.position.set(Math.sin(a) * 3, 0, Math.cos(a) * 3); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); A.viewport.set(k * 128, v * 256, 128, 256); r.setRenderTarget(A); r.render(sc, cam); } }
-    A.viewport.set(0, 0, 1024, 512); r.setRenderTarget(null); this.baked = G.uSnowLoad.value;
-  }
-  load(T) { this.cells = new Map(); for (const t of T.trees) { const k = (Math.floor(t.x / 64) + 64) * 256 + Math.floor(t.z / 64) + 64; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { t: [], b: new THREE.Box3() }); c.t.push(t); c.b.expandByPoint(V(t.x - 4, t.y - 1, t.z - 4)); c.b.expandByPoint(V(t.x + 4, t.y + t.s, t.z + 4)); } this.last.set(1e9, 0, 0); }
-  update(cam, force) { // refresh instance lists when the camera has moved enough
-    this.matImp.uniforms.uEye2.value.copy(cam.position); this.depImp.uniforms.uEye2.value.copy(cam.position); if (!this.cells || (!force && this.last.distanceTo(cam.position) < 2.5 && this.sc === this.scale)) return; this.last.copy(cam.position); this.sc = this.scale; for (const s of this.sets) s.n = 0; const d0 = 26 * this.scale, d1 = 75 * this.scale, c = cam.position;
-    const push = (s, t) => { if (s.n >= s.max) return; const i = s.n++ * 4; s.a.array[i] = t.x; s.a.array[i + 1] = t.y; s.a.array[i + 2] = t.z; s.a.array[i + 3] = t.s; s.b.array[i] = t.r; s.b.array[i + 1] = t.k & 1; s.b.array[i + 2] = (t.r * 7.3) % 1; s.b.array[i + 3] = 0; };
-    for (const q of this.cells.values()) { const d = q.b.distanceToPoint(c); if (d > d1) { for (const t of q.t) push(this.sets[4], t); continue; } for (const t of q.t) { const e = Math.hypot(t.x - c.x, t.z - c.z, t.y - c.y); if (e < d0) push(this.sets[t.k & 1], t); else if (e < d1) push(this.sets[2 + (t.k & 1)], t); else push(this.sets[4], t); } }
-    for (const s of this.sets) { s.geo.instanceCount = s.n; s.m.visible = s.n > 0; for (const a of [s.a, s.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }
-  }
-}
 
 // A four-seat chair, hung from its grip on the cable at the origin and facing -z. `who`: where people sit across it
 const COATS = [[.26, .045, .035], [.030, .065, .115], [.30, .20, .055], [.045, .075, .050], [.20, .19, .175]];
