@@ -82,7 +82,7 @@ Clouds, wind, fog and snowfall change while you ride. New snow piles up, fills i
 
 ## Rider and clothes
 
-The rider is a rigged human model, and the jacket, trousers and hood were cut and draped over that body with a cloth simulation. The game blends between the draped shapes as the rider bends, so folds land where they would.
+The rider is a rigged human model, and the jacket, trousers and hood were cut and draped over that body with a cloth simulation. The game blends between the draped shapes as the rider bends, so folds land where they would. Loose cloth also moves on its own: it flutters in the wind you make, floats at the top of a jump and drops on the landing. Ripstop, plain shell, denim and fleece each look like themselves, and snow sticks where you touched it, on boots and shins in powder, on your back after a fall, and shakes off as you ride.
 
 **Rider and board** in the main menu has eleven outfits. **Cut** picks regular, baggy or extra baggy, and four sliders set jacket fit, jacket length, trouser fit and trouser length to anything in between. Then change any part: shell, anorak or hoodie with bibs; plain, check, camo or two-tone; helmet, beanie or hood; mitts or gloves; neck warmer up or down; a backpack or none; and the colours and board graphic. In a contest the rider always wears a helmet and leaves the pack at the start. Clothes do not change how the board rides.
 
@@ -116,7 +116,7 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 ## Tests
 
-- `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, and that rails neither pull nor spin you
+- `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, and that loose cloth flutters, floats and drops without ever going through the body
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
 - `npm run test:line`: rides every jump at the speed riders naturally reach
@@ -135,7 +135,7 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 ## Rebuilding the rider
 
-The game loads `assets/rider/rider.png`, a data file stored as a picture: bones, body, boots, and the clothes draped in several sizes and poses. The scripts in `tools/human` make it in Blender 5.3: `body.py` reduces the body model to the bones the game moves, `parts.py` makes the small parts, `drape.py` simulates each garment, `pack.py` writes one file and `topng.py` turns it into the picture. `look.py` renders a check. You only need them to change the cut of the clothes.
+The game loads `assets/rider/rider.png`, a data file stored as a picture: bones, body, boots, and the clothes draped in several sizes and poses. The scripts in `tools/human` make it in Blender 5.3: `body.py` reduces the body model to the bones the game moves, `cut.py` holds the cutting patterns, `gear.py` makes boots and bindings, `drape.sh` runs `drape.py` for every size and pose, `parts.py` makes helmet, goggles, gloves and pack, `pack.py` writes one file and `topng.py` turns it into the picture. `look.py` renders a check. You only need them to change the cut of the clothes. How cloth moves in the game is in `src/render/cloth.js`, how it looks in `src/render/clothes.js`, stuck snow in `src/render/stuck.js`, the board and bindings in `src/render/boardMesh.js`.
 
 ## Credits
 

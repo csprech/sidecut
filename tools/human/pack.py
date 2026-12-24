@@ -20,6 +20,18 @@ def iron(V, F, it=12):  # a pinch folded over on itself shows as a dark speck: s
         if not m.any(): break
         w = np.clip(m * 1. + near(m[:, None] * 1.).ravel(), 0, 1)[:, None] * .6; V = V * (1 - w) + near(V) * w
     print('  ironed', bad, '->', int(m.sum())); return V
+def calm(V, F, w, over, it=60):  # evens out where a hem bunched up; its edge is evened out along itself, so it does not shrink. over: (V, F) of the garment below, which it keeps clear of
+    V = V.copy(); C = {}; w = w[:, None] * .6
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]): C[(min(a, b), max(a, b))] = C.get((min(a, b), max(a, b)), 0) + 1
+    E = np.array(list(C)); rim = np.array(list(C.values())) == 1; edge = np.zeros(len(V), bool); edge[E[rim].ravel()] = True; k = rim | ~(edge[E[:, 0]] | edge[E[:, 1]]); a = np.concatenate([E[k], E[k][:, ::-1], E[~k][edge[E[~k][:, 1]]], E[~k][edge[E[~k][:, 0]]][:, ::-1]]); n = np.maximum(np.bincount(a[:, 0], minlength=len(V)), 1)[:, None]; t = BVHTree.FromPolygons([Vector(v) for v in over[0]], over[1]); m = np.nonzero(w.ravel() > .05)[0]
+    for i in range(it):
+        V += w * (np.stack([np.bincount(a[:, 0], V[a[:, 1], c], len(V)) for c in range(3)], 1) / n - V)
+        if i % 6 == 5:
+            for j in m:
+                q, nn, _, d = t.find_nearest(Vector(V[j])); s = (Vector(V[j]) - q).dot(nn)
+                if s < .005: V[j] += np.array(nn) * min(.03, .005 - s)
+    return V
 def outward(V, F):  # garments have to face outwards: tested on the flat pattern, from the axis of each limb
     a = np.array([J[b] for b in BONES]); near = a[np.argmin(((V[:, None] - a[None]) ** 2).sum(2), 1)]; o = (np.einsum('ij,ij->i', normals(V, F), V - near) > 0).mean(); return F if o > .5 else [f[::-1] for f in F]
 def normals(V, F):
@@ -27,7 +39,8 @@ def normals(V, F):
 # ---------------------------------------------------------------- garments
 for n in ('jacket', 'pants', 'hood'):
     z = np.load(f'{d}/{n}_n.npz'); r = lambda k: np.load(f'{d}/{n}_{k}.npy').astype('f8'); W, W0 = z['W'].astype('f8'), z['W0'].astype('f8'); L = z['L'].astype('f8'); F, F0 = quads(z['F']), quads(z['F0']); n0 = len(W0); F2 = outward(L, F); F0 = F0 if F2 is F else [f[::-1] for f in F0]; F = F2
-    if n == 'hood': P[n] = dict(V=r('down_f'), F=F, F0=F0, n0=n0, W=four(W), S=dict(up=r('up_f')), L=L); continue
+    if n == 'hood':
+        jk = P['jacket']; w = sm(1.565, 1.520, L[:, 2]) * sm(-.10, -.02, -L[:, 1]); S = {k: unskin(calm(skin(r(k + '_f'), W, MB['ride']), F, w, (jk['T']['ride'], jk['F'])), four(W), MB['ride']) for k in ('down', 'up')}; P[n] = dict(V=S['down'], F=F, F0=F0, n0=n0, W=four(W), S=dict(up=S['up']), L=L); continue
     W2 = W.copy()
     if n == 'jacket':  # the back of a jacket hangs from the hips; it does not swing under the seat with the thighs
         f = .9 * sm(-.05, .05, L[:, 1] - J['thighL'][1])
