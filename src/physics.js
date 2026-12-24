@@ -15,7 +15,23 @@ export const GRABS2 = {
   u: ['Rocket', '2', .74, .3, .55, 0, 0], ur: ['Japan', 'f', 0, 1, -.45, .95, -.25], r: ['Nuclear', 'b', .43, -1, .1, -.5, .3], dr: ['Truck Driver', '2', 0, 1, 0, 0, .1],
   d: ['Seatbelt', 'f', -.62, .4, -.25, -.55, 0], dl: ['Roast Beef', 'b', -.02, -.9, .1, .1, .15], l: ['Suitcase', 'f', 0, -1, .1, .1, .2], ul: ['Taipan', 'f', -.05, 1, -.35, .4, -.3],
 };
-const DIRS = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'];
+const DIRS = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'], WAY = [[1, 0], [.7071, .7071], [0, 1], [-.7071, .7071], [-1, 0], [-.7071, -.7071], [0, -1], [.7071, -.7071]];
+// How the board stands under a rider who is boning a grab: pitch, yaw and roll away from square. Pushing on the way the grab was picked is its own classic tweak (the table above). Any other way the feet
+// decide: up straightens the front leg and pokes the nose out, down the back leg and the tail, sideways turns the board across. With a hand on the very end, only that end can be pulled up or let down
+const SWING = .62;
+// Boning one leg, for each grab with the front leg out (up) and with the back leg out (down): how far the hips go back over the other foot, how high they sit over the board, how the back leans to reach (two
+// numbers), and how far the board tips. Found by searching (tools/bones.mjs) for the straightest leg that keeps the hand on the edge, the back no further over than a rider's, and nothing jumping
+export const BONES = {
+  'Indy up': [.58, .75, -.29, -.7, .3], 'Indy down': [.62, .27, .65, .79, .68], 'Mute up': [.65, .45, .6, .58, .53], 'Mute down': [.58, .72, -.26, -.68, .31], 'Melon up': [.61, .35, .05, .9, .25], 'Melon down': [0, .75, .65, -.66, .65],
+  'Stalefish up': [0, .67, .49, -.46, .75], 'Stalefish down': [.61, .48, .49, .87, .18], 'Method up': [.61, .32, .37, .64, .11], 'Method down': [0, .75, .25, -.16, .74], 'Crail up': [.03, .75, -.9, -.8, .75], 'Crail down': [.65, .67, .9, .88, .71],
+  'Japan up': [.65, .35, .9, .89, .03], 'Japan down': [.16, .75, -.86, -.71, .75], 'Taipan up': [.65, .3, .74, .83, .7], 'Taipan down': [.2, .74, -.77, -.13, .28], 'Nuclear up': [0, .69, -.73, -.8, 0], 'Nuclear down': [.65, .26, .87, .9, .72],
+  'Roast Beef up': [.54, .25, -.9, -.68, 0], 'Roast Beef down': [.65, .34, .5, .34, .01], 'Suitcase up': [.64, .4, .48, .13, .19], 'Suitcase down': [.24, .72, -.75, .12, .48], 'Truck Driver up': [.65, .25, .9, .9, 0], 'Truck Driver down': [-.2, .55, 0, 0, .7],
+  'Rocket down': [.65, .4, .84, .68, .63], 'Seatbelt up': [.65, .75, .9, .9, .19] }, END = [.44, .46, 0, 0, 0];
+// A few grabs already take all the reach there is: how much of the legs' push (poke, turn) is left with that hold, and how much of the grab's own tweak it takes to get there at all
+const ROOM = { Rocket: [.5, .3, .8], Seatbelt: [.5, 0, .9], Nuclear: [.8, .8, 0], Crail: [.65, 1, 0], Japan: [.8, .15, .9], Taipan: [1, 1, .3], Method: [1, 1, .35], 'Truck Driver': [.8, .7, 0] }, FREE = [1, 1, 0];
+export const bonesOf = (g, poke) => BONES[g[0] + (poke > 0 ? ' up' : ' down')] || END;
+export const lookOf = R => R.grabAmt < .85 || R.boned < .4 ? "" : R.own >= Math.max(Math.abs(R.poke), Math.abs(R.shift)) || Math.abs(R.grab[2]) > .55 && Math.abs(R.poke) > Math.abs(R.shift) ? 'Tweaked' : Math.abs(R.shift) > Math.abs(R.poke) ? 'Shifty' : R.poke > 0 ? 'Nosebone' : 'Tailbone';
+export const boneOf = R => { const g = R.grab; if (!g) return [0, 0, 0]; const t = R.tweak, end = Math.abs(g[2]) > .55; return [g[4] * t - (end ? .5 * g[4] * Math.abs(R.poke) : bonesOf(g, R.poke)[4] * R.poke), g[5] * t - SWING * R.shift, g[6] * t]; };
 
 export const ASSIST = {
   chill: { edgeMax: .93, lvl: 1.35, catchV: 99, bailTilt: 62, sketchTilt: 42, lip: .06, clip: .17, miss: .6, balance: .35, pipe: 1, impact: 14.5, yaw: .6, hold: 9, damp: 6, grip: 2.2, square: .7, drift: .35, reach: .3, save: 1, carry: .25, line: 1, late: .24, early: .45, pop: .16, help: 1, snap: 20, aim: 1, hop: 1.3, auto: 9 },
@@ -51,7 +67,7 @@ export class Rider {
     this.f.normalize(); this.mode = 'ground'; this.basis(); this.L.set(0, 0, 0); this.w.set(0, 0, 0);
     Object.assign(this, {
       yawRate: 0, edge: 0, edgeV: 0, press: 0, crouch: .25, crouchV: 0, crouchRate: 0, twist: 0, twistV: 0, dTwist: 0, Lspin: 0, sw: 1, load: 1, popT: 0, popAcc: 0, popV: 0, popped: -9,
-      airT: 0, landT: 9, sketch: 0, wobble: 0, grab: null, grabbed: null, grabAmt: 0, tweak: 0, leg: .9, rail: null, ryv: 0, ryw: 0, wu: 0, flick: 0, rx0: 0, toRail: null, rl: 0, rlv: 0, ry: 0, tuck: 0, railCd: 0, tLand: 9, slip: 0, skid: 0, carveG: 0, speed: 0,
+      airT: 0, landT: 9, sketch: 0, wobble: 0, grab: null, grabbed: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, own: 0, pick: 0, leg: .9, rail: null, ryv: 0, ryw: 0, wu: 0, flick: 0, rx0: 0, toRail: null, rl: 0, rlv: 0, ry: 0, tuck: 0, railCd: 0, tLand: 9, slip: 0, skid: 0, carveG: 0, speed: 0,
       catchT: 0, stuck: 0, prevRt: 0, flip0: 0, english: 0, landImpact: 0, airH: 0, kappa: 0, brake: 0, spin: 0, inv: 0, upside: false, minUp: 1, flipA: 0, rollA: 0, bal: 0, wallAir: false, Is: 2.3, If: 7.6,
       // sup: where along the board (+ nose) the weight rests. pit, rol: the board's own tilt, nose up and right side up. lf, lr: how far the body leans off balance
       sup: 0, pit: 0, pitV: 0, rol: 0, rolV: 0, lf: 0, lfv: 0, lr: 0, lrv: 0, over: 0, end: 0, pressed: false, turned: 0, nol: 0, aimF: 0, aimR: 0, aimZ: 0,
@@ -391,14 +407,14 @@ export class Rider {
     if ((I.grab || I.alt) && S.airT > .06) {
       if (!S.grab || (S.grabAmt < .4 && mag > .4)) {
         let dir = 'r'; if (mag > .35) dir = DIRS[(Math.round(Math.atan2(I.ry, I.rx * (S.setup.goofy ? -1 : 1)) / (Math.PI / 4)) + 8) % 8];
-        if (!S.grab || mag > .35) S.grab = (I.alt ? GRABS2 : GRABS)[dir];
+        if (!S.grab || mag > .35) { S.grab = (I.alt ? GRABS2 : GRABS)[dir]; S.pick = DIRS.indexOf(dir); }
       }
-      S.grabAmt = Math.min(1, S.grabAmt + dt / .24); S.tweak = damp(S.tweak, S.grabAmt > .7 ? mag : 0, 5, dt);
-      if (S.grabAmt > .85) { S.grabbed ||= {}; const g = S.grabbed[S.grab[0]] ||= { t: 0, tw: 0 }; g.t += dt; g.tw = Math.max(g.tw, S.tweak); }
-    } else { S.grabAmt = Math.max(0, S.grabAmt - dt / .18); S.tweak = damp(S.tweak, 0, 9, dt); if (S.grabAmt === 0) S.grab = null; }
+      if (S.grabAmt < 1 && S.grabAmt + dt / .24 >= 1) S.emit('grab', { name: S.grab[0] }); S.grabAmt = Math.min(1, S.grabAmt + dt / .24); S.bone(S.grabAmt > .7 ? I : NONE, dt);
+      if (S.grabAmt > .85) { S.grabbed ||= {}; const g = S.grabbed[S.grab[0]] ||= { t: 0, bone: 0, look: {} }, w = lookOf(S); g.t += dt; g.bone += S.boned * dt; if (w && S.boned > .6) g.look[w] = (g.look[w] || 0) + dt; }
+    } else { S.grabAmt = Math.max(0, S.grabAmt - dt / .18); S.bone(NONE, dt); if (S.grabAmt === 0) S.grab = null; }
     // arms and legs take time to come in, and they open up again for the landing: spins wind up, then slow down
     const reach = smooth(.62, .16, S.tLand) * (1 - .6 * clamp(I.rt * 1.2)), own = clamp(Math.max(S.grabAmt * .76, I.rt > .3 && S.airT > .1 ? I.rt : 0, (.22 + .28 * smooth(2.5, 8, Math.abs(S.L.dot(u) / (S.Is || 2.3)))) * smooth(.1, .4, S.airT)));
-    if (S.tail <= 0 && Math.round(S.airT / dt) % 8 === 4) S.tuckTo = S.steer(own); const tuck = S.tuck = damp(S.tuck, (S.tuckTo ?? own) * (1 - reach * .85), 7.5, dt), Is = S.Is = lerp(2.75, 1.36, tuck) + .5 * reach, If = S.If = lerp(7.6, 3.9, tuck);
+    if (S.tail <= 0 && Math.round(S.airT / dt) % 8 === 4) S.tuckTo = S.steer(own); const tuck = S.tuck = damp(S.tuck, (S.tuckTo ?? own) * (1 - reach * .85), 7.5, dt), long = tuck - .16 * S.boned * S.grabAmt /* a leg pushed out makes you longer, and the turning a little slower */, Is = S.Is = lerp(2.75, 1.36, long) + .5 * reach, If = S.If = lerp(7.6, 3.9, long);
 
     // --- what you left the snow with is what you have. In the air the left stick only drops a shoulder: it leans the axis of a turn you already threw, a little
     const fw = S.camF, rt = _c.set(-fw.z, 0, fw.x), m2 = S.toRail ? 0 : Math.hypot(I.lx, I.ly);
@@ -450,6 +466,11 @@ export class Rider {
     if (S.airT > .03 && (S.p.y <= hT + up || S.c.y - .35 < S.ter.height(S.c.x, S.c.z))) S.land(I);
   }
 
+  // The hand has hold, so the thumb is free: the right stick now moves the legs. They push against the hand and against the weight of the body, so the board goes there and comes back at the speed of a leg
+  bone(I, dt) {
+    const S = this, k = S.grabAmt > .7 ? 12 : 17, m = Math.max(1, Math.hypot(I.rx, I.ry)), x = I.rx / m * (S.setup.goofy ? -1 : 1), y = I.ry / m; S.bxV += ((x - S.bx) * k * k - S.bxV * k * 1.9) * dt; S.bx += S.bxV * dt; S.byV += ((y - S.by) * k * k - S.byV * k * 1.9) * dt; S.by += S.byV * dt;
+    const w = WAY[S.pick], b = S.boned = Math.min(1, Math.hypot(S.bx, S.by)), own = b > .01 ? smooth(.72, .95, (S.bx * w[0] + S.by * w[1]) / Math.hypot(S.bx, S.by)) : 0; const [rp, rs, r0] = S.grab && ROOM[S.grab[0]] || FREE; S.own = b * own; S.tweak = Math.max(S.own, r0); S.shift = S.bx * (1 - own) * rs; S.poke = S.by * (1 - own) * rp; // within 20 degrees of where the grab was picked it is the grab's own tweak, from 45 on the feet alone decide
+  }
   side() { // the snow is suddenly higher than the board: that is the upright side of something, not a place to land
     const S = this, T = S.ter, { p, v } = S, h = (a, b) => T.height(p.x + a, p.z + b), slope = d => _c.set(h(-d, 0) - h(d, 0), 0, h(0, -d) - h(0, d)); let out = slope(.25); if (out.length() < .25) out = slope(.6); if (out.length() < .25) return false;
     const into = -v.dot(out.normalize()); if (into <= 0) { p.addScaledVector(out, .04); S.c.addScaledVector(out, .04); return true; } T.height(p.x, p.z); const rock = T.hit?.d.rock; if (into > (T.hit?.d.soft ? 10 : 5.5)) { S.bail(rock ? 'Hit a rock' : 'Hit a wall', { impact: into, air: S.airT, spin: S.spin / DEG, inv: S.inv }); return true; }
@@ -457,7 +478,7 @@ export class Rider {
   }
 
   land(I) {
-    const S = this, A = S.assist, { v, p } = S, n = S.landN.clone(), c0 = S.c.clone(); const h = S.normal(p, n);
+    const S = this, A = S.assist, { v, p } = S, n = S.landN.clone(), c0 = S.c.clone(); const h = S.normal(p, n); if (S.grab && S.boned > .05) { S.q.premultiply(_q.setFromAxisAngle(S.u, boneOf(S)[1] * (S.setup.goofy ? -1 : 1) * smooth(0, .9, S.grabAmt))); S.fromQ(); } // a board still turned across comes down across
     const vn = -v.dot(n), tilt = Math.acos(clamp(S.u.dot(n), -1, 1)) / DEG, vt = v.clone().addScaledVector(n, vn), sp = vt.length();
     const fT = S.f.clone().addScaledVector(n, -S.f.dot(n)).normalize(), beta = sp > 1.5 ? Math.acos(clamp(Math.abs(fT.dot(vt) / sp), 0, 1)) / DEG : 0;
     const soft = 1 + S.ter.surface(p.x, p.z, S.sf).powder * .28, imp = vn / soft, cap = A.impact * (I.rt > .4 ? 1.1 : 1), small = vn < 2.6 && S.airT < .7 || S.airT < .15 && vn < (A.lvl > 1 ? 4 : 5.2); /* rode into a bank rather than fell onto it */
@@ -485,7 +506,7 @@ export class Rider {
     }
     v.copy(vt); S.f.copy(fT); S.n.copy(n); S.yawRate = clamp(S.L.dot(S.u) / 2.6, -5, 5) * (beta > 35 ? .65 : .42); S.mode = 'ground'; S.basis();
     if (res.sketchy) S.sketch = .75; if (!small) v.multiplyScalar(1 - smooth(20, 75, beta) * .22 - smooth(5, cap, imp) * .06);
-    S.crouch = bent(S.leg); Object.assign(S, { landImpact: clamp(vn / 9), hit: vn, brace: G, hold: G + vn * vn / (2 * Math.max(.12, S.leg - .53)) * 1.1, load: 1 + vn * .4, gl: 1 + vn * .4, landT: 0, grab: null, grabAmt: 0, tweak: 0, airT: 0, Lspin: 0, edge: S.edge0, edgeV: 0, popT: 0, popped: -9, turned: 0 });
+    S.crouch = bent(S.leg); Object.assign(S, { landImpact: clamp(vn / 9), hit: vn, brace: G, hold: G + vn * vn / (2 * Math.max(.12, S.leg - .53)) * 1.1, load: 1 + vn * .4, gl: 1 + vn * .4, landT: 0, grab: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, airT: 0, Lspin: 0, edge: S.edge0, edgeV: 0, popT: 0, popped: -9, turned: 0 });
     S.L.set(0, 0, 0); S.co.set(0, 0, 0); S.com(); S.co.copy(c0).sub(S.c); if (S.co.length() > .5) S.co.setLength(.5); S.c.add(S.co); S.emit('land', res);
   }
 
@@ -545,7 +566,7 @@ export class Rider {
     if (m.across) { S.p.addScaledVector(S.f, m.x); S.sup = m.z; }
     Object.assign(S, {
       rail: R, rs: q.s, rv: vs * (1 - .14 * clip), mode: 'rail', rl: q.d, rlv: lat * S.assist.drift, ry: m.across ? m.dy : S.p.y - q.y - S.rise(pit), bal: clamp((lat * way * .16 + (m.across ? m.d * way * .8 : 0) + tip * .9) * S.assist.balance, -.75, .75), balV: clamp(lat * way * .5 + clip * Math.sign(lat * way || 1) * 1.3, -1.8, 1.8) * S.assist.balance, railT: 0, home: (inAir ? S.tkSw : S.sw) < 0 ? Math.PI : 0, railSpin: 0, railDwell: {}, railStill: 0, railSq: 0, railSqT: 0, spike: Math.max(0, vn), ryv: clip ? .7 + clip * .9 : vn > 1.6 ? vn * .1 : 0,
-      grab: null, grabAmt: 0, edge: 0, popT: 0, landImpact: clamp(vn / 7), crouch: inAir ? bent(S.leg) : S.crouch, hit: Math.max(0, vn), brace: G, hold: G + vn * vn / (2 * Math.max(.12, S.leg - .53)) * 1.1, airT: 0, load: 1, gl: 1, pit: clamp(pit, -.5, .5), rol: clamp(rol, -.5, .5), slipped: false, railClip: clip,
+      grab: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, edge: 0, popT: 0, landImpact: clamp(vn / 7), crouch: inAir ? bent(S.leg) : S.crouch, hit: Math.max(0, vn), brace: G, hold: G + vn * vn / (2 * Math.max(.12, S.leg - .53)) * 1.1, airT: 0, load: 1, gl: 1, pit: clamp(pit, -.5, .5), rol: clamp(rol, -.5, .5), slipped: false, railClip: clip,
     });
     S.pitV = clamp(pv + (m.across ? m.z * vn * 2.4 : -Math.sign(pit) * vn * .5), -7, 7); S.rolV = clip * 3 * Math.sign(rol || 1); if (clip) { S.sketch = Math.max(S.sketch, .35 + .4 * clip); if (!m.across) S.lfv += S.sw * 1.6 * clip; }
     S.n.copy(nr); S.f.copy(fT); S.basis(); S.ryw = S.railYaw();
