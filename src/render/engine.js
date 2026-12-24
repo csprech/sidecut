@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G, use, fsq, pass, rt, setDefines, material } from './shaders.js';
 import { clamp } from '../util.js';
 
-import { PRESETS } from './presets.js'; export { PRESETS };
+import { SoftShadow } from './shadow.js'; import { PRESETS } from './presets.js'; export { PRESETS };
 const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
 
 export class Engine {
@@ -50,8 +50,8 @@ export class Engine {
   }
   setQuality(q) {
     this.q = { ...q }; const s = q.shadow * 2; this.shadow?.dispose(); const dt = new THREE.DepthTexture(s, s, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter;
-    this.shadow = new THREE.WebGLRenderTarget(s, s, { depthTexture: dt, depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); G.uShadow.value = dt; G.uShRes.value = 1 / s; G.uShN.value = q.cascades; this.shInit = 0;
-    const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0 }; if (q.glints) d.GLINTS = 1; setDefines(d); if (q.ssgi) { this.mGI.defines.NS = q.ssgi; this.mGI.needsUpdate = true; } this.mComp.defines = q.blur ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.dyn = 1; this.resize(true);
+    this.shadow = new THREE.WebGLRenderTarget(s, s, { depthTexture: dt, depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); G.uShadow.value = dt; G.uShRes.value = 1 / s; G.uShN.value = q.cascades; this.shInit = 0; if (q.soft) (this.soft ||= new SoftShadow(this.r)).size(dt, s);
+    const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0 }; if (q.glints) d.GLINTS = 1; if (q.soft) d.SOFT = 1; setDefines(d); if (q.ssgi) { this.mGI.defines.NS = q.ssgi; this.mGI.needsUpdate = true; } this.mComp.defines = q.blur ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.dyn = 1; this.resize(true);
   }
   resize(force) {
     const c = this.r.domElement, w = Math.max(320, Math.round(c.clientWidth * Math.min(devicePixelRatio, this.q.dpr ?? 1.5))), h = Math.max(180, Math.round(c.clientHeight * Math.min(devicePixelRatio, this.q.dpr ?? 1.5))); if (!force && w === this.W && h === this.H) return; this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.targets();
@@ -72,7 +72,7 @@ export class Engine {
       const inv = L.matrixWorld.clone().invert(), p = cen.clone().applyMatrix4(inv); p.x = Math.round(p.x / t) * t; p.y = Math.round(p.y / t) * t; p.applyMatrix4(L.matrixWorld); L.position.copy(p).addScaledVector(sun, RANGE[c] * .6); L.updateMatrixWorld(); L.updateProjectionMatrix();
       const vp = new THREE.Matrix4().multiplyMatrices(L.projectionMatrix, L.matrixWorldInverse); G.uShM.value[c].makeTranslation(.5, .5, .5).multiply(new THREE.Matrix4().makeScale(.5, .5, .5)).multiply(vp); G.uShTexel.value.setComponent(c, t);
       const fr = new THREE.Frustum().setFromProjectionMatrix(vp); ground.select(this.cam.position, fr, 1e9, c === 0 ? 1 : .8); for (const k of this.casters) k.m.visible = k.mesh.visible && c >= k.minC && c <= k.maxC;
-      const T = this.shadow; T.viewport.set((c & 1) * S, (c >> 1) * S, S, S); T.scissor.copy(T.viewport); T.scissorTest = true; r.setRenderTarget(T); r.clear(false, true, false); r.render(this.shadowScene, L); this.shInit = Math.max(this.shInit, c + 1);
+      const T = this.shadow; T.viewport.set((c & 1) * S, (c >> 1) * S, S, S); T.scissor.copy(T.viewport); T.scissorTest = true; r.setRenderTarget(T); r.clear(false, true, false); r.render(this.shadowScene, L); if (this.q.soft) this.soft.update(c, R, RANGE[c]); this.shInit = Math.max(this.shInit, c + 1);
     }
   }
   render(dt, focus, ground, onCull) {

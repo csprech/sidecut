@@ -16,8 +16,8 @@ const image = {
 const light = {
   low: {},
   medium: {},
-  high: {},
-  ultra: {},
+  high: { soft: 1 },
+  ultra: { soft: 1, taps: 12 },
 };
 // snow surface and spray
 const snow = {

@@ -1,6 +1,7 @@
 // Shared uniforms and GLSL. Every material in the game lights itself with the same model:
 // sun (cascades + ray-marched mountain shadow) + sky/bounce irradiance from the heightfield GI + prefiltered sky reflections + aerial perspective.
 import * as THREE from 'three';
+import { PCSS } from './shadow.js';
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
 export const G = {
@@ -8,10 +9,11 @@ export const G = {
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
   uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
   uSurf: { value: null }, uGI: { value: null }, uPath: { value: null },
-  uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 },
+  uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 }, uBlk: { value: null }, uShK: { value: V4() }, uShG: { value: V4() }, uJit: { value: 0 },
   uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uGrain: { value: null }, uCrumb: { value: null }, uLines: { value: null }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
   uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) },
 };
+// set a different uJit every frame (0-1) when something later in the frame averages frames; 0 keeps the grain still
 export const use = (...k) => Object.fromEntries(k.map(n => [n, G[n]]));
 
 export const HEIGHT = /* glsl */`
@@ -52,10 +54,17 @@ vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); vec3 r = 
 // the shadow of the very clouds you see: look up along the sun to where the cloud layer is
 export const CLOUDSHADE = /* glsl */`float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(2900. - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = mix(.67, .30, uCloud) - .32*smoothstep(.72, .95, uCloud); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }`;
 export const LIGHT = /* glsl */`
-uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; uniform vec4 uShTexel; uniform float uShRes;
+uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; uniform vec4 uShTexel; uniform float uShRes, uJit;
 uniform sampler2D uGI, uMidN; uniform float uGlint;
 float tap(vec3 s){ return texture(uShadow, s); }
+float ign(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uJit); }
+#ifdef SOFT
+${PCSS}
+#endif
 float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
+  #ifdef SOFT
+  float j = ign(); for (int c = 0; c < 4; c++){ if (c >= uShN) break; vec3 s = (uShM[c]*vec4(P + N*uShTexel[c]*.9, 1.)).xyz; vec2 q = abs(s.xy - .5); float m = max(q.x, q.y); if (m < .485 - (c < uShN - 1 ? .05*fract(j*7.3) : 0.) && s.z < 1. && s.z > 0.){ inside = c == uShN - 1 ? 1. - smoothstep(.40, .485, m) : 1.; return soft(c, s, N, j); } } return 1.;
+  #else
   for (int c = 0; c < 4; c++){ if (c >= uShN) break; float tx = uShTexel[c]; vec3 s = (uShM[c]*vec4(P + N*tx*1.6, 1.)).xyz; vec2 q = abs(s.xy - .5);
     if (max(q.x, q.y) < .485 && s.z < 1. && s.z > 0.){ inside = c == uShN - 1 ? 1. - smoothstep(.40, .485, max(q.x, q.y)) : 1.;
       vec2 o = vec2(float(c & 1), float(c >> 1))*.5; vec2 uv = o + s.xy*.5; float z = s.z - .00018*float(c + 1);
@@ -66,7 +75,9 @@ float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
       r += tap(vec3(uv + e*.5, z)) + tap(vec3(uv - e*.5, z)) + tap(vec3(uv + e.yx*vec2(.5, -.5), z)) + tap(vec3(uv - e.yx*vec2(.5, -.5), z)); r *= .25;
       #endif
       return r; } }
-  return 1.; }
+  return 1.;
+  #endif
+  }
 bool inPlay(vec2 p){ return abs(p.x) < 508. && abs(p.y) < 1020.; }
 vec2 playUV(vec2 p){ return vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.); }
 ${CLOUDSHADE}
@@ -121,7 +132,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 `;
 
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
-export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uGI', 'uMidN', 'uGlint');
+export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uGI', 'uMidN', 'uGlint');
 
 export const snowUniforms = () => use('uTrack', 'uTrackO', 'uFine', 'uFineO', 'uGrain', 'uCrumb', 'uLines');
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0 }; const all = new Set();
