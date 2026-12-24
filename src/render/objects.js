@@ -42,7 +42,7 @@ const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye; varying vec3
   Snow sn = snowAt(P.xz, mat2(T.xz, B.xz), vUv2, vUv2, k, vec3(dot(uSun, T), dot(uSun, B), dot(uSun, Nm)), d); sn.hard = max(sn.hard, shave*.45*(1. - fresh));
   vec2 sl = sn.s*smoothstep(260., 120., d); N = normalize(Nm - T*sl.x - B*sl.y); vec3 Gn = normalize(Nm - T*(sl.x + sn.g.x) - B*(sl.y + sn.g.y)), Hh = normalize(V + uSun);
   float sv = sunVis(P, Nm)*sn.dim; vec4 gi = giAt(P); vec3 amb = gi.rgb*clamp(shAmb(normalize(N*1.6 - Nm*.6))/max(shAmb(vec3(0., 1., 0.)), vec3(1e-4)), vec3(.5), vec3(1.35)) + .86*(uSunCol*max(uSun.y, 0.)/PI*.7 + gi.rgb)*(1. - max(Nm.y, 0.))*.32;
-  vec3 tint = mix(vec3(1.), vec3(.93, .97, 1.), (1. - Nm.y)*.8)*mix(vec3(1.), vec3(.955, .975, .99), sn.hard); vec3 c = snowShade(P, N, Gn, Nm, V, d, sv*sn.sh, amb, sn, tint, 0., vUv2, vec3(vec2(dot(Hh, T), dot(Hh, B))/max(dot(Hh, Nm), .05) + sl, 1.));
+  vec3 tint = mix(vec3(1.), vec3(.93, .97, 1.), (1. - Nm.y)*.8)*mix(vec3(1.), vec3(.955, .975, .99), sn.hard); vec3 c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, 0., vUv2, vec3(vec2(dot(Hh, T), dot(Hh, B))/max(dot(Hh, Nm), .05) + sl, 1.));
   float px = 8.*max(length(gX), length(gY)), dn = .7 + .3*smoothstep(.3, .6, texture2D(uNoise, vUv2*1.7).r), d1 = smoothstep(.13, .07, abs(vDye.x))*dn*step(fwidth(vDye.x), px), d2 = smoothstep(.16, .08, abs(vDye.y))*dn*step(fwidth(vDye.y), px); c = mix(c, c*vec3(.05, .3, .85), d1*.8); c = mix(c, c*vec3(1., .12, .3), d2*.75);
   c = mix(c, vec3(1.2, 3.4, 5.), uGhost*(.35 + .35*step(.5, fract((P.x + P.y + P.z)*1.5)))); gl_FragColor = vec4(applyFog(c, P), 1.); }` };
 
