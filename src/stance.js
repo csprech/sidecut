@@ -21,7 +21,7 @@ export class Footing {
     const m = Math.max(1, Math.round(dt * 120)), e = dt / m, q = still * .6, load = clamp(R.gl ?? 1, .3, 2.4); if (!on) { for (const c of ['x', 'v', 'y', 'w', 'xd', 'vd', 'yd', 'wd']) this[c] *= Math.exp(-5 * dt); }
     { const a = this.air, d = Math.sqrt(dt) * 4.2; for (let i = 0; i < 4; i += 2) { a[i + 1] += (-a[i] * 14 - a[i + 1] * 4.5) * dt + (this.rnd() - .5) * d * 2.2; a[i] += a[i + 1] * dt; } } /* hands are never quite still in the air: they feel for the balance, each time a little differently */
     if (on) for (let i = 0; i < m; i++) { const g = () => (this.rnd() - .5) * q / Math.sqrt(e) * .55; this.v += (10.9 * (this.x - this.roll * 2.2) * load - 34 * this.xd - 8.5 * this.vd + g()) * e; this.w += (10.9 * (this.y - this.pitch * 1.6) * load - 34 * this.yd - 8.5 * this.wd + g()) * e; this.x += this.v * e; this.y += this.w * e; const d = 1 - Math.exp(-e / .09); this.xd += (this.x - this.xd) * d; this.vd += (this.v - this.vd) * d; this.yd += (this.y - this.yd) * d; this.wd += (this.w - this.wd) * d; }
-    this.puff = damp(this.puff, clamp((R.gl || 1) * .25 + (R.carveG || 0) * .45 + (on ? 0 : .35) - .2), .12, dt); this.breath += dt * (1.6 + 2.6 * this.puff); return this; // hard riding makes for hard breathing
+    this.puff = damp(this.puff, clamp((R.gl || 1) * .25 + (R.carveG || 0) * .45 + (on ? 0 : .35) - .2) * smooth(.5, 3, sp), .12, dt); this.breath += dt * (1.6 + 2.6 * this.puff); return this; // hard riding makes for hard breathing
   }
 }
 // ---------------------------------------------------------------- the stance

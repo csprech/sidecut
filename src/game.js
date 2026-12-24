@@ -79,7 +79,7 @@ export class Game {
   stepOff() {
     const R = this.rider; if (R.mode !== 'ground') return 'air'; if (R.speed > 3.2) return 'fast'; this.morph(); const c = this.e.cam.getWorldDirection(V()), h = this.here; const p = this.clearSpot(R.p.x, R.p.z, .3); this.walk.enter(this.T, p.x, p.z, h.h); this.walk.hy = undefined; this.on = 'foot'; const w = this.walkCam; w.yaw = Math.atan2(c.x, -c.z); w.pitch = -.22; w.snap = true; w.free = 1; this.glide(); return 'ok';
   }
-  strapIn() { const W = this.walk; this.park(); this.setup(true); this.rider.reset(W.p.x, W.p.z, W.yaw); this.morph(); const from = this.from; this.body.reset(); this.from = from; this.cam.snap = true; this.glide(); this.log.line = []; this.hooks.drop?.(); }
+  strapIn() { const W = this.walk; this.park(); this.setup(true); this.rider.reset(W.p.x, W.p.z, W.yaw); this.morph(); const from = this.from; this.body.reset(); this.body.act('strap'); this.from = from; this.cam.snap = true; this.glide(); this.log.line = []; this.hooks.drop?.(); }
   // every part of a falling body that touches the snow marks it: hips and shoulders plough, hands and knees scratch, the board cuts a line where it lies
   dent(dt) {
     const G = this.rag, T = this.T, x = G.x, pw = T.surface(x[0].x, x[0].z, this.dsf ||= {}).powder || 0; let on = 0;
@@ -104,7 +104,7 @@ export class Game {
   glide() { const c = this.e.cam; this.cb = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov, t: 0 }; } // ease from this view into the next camera
   ease(dt) { const b = this.cb, c = this.e.cam; if (!b) return; b.t += dt / .6; if (b.t >= 1) { this.cb = null; c.updateProjectionMatrix(); return; } const k = smooth(0, 1, b.t), f = c.fov; c.position.lerpVectors(b.p, c.position, k); c.quaternion.slerpQuaternions(b.q, c.quaternion.clone(), k); c.fov = lerp(b.f, f, k); c.updateProjectionMatrix(); c.fov = f; this.e.cut = b.t < .5; }
   settled(d, dt) { if (!(this.bk < 1)) return d; this.bk += dt / .38; return blend(this.from, d, smooth(0, 1, this.bk), this.pose); }
-  recover() { const p = this.rag.x[0], q = safeSpot(this.T, p.x, p.z, this.rider.assist); this.rider.reset(q.x, q.z); rollIn(this.rider); this.rag.on = false; this.bailT = 0; this.body.reset(); this.e.cut = true; this.hooks.drop?.(); }
+  recover() { const p = this.rag.x[0], q = safeSpot(this.T, p.x, p.z, this.rider.assist); this.rider.reset(q.x, q.z); rollIn(this.rider); this.rag.on = false; this.bailT = 0; this.body.reset(); this.body.act('rise'); this.e.cut = true; this.hooks.drop?.(); }
 
   // -------- one frame. dt is real time; I the input state
   frame(dt, I) {
@@ -174,7 +174,7 @@ export class Game {
   }
   // attract shot behind the menus
   menu(dt) {
-    if (this.on !== 'board') this.park(); this.menuT += dt; const T = this.T, R = this.rider, t = this.menuT; if (!this.menuPose) { this.setup(); R.reset(this.spawn.x + 3, this.spawn.z - 40, .9); this.menuPose = true; this.cam.snap = true; } R.v.set(0, 0, 0); R.speed = 0; R.crouch = .22; R.yawRate = 0; const f = V(R.n.x, 0, R.n.z).normalize(); R.f.set(-f.z, 0, f.x).multiplyScalar(this.opt.setup.goofy ? 1 : -1); R.basis(); R.edge = -.12 * (this.opt.setup.goofy ? -1 : 1); R.com(); R.mode = 'ground'; R.twist = Math.sin(t * .4) * .08; const d = this.body.update(R, dt); this.mesh.apply(d, G.uTime.value, 3 + this.spec.env.wind); this.focus.copy(R.c);
+    if (this.on !== 'board') this.park(); this.menuT += dt; const T = this.T, R = this.rider, t = this.menuT; if (!this.menuPose) { this.setup(); R.reset(this.spawn.x + 3, this.spawn.z - 40, .9); this.menuPose = true; this.cam.snap = true; this.body.reset(); } R.v.set(0, 0, 0); R.speed = 0; R.crouch = .22; R.yawRate = 0; const f = V(R.n.x, 0, R.n.z).normalize(); R.f.set(-f.z, 0, f.x).multiplyScalar(this.opt.setup.goofy ? 1 : -1); R.basis(); R.edge = -.12 * (this.opt.setup.goofy ? -1 : 1); R.com(); R.mode = 'ground'; R.twist = Math.sin(t * .4) * .08; const d = this.body.update(R, dt); this.mesh.apply(d, G.uTime.value, 3 + this.spec.env.wind); this.focus.copy(R.c);
     const c = this.e.cam, m = this.menuCam || { yaw: .3, d: 4.6, h: .3, x: -1, fov: 40, y: .2, swing: .1, fill: 0 }; this.mc ||= { ...m }; for (const k in m) this.mc[k] = damp(this.mc[k] ?? m[k], m[k], 2.6, dt); const M = this.mc, gs = this.opt.setup.goofy ? 1 : -1, a = Math.atan2(R.f.x * -gs, R.f.z * gs) + M.yaw + Math.sin(t * (M.swing > .5 ? .38 : .11)) * (M.swing ?? .1); this.mesh.u.uFill.value = M.fill || .3; const dir = V(Math.sin(a), 0, -Math.cos(a)), side = V(-dir.z, 0, dir.x); const tgt = R.c.clone().add(V(0, M.y, 0)).addScaledVector(side, M.x); c.position.copy(R.c).addScaledVector(dir, -M.d).addScaledVector(side, M.x * .6); c.position.y = Math.max(c.position.y + M.h, T.height(c.position.x, c.position.z) + .4); c.up.set(0, 1, 0); c.lookAt(tgt); if (Math.abs(c.fov - M.fov) > .01) { c.fov = M.fov; c.updateProjectionMatrix(); }
   }
 }

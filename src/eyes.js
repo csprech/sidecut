@@ -23,7 +23,7 @@ export class Eyes {
     const A = this.at, t = A ? ((A.x - p.x) * v.x + (A.z - p.z) * v.z) / Math.max(4, sp * sp) : 9, w = A ? smooth(3.4, 2.2, t) * smooth(-.15, .02, t) * (1 - busy) : 0; this.w = damp(this.w, w, 5, dt); this.over = A ? smooth(.85, .35, t) : 0;
     if (this.w > .01 && A) { d1.set(A.x, A.y, A.z).sub(from).normalize(); d2.set(A.x1, Math.max(A.y1, A.y + (A.rail ? 0 : .8)), A.z1).sub(from).normalize(); d1.lerp(d2, this.over); out.lerp(d1, this.w * .9).normalize(); }
     // nowhere to go: look around. Every glance is as long and as far as it happens to be
-    this.rest = sp < .7 ? this.rest + dt : 0; if (this.rest > 1.1) { this.next -= dt; if (this.next < 0) { this.next = .9 + Math.random() * 2.8; const k = Math.random(); this.yaw = k < .45 ? (Math.random() - .5) * .7 : k < .8 ? (Math.random() - .5) * 2.4 : 0; this.nod = k > .8 ? -.75 : (Math.random() - .6) * .3; } out.applyAxisAngle(UP, this.yaw); out.y += this.nod; out.normalize(); } else this.next = .4;
+    this.rest = sp < 1 ? this.rest + dt : 0; if (this.rest > 1.1) { this.next -= dt; if (this.next < 0) { this.next = .9 + Math.random() * 2.8; const k = Math.random(); this.yaw = k < .45 ? (Math.random() - .5) * .7 : k < .8 ? (Math.random() - .5) * 2.4 : 0; this.nod = k > .8 ? -.75 : (Math.random() - .6) * .3; } out.applyAxisAngle(UP, this.yaw); out.y += this.nod; out.normalize(); } else this.next = .4;
     return out;
   }
 }
