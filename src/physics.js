@@ -77,7 +77,7 @@ export class Rider {
       latG: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. arms: how much of a swing is used up. clear: how long the legs may be to get over an edge
       ly: 0, lyv: 0, bv: 0, lx: 0, lxv: 0, psh: 0, pfx: 0, arms: 0, clear: 1, turnG: 0,
-      fell: null, why: '', arch: 0, look: 0, hx: 0, hz: 0, held: 0, heldT: -9,
+      fell: null, why: '', arch: 0, look: 0, hx: 0, hz: 0, held: 0, heldT: -9, shy: 0, shyA: 0, shyX: 0, shyS: 1, shyT: 0,
     });
     this.co.set(0, 0, 0); this.camF.copy(this.f); this.events.length = 0; this.com();
   }
@@ -277,7 +277,7 @@ export class Rider {
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > .35 * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1;
     const slide = I.lt;
-    if (I.ly < .3) S.push = false; else if (sp < 1.4 || sp < 3.4 && !S.end) S.push = true; /* pushing off is not a nose press, however long the stick stays up */ const pr = S.pressing(slide > .3 || sp < 1.2 || S.push ? { ly: 0 } : I, dt), high = lerp(10, 15, su.flex) * DEG * (1 + S.over * .7); if (S.overdone()) return; S.sup = S.press * PRESS; S.co.multiplyScalar(Math.exp(-7 * dt)); S.sway(dt);
+    S.shyX = I.lx; if (I.ly < .3) S.push = false; else if (sp < 1.4 || sp < 3.4 && !S.end) S.push = true; /* pushing off is not a nose press, however long the stick stays up */ const pr = S.pressing(slide > .3 || sp < 1.2 || S.push ? { ly: 0 } : I, dt), high = lerp(10, 15, su.flex) * DEG * (1 + S.over * .7); if (S.overdone()) return; S.sup = S.press * PRESS; S.co.multiplyScalar(Math.exp(-7 * dt)); S.sway(dt);
     S.tilt(dt, S.popT > 0 ? -S.nol * S.sw * .30 : -S.press * high);
     // sideways hold of the snow under us, m/s^2
     const hold = lerp(lerp(16.4, 12.6, sf.powder), 6.4, sf.ice) * (.72 + .38 * su.edge) * (sf.rock ? .5 : 1), Nf = clamp(S.load, 0, 3), Nh = clamp(S.load, .55, 1.5);
@@ -348,7 +348,7 @@ export class Rider {
     const y0 = p.y, n0 = _d.copy(n); p.addScaledVector(v, dt); const h = S.normal(p, n), pen = h - p.y;
     if (pen >= 0) {
       if (pen * n.y > .34 || (pen > .5 && n0.dot(n) < .4)) { // ran into something upright
-        const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n); S.held = S.t - S.heldT < .02 ? S.held + 1 : 0; S.heldT = S.t; if (S.held > 12) { hz.set(-v.x, 0, -v.z).normalize(); S.held = -30; } /* wedged between two banks: back out once, then try again */ const into = -v.dot(hz);
+        const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n); S.held = S.t - S.heldT < .02 ? S.held + 1 : 0; S.heldT = S.t; S.along(hz.x, hz.z, 0); if (S.held > 12) { hz.set(-v.x, 0, -v.z).normalize(); S.held = -30; } /* wedged between two banks: back out once, then try again */ const into = -v.dot(hz);
         if (into > (hit?.soft ? 9.5 : 5)) return S.bail(hit?.rock ? 'Hit a rock' : 'Hit a wall'); /* a snow pillow gives, a wall does not */ if (into > 0) { v.addScaledVector(hz, into * 1.25); v.multiplyScalar(1 - clamp(into * .7 / Math.max(1, sp), 0, .5)); /* it scrapes past, and loses what the scraping costs */ if (into > .8) { S.sketch = Math.max(S.sketch, .2 + into * .1); S.emit('slap', { v: 1 + into, end: 0 }); } } S.basis(); return;
       }
       const vn = v.dot(n); if (vn < -(A.lvl > 1 ? 8.5 : 6.5) - (S.ter.hit?.d.soft ? 3 : 0) && n0.dot(n) < .86) { n.copy(n0); return S.bail(S.ter.hit?.d.rock ? 'Hit a rock' : 'Hit a wall'); } // rode straight into something steep
@@ -661,9 +661,14 @@ export class Rider {
 
   collide() {
     const S = this, T = S.ter, p = S.p, H = S.hard ||= []; if (--S.look > 0 && Math.abs(p.x - S.hx) + Math.abs(p.z - S.hz) < .9); else { S.look = 90; S.hx = p.x; S.hz = p.z; solids(T, p.x, p.z, 2.7, H); }
-    if (H.length) S.bump(H); if (S.mode === 'bail') return;
+    if (H.length) S.bump(H); if (S.mode === 'bail') return; if (S.shy > 0) { S.shy -= DT; if (S.push && S.mode === 'ground') { const d = wrap(S.shyA - Math.atan2(S.f.x, -S.f.z)); S.f.applyAxisAngle(S.u, -clamp(d * 4, -2.4, 2.4) * DT); S.basis(); } }
     const X = HALF_X - 8, Z = HALF_Z - 8; if (Math.abs(p.x) > X && S.v.x * p.x > 0) S.v.x *= -.3; if (p.z > Z && S.v.z > 0) S.v.z *= -.2;
     if (p.z < -Z + 5 && S.mode === 'ground') { S.v.multiplyScalar(.985); if (p.z < -Z) { p.z = -Z; S.v.z = Math.max(0, S.v.z); } }
+  }
+  // pushing along with one foot out and up against something: turn the board along it, to the side it already points to, and get past
+  along(nx, nz, side) {
+    const S = this, w = S.sw, gx = S.f.x * w, gz = S.f.z * w, k = gz * nx - gx * nz, q = Math.hypot(nx, nz), lx = Math.abs(S.shyX) > .3 ? S.shyX : 0; if (!S.push || S.speed > 2.5 || q < .45 || gx * nx + gz * nz > .1 * q) return;
+    if (S.shy <= 0 || S.t - S.shyT > 1.5) { S.shyT = S.t; S.shyS = lx && Math.abs(k) < .4 ? -Math.sign(lx) : Math.abs(k) > .12 ? Math.sign(k) : Math.sign(side) || 1; } /* one way round for a moment, then look again */ const s = S.shyS; S.shyA = Math.atan2((-nz * s + nx * .25) * w, -(nx * s + nz * .25) * w); S.shy = .8;
   }
   // Solid things and the rider's own body: board, shins, thighs, trunk, head and arms, each a rod with a thickness. A knock pushes that part away and turns the rest round it; too hard a knock and you are down.
   // What the base of the board does on steel is not decided here but in meet and checkRail.
@@ -678,7 +683,7 @@ export class Rider {
         const nx = HIT.x, ny = HIT.y, nz = HIT.z, deep = HIT.pen, x = _A[0] + ux * HIT.s, y = _A[1] + uy * HIT.s, z = _A[2] + uz * HIT.s, ox = x - (air ? c.x : p.x), oy = y - (air ? c.y : p.y), oz = z - (air ? c.z : p.z), w = air ? S.w : _d.copy(S.u).multiplyScalar(S.yawRate);
         const into = -((v.x + w.y * oz - w.z * oy) * nx + (v.y + w.z * ox - w.x * oz) * ny + (v.z + w.x * oy - w.y * ox) * nz);
         if (into > limit) return S.bail(q.R ? q.end || HIT.t * q.R.len < .4 && part === 'shin' && Math.abs(v.x * q.vx + v.z * q.vz) > .8 * Math.hypot(v.x, v.z) * Math.hypot(q.vx, q.vz) ? 'Hit the end of the rail' : 'Clipped the rail' : { tree: 'Tree', net: 'Hit the fence', tower: 'Hit a lift tower', house: 'Hit a hut' }[q.k] || 'Hit a post');
-        const e = Math.min(deep, .02); p.x += nx * e; p.z += nz * e; if (air) { p.y += ny * e; c.x += nx * e; c.y += ny * e; c.z += nz * e; } if (into <= 0) continue;
+        const e = Math.min(deep, .02); p.x += nx * e; p.z += nz * e; if (air) { p.y += ny * e; c.x += nx * e; c.y += ny * e; c.z += nz * e; } if (into <= 0) continue; if (!air) S.along(nx, nz, ox * f.z - oz * f.x);
         const J = into * lin * (q.k === 'net' ? .7 : 1.2), hl = Math.hypot(nx, nz) || 1; v.x += nx * J; v.z += nz * J; if (air) { v.y += ny * J; S.L.add(_c.set(oy * nz - oz * ny, oz * nx - ox * nz, ox * ny - oy * nx).multiplyScalar(into * .9)); }
         else { const h = clamp((y - p.y) / S.leg, 0, 1.6) - .5, b = into * h * 1.1; S.lfv += (nx * f.x + nz * f.z) / hl * b; S.lrv += (nx * r.x + nz * r.z) / hl * b; S.yawRate = clamp(S.yawRate + (oz * nx - ox * nz) * into * (part === 'arm' ? 1.0 : .7), -6, 6); }
         if (into > .4) { S.sketch = Math.max(S.sketch, .2 + into * .12); if (q.k === 'net') S.emit('slap', { v: 1 + into }); else S.emit('clank', { v: 1 + into * lin, kind: q.k === 'tree' ? 'log' : q.R ? q.R.kind : 'wood' }); }
