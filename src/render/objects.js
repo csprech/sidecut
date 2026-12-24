@@ -70,5 +70,6 @@ export class Props {
   update(t, game) {
     if (game) { const R = game.rider, e = this.e, dt = Math.min(.1, Math.max(0, t - (this.t0 ?? t))); this.t0 = t; liveBuild(e, game.focus); if (R && R.mode === 'air' && R.airT > .35) this.hung = R.airT; const joy = !R || game.mode !== 'ride' && game.mode !== 'replay' ? .3 : R.mode === 'bail' ? 0 : R.mode === 'air' && R.airT > .35 || R.mode === 'rail' ? 1 : R.landT < 2.2 && this.hung > .6 ? 1 : .15; if (R?.mode === 'ground' && R.landT > 2.2) this.hung = 0; this.people.share = e.q?.crowd ?? 1; this.people.near = e.q?.crowdNear ?? 26; this.people.update(e.cam, dt, joy); }
     this.lift.update(t, this.e.cam);
+    if (this.seen !== this.e.q) { this.seen = this.e.q; this.warm = 3; } if (this.warm > 0) { this.warm--; for (const L of this.people.lods) if (!L.m.visible) { L.m.visible = true; L.g.instanceCount = 1; } for (const s of this.lift.sets) for (const q of s) { q.m.visible = true; q.m.count = q.c.m.count = Math.max(1, q.m.count); } this.people.last.set(1e9, 0, 0); } else if (this.warm === 0) { this.warm = -1; for (const L of this.people.lods) L.m.visible = L.g.instanceCount > 0 && this.people.list.length > 0; if (!this.lift.on) this.lift.clear(); } // everything that can come into view is drawn once before the ride
   }
 }
