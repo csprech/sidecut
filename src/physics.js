@@ -71,7 +71,7 @@ export class Rider {
       // sideA: the same, m/s2, as the legs feel it. nl: how much of the weight presses the board into the snow, g. know: the edge hold the rider reckons with. chat: how hard the edge is skipping, 0-1. sink: how deep the board runs in loose snow, m. thru: broken through a crust, 0-1
       sideA: 0, nl: 1, know: 0, chat: 0, chatP: 0, sink: 0, thru: 0,
       // lean: how far the body is tipped over into the turn, radians, + toward the rider's right, and how fast that changes
-      lean: 0, leanV: 0,
+      lean: 0, leanV: 0, fore: 0,
     });
     this.co.set(0, 0, 0); this.camF.copy(this.f); this.events.length = 0; this.com();
   }
@@ -287,7 +287,7 @@ export class Rider {
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > .35 * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1;
     const slide = I.lt;
-    if (I.ly < .3) S.push = false; else if (sp < 1.4 || sp < 3.4 && !S.end) S.push = true; /* pushing off is not a nose press, however long the stick stays up */ const pr = S.pressing(slide > .3 || sp < 1.2 || S.push ? { ly: 0 } : I, dt), high = lerp(10, 15, su.flex) * DEG * (1 + S.over * .7); if (S.overdone()) return; S.sup = S.press * PRESS; S.co.multiplyScalar(Math.exp(-7 * dt)); S.sway(dt);
+    if (I.ly < .3) S.push = false; else if (sp < 1.4 || sp < 3.4 && !S.end) S.push = true; /* pushing off is not a nose press, however long the stick stays up */ const pr = S.pressing(slide > .3 || sp < 1.2 || S.push ? { ly: 0 } : I, dt), high = lerp(10, 15, su.flex) * DEG * (1 + S.over * .7); if (S.overdone()) return; S.fore = damp(S.fore, S.sw * clamp(S.leanV * Math.sign(S.lean) * .04, -.09, .09) * smooth(4, 9, sp) * (1 - slide), 9, dt); S.sup = S.press * PRESS + S.fore; /* going into a turn the weight is on the front foot, it moves back along the edge as the turn goes round and leaves off the tail */ S.co.multiplyScalar(Math.exp(-7 * dt)); S.sway(dt);
     S.tilt(dt, S.popT > 0 ? -S.nol * S.sw * .30 : -S.press * high);
     // sideways hold of the snow under us, m/s^2
     // A crust carries a light, flat board. Lean on it or stand up hard and it breaks: the board drops through and has to be dragged along under it

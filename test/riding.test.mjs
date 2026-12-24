@@ -1,0 +1,42 @@
+// What the snow, the legs and the air do to a rider, held against rough real figures (tools/figures.mjs prints the full table). Part of: npm test
+import assert from 'node:assert/strict'; import { test } from 'node:test';
+import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { CATALOG } from '../src/features.js';
+// groomed, powder, ice as the ground stores them, and the air temperature
+const SNOW = { ice: [1, 0, 1, -8], hard: [1, 0, .12, -14], groomed: [1, 0, 0, -6], packed: [.15, .35, 0, -6], deep: [0, .97, 0, -9], slush: [1, 0, 0, 7], crust: [0, .75, .7, -6] }, G = 9.81, AS = ['chill', 'standard', 'sim'], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dir = v => Math.atan2(v.x, -v.z), S = {};
+const hill = (deg, k = 'groomed') => { const T = S[deg] ||= (() => { const T = slope(deg), old = T.surface.bind(T); T.surface = (x, z, o) => { old(x, z, o); [o.groom, o.powder, o.ice] = SNOW[T.lies]; return o; }; return T; })(); T.lies = k; T.spec.env = { ...T.spec.env, temp: SNOW[k][3] }; T.pack = null; return T; };
+const go = (T, v, plan, secs, as = 'standard', o = {}) => { const R = new Rider(T); R.assist = ASSIST[as]; R.setup.goofy = !!o.goofy; R.reset(0, 700, o.h || 0); R.v.copy(R.f).multiplyScalar(v * (o.sw || 1)); for (let i = 0; i < secs * 240; i++) { const I = I0(); if (plan(I, R, i / 240) === false || R.mode === 'bail') break; R.sub(I); R.events.length = 0; } return R; };
+const side = (k, lx = .7) => { let last, g = 0, n = 0; go(hill(13, k), 12, (I, R, t) => { I.lx = t > .5 ? lx : 0; const d = dir(R.v); if (t > .9 && t < 1.9) { g += Math.abs(wrap(d - last)) * 240 * R.speed / G; n++; } last = d; }, 2); return g / n; };
+const brake = k => { let a, b; go(hill(8, k), 11.5, (I, R) => { I.lt = I.lx = 1; const s = R.v.length(); if (!a && s < 11.1) a = R.p.clone(); b = R.p.clone(); if (s < .6) return false; }, 15); return a.distanceTo(b); };
+const glide = (k, v = 8) => { let a, b, y, z; go(hill(0, k), v, (I, R, t) => { if (t < .4) { a = R.speed; y = R.p.y; } b = R.speed; z = R.p.y; }, .9); const u = (a + b) / 2; return ((a - b) / .5 - .5 * .6 * u * u / 76) / G + (y - z) / (u * .5); };
+
+test('every kind of snow rides its own way: how hard an edge holds, how far a stop takes, how well the base glides', () => {
+  const h = {}, b = {}, g = {}; for (const k in SNOW) { h[k] = side(k); b[k] = brake(k); g[k] = glide(k); }
+  assert.ok(h.ice < h.crust && h.crust < h.slush && h.slush < h.hard && h.hard < h.groomed && h.deep < h.packed && h.packed < h.groomed, 'side hold ' + JSON.stringify(h)); assert.ok(h.ice < .5 && h.groomed > 1, 'ice against groomed ' + h.ice + ' ' + h.groomed);
+  assert.ok(b.ice > 20 && b.ice < 35, 'stopping on ice ' + b.ice); assert.ok(b.groomed > 9 && b.groomed < 16, 'stopping on groomed ' + b.groomed); assert.ok(b.deep < b.packed && b.packed < b.groomed && b.groomed < b.hard, 'stops ' + JSON.stringify(b));
+  assert.ok(g.ice > .015 && g.ice < .04 && g.groomed > .025 && g.groomed < .055 && g.packed > g.groomed && g.deep > 1.6 * g.packed, 'glide ' + JSON.stringify(g));
+});
+test('a turn loads the legs, going over to the other edge takes the load off', () => {
+  let mx = 0, mn = 9; go(hill(13), 13, (I, R, t) => { I.lx = t < .5 ? 0 : t < 1.7 ? .75 : t < 1.85 ? 0 : -.75; if (t > .9 && t < 1.7) mx = Math.max(mx, R.load); if (t > 1.7 && t < 2.3) mn = Math.min(mn, R.load); }, 2.3); assert.ok(mx > 1.5 && mx < 2.4, 'in the turn ' + mx); assert.ok(mn < .5, 'between ' + mn);
+});
+test('regular, goofy, switch, left and right turn alike', () => {
+  const one = (lx, o) => { let d0; const R = go(hill(13), 12, (I, R, t) => { I.lx = t > .3 ? lx : 0; if (t <= .3) d0 = dir(R.v); }, 2, 'standard', o); return Math.abs(wrap(dir(R.v) - d0)) * 57.3; }, a = [one(.7), one(-.7), one(.7, { goofy: true }), one(.7, { h: Math.PI, sw: -1 })]; assert.ok(Math.max(...a) - Math.min(...a) < 2 && a[0] > 60, a.join(' '));
+});
+test('in deep snow weight on the tail keeps you up, weight on the nose digs you in', () => {
+  const v = ly => go(hill(10, 'deep'), 11, (I) => { I.ly = ly; }, 4).speed; assert.ok(v(-.5) >= v(0) - .05 && v(0) > v(.5) + .8, [v(-.5), v(0), v(.5)].join(' ')); let s0, s1; go(hill(20, 'deep'), 3, (I, R, t) => { if (t < .8) s0 = R.sink; s1 = R.sink; }, 7); assert.ok(s1 < s0 * .7, `sinks ${s0} slow, ${s1} fast`);
+});
+test('nothing in the air changes how much you turn: the momentum at the lip is the momentum at the landing', () => {
+  const T = slope(16, [{ t: 'kicker', x: 0, z: 600, r: 0, p: { h: 4.2, ang: 33, gap: 23, w: 8, land: 24 } }]), q = T.features[0], lip = CATALOG.kicker.lip(q.p);
+  for (const as of AS) for (const w of [[0, 0], [-1, 0], [0, 1], [-.7, .7]]) { const R = new Rider(T); R.assist = ASSIST[as]; const [x, z] = q.world(0, lip.v - 26); R.reset(x, z, 0); R.v.copy(R.f).multiplyScalar(18.4); let L, d = 0, n = 0;
+    for (let i = 0; i < 1600 && !(n && R.mode !== 'air'); i++) { const t = (lip.v + (R.p.z - q.z)) / Math.max(3, R.speed), I = I0(); if (R.mode === 'ground') { I.rt = t < 1 && t > .12 ? 1 : 0; const s = t < 1 && t > .06 ? 1 : t <= .06 ? -1 : 0; I.rx = w[0] * s; I.ry = w[1] * s; } else if (R.mode === 'air') { if (R.airT < .1) { I.rx = -w[0]; I.ry = -w[1]; } else { I.lx = Math.sin(i / 40); I.ly = Math.cos(i / 55); I.rx = Math.sin(i / 70); I.rt = i & 64 ? 1 : 0; } if (R.tail <= 0 && R.airT > .3) { if (L) d = Math.max(d, R.L.distanceTo(L)); else L = R.L.clone(); n++; } } R.sub(I); R.events.length = 0; }
+    assert.ok(n > 200 && d < 1e-6, `${as} ${w}: ${n} steps, changed by ${d}`); }
+});
+test('legs soak up so much and no more: easier assists more, powder more, and a hard one costs speed and style before it is a fall', () => {
+  const drop = (as, vn, k = 'groomed') => { const R = new Rider(hill(13, k)); let r; R.assist = ASSIST[as]; R.reset(0, 700, 0); R.v.copy(R.f).multiplyScalar(12); R.mode = 'air'; R.leg = .93; R.c.copy(R.p).addScaledVector(R.n, .95); R.u.copy(R.n); R.v.addScaledVector(R.n, -vn); R.airT = .8; R.predict(); for (let i = 0; i < 200 && R.mode !== 'bail'; i++) { R.sub(I0()); for (const e of R.events) if (e.type === 'land') r = e; R.events.length = 0; } return R.mode === 'bail' ? null : { c: r.clean, v: R.speed }; }, lim = (as, k) => { let v = 3; while (v < 20 && drop(as, v, k)) v += .25; return v; };
+  const [a, b, c] = AS.map(x => lim(x)); assert.ok(a > b + 1 && b > c + 1 && c > 7 && a < 14, `hardest landing ${a} ${b} ${c}`); assert.ok(lim('standard', 'deep') > b * 1.2, 'powder helps'); const s = drop('standard', 4), h = drop('standard', b - .5); assert.ok(s.c > .95 && h.c < .5 && h.v < s.v - 1, `soft ${s.c} ${s.v}, hard ${h.c} ${h.v}`);
+});
+test('leftover spin: a soft landing on a flat base lets it run on, a hit with the edge set stops it', () => {
+  const on = (as, vn) => { const R = new Rider(hill(18)); R.assist = ASSIST[as]; R.reset(0, 700, 0); R.v.copy(R.f).multiplyScalar(13); R.takeoff(I0()); R.tail = 0; R.c.addScaledVector(R.n, .1); R.p.addScaledVector(R.n, .1); R.v.addScaledVector(R.n, -R.v.dot(R.n) - vn); R.L.copy(R.u).multiplyScalar(15); R.B.copy(R.L); R.arms.set(0, 0, 0); R.airT = .8; for (let i = 0; i < 60 && R.mode === 'air'; i++) R.sub(I0()); return Math.abs(R.yawRate); }; assert.ok(on('sim', 2.5) > 1.5 && on('sim', 6) < 1, `sim ${on('sim', 2.5)} ${on('sim', 6)}`); assert.ok(on('chill', 5) < .3, 'chill ' + on('chill', 5));
+});
+test('wind pushes a rider in the air about as far as the drag of a body says', () => {
+  const T = hill(16), fly = w => { T.wind = w; const R = new Rider(T); R.assist = ASSIST.standard; R.reset(0, 700, 0); R.v.copy(R.f).multiplyScalar(17); R.v.y += 9; R.takeoff(I0()); const x = R.p.x; let t = 0; while (R.mode === 'air' && t < 5) { R.sub(I0()); t += 1 / 240; } T.wind = 0; return [R.p.x - x, t]; }, [a] = fly(0), [b, t] = fly(8.5); assert.ok(t > 1.5 && b - a > .4 && b - a < 3, `${b - a} m in ${t} s`);
+});
