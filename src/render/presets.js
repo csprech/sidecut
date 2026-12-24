@@ -14,8 +14,8 @@ const image = {
 };
 // shadows, bounced light, sky
 const light = {
-  low: { sky: 1536, rest: 24 },
-  medium: { sky: 2048, rest: 10 },
+  low: { sky: 1536, strips: 1536, rest: 48 },
+  medium: { sky: 2048, strips: 1024, rest: 16 },
   high: { soft: 1, sky: 4096, slices: 2, steps: 6, rest: 6 },
   ultra: { soft: 1, taps: 12, sky: 5120, slices: 3, steps: 8, rest: 4 },
 };

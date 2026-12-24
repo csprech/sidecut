@@ -46,4 +46,4 @@ void main(){ vec3 d = normalize(upDir(uTile.xy + vUv*uTile.zw)); d.y = max(d.y, 
 export const SHOW = UP + /* glsl */`
 uniform sampler2D uAir, uA, uB; uniform vec4 uSlide; uniform vec2 uMix; // uMix: how far from the first picture to the second, height of the clouds
 vec4 slid(sampler2D t, vec3 d, vec2 o){ float b = 6360e3*d.y, l = -b + sqrt(b*b + 12720e3*uMix.y); d = normalize(vec3(d.x*l - o.x, d.y*l, d.z*l - o.y)); return textureLod(t, upUV(d), 0.); }
-vec4 cloudAt(vec3 d){ return mix(slid(uA, d, uSlide.xy), slid(uB, d, uSlide.zw), uMix.x); } vec3 airAt(vec3 d){ return textureLod(uAir, upUV(d), 0.).rgb; }\n`;
+vec4 cloudAt(vec3 d){ if (uMix.x <= 0.) return slid(uA, d, uSlide.xy); return mix(slid(uA, d, uSlide.xy), slid(uB, d, uSlide.zw), uMix.x); } vec3 airAt(vec3 d){ return textureLod(uAir, upUV(d), 0.).rgb; }\n`;

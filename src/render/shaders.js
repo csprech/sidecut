@@ -44,7 +44,7 @@ vec3 hash3(vec3 p){ p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 
 // aerial perspective: uFog = (density, height falloff, reference height, valley fog amount)
 // what a thick bank of fog looks like from inside: all the light that falls into it, stirred together, and a glow round the sun
 vec3 fogLight(vec3 r){ vec3 a = skyLod(normalize(vec3(r.x, max(r.y, 0.)*.6 + .06, r.z)), 5.)*uFogTint; float mu = max(dot(r, uSun), 0.), k = smoothstep(.0002, .0022, uFog.x); if (uCloud > .62) a = mix(a, uUp*vec3(.86, .9, .95), .8*smoothstep(.62, .82, uCloud)); a += uSunCol*.012*pow(mu, 8.)*(1. + uFog.x*4000.); if (k <= 0.) return a; vec3 e = vec3(.97, 1., 1.035)*mix(uSunCol, vec3(dot(uSunCol, vec3(.27, .67, .06))), .7)*(max(uSun.y, .05)/PI*(1. + .35*uWx.w) + .035*(1. + uWx.w)*pow(mu, 5.)) + vec3(.975, 1., 1.03)*uUp*.90; return mix(a, e, k); }
-vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); if (d < 60. && uFog.x < 8e-5) return c; vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
+vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); if (d < 150. && uFog.x < 8e-5) return c; vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
   float od = uFog.x*exp(-max(h0, -900.)*k)*(abs(r.y*k*d) < 1e-3 ? d : (1. - exp(-r.y*k*d))/(r.y*k)); if (uWx.z > .01){ vec2 m = mix(P.xz, uCam.xz, .35) - uWindO; od *= max(.3, 1. + uWx.z*exp(-d*.0011)*((textureLod(uNoise, m*.00061 + P.y*.0011, 0.).r - .5)*5.2 + (textureLod(uNoise, m*.0023 - P.y*.003, 0.).r - .5)*2.2)); } od = clamp(od, 0., 60.);
   float valley = uFog.w*smoothstep(-60., -420., P.y - uFog.z)*smoothstep(300., 3500., d);
   vec3 T = exp(-od*mix(vec3(.88, 1., 1.14), vec3(.95), smoothstep(.0001, .0016, uFog.x)) - d*exp((uCam.y + P.y)*-6.25e-5)*vec3(5.8e-6, 13.6e-6, 33.1e-6)); vec3 ins = fogLight(r); // haze and fog, then the air itself
@@ -85,14 +85,14 @@ bool inPlay(vec2 p){ return abs(p.x) < 508. && abs(p.y) < 1020.; }
 vec2 playUV(vec2 p){ return vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.); }
 ${CLOUDSHADE}
 uniform vec3 uLow; vec3 gRed = vec3(1.); // a low sun is redder down in the valley and whiter on the high peaks
-float gSun = 1., gCl = 1.; // set by sunVis: how much sun arrives before the marks in the snow shade each other, and how much of it the clouds let through
+vec4 gF = vec4(1., 1., 1., 0.); float gSun = 1., gCl = 1.; // gF: the fourth part of the light field, here. gSun and gCl are set by sunVis: how much sun arrives before the marks in the snow shade each other, and how much of it the clouds let through
 // the light field (gi.js), four pictures in one: what comes from each side in red, green and blue (average, then x y z), and the sun, the open sky and the height of the snow
 vec4 fieldQ(vec2 u, vec2 k){ return textureLod(uGI, (u + k)*.5, 0.); }
 vec3 fieldE(vec2 u, vec3 n){ vec4 k = vec4(1., 2.*n); vec3 a = vec3(fieldQ(u, vec2(0.)).x, fieldQ(u, vec2(1., 0.)).x, fieldQ(u, vec2(0., 1.)).x); return max(vec3(dot(fieldQ(u, vec2(0.)), k), dot(fieldQ(u, vec2(1., 0.)), k), dot(fieldQ(u, vec2(0., 1.)), k)), a*.06); }
 float inW(vec2 p){ return smoothstep(4., 48., min(512. - abs(p.x), 1024. - abs(p.y))); } // fades from the field to the coarser figures for the land outside it
 vec4 giOut(vec3 P){ float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(uUp*(v + (1. - v)*.62) + uSunCol*max(uSun.y, 0.)*(1. - v)*.12, v); }
 float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far = 1.;
-  float w = inW(P.xz); if (w > 0.){ vec2 s = fieldQ(playUV(P.xz), vec2(1.)).rg; far = mix(min(s.r, s.g), s.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, P.xz/8192. + .5, 0.).b, far, w);
+  float w = inW(P.xz); if (w > 0.){ gF = fieldQ(playUV(P.xz), vec2(1.)); far = mix(min(gF.r, gF.g), gF.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, P.xz/8192. + .5, 0.).b, far, w);
   if (uSun.y < .3) gRed = exp(uLow*clamp(P.y - uFog.z, -2500., 2500.)); gCl = cloudShade(P); return gSun = mix(1., c, ins)*far*gCl; }
 float turn(vec3 Nm){ return smoothstep(-.07, .05, dot(Nm, uSun)); } // land that turns away from the sun is in its own shade, whatever the small marks on it do
 vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(u, vec3(0., 1., 0.)), fieldQ(u, vec2(1.)).b); } return giOut(P); }
@@ -102,8 +102,16 @@ vec3 snowAmb(vec3 P, vec3 Nm, vec3 N){ vec3 a, c; float w = inW(P.xz); if (w > 0
 // light from all round on something that stands on the snow: the field near the ground, and higher up the open sky above and the lit snow below
 vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(N), sun = uSunCol*max(uSun.y, 0.)/PI*gCl;
   if (!inPlay(P.xz)){ vec4 g = giOut(P); return sk*mix(.35, 1., g.a)*up + .84*(sun*.8 + g.rgb)*(1. - up)*.8; }
-  vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), s = fieldQ(u, vec2(1.)), k = vec4(1., 2.*N); vec3 e = max(vec3(dot(r, k), dot(g, k), dot(b, k)), vec3(r.x, g.x, b.x)*.06);
-  return mix(e, sk*up + .84*(sun*s.r*s.g + vec3(r.x + 2.*r.z, g.x + 2.*g.z, b.x + 2.*b.z))*(1. - up), smoothstep(2.5, 24., P.y - uFog.z - s.a))*mix(.88, 1., sv); }
+  #ifndef GLINTS
+  // on Low, things further off do without the colour of the light field: a forest is a great many pixels
+  float nr = smoothstep(45., 30., distance(P, uCam)); vec3 plain = sk*mix(.35, 1., gF.b)*up + .84*(sun*gF.r*gF.g*.9 + uUp*mix(.45, .8, gF.b))*(1. - up); if (nr <= 0.) return plain;
+  #endif
+  vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), s = gF, k = vec4(1., 2.*N); vec3 e = max(vec3(dot(r, k), dot(g, k), dot(b, k)), vec3(r.x, g.x, b.x)*.06);
+  e = mix(e, sk*up + .84*(sun*s.r*s.g + vec3(r.x + 2.*r.z, g.x + 2.*g.z, b.x + 2.*b.z))*(1. - up), smoothstep(2.5, 24., P.y - uFog.z - s.a))*mix(.88, 1., sv);
+  #ifndef GLINTS
+  e = mix(plain, e, nr);
+  #endif
+  return e; }
 float D_ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return a2/(PI*d*d); }
 vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float sv, vec3 amb, float wrap){
   vec3 H = normalize(V + uSun); float nl = dot(N, uSun), nv = max(dot(N, V), .02), nh = sat(dot(N, H)), vh = sat(dot(V, H)), a = rough*rough;

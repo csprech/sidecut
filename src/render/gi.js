@@ -48,6 +48,7 @@ export class Field {
   // whole rounds while the picture is still settling, then a strip a frame; `rest` strips to a round. Once it has settled it costs nothing, unless the weather is moving
   update(per, live, rest = 3, max = 150) {
     if (this.frame < 24) { for (let k = 0; k < per; k++) { this.trace(0, 1); this.frame++; } return; } if (live) this.frame = Math.min(this.frame, 36); else if (this.frame >= max) return;
+    if (rest > 11) { if ((this.tick = (this.tick || 0) + 1) % 4) return; rest = Math.round(rest / 4); } // few and wide costs less than many and narrow
     this.trace(this.strip, rest); if (++this.strip >= rest) { this.strip = 0; this.frame++; }
   }
 }

@@ -56,9 +56,9 @@ export class Sky {
   join() { pass(this.r, this.mJoin, this.rt); }
   // everything at once: a new place, or the editor. One picture is enough to begin with
   update(env, alt) { this.sun(env, alt); this.air.draw(); for (let i = 0; i < 16; i++) this.tile(this.pic[1], i, 16); this.one = true; this.i = 0; this.show(0); this.join(); this.sh(); }
-  // a little each frame. `strips`: how many frames one picture of the clouds takes
+  // a little each frame. `strips`: how many frames one picture of the clouds takes. A narrow strip takes the graphics card as long as a wide one, so where time is short a wide one is drawn every eighth frame
   flow(env, alt, strips) {
-    this.sun(env, alt); const n = strips; if (this.i >= n) { const [a, b, c] = this.pic; this.pic = [b, c, a]; this.one = false; this.i = 0; } this.tile(this.pic[2], this.i++, n); const f = this.tick = (this.tick || 0) + 1;
+    this.sun(env, alt); const n = strips, s = n > 900 ? 8 : 1; if (this.i >= n) { const [a, b, c] = this.pic; this.pic = [b, c, a]; this.one = false; this.i = 0; } if (this.i % s === 0) this.tile(this.pic[2], this.i / s, n / s); this.i++; const f = this.tick = (this.tick || 0) + 1;
     if (f % 30 === 0 && Math.abs((this.hz ?? -9) - this.u.uHaze.value - this.u.uSunCol.value.x) > .01) { this.hz = this.u.uHaze.value + this.u.uSunCol.value.x; this.air.draw(); }
     this.show(this.i / n); if (f % 8 === 0) this.join(); if (f % 40 === 1) this.shSoon(); if (this.to) { for (let b = 0; b < 9; b++) G.uSH.value[b].lerp(this.to[b], .04); }
   }
