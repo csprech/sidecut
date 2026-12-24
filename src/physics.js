@@ -378,7 +378,7 @@ export class Rider {
       if (gap < .035 && vn < .42 && n0.dot(n) > .97 && S.leg < TALL - .004) { p.y = h; v.addScaledVector(n, -vn); S.hit = -Math.max(0, vn); S.gl = damp(S.gl, .15, 26, dt); } // the snow drops away: the legs push the board after it and the body floats over
       else { n.copy(n0); S.basis(); return S.takeoff(I); }
     }
-    S.basis(); S.com(); S.checkRail(I);
+    S.basis(); { const a = Math.acos(clamp(n0.dot(n), -1, 1)), k = a > 3.5 * dt ? 1 - 3.5 * dt / a : 0; if (k) { S.lf = clamp(S.lf + n0.dot(f) * k, -.8, .8); S.lr = clamp(S.lr + n0.dot(r) * k, -.8, .8); } } /* hips and knees follow a bend in the ground, not a fold in it: there the board tips and the body stays as it was for a moment */ S.com(); S.checkRail(I);
     _c.set(v.x, 0, v.z); if (_c.length() > 1.2) S.camF.lerp(_c.normalize(), 1 - Math.exp(-6 * dt)).normalize();
     if (S.gl > 7.4 && A.lvl < .5) S.bail('Legs gave out');
   }
@@ -506,7 +506,7 @@ export class Rider {
     };
     if (sp > 1.5) { const a = wrap(Math.atan2(_a.crossVectors(fT, vt).dot(n), fT.dot(vt)) * 2) / 2 / DEG; res.off = a * (Math.sign(S.spin) || 1); } /* how far the board still had to turn to point down the line: plus is short, minus is past it */
     let bad = null;
-    if (tilt > (small ? 75 : A.bailTilt * soft)) bad = (n.y < .55 || S.airT < .15) && S.u.y > .6 ? S.ter.hit?.d.rock ? 'Hit a rock' : n.y < .55 ? 'Hit a wall' : 'Hit a bank' : S.u.dot(n) < .2 ? 'Landed inverted' : 'Lost it on the landing';
+    if (tilt > (small ? S.airT < .12 ? 105 : 75 : A.bailTilt * soft)) /* off the snow for a tenth of a second is a fold in the ground, there is no time to tip over in it */ bad = (n.y < .55 || S.airT < .15) && S.u.y > .6 ? S.ter.hit?.d.rock ? 'Hit a rock' : n.y < .55 ? 'Hit a wall' : 'Hit a bank' : S.u.dot(n) < .2 ? 'Landed inverted' : 'Lost it on the landing';
     else if (left > fold) bad = 'Too much impact';
     else if (beta > 64 && sp > 5.5 && !small && A.lvl < 1 && I.lt < .3 && !(S.tkSlip > .8 && S.airT < .8 && vn < 5.5) /* already sliding sideways when the snow dropped away */) {
       // coming down across the way you travel: with the far edge down it digs in and throws you, with the near edge down (or enough lean back on it) the board skids and you can ride it out
@@ -522,7 +522,9 @@ export class Rider {
       const pit = Math.asin(clamp(S.f.dot(n), -1, 1)) + S.pit, rol = Math.asin(clamp(S.r.dot(n), -1, 1)), rT = _a.crossVectors(fT, n).clone(), wu = _c.crossVectors(S.w, S.u).clone(), ease = small ? .5 : 1; res.pitch = pit / DEG; res.side = rol / DEG;
       S.lf = clamp(S.u.dot(fT), -.7, .7) * ease; S.lr = clamp(S.u.dot(rT), -.7, .7) * ease; S.lfv = clamp(wu.dot(fT), -3, 3) * ease; S.lrv = clamp(wu.dot(rT), -3, 3) * ease; S.pit = clamp(pit, -.6, .6); S.pitV = clamp(_d.crossVectors(S.w, S.f).dot(n) - Math.sign(pit) * vn * .5, -7, 7); S.edge0 = clamp(-rol, -.45, .45); S.sup = 0;
     }
-    v.copy(vt); S.f.copy(fT); S.n.copy(n); S.yawRate = clamp(S.L.dot(S.u) / 2.6, -5, 5) * (beta > 35 ? .65 : .42); S.mode = 'ground'; S.basis();
+    v.copy(vt); S.f.copy(fT); S.n.copy(n); S.mode = 'ground'; S.basis();
+    // What is left of the spin goes into the snow: the hit times the grip and the length of the board is all the turning a landing can stop. A rider who sets the edge stops most of it, a soft landing on a flat base lets it run on. The chest keeps going for a moment either way
+    { const Lu = S.L.dot(S.u), rub = 76 * vn * .3 * (.045 + .15 * A.save + .3 * Math.abs(S.edge0)) * (beta > 35 ? .55 : 1), on = Lu / 2.75; S.yawRate = clamp((Lu - clamp(Lu, -rub, rub)) / 2.75, -5, 5); S.twistV += clamp((on - S.yawRate) * .5, -3.5, 3.5); }
     if (res.sketchy) S.sketch = .75; if (!small) v.multiplyScalar(1 - smooth(20, 75, beta) * .22 - Math.min(.3, .3 * vn * smooth(.06, .3, sn.give) / Math.max(1, sp))); /* deep snow lets you down softly and holds you back for it */
     S.crouch = bent(S.leg); Object.assign(S, { landImpact: clamp(vn / 9), hit: Math.sqrt(in2), brace: G, hold: Math.min(A.legs * G, G + in2 / (2 * arm) * 1.1), load: 1 + vn * .4, gl: 1 + vn * .4, landT: 0, grab: null, grabAmt: 0, tweak: 0, airT: 0, Lspin: 0, edge: S.edge0, edgeV: 0, popT: 0, popped: -9, turned: 0 });
     S.L.set(0, 0, 0); S.B.set(0, 0, 0); S.arms.set(0, 0, 0); S.co.set(0, 0, 0); S.com(); S.co.copy(c0).sub(S.c); if (S.co.length() > .5) S.co.setLength(.5); S.c.add(S.co); S.emit('land', res);
