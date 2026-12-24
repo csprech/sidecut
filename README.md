@@ -114,7 +114,23 @@ The snow is generated, not photographed. Grain, chunks, groomer lines and old tr
 
 The bounced light is a real-time approximation. It is not ray tracing.
 
+## Sound
+
+The sound is worked out while you ride, from the same numbers that move the board. There is no music and no loop.
+
+- **Snow.** Edge angle, load, slip, speed, hardness and depth set how loud and how bright it is. A clean carve hisses, a skid roars, ice scrapes and chatters, powder rushes softly, and in the air the board is silent. A flat board hums over fresh corduroy.
+- **Contacts.** Board, rails, body and helmet are things that ring. A landing is as heavy as the speed you come down with, sharp on hard snow and dull in powder. Steel rings after you, a box and a log do not, and the note of a rail changes with where you stand on it.
+- **Air.** Wind grows about 13 dB each time the airspeed doubles, comes from the side the air comes from, and is duller under a hood or a helmet. It drops away at the top of a big jump.
+- **Places.** Trees on each side, trunks that rush past, birds in calm weather, chairs rattling over lift towers, echoes from the slopes and pipe walls, and people at the finish who cheer a landing and gasp at a fall. A storm swallows whatever is far away. Boots squeak when the snow is colder than about 5 degrees below zero.
+- **Replays** play the ride again from where the camera is, with distance, delay and pitch.
+
+Settings > Sound has a volume for everything and one each for the board, the wind, the surroundings and the interface.
+
+`src/audio/dsp.js` makes the sound and knows nothing about the game, `src/audio/listen.js` reads the game, and `src/audio.js` joins them in an audio thread. `tools/sound/pack.py` builds `assets/sound` from field recordings, all CC0 and listed in `assets/sound/README.txt`.
+
 ## Tests
+
+- `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, peaks, clicks and processor time
 
 - `npm test`: physics, features and full runs on every mountain, how the rider's body moves and crashes, that the hand is on the board in every grab, and that rails neither pull nor spin you
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile
@@ -139,4 +155,4 @@ The game loads `assets/rider/rider.png`, a data file stored as a picture: bones,
 
 ## Credits
 
-Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. Textures from Poly Haven (CC0). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.

@@ -77,7 +77,7 @@ export class Synth {
       this.chat = smooth(1.2, 5.5, sl) * smooth(.03, .25, ed) * (.35 + .65 * ice + .2 * p[P.groom]) * (1 - soft) * clamp(ld, 0, 2); this.cord = p[P.groom] * (1 - soft) * smooth(.25, .05, ed) * Math.abs(p[P.cord]);
     } else if (on && m === M.rail) {
       const k = p[P.railKind], rv = Math.abs(p[P.rv]), a = 16 * Math.log10(Math.max(rv, .05) / 6) + 6 * Math.log10(Math.max(.2, p[P.railLoad])) + 2.5 * smooth(.3, 1, Math.abs(p[P.press])) + 1.5 * p[P.across];
-      if (k === 0) r = -24 + a; else if (k === 1) { g = -24.5 + a; shG = 2.2 + fast * .4; tG = -.6; r = -38 + a; } else { s = -24 + a; shS = -2.2; tS = -1.2; }
+      if (k === 0) r = -24 + a; else if (k === 1) { g = -26 + a; shG = 2.2 + fast * .4; tG = -.6; r = -38 + a; } else { s = -24 + a; shS = -2.2; tS = -1.2; }
     } else if (on && m === M.fall) { const q = p[P.fallV]; if (q > .25) { const a = 22 * Math.log10(q / 6); w = -26.5 + a + 3 * soft; s = -30.5 + a - 8 * soft; tS = -1.2; shS = -2; f = -30 + a; } }
     else if (on && m === M.sled) { const q = Math.max(.05, p[P.sledV]), a = 20 * Math.log10(q > 16 ? 16 + (q - 16) * .3 : q) - 21.6 - (p[P.sledAir] > 0 ? 60 : 0); g = -36 + a; shG = -2.5; tG = -1; w = -33 + a + 5 * p[P.thr] + 3 * soft; shW = -1.5; s = -40 + a - 6 * soft; shS = -3; }
     if (on && m !== M.fall && p[P.airU] > 3) f = -36 + 40 * Math.log10(p[P.airU] / 15) + 3 * clamp(p[P.spin] / 8) + (m === M.air ? 3.5 - 7 * p[P.hush] : 0) - (m === M.sled ? 4 : 0); // loose cloth: with the square of the airspeed, and more when the body whips round

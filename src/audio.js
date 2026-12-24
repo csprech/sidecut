@@ -18,7 +18,7 @@ export class Audio {
   }
   send() { const m = this.m, q = this.q, n = Math.min(q.length, MAX); m.set(this.p); m[NP] = n; for (let i = 0; i < n; i++) for (let j = 0; j < NE; j++) m[NP + 1 + i * NE + j] = q[i][j] || 0; q.splice(0, n); if (this.node) this.node.port.postMessage(m); else if (this.s) { this.todo.push([this.c.currentTime, m.slice()]); if (this.full) this.slice(); } }
   // once per picture, after the picture
-  frame(app, dt) { if (!this.on) return; const o = this.opt, p = this.p; this.ear.frame(app, dt, p); for (let i = 0; i < NP; i++) if (!isFinite(p[i])) p[i] = 0; p[P.out] = level(o.volume); p[P.board] = level(o.board); p[P.wind] = level(o.wind); p[P.around] = level(o.around); p[P.ui] = level(o.ui); this.send(); }
+  frame(app, dt) { if (!this.on) return; const o = this.opt, p = this.p; this.ear.frame(app, dt, p); for (let i = 0; i < NP; i++) if (!isFinite(p[i])) p[i] = 0; if (this.c.startRendering) { const t = this.c.currentTime, w = t - (this.was || 0); this.was = t; if (w > .001) p[P.slow] *= Math.min(1, Math.max(.1, dt / w)); } /* a film with slow motion in it */ p[P.out] = level(o.volume); p[P.board] = level(o.board); p[P.wind] = level(o.wind); p[P.around] = level(o.around); p[P.ui] = level(o.ui); this.send(); }
   hit(k, ...a) { if (this.on && this.q.length < 60) this.q.push([K[k], ...a]); }
   event(e, R) { if (this.on) this.ear.event(e, R); }
   step(pw) { this.ear.step(pw); } work(k) { this.ear.work(k); } thud(k) { this.ear.say('whump', k); } tick() { this.hit('tick', 1); }
