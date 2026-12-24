@@ -348,7 +348,7 @@ export class Rider {
     const y0 = p.y, n0 = _d.copy(n); p.addScaledVector(v, dt); const h = S.normal(p, n), pen = h - p.y;
     if (pen >= 0) {
       if (pen * n.y > .34 || (pen > .5 && n0.dot(n) < .4)) { // ran into something upright
-        const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n); S.held = S.t - S.heldT < .02 ? S.held + 1 : 0; S.heldT = S.t; if (S.held > 12) hz.set(-v.x, 0, -v.z).normalize(); /* wedged between two banks: back out */ const into = -v.dot(hz);
+        const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n); S.held = S.t - S.heldT < .02 ? S.held + 1 : 0; S.heldT = S.t; if (S.held > 12) { hz.set(-v.x, 0, -v.z).normalize(); S.held = -30; } /* wedged between two banks: back out once, then try again */ const into = -v.dot(hz);
         if (into > (hit?.soft ? 9.5 : 5)) return S.bail(hit?.rock ? 'Hit a rock' : 'Hit a wall'); /* a snow pillow gives, a wall does not */ if (into > 0) { v.addScaledVector(hz, into * 1.25); v.multiplyScalar(1 - clamp(into * .7 / Math.max(1, sp), 0, .5)); /* it scrapes past, and loses what the scraping costs */ if (into > .8) { S.sketch = Math.max(S.sketch, .2 + into * .1); S.emit('slap', { v: 1 + into, end: 0 }); } } S.basis(); return;
       }
       const vn = v.dot(n); if (vn < -(A.lvl > 1 ? 8.5 : 6.5) - (S.ter.hit?.d.soft ? 3 : 0) && n0.dot(n) < .86) { n.copy(n0); return S.bail(S.ter.hit?.d.rock ? 'Hit a rock' : 'Hit a wall'); } // rode straight into something steep
@@ -714,8 +714,8 @@ export const rollIn = R => { const d = -R.f.y; R.v.copy(R.f).multiplyScalar(d > 
 export function safeSpot(T, x, z, assist, secs = 2) {
   ghost ||= new Rider(T); ghost.ter = T; ghost.assist = assist || ASSIST.standard; let best = null, bt = -1;
   for (const [a, b] of ROUND) {
-    const q = T.clearSpot(x + a, z + b, .5, true); if (best && Math.hypot(best.x - q.x, best.z - q.z) < 1) continue; ghost.reset(q.x, q.z); rollIn(ghost); let t = 0; for (; t < secs && ghost.mode !== 'bail'; t += 1 / 30) { ghost.step(NONE, 1 / 30); ghost.events.length = 0; }
-    if (t > bt) { best = q; bt = t; } if (ghost.mode !== 'bail') break;
+    const q = T.clearSpot(x + a, z + b, .5, true); if (best && Math.hypot(best.x - q.x, best.z - q.z) < 1) continue; ghost.reset(q.x, q.z); rollIn(ghost); const go = ghost.v.length() > 1; let t = 0; for (; t < secs && ghost.mode !== 'bail'; t += 1 / 30) { ghost.step(NONE, 1 / 30); ghost.events.length = 0; }
+    const shut = go && ghost.mode !== 'bail' && ghost.speed < .8; if (shut) t *= .9; /* rolled up against something and stood there */ if (t > bt) { best = q; bt = t; } if (ghost.mode !== 'bail' && !shut) break;
   }
   return best;
 }
