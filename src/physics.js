@@ -583,7 +583,7 @@ export class Rider {
   rise(pit) { return Math.abs(pit) * Math.max(0, .6 + Math.sign(pit) * this.sup); }
   // The board is stiff and longer than any kink: what carries it is the line between the two ends that touch, and over a crest the crest itself. Sets the direction rt and the way to the right of it, returns the point under the weight
   steel() {
-    const S = this, R = S.rail, l = .16 + .30 * Math.abs(Math.cos(S.ryw)), a = railAt(R, S.rs - l), b = railAt(R, S.rs + l), q = railAt(R, S.rs), t = S.rt.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), h = Math.hypot(t.x, t.z) || 1; S.latx = -t.z / h; S.latz = t.x / h; S.arch = 2 * (q.y - (a.y + b.y) / 2) / (l * l) * Math.cos(S.ryw) ** 2; /* how round the steel is under the board, 1/m: + over a crest, - in a hollow */ q.y = Math.max(q.y, (a.y + b.y) / 2); return q;
+    const S = this, R = S.rail, l = Math.max(.16 + .30 * Math.abs(Math.cos(S.ryw)), bentBy(R)), a = railAt(R, S.rs - l), b = railAt(R, S.rs + l), q = railAt(R, S.rs), t = S.rt.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), h = Math.hypot(t.x, t.z) || 1; S.latx = -t.z / h; S.latz = t.x / h; S.arch = 2 * (q.y - (a.y + b.y) / 2) / (l * l) * Math.cos(S.ryw) ** 2; /* how round the steel is under the board, 1/m: + over a crest, - in a hollow */ q.y = Math.max(q.y, (a.y + b.y) / 2); return q;
   }
   // Where the body is, from how far the weight is off the feet, and how the base lies under it
   poise(tilt, dt = 1) {
@@ -633,7 +633,7 @@ export class Rider {
     const S = this, R = S.rail, way = Math.sign(S.rv || 1), sp = Math.abs(S.rv), su = STUFF[R.kind] || STUFF.round, wax = lerp(1.5, .9, S.setup.wax), flat = R.kind === 'box' || R.kind === 'wood', w2 = FALL * FALL, s2 = side * side, touch = S.ry < .02, lf = S.f.x * S.latx + S.f.z * S.latz, toe = S.setup.goofy ? -1 : 1;
     const see = (S.r.x * S.rt.x + S.r.z * S.rt.z) * way * toe, blind = side * smooth(.2, .8, -see), press = 1 - .28 * pr; // blind: sliding with the back to where you are going
     // sideways. In a bend the whole thing leans in, and a rider who looks where the rail goes starts to lean before it does
-    const ac = sp * bend / dt; S.turnG = damp(S.turnG, ac, 20, dt); const lean = curveAt(R, S.rs, S.rv) / w2, hold = clamp(S.turnG, -7, 7) / w2;
+    const ac = sp * bend / dt; S.turnG = damp(S.turnG, ac, 20, dt); const bow = curveAt(R, S.rs, S.rv) / w2, lean = bow - clamp(bow * (1 - smooth(0, .55, (way > 0 ? R.len - S.rs : S.rs) / Math.max(1, sp))), -LEAN * .3, LEAN * .3) /* and stands up out of it before the end as far as the balance allows, or lands lying on that side */, hold = clamp(S.turnG, -7, 7) / w2;
     const zone = flat ? Math.max(0, R.r - .09) : 0, stand = clamp(S.ly - hold, -zone, zone), foot = flat ? Math.min(R.r, lerp(.10, .27, s2)) : Math.min(R.r * .22, .05) + lerp(.012, .035, s2), far = lerp(smooth(.05, .15, Math.abs(S.rl) - zone), smooth(.27, .62, Math.abs(S.sup)), s2);
     const swing = HIP * press * (1 - .35 * far) * (1 - .4 * blind), q = S.ly + S.lyv / FALL - lean - stand, want = clamp(FEEL * q, -foot - swing * clamp(1.2 - S.arms), foot + swing * clamp(1.2 + S.arms)); S.psh += (want - S.psh) * (1 - Math.exp(-dt / lerp(.06, .11, blind))); S.arms = clamp(S.arms + clamp((Math.abs(S.psh) - foot) / HIP) * Math.sign(S.psh) * dt / .5 - S.arms * dt / .8, -1.2, 1.2);
     const stick = on ? 0 : clamp(I.lx, -.4, .4) * .25, hum = (Math.sin(S.t * 3.1 + S.rs) * .9 + Math.sin(S.t * 7.7 + S.rs * 1.7) * .5) * .20 * (flat ? .4 : 1) * (1 + .6 * side + blind + .4 * pr);
@@ -701,7 +701,8 @@ function nearRail(R, p) {
   if (o) o.d = ((p.x - o.x) * -o.tz + (p.z - o.z) * o.tx) / (Math.hypot(o.tx, o.tz) || 1); return o;
 }
 // how hard a bend a little way on will push sideways at speed v, m/s2, + to the right of the rail. Nobody leans further than a good half g
-const curveAt = (R, s, v) => { if (R.pts.length < 5) return 0; const h = d => { const a = railAt(R, clamp(s + v * d, 0, R.len)); return Math.atan2(a.tx, -a.tz); }; return clamp(Math.abs(v) * wrap(h(.32) - h(.10)) / .22, -7, 7); };
+const bentBy = R => R.pts.length > 5 ? R.len / (R.pts.length - 1) / 2 : 0; // a bent tube is drawn as a row of straight pieces. Measured over the length of one piece it bends evenly, with no corners to trip on
+const curveAt = (R, s, v) => { if (R.pts.length < 5) return 0; const l = bentBy(R), h = d => { const q = clamp(s + v * d, 0, R.len), a = railAt(R, q - l), b = railAt(R, q + l); return Math.atan2(b.x - a.x, a.z - b.z); }; return clamp(Math.abs(v) * wrap(h(.32) - h(.10)) / .22, -7, 7); };
 export function railAt(R, s) {
   let i = 0; while (i < R.pts.length - 2 && s > R.S[i + 1]) i++; const a = R.pts[i], b = R.pts[i + 1], len = R.S[i + 1] - R.S[i] || 1e-6, t = (s - R.S[i]) / len;
   return { x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), z: lerp(a[2], b[2], t), tx: (b[0] - a[0]) / len, ty: (b[1] - a[1]) / len, tz: (b[2] - a[2]) / len };
