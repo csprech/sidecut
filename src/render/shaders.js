@@ -64,7 +64,9 @@ ${PCSS}
 #endif
 float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
   #ifdef SOFT
-  float j = ign(); int k = -1; vec3 t; for (int c = 0; c < 4; c++){ if (c >= uShN || k >= 0) break; vec3 s = (uShM[c]*vec4(P + N*uShTexel[c]*.9, 1.)).xyz; vec2 q = abs(s.xy - .5); float m = max(q.x, q.y); if (m < .485 - (c < uShN - 1 ? .05*fract(j*7.3) : 0.) && s.z < 1. && s.z > 0.){ inside = c == uShN - 1 ? 1. - smoothstep(.40, .485, m) : 1.; k = c; t = s; } } return k < 0 ? 1. : soft(k, t, N, j);
+  float j = ign(), nl = dot(N, uSun), of = 2.6 - 1.7*smoothstep(.03, .22, nl), v = 0., w = 1.; // from one map to the next they are blended: a scatter of dots between the two would show as a weave in low light. And where light only skims the snow the coarse maps are too coarse, so the light field answers there
+  for (int c = 0; c < 4; c++){ if (c >= uShN || w < .01) break; vec3 s = (uShM[c]*vec4(P + N*uShTexel[c]*of, 1.)).xyz; vec2 q = abs(s.xy - .5); float m = max(q.x, q.y); if (m > .485 || s.z > 1. || s.z < 0.) continue;
+    bool l = c == uShN - 1; float f = l ? w : w*(1. - smoothstep(.435, .485, m)), k = f*(l ? 1. - smoothstep(.40, .485, m) : 1.)*(c > 1 ? smoothstep(-.02, .09, nl) : 1.); w -= f; if (k > 0.){ v += k*soft(c, s, N, j); inside += k; } } return inside > 0. ? v/inside : 1.;
   #else
   for (int c = 0; c < 4; c++){ if (c >= uShN) break; float tx = uShTexel[c]; vec3 s = (uShM[c]*vec4(P + N*tx*1.6, 1.)).xyz; vec2 q = abs(s.xy - .5);
     if (max(q.x, q.y) < .485 && s.z < 1. && s.z > 0.){ inside = c == uShN - 1 ? 1. - smoothstep(.40, .485, max(q.x, q.y)) : 1.;
@@ -92,6 +94,7 @@ vec4 giOut(vec3 P){ float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(
 float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far = 1.;
   float w = inW(P.xz); if (w > 0.){ vec2 s = fieldQ(playUV(P.xz), vec2(1.)).rg; far = mix(min(s.r, s.g), s.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, P.xz/8192. + .5, 0.).b, far, w);
   if (uSun.y < .3) gRed = exp(uLow*clamp(P.y - uFog.z, -2500., 2500.)); gCl = cloudShade(P); return gSun = mix(1., c, ins)*far*gCl; }
+float turn(vec3 Nm){ return smoothstep(-.07, .05, dot(Nm, uSun)); } // land that turns away from the sun is in its own shade, whatever the small marks on it do
 vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(u, vec3(0., 1., 0.)), fieldQ(u, vec2(1.)).b); } return giOut(P); }
 // everything but the sun itself, on snow that lies along Nm and whose grain points to N
 vec3 snowAmb(vec3 P, vec3 Nm, vec3 N){ vec3 a, c; float w = inW(P.xz); if (w > 0.){ vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), k = vec4(1., 2.*Nm), m = vec4(1., 2.*N); vec3 lo = vec3(r.x, g.x, b.x)*.1; a = max(vec3(dot(r, k), dot(g, k), dot(b, k)), lo); c = max(vec3(dot(r, m), dot(g, m), dot(b, m)), lo); }

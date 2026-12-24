@@ -43,7 +43,7 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; vec2 g = grad(P
     Snow sn = snowAt(P.xz, mat2(1.), P.xz, q, traffic*smoothstep(420., 160., d)*mix(1., .35, fresh)*(1. - uWx.x), loose, mix(mix(wild, -.62, fresh), -.16, uWx.x), Lt, d, sel); float cord = groom*(1. - worn*.92)*(1. - sn.pack)*(1. - sat(sn.dep*60.)); vec2 cs = vec2(cos(u*2.*PI/.062 + wob*2.)*.27*a*(.7 + .5*wob) + sign(fract(u/5.6) - .5)*seam*.35, 0.)*cord;
     float fade = smoothstep(420., 220., d); vec2 sl = (sn.s*mix(1.35, 1., smoothstep(30., 120., d)) + cs)*fade; N = normalize(N + vec3(-sl.x, 0., -sl.y)); ao *= sn.ao; msh = sn.sh; sparkle *= 1. - .5*sn.pack; tint *= mix(vec3(1.), vec3(.965, .985, 1.), sat(sn.dep*14.)*.7); }
   ao *= 1. - sf.a*.45; tint *= mix(1., .965 + .07*n3, micro); if (sf.b > .15) tint = mix(tint, vec3(.86, .93, .98), sat(sf.b - .15)*.8);
-  float sv = sunVis(P, Nm)*mix(1., msh, .82); if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
+  float sv = sunVis(P, Nm)*turn(Nm)*mix(1., msh, .82); if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
   vec3 amb = snowAmb(P, Nm, N);
   vec3 c = snowLit(P, N, Nm, V, d, sv, amb, ao, sparkle*(1. - sf.r*.35), tint);
   if (sf.b > .2){ float ic = sat(sf.b - .2)*(1. - sf.r*.4); vec3 r = reflect(-V, normalize(mix(Nm, N, .35))); c += skyLod(vec3(r.x, abs(r.y), r.z), 2.5)*ic*(.04 + .7*pow(1. - sat(dot(Nm, V)), 5.)); }
