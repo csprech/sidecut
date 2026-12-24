@@ -7,7 +7,7 @@ import { G, fsq, pass, rt } from './shaders.js';
 export class SSGI {
   // du: depth, inverse projection, near and far, shared with the engine; lib: GLSL that reads them
   constructor(r, du, lib) {
-    this.r = r; this.frame = 0; const T = () => ({ value: null }), M = () => ({ value: new THREE.Matrix4() }); this.focus = new THREE.Vector3(); this.move = new THREE.Vector4(); this.pic = T(); this.pz = T(); this.amb = { value: new THREE.Vector3() }; this.sun = { value: new THREE.Vector3() }; this.dir = { value: new THREE.Vector3() };
+    this.r = r; this.frame = 0; const T = () => ({ value: null }), M = () => ({ value: new THREE.Matrix4() }); this.focus = new THREE.Vector3(); this.move = new THREE.Vector4(); this.pic = T(); this.pz = T(); this.amb = G.uUp; this.sun = { value: new THREE.Vector3() }; this.dir = { value: new THREE.Vector3() };
     this.mPrep = fsq(lib + 'uniform sampler2D t; void main(){ ivec2 p = ivec2(gl_FragCoord.xy)*2; gl_FragColor = vec4(min(textureLod(t, vUv, 0.).rgb, vec3(14.)), lin(texelFetch(uDepth, p, 0).r)); }', { ...du, t: T() });
     this.mGi = fsq(lib + /* glsl */`uniform sampler2D t; uniform vec2 uS; uniform float uT; const float PI = 3.14159265;
       vec3 at(vec2 u, float z){ return vec3((u*2. - 1.)*vec2(uProjI[0][0], uProjI[1][1])*z, -z); } vec3 full(ivec2 p){ return at((vec2(p) + .5)/(uS*2.), lin(texelFetch(uDepth, p, 0).r)); }
@@ -37,7 +37,7 @@ export class SSGI {
     this.mPrep.uniforms.t.value = main.texture; pass(r, this.mPrep, this.z[0]); const g = this.mGi.uniforms; g.t.value = this.z[0].texture; g.uT.value = f; pass(r, this.mGi, this.b[0]);
     const u = this.mAcc.uniforms; u.t.value = this.b[0].texture; u.z.value = this.z[0].texture; u.h.value = this.a[1].texture; u.hz.value = this.z[1].texture; u.src.value = main.texture; u.uRe.value.copy(re); u.uA.value = cut ? 1 : 0; pass(r, this.mAcc, this.a[0]);
     const b = this.mBlur.uniforms; b.z.value = this.z[0].texture; b.t.value = this.a[0].texture; b.k.value = 1; pass(r, this.mBlur, this.b[0]); b.t.value = this.b[0].texture; b.k.value = 2; pass(r, this.mBlur, this.b[1]); this.pic.value = this.b[1].texture; this.pz.value = this.z[0].texture;
-    const H = G.uSH.value, a = this.amb.value.copy(H[0]).add(H[1]).sub(H[6]).sub(H[8]), s = G.uSunCol.value, y = Math.max(G.uSun.value.y, 0) / 3.14159; this.sun.value.copy(s).multiplyScalar(y); a.addScaledVector(s, G.uWx.value.w * y);
+    this.sun.value.copy(G.uSunCol.value).multiplyScalar(Math.max(G.uSun.value.y, 0) / Math.PI);
   }
   get uniforms() { return { uGi: this.pic, uGz: this.pz, uAmb: this.amb, uSunE: this.sun, uSunV: this.dir }; }
 }

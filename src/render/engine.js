@@ -1,6 +1,6 @@
 // Frame graph: cascaded shadows -> HDR scene (MSAA) -> screen-space GI/AO -> motion blur -> particles -> bloom, exposure, film tonemap.
 import * as THREE from 'three';
-import { G, use, fsq, pass, rt, setDefines, material } from './shaders.js';
+import { G, use, fsq, pass, rt, setDefines, material, warm } from './shaders.js';
 import { clamp } from '../util.js';
 
 import { SoftShadow } from './shadow.js'; import { SSGI, INDIRECT } from './ssgi.js'; import { PRESETS } from './presets.js'; export { PRESETS };
@@ -71,8 +71,10 @@ export class Engine {
       const T = this.shadow; T.viewport.set((c & 1) * S, (c >> 1) * S, S, S); T.scissor.copy(T.viewport); T.scissorTest = true; r.setRenderTarget(T); r.clear(false, true, false); r.render(this.shadowScene, L); if (this.q.soft) this.soft.update(c, R, RANGE[c]); this.shInit = Math.max(this.shInit, c + 1);
     }
   }
+  warmUp(passes) { warm(this.r, [[this.scene, this.cam], [this.shadowScene, this.lcam[0]], [this.fxScene, this.cam]], passes); }
   render(dt, focus, ground, onCull) {
-    const r = this.r, cam = this.cam, q = this.q; this.resize(); this.frame++; r.info.reset(); cam.updateMatrixWorld(); G.uCam.value.copy(cam.position); G.uTime.value += dt; const T = G.uTime.value; ground.updateGI(this.frame < 30 ? 3 : 1); ground.foc.copy(focus); this.shadows(focus, ground);
+    if (!this.frame) this.warmUp();
+    const r = this.r, cam = this.cam, q = this.q; this.resize(); this.frame++; r.info.reset(); cam.updateMatrixWorld(); G.uCam.value.copy(cam.position); G.uTime.value += dt; const T = G.uTime.value; { const H = G.uSH.value; G.uUp.value.copy(H[0]).add(H[1]).sub(H[6]).sub(H[8]).addScaledVector(G.uSunCol.value, G.uWx.value.w * Math.max(G.uSun.value.y, .05) / Math.PI); } ground.updateGI(this.frame < 30 ? 3 : 1); ground.foc.copy(focus); this.shadows(focus, ground);
     const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), fr = new THREE.Frustum().setFromProjectionMatrix(vp); ground.select(cam.position, fr); onCull?.(fr); this.uProjI.value.copy(cam.projectionMatrixInverse); this.uNF.value.set(cam.near, cam.far);
     r.setRenderTarget(this.main); r.setClearColor(0, 1); r.clear(true, true, false); r.render(this.scene, cam); this.tris = r.info.render.triangles;
     const c = this.mComp.uniforms; c.t.value = this.main.texture; c.uAO.value = q.ssgi ? 1 : 0; const inv = vp.clone().invert(); c.uRe.value.multiplyMatrices(this.cut ? vp : this.prevVP, inv); if (q.ssgi) this.ssgi.render(this.main, c.uRe.value, this.prevVP, focus, this.cut, cam); c.uBlur.value = this.cut ? 0 : clamp(.0042 / Math.max(dt, .002), .1, 1) * (this.blurK ?? 1); this.prevVP.copy(vp); pass(r, this.mComp, this.comp);

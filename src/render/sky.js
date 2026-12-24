@@ -13,7 +13,7 @@ void main(){ float ph = (vUv.x - .5)*2.*PI, th = (vUv.y - .5)*PI; vec3 d = vec3(
 export class Sky {
   constructor(renderer) {
     this.r = renderer; const V4 = () => new THREE.Vector4(0, 0, 1, 1), V3 = () => new THREE.Vector3(); this.sunU = { value: V3() }; this.air = new Air(renderer, this.sunU, { value: 1 }); const c = this.u = { uSunCol: { value: V3() }, uHaze: this.air.u.uHaze, uAlt: this.air.u.uAlt, uNight: this.air.u.uNight, uDeck: { value: V4() }, uAir: { value: this.air.map.texture }, uA: { value: null }, uB: { value: null }, uMix: { value: new THREE.Vector2(0, 2000) }, uSlide: { value: V4() } };
-    this.mCloud = fsq(CLOUDS, { ...use('uNoise', 'uCloud', 'uSun'), ...c, uVol: { value: null }, uTile: { value: V4() }, uCloudO: { value: V3() }, uEvo: { value: new THREE.Vector2() } }); this.mJoin = fsq(JOIN, { ...use('uSun'), ...c }); this.rt = rt(1024, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping }); G.uSky.value = this.rt.texture; this.size(2048);
+    this.mCloud = fsq(CLOUDS, { ...use('uNoise', 'uCloud', 'uSun'), ...c, uVol: { value: null }, uTile: { value: V4() }, uCloudO: { value: V3() }, uFar: { value: 6 }, uEvo: { value: new THREE.Vector2() } }); this.mJoin = fsq(JOIN, { ...use('uSun'), ...c }); this.rt = rt(1024, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping }); G.uSky.value = this.rt.texture; this.size(2048);
     this.shRT = rt(64, 32, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.copy = fsq('uniform sampler2D t; void main(){ gl_FragColor = textureLod(t, vUv, 4.); }', { t: { value: null } });
     const geo = new THREE.SphereGeometry(1, 48, 24);

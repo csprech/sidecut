@@ -7,15 +7,15 @@ import { UP } from './air.js';
 // solid noise that repeats: r = billows for the body, g = small cells that eat into the edges
 export function volume(r, n) {
   const t = new THREE.WebGL3DRenderTarget(n, n, n, { type: THREE.UnsignedByteType, format: THREE.RGFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }); t.texture.wrapS = t.texture.wrapT = t.texture.wrapR = THREE.RepeatWrapping;
-  const m = fsq(/* glsl */`uniform float z; vec3 h3(vec3 p, float n){ p = mod(p, n); p = fract(p*vec3(.1031, .1030, .0973) + .013*n); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx)*p.zyx); }
-    float cells(vec3 p, float n){ p *= n; vec3 i = floor(p), f = p - i; float d = 9.; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++){ vec3 o = vec3(a, b, c), v = o + h3(i + o, n) - f; d = min(d, dot(v, v)); } return clamp(1. - sqrt(d), 0., 1.); }
+  const m = fsq(/* glsl */`uniform float z; uniform int n27; vec3 h3(vec3 p, float n){ p = mod(p, n); p = fract(p*vec3(.1031, .1030, .0973) + .013*n); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx)*p.zyx); }
+    float cells(vec3 p, float n){ p *= n; vec3 i = floor(p), f = p - i; float d = 9.; for (int k = 0; k < n27; k++){ vec3 o = vec3(k % 3, k/3 % 3, k/9) - 1., v = o + h3(i + o, n) - f; d = min(d, dot(v, v)); } return clamp(1. - sqrt(d), 0., 1.); }
     float grad(vec3 p, float n){ p *= n; vec3 i = floor(p), f = p - i, u = f*f*f*(f*(f*6. - 15.) + 10.); float s = 0.; for (int k = 0; k < 8; k++){ vec3 o = vec3(k & 1, (k >> 1) & 1, k >> 2), w = mix(1. - u, u, o); s += w.x*w.y*w.z*dot(h3(i + o, n)*2. - 1., f - o); } return s; }
-    void main(){ vec3 p = vec3(vUv, z); float g = clamp(.5 + (grad(p, 4.) + grad(p, 8.)*.5 + grad(p, 16.)*.25)*.62, 0., 1.), w = cells(p, 4.)*.6 + cells(p, 8.)*.28 + cells(p, 16.)*.12; gl_FragColor = vec4(clamp(w + g*(1. - w), 0., 1.), cells(p, 6.)*.58 + cells(p, 12.)*.28 + cells(p, 24.)*.14, 0., 1.); }`, { z: { value: 0 } });
+    void main(){ vec3 p = vec3(vUv, z); float g = clamp(.5 + (grad(p, 4.) + grad(p, 8.)*.5 + grad(p, 16.)*.25)*.62, 0., 1.), w = cells(p, 4.)*.6 + cells(p, 8.)*.28 + cells(p, 16.)*.12; gl_FragColor = vec4(clamp(w + g*(1. - w), 0., 1.), cells(p, 6.)*.58 + cells(p, 12.)*.28 + cells(p, 24.)*.14, 0., 1.); }`, { z: { value: 0 }, n27: { value: 27 } }); // loops as long as a uniform says are not written out by the shader compiler, which saves a tenth of a second at the start
   for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + .5) / n; pass(r, m, t, i); } m.dispose(); return t;
 }
 
 export const CLOUDS = UP + 'uniform float uCloud, uAlt, uHaze;\n' + COVER + /* glsl */`
-uniform highp sampler3D uVol; uniform sampler2D uNoise, uAir; uniform vec4 uTile, uDeck; uniform vec2 uEvo; uniform vec3 uSun, uSunCol, uCloudO; // uDeck: height of the base over you, thickness, how closed the sheet is, the side where it breaks open
+uniform highp sampler3D uVol; uniform sampler2D uNoise, uAir; uniform vec4 uTile, uDeck; uniform vec2 uEvo; uniform int uFar; uniform vec3 uSun, uSunCol, uCloudO; // uDeck: height of the base over you, thickness, how closed the sheet is, the side where it breaks open
 const float RE = 6360e3, PI = 3.14159265; float n2(vec2 p){ return textureLod(uNoise, p, 0.).r; }
 float shell(float y, float h){ float b = RE*y; return -b + sqrt(b*b + 2.*RE*h + h*h); }
 float th;
@@ -31,7 +31,7 @@ vec4 heaps(vec3 d, vec3 sky, vec3 zen, float j){
   for (int i = 0; i < 132; i++){ if (t > t1 || T < .012) break; vec3 x = d*t; float h = x.y + dot(x.xz, x.xz)/(2.*RE), k = body(x, h, in_);
     if (!in_){ if (k > 0.){ in_ = true; miss = 0; t -= big; ds = max(big*.2, 26.); t += ds*(.3 + .7*j); } else t += big; continue; }
     if (k <= 0.){ if (++miss > 6) { in_ = false; t += big*.5; } else t += ds; continue; } miss = 0;
-    float od = 0., a0 = 0.; for (int m = 0; m < 6; m++){ float a1 = m == 0 ? 35. : a0*2.15 + 25.; vec3 s = x + uSun*(a0 + a1)*.5; od += body(s, h + uSun.y*(a0 + a1)*.5, m < 2)*(a1 - a0); a0 = a1; } od *= K;
+    float od = 0., a0 = 0.; for (int m = 0; m < uFar; m++){ float a1 = m == 0 ? 35. : a0*2.15 + 25.; vec3 s = x + uSun*(a0 + a1)*.5; od += body(s, h + uSun.y*(a0 + a1)*.5, m < 2)*(a1 - a0); a0 = a1; } od *= K;
     float y = clamp((h - uDeck.x)/uDeck.y, 0., 1.), e = k*K, a = 1. - exp(-e*ds); // light straight from the sun, light passed on by many droplets, the sky above and the snow below
     vec3 c = uSunCol*(exp(-od)*ph + exp(-od*.32)*ph2*.4 + .135/(1. + .12*od)) + zen*(.16 + .62*y)*mix(1., .34, D) + low*(1. - y)*mix(.34, .42, D)*mix(1., .6, k);
     L += T*a*c; tm += T*a*t; w += T*a; T *= 1. - a; t += ds*(k < .15 ? 1.6 : 1.); }
