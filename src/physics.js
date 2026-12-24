@@ -436,7 +436,7 @@ export class Rider {
       }
       S.grabAmt = Math.min(1, S.grabAmt + dt / .24); S.tweak = damp(S.tweak, S.grabAmt > .7 ? mag : 0, 5, dt);
       if (S.grabAmt > .85) { S.grabbed ||= {}; const g = S.grabbed[S.grab[0]] ||= { t: 0, tw: 0 }; g.t += dt; g.tw = Math.max(g.tw, S.tweak); }
-    } else { S.grabAmt = Math.max(0, S.grabAmt - dt / .18); S.tweak = damp(S.tweak, 0, 9, dt); if (S.grabAmt === 0) S.grab = null; }
+    } else { S.grabAmt = Math.max(0, S.grabAmt - dt / (S.grab?.[1] === '2' ? .23 : .18)); /* two hands and the chest behind them take longer to come up */ S.tweak = damp(S.tweak, 0, 9, dt); if (S.grabAmt === 0) S.grab = null; }
     // arms and legs take time to come in, and they open up again for the landing: spins wind up, then slow down
     const reach = smooth(.62, .16, S.tLand) * (1 - .6 * clamp(I.rt * 1.2)), asked = Math.max(S.grabAmt * .76, I.rt > .3 && S.airT > .1 ? I.rt : 0), at = .22 + .28 * smooth(2.5, 8, Math.abs(S.B.dot(u) / (S.Is || 2.3))), own = clamp(Math.max(asked, at * smooth(.1, .4, S.airT)));
     const H = A.arms * (S.grabAmt > .4 ? S.grab?.[1] === '2' ? .4 : .7 : 1); /* a hand on the board does not swing */ if (S.tail <= 0 && Math.round(S.airT / dt) % 8 === 4) S.tuckTo = S.steer(clamp(Math.max(asked, at)), H); const tuck = S.tuck = damp(S.tuck, (S.tuckTo ?? own) * (1 - reach * .85), 7.5, dt), Is = S.Is = lerp(2.75, 1.36, tuck) + .5 * reach, If = S.If = lerp(7.6, 3.9, tuck);
@@ -481,7 +481,7 @@ export class Rider {
       // Air: side on to it a rider is about .56 m2 of drag, chest on .84, balled up .28 (Hoerner; McNeil, Hubbard and Swedberg). Higher up the wind is stronger
       const T = S.ter, up = lerp(.6, 1, smooth(0, 6, S.airH)), r = _a.copy(v); r.x -= (T.wind || 0) * up; r.z -= (T.windZ || 0) * up; const s = r.length(), k = s > .1 ? (r.dot(S.r) / s) ** 2 : 0, e = s > .1 ? (r.dot(u) / s) ** 2 : 0; v.addScaledVector(r, -.5 * lerp(lerp(lerp(.56, .84, k), .40, e), .28, tuck) * s / MASS * dt); }
     S.c.addScaledVector(v, dt);
-    { const o = lerp(.88, .50, tuck), to = S.tLand < .34 && S.grabAmt < .3 ? I.rt < .5 ? .93 : lerp(o, .93, .8 * A.save) : o; /* the legs reach for the snow, unless a hand is still on the board */ S.legV += ((to - S.leg) * 150 - S.legV * 19) * dt; S.leg += S.legV * dt; if (S.leg > TALL || S.leg < LOW) { S.leg = clamp(S.leg, LOW, TALL); S.legV = 0; } }  S.p.copy(S.c).addScaledVector(u, -S.leg);
+    { const o = lerp(.88, .50, tuck), to = S.tLand < .34 ? lerp(o, .93, smooth(.5, .15, S.grabAmt) * (I.rt < .5 ? 1 : .8 * A.save)) : o; /* the legs reach for the snow, unless a hand is still on the board */ S.legV += ((to - S.leg) * 150 - S.legV * 19) * dt; S.leg += S.legV * dt; if (S.leg > TALL || S.leg < LOW) { S.leg = clamp(S.leg, LOW, TALL); S.legV = 0; } }  S.p.copy(S.c).addScaledVector(u, -S.leg);
     const hT = S.ter.height(S.p.x, S.p.z); S.airH = Math.max(S.airH, S.lipH ? S.p.y - S.ter.ground(S.p.x, S.p.z) - S.lipH : S.p.y - hT); S.checkRail(I); if (S.mode !== 'air') return;
     if (hT - S.p.y > .3 && S.side()) return;
     let up = 0; if (S.airT > .1 && S.tLand < .2 && !S.toRail && S.p.y > hT && S.p.y < hT + .3) { S.normal(S.p, _a.copy(S.landN)); if (v.dot(_a) < -.3) up = Math.min(.3, S.rise(Math.asin(clamp(S.f.dot(_a), -1, 1)) + S.pit)); } // whichever end is lower gets there first
