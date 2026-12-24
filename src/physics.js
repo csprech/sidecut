@@ -77,7 +77,7 @@ export class Rider {
       latG: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. arms: how much of a swing is used up. clear: how long the legs may be to get over an edge
       ly: 0, lyv: 0, bv: 0, lx: 0, lxv: 0, psh: 0, pfx: 0, arms: 0, clear: 1, turnG: 0,
-      fell: null, why: '', look: 0, hx: 0, hz: 0, held: 0, heldT: -9,
+      fell: null, why: '', arch: 0, look: 0, hx: 0, hz: 0, held: 0, heldT: -9,
     });
     this.co.set(0, 0, 0); this.camF.copy(this.f); this.events.length = 0; this.com();
   }
@@ -261,7 +261,7 @@ export class Rider {
   // What the board does under all this. It is a springy plank held at two points: where it rests and how hard the feet push decide how it bends, and a knock leaves it humming
   flexing(dt) {
     const S = this, EI = lerp(85, 165, S.setup.flex), N = MASS * G * clamp(S.load, 0, 6), z = S.sup, a = Math.abs(z), sg = Math.sign(z) || 1, w = 2 * Math.PI * lerp(8.5, 13, S.setup.flex); let m = 0, e = 0;
-    if (S.mode === 'rail') { const s2 = Math.sin(S.ryw) ** 2; if (a < FEET) m = -.5 * N * (FEET * FEET - z * z) / (2 * FEET) / EI * s2; else { m = .22 * N * (a - FEET) / EI; e = .42 * N * (a - FEET) / EI; } }
+    if (S.mode === 'rail') { const s2 = Math.sin(S.ryw) ** 2; if (a < FEET) m = -.5 * N * (FEET * FEET - z * z) / (2 * FEET) / EI * s2; else { m = .22 * N * (a - FEET) / EI; e = .42 * N * (a - FEET) / EI; } if (S.arch && a < FEET) { const k = clamp(S.arch, -1, 1) * Math.min(1, .25 * N * FEET / EI / Math.abs(S.arch)); m -= k; e -= k * .5; } } // the board follows a crest or a hollow as far as the weight can bend it
     else if (S.mode === 'ground') { m = e = clamp((S.gl - S.n.y) * G / Math.max(16, S.speed * S.speed), -.05, .22) + Math.abs(S.kappa) * Math.abs(Math.sin(S.edge)) * .9; if (a > FEET * .6) { const o = Math.max(0, a - FEET * .6); m += .20 * N * o / EI; e += .40 * N * o / EI; } }
     if (S.popT > 0 && S.mode !== 'air') { const k = -S.nol * S.sw * .55; if (k > 0) S.btV += k * 95 * dt * 4; else S.bnV -= k * 95 * dt * 4; m += .12; } // loading the tail before it snaps
     const tn = e * (sg > 0 || a < .05 ? 1 : 0), tt = e * (sg < 0 || a < .05 ? 1 : 0), loose = S.mode === 'air' ? .055 : .16, jolt = clamp(S.hit - G * dt, 0, 4);
@@ -583,7 +583,7 @@ export class Rider {
   rise(pit) { return Math.abs(pit) * Math.max(0, .6 + Math.sign(pit) * this.sup); }
   // The board is stiff and longer than any kink: what carries it is the line between the two ends that touch, and over a crest the crest itself. Sets the direction rt and the way to the right of it, returns the point under the weight
   steel() {
-    const S = this, R = S.rail, l = .16 + .30 * Math.abs(Math.cos(S.ryw)), a = railAt(R, S.rs - l), b = railAt(R, S.rs + l), q = railAt(R, S.rs), t = S.rt.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), h = Math.hypot(t.x, t.z) || 1; S.latx = -t.z / h; S.latz = t.x / h; q.y = Math.max(q.y, (a.y + b.y) / 2); return q;
+    const S = this, R = S.rail, l = .16 + .30 * Math.abs(Math.cos(S.ryw)), a = railAt(R, S.rs - l), b = railAt(R, S.rs + l), q = railAt(R, S.rs), t = S.rt.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), h = Math.hypot(t.x, t.z) || 1; S.latx = -t.z / h; S.latz = t.x / h; S.arch = 2 * (q.y - (a.y + b.y) / 2) / (l * l) * Math.cos(S.ryw) ** 2; /* how round the steel is under the board, 1/m: + over a crest, - in a hollow */ q.y = Math.max(q.y, (a.y + b.y) / 2); return q;
   }
   // Where the body is, from how far the weight is off the feet, and how the base lies under it
   poise(tilt, dt = 1) {
