@@ -7,7 +7,7 @@ import { G, fsq, pass, rt } from './shaders.js';
 export class SSGI {
   // du: depth, inverse projection, near and far, shared with the engine; lib: GLSL that reads them
   constructor(r, du, lib) {
-    this.r = r; this.frame = 0; const T = () => ({ value: null }), M = () => ({ value: new THREE.Matrix4() }); this.focus = new THREE.Vector3(); this.move = new THREE.Vector4(); this.pic = T(); this.pz = T(); this.amb = { value: new THREE.Vector3() }; this.sun = { value: new THREE.Vector3() };
+    this.r = r; this.frame = 0; const T = () => ({ value: null }), M = () => ({ value: new THREE.Matrix4() }); this.focus = new THREE.Vector3(); this.move = new THREE.Vector4(); this.pic = T(); this.pz = T(); this.amb = { value: new THREE.Vector3() }; this.sun = { value: new THREE.Vector3() }; this.dir = { value: new THREE.Vector3() };
     this.mPrep = fsq(lib + 'uniform sampler2D t; void main(){ ivec2 p = ivec2(gl_FragCoord.xy)*2; gl_FragColor = vec4(min(textureLod(t, vUv, 0.).rgb, vec3(14.)), lin(texelFetch(uDepth, p, 0).r)); }', { ...du, t: T() });
     this.mGi = fsq(lib + /* glsl */`uniform sampler2D t; uniform vec2 uS; uniform float uT; const float PI = 3.14159265;
       vec3 at(vec2 u, float z){ return vec3((u*2. - 1.)*vec2(uProjI[0][0], uProjI[1][1])*z, -z); } vec3 full(ivec2 p){ return at((vec2(p) + .5)/(uS*2.), lin(texelFetch(uDepth, p, 0).r)); }
@@ -32,17 +32,19 @@ export class SSGI {
   free() { for (const t of [...this.z || [], ...this.a || [], ...this.b || []]) t.dispose(); }
   quality(slices, steps) { if (this.mGi.defines.SLICES !== slices || this.mGi.defines.STEPS !== steps) { this.mGi.defines.SLICES = slices; this.mGi.defines.STEPS = steps; this.mGi.needsUpdate = true; } }
   // re: from this frame's screen to the last one's; back: the last frame's view and projection; focus: where the rider is
-  render(main, re, back, focus, cut) {
-    const r = this.r, f = this.frame = (this.frame + 1) % 64; this.z.reverse(); this.a.reverse(); this.move.set(focus.x - this.focus.x, focus.y - this.focus.y, focus.z - this.focus.z, 0); if (this.move.lengthSq() > 25) this.move.set(0, 0, 0, 0); this.move.applyMatrix4(back); this.focus.copy(focus);
+  render(main, re, back, focus, cut, cam) {
+    this.dir.value.copy(G.uSun.value).transformDirection(cam.matrixWorldInverse); const r = this.r, f = this.frame = (this.frame + 1) % 64; this.z.reverse(); this.a.reverse(); this.move.set(focus.x - this.focus.x, focus.y - this.focus.y, focus.z - this.focus.z, 0); if (this.move.lengthSq() > 25) this.move.set(0, 0, 0, 0); this.move.applyMatrix4(back); this.focus.copy(focus);
     this.mPrep.uniforms.t.value = main.texture; pass(r, this.mPrep, this.z[0]); const g = this.mGi.uniforms; g.t.value = this.z[0].texture; g.uT.value = f; pass(r, this.mGi, this.b[0]);
     const u = this.mAcc.uniforms; u.t.value = this.b[0].texture; u.z.value = this.z[0].texture; u.h.value = this.a[1].texture; u.hz.value = this.z[1].texture; u.src.value = main.texture; u.uRe.value.copy(re); u.uA.value = cut ? 1 : 0; pass(r, this.mAcc, this.a[0]);
     const b = this.mBlur.uniforms; b.z.value = this.z[0].texture; b.t.value = this.a[0].texture; b.k.value = 1; pass(r, this.mBlur, this.b[0]); b.t.value = this.b[0].texture; b.k.value = 2; pass(r, this.mBlur, this.b[1]); this.pic.value = this.b[1].texture; this.pz.value = this.z[0].texture;
     const H = G.uSH.value, a = this.amb.value.copy(H[0]).add(H[1]).sub(H[6]).sub(H[8]), s = G.uSunCol.value, y = Math.max(G.uSun.value.y, 0) / 3.14159; this.sun.value.copy(s).multiplyScalar(y); a.addScaledVector(s, G.uWx.value.w * y);
   }
-  get uniforms() { return { uGi: this.pic, uGz: this.pz, uAmb: this.amb, uSunE: this.sun }; }
+  get uniforms() { return { uGi: this.pic, uGz: this.pz, uAmb: this.amb, uSunE: this.sun, uSunV: this.dir }; }
 }
 // put it on the picture. How much of a pixel's light came from the sky is told from how bright it is: nothing in the shade outshines white snow in the shade
-export const INDIRECT = /* glsl */`uniform sampler2D uGi, uGz; uniform vec3 uAmb, uSunE;
+export const INDIRECT = /* glsl */`uniform sampler2D uGi, uGz; uniform vec3 uAmb, uSunE, uSunV;
+// the last few centimetres, which the shadow map is too coarse for: a short walk towards the sun through the depth of the picture
+float touch_(float z, vec2 uv){ vec2 k = vec2(uProjI[0][0], uProjI[1][1]); vec3 p = vec3((uv*2. - 1.)*k*z, -z); float L = .05 + z*.018, j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), s = 0.; for (int i = 0; i < 7; i++){ float f = (float(i) + .4 + j*.8)/7.; vec3 q = p + uSunV*L*f; vec2 u = q.xy/(-q.z*k)*.5 + .5; if (any(greaterThan(abs(u - .5), vec2(.5)))) break; float e = -q.z - lin(textureLod(uDepth, u, 0.).r); if (e > z*.0022 && e < .05 + z*.02) s = max(s, 1. - f*f*.8); } return s*smoothstep(9., 5., z); }
 vec3 indirect(vec3 c, float z){ ivec2 m = textureSize(uGi, 0) - 1; vec2 f = gl_FragCoord.xy*.5 - .25, i = floor(f); f -= i; vec4 g = vec4(0.); float w = 0.; for (int k = 0; k < 4; k++){ ivec2 o = ivec2(k & 1, k >> 1), q = clamp(ivec2(i) + o, ivec2(0), m); float v = ((o.x == 1 ? f.x : 1. - f.x)*(o.y == 1 ? f.y : 1. - f.y) + .02)/(.004 + abs(texelFetch(uGz, q, 0).a - z)/z); g += texelFetch(uGi, q, 0)*v; w += v; } g /= w;
-  const vec3 Y = vec3(.27, .67, .06); float l = dot(c, Y), a = max(dot(uAmb, Y), 1e-4), sky = min(1., a/max(l, 1e-4)); vec3 alb = min(c/(uAmb + uSunE*clamp(l/a - 1., 0., 1.)), vec3(.93)); return c*mix(1., g.a, sky) + alb*g.rgb; }
+  const vec3 Y = vec3(.27, .67, .06); float l = dot(c, Y), a = max(dot(uAmb, Y), 1e-4), sky = min(1., a/max(l, 1e-4)); vec3 E = uAmb + uSunE*clamp((l - a)/max(dot(uSunE, Y), 1e-4), 0., 1.5), alb = min(c/E, vec3(.93)); if (z < 9. && l > a*1.25) c *= mix(vec3(1.), uAmb/E, touch_(z, gl_FragCoord.xy/(2.*vec2(m + 1)))); return c*mix(1., g.a, sky) + alb*g.rgb; }
 `;

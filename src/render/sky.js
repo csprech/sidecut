@@ -3,7 +3,7 @@
 // What you see is put together from those parts at full sharpness; a small copy of the whole sphere drives reflections, fog colour and ambient light.
 import * as THREE from 'three';
 import { G, use, fsq, pass, rt, material } from './shaders.js';
-import { Air, UP, SUN, sunThrough } from './air.js'; import { CLOUDS, SHOW, volume } from './clouds.js';
+import { Air, UP, SUN, sunThrough } from './air.js'; import { CLOUDS, SHOW, volume } from './clouds.js'; import { iceIn } from './ice.js';
 
 const JOIN = '#define PI 3.14159265\n' + SHOW + /* glsl */`
 uniform vec3 uSun, uSunCol; uniform vec4 uDeck;
@@ -18,10 +18,11 @@ export class Sky {
     this.copy = fsq('uniform sampler2D t; void main(){ gl_FragColor = textureLod(t, vUv, 4.); }', { t: { value: null } });
     const geo = new THREE.SphereGeometry(1, 48, 24);
     this.mesh = new THREE.Mesh(geo, material({
-      side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { uDisk: { value: 1 }, uNight: c.uNight, uAir: c.uAir, uA: c.uA, uB: c.uB, uMix: c.uMix, uSlide: c.uSlide },
+      side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { uDisk: { value: 1 }, uNight: c.uNight, uAir: c.uAir, uA: c.uA, uB: c.uB, uMix: c.uMix, uSlide: c.uSlide, uIce: G.uIce },
       vert: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position, 1.); gl_Position = p.xyww; gl_Position.z = p.w*.9999999; }',
-      frag: SHOW + `varying vec3 vD; uniform float uDisk, uNight; void main(){ vec3 d = normalize(vD), u = normalize(vec3(d.x, max(d.y, .0015), d.z)); vec4 k = cloudAt(u); vec3 c = airAt(u)*k.a + k.rgb; float mu = dot(d, uSun), thin = k.a*k.a, m = max(mu, 0.);
+      frag: SHOW + `varying vec3 vD; uniform float uDisk, uNight, uIce; void main(){ vec3 d = normalize(vD), u = normalize(vec3(d.x, max(d.y, .0015), d.z)); vec4 k = cloudAt(u); vec3 c = airAt(u)*k.a + k.rgb; float mu = dot(d, uSun), thin = k.a*k.a, m = max(mu, 0.);
         c += uSunCol*uDisk*thin*(smoothstep(.99998, .999993, mu)*260. + pow(m, 9000.)*7. + pow(m, 1300.)*.55 + pow(m, 160.)*.06);
+        if (uIce > .01){ float a = acos(clamp(mu, -1., 1.))*57.29578; vec3 ring = smoothstep(vec3(21.3, 21.5, 21.7), vec3(22., 22.3, 22.6), vec3(a))*exp(-max(a - 22., 0.)*vec3(.55, .50, .46)); float side = exp(-pow((d.y - uSun.y)*32., 2.))*exp(-pow((a - 22.6)*.9, 2.)); c += uSunCol*uIce*k.a*(ring*.016 + side*vec3(.075, .058, .05))*exp(-max(d.y, 0.)*1.2); } // ice in the air
         if (uNight > 0. && d.y > 0.){ vec2 g = eq(d)*vec2(900., 450.), id = floor(g); float h = fract(sin(dot(id, vec2(41.3, 289.1)))*43758.5), st = smoothstep(.12, .0, length(fract(g) - .5))*step(.988, h); c += st*uNight*.35*k.a*fract(h*917.); }
         float valley = uFog.w*smoothstep(.05, -.02, d.y); c = mix(c, skyLod(vec3(d.x, .12, d.z), 5.), valley*.8); if (uFog.x > .0002) c = mix(fogLight(d), c, exp(-(uFog.x - .0002)*mix(120., 520., smoothstep(.4, .8, uCloud))/(max(d.y, 0.) + .05))); gl_FragColor = vec4(min(c, vec3(900.)), 1.); }`,
     })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50;
@@ -42,6 +43,7 @@ export class Sky {
     const s = this.sunFor(env.lat ?? 46, env.bearing ?? 0, env.hour), y = s.y, night = env.night ? 1 : THREE.MathUtils.smoothstep(-y, -.02, .12); this.u.uNight.value = night;
     if (y < .035) { if (night > .5) s.set(-.45, .62, -.5).normalize(); else { s.y = .035; s.normalize(); } } G.uSun.value.copy(s);
     const T = sunThrough(s.y, alt, env.haze ?? 1), S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, cl = env.cloud ?? .3, dim = 1 - S(cl, .45, .82) * .985, deck = S(cl, .62, .82); // a closed deck of cloud swallows the sun itself but glows all over: hardly any shadow, still bright
+    { const a = sunThrough(s.y, alt + 700, env.haze ?? 1), b = sunThrough(s.y, Math.max(0, alt - 700), env.haze ?? 1); G.uLow.value.set(...a.map((v, i) => night > .5 ? 0 : Math.log(v / Math.max(b[i], 1e-9)) / 1400)); } G.uIce.value = night > .5 ? 0 : iceIn(env, env.hour ?? 12, alt); if (this.ice) this.ice.mesh.visible = G.uIce.value > .02;
     const A = this.u.uSunCol.value; if (night > .5) A.set(.24, .33, .54); else A.set(...T).multiplyScalar(SUN); G.uSunCol.value.copy((this.direct ||= new THREE.Vector3()).copy(A).multiplyScalar(dim)); { const l = A.x * .27 + A.y * .67 + A.z * .06; A.set(L(A.x, l * .97, deck * .85), L(A.y, l, deck * .85), L(A.z, l * 1.06, deck * .85)); } /* sheet cloud stirs sun and sky together into white */ const D = this.u.uDeck.value.set(L(1700, 1050, deck), L(L(850, 1700, S(cl, .05, .5)), 950, deck), deck, (env.seed ?? .31) * 40); this.u.uMix.value.y = D.x + D.y * .35;
     this.u.uAlt.value = alt; this.u.uHaze.value = env.haze ?? 1; G.uCloud.value = cl; G.uCloudO.value.z = env.seed ?? .31; if (night > .5) this.sunU.value.set(0, -.35, -1).normalize(); else this.sunU.value.copy(G.uSun.value); this.mesh.material.uniforms.uDisk.value = night > .5 ? .6 : 1;
   }

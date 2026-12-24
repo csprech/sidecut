@@ -108,7 +108,7 @@ export class Ground {
   dirty(rect) { // after a brush stroke: push heights and refresh what depends on them
     this.tPlay.needsUpdate = true; this.tSurf.needsUpdate = true; this.normals(false);
   }
-  updateGI(per = 1) { this.field.update(per, this.live, this.rest || 3); }
+  updateGI(per = 1) { this.field.update(per, this.live, this.rest || 3, this.rest > 20 ? 40 : 150); }
 
   // choose quadtree nodes for a camera; `margin` inflates culling for shadow casters
   select(eye, frustum, maxDist = 1e9, coarse = 1) {
