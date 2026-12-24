@@ -25,6 +25,9 @@ export class Footing {
   }
 }
 // ---------------------------------------------------------------- the stance
+// Three ways to stand, all inside what was measured. Relaxed: hands loose, shoulders a little open. Aggressive: low and wide, chest down and turned to the nose, ready for the next hit. Technical: tall and quiet, back upright,
+// shoulders in line with the board. low: hips lower, m. fold: back further over, rad. open: shoulders toward the nose, rad. raise, bend: arms, degrees. knees: pushed apart. firm: how tightly the body is held
+export const STYLES = [{ low: 0, fold: 0, open: 0, raise: 0, bend: 0, knees: 0, firm: 1 }, { low: .055, fold: .10, open: .13, raise: 11, bend: 10, knees: .10, firm: 1.18 }, { low: -.035, fold: -.10, open: -.17, raise: -3, bend: -12, knees: -.05, firm: 1.3 }];
 // How far the hips are below the body's centre of mass, m: a hand's breadth when upright, little when folded over. The physics say where the mass is; the hips follow from that
 export const hipDrop = cr => lerp(.09, .05, smooth(.2, 1, cr));
 // How far the shin leans over the toes against the board, radians, for a hip that is `w` away from the ankle. fd, fu: which way the boot points and which way is up for it

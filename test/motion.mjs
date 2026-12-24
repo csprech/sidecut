@@ -13,6 +13,10 @@ const S = slope(15), sets = (f, from = .8) => { const o = {}; return [o, (B, R, 
   const x = o.sit.slice(120), m = x.reduce((a, b) => a + b, 0) / x.length, y = x.map(v => v - m), e = y.reduce((a, b) => a + b * b, 0), rms = Math.sqrt(e / y.length); let most = 0; for (let l = 20; l < 200; l++) { let c = 0, e1 = 0, e2 = 0; for (let i = 0; i + l < y.length; i++) { c += y[i] * y[i + l]; e1 += y[i] ** 2; e2 += y[i + l] ** 2; } most = Math.max(most, c / Math.sqrt(e1 * e2)); }
   ok('never dead still, and never on a loop', rms > .2 && rms < 25 && most < .85, `${rms.toFixed(1)} mm, most alike ${most.toFixed(2)}`);
 }
+{ // three ways to stand
+  const W = [0, 1, 2].map(z => { const [o, add] = sets(B => { const P = B.P, a = angles(P), l = sub(P.shL, P.shR), n = sub(P.anL, P.anR); return { kn: (a.knL + a.knR) / 2, tr: a.trunk, tw: Math.abs(Math.atan2(l.x * n.z - l.z * n.x, l.x * n.x + l.z * n.z)) * D }; }); ride(S, 300, 9, 4, () => {}, add, (B, R) => { R.setup.style = z; }); return [q(o.kn, .5), q(o.tr, .5), q(o.tw, .5)]; });
+  ok('relaxed, aggressive and technical can be told apart', W[1][0] > W[0][0] + 6 && W[0][0] > W[2][0] + 5 && W[1][1] > W[2][1] + 6 && W[1][2] > W[2][2] + 10, W.map(w => `knees ${w[0].toFixed(0)}, back ${w[1].toFixed(0)}, shoulders ${w[2].toFixed(0)}`).join(' | '));
+}
 { // from edge to edge as fast as it goes
   const [o, add] = sets((B, R) => ({ ...angles(B.P) })); ride(S, 300, 12, 6, (I, t) => { I.lx = Math.sign(Math.sin(t * 4.6)) * .75; }, add); ok('fast edge changes: the ankles stay inside what a boot allows', Math.min(q(o.anL, .05), q(o.anR, .05)) > -20 && Math.max(q(o.anL, .95), q(o.anR, .95)) < 52, `${span(o.anL)} and ${span(o.anR)}`); ok('fast edge changes: legs stay bent, arms stay down', q(o.knL, .05) > 40 && q(o.arL, .95) < 50 && q(o.arR, .95) < 72, `knees from ${q(o.knL, .05).toFixed(0)}, arms to ${q(o.arL, .95).toFixed(0)} and ${q(o.arR, .95).toFixed(0)}`);
 }
