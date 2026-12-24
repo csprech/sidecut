@@ -118,7 +118,7 @@ export class Ragdoll {
     this.stun = Math.max(0, this.stun - dt * .9); this.legs = lerp(1, .4, up * smooth(.15, .5, this.t)); this.tone = lerp(1, .5, lie) * (1 - .86 * clamp(this.stun)) * lerp(.62, 1, Math.max(smooth(.4, 2.2, sp), smooth(1.2, .4, this.t))); // knocked about, the muscles let go for a while; lying still they rest
   }
   step(dt) {
-    if (!(dt > 1e-6)) return this.write(); dt = Math.min(dt, .05); this.use(); const n = Math.max(1, Math.round(dt * 480)); h = dt / n; this.t += dt; this.hit = this.clang = 0;
+    if (!(dt > 1e-6)) return this.write(); dt = Math.min(dt, .05); this.use(); let wild = this.t < .5 || this.hit > 1.5 || this.clang > 0 || this.bars.length > 0; for (let i = 0; i < this.nb * 3 && !wild; i++) wild = Math.abs(W[i]) > 6; const n = Math.max(1, Math.round(dt * (wild ? 480 : 240))); /* fine steps while limbs whip about and hit things, half as many while it only slides */ h = dt / n; this.t += dt; this.hit = this.clang = 0;
     if (!this.asleep) {
       const T = this.ter, s = T.surface(X[0], X[2], this.sf ||= {}); this.pw = s.rock || s.wall ? 0 : s.powder || 0; this.hard = s.rock ? 2 : s.wall ? 1 : 0; this.ice = s.ice || 0; solids(T, X[0], X[2], 1.9 + this.speed * dt, this.bars);
       this.guard(dt); const k = Math.min(1, dt * 3.5); for (const p of this.pin) for (const [a, b] of [['a', 'a1'], ['b', 'b1']]) if (p[b]) for (let i = 0; i < 3; i++) p[a][i] += (p[b][i] - p[a][i]) * k; for (let i = 0; i < this.nj; i++) this.slack[i] = Math.max(0, this.slack[i] - dt * 5); for (let i = 0; i < 3; i++) { this.neckAt[i] += ([0, Y('neck') - RIB, -.012][i] - this.neckAt[i]) * k; }
