@@ -119,16 +119,12 @@ export const snowUniforms = () => use('uTrack', 'uTrackO', 'uFine', 'uFineO', 'u
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0, SAMPLES: 4 }; const all = new Set();
 export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }
 // leaves cover part of a pixel: with frames added up, that part is drawn as a part of the frames, so a tree's outline is as soft as it really is and does not change with the resolution
-const SPIN = { value: 0 }; export const spin = f => { SPIN.value = f * 5.588238; }; const THIN = `uniform float uSpin;
+const SPIN = { value: new THREE.Vector2() }; export const spin = (f, k = 1) => { SPIN.value.set(f * 5.588238, Math.log2(k)); }; const THIN = `uniform vec2 uSpin; // the frame's own noise, and how much smaller than the picture it is drawn
   // how much of a pixel leaves cover: a: from the picture, f: its texels per pixel. A shrunken picture of twigs loses more than a real tree does, so it is filled up with distance, by k per halving
-  float thick(float a, float f, float k, float at){ float l = log2(max(f, 1e-3));
-  #ifdef MIP
-    l += MIP;
-  #endif
-    return clamp((a*(1. + k*max(0., l)) - at)*max(2.2, 1./max(f, 1e-3)) + .5, 0., 1.); }
+  float thick(float a, float f, float k, float at){ float l = log2(max(f, 1e-3)) + uSpin.y; return clamp((a*(1. + k*max(0., l)) - at)*max(2.2, 1./max(f, 1e-3)) + .5, 0., 1.); }
   float cover(float a){
   #ifdef MIP
-    float n = fract(52.9829189*fract(dot(gl_FragCoord.xy + uSpin, vec2(.06711056, .00583715))));
+    float n = fract(52.9829189*fract(dot(gl_FragCoord.xy + uSpin.x, vec2(.06711056, .00583715))));
     #if SAMPLES > 0
     return a > .995 ? 1. : a + (n - .5)/float(SAMPLES);
     #else
