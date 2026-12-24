@@ -35,7 +35,7 @@ const world = {
 };
 // body, clothes, board
 const rider = {
-  low: {},
+  low: { cloth: 0 },
   medium: {},
   high: {},
   ultra: {},

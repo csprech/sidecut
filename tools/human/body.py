@@ -44,6 +44,7 @@ def skin(V, W, M): B = np.einsum('vb,bij->vij', W, M); return np.einsum('vij,vj-
 def unskin(P, W, M): B = np.einsum('vb,bij->vij', W, M); return np.einsum('vij,vj->vi', np.linalg.inv(B[:, :3, :3]), P - B[:, :3, 3])
 RIDE = dict(tilt=6, fold=14, hip=34, knee=46, spread=15, lift=24, elbow=52, reach=8)
 CROUCH = dict(tilt=20, fold=44, hip=116, knee=124, spread=22, lift=34, elbow=62, reach=30)
+HALF = dict(tilt=13, fold=29, hip=75, knee=85, spread=18.5, lift=29, elbow=57, reach=19)  # halfway down
 STAND = dict(tilt=0, fold=2, hip=6, knee=8, spread=13, lift=20, elbow=40, reach=4)
 ARMS = dict(tilt=6, fold=12, hip=34, knee=46, spread=15, lift=92, elbow=84, reach=12)
 mix = lambda a, b, t: {k: a.get(k, 0) * (1 - t) + b.get(k, 0) * t for k in set(a) | set(b)}

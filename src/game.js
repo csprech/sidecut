@@ -110,7 +110,7 @@ export class Game {
   frame(dt, I) {
     if (!this.ready) return; const R = this.rider, sdt = dt * this.time; this.pdt = sdt;
     if (this.mode === 'ride') { if (this.on === 'board') this.ride(sdt, I, dt); else this.roam(sdt, I); this.ease(dt); } else if (this.mode === 'map') this.hooks.map?.(dt); else if (this.mode === 'replay') this.playReplay(dt); else if (this.mode === 'edit') this.hooks.edit?.(dt); else if (this.mode === 'menu') this.menu(dt);
-    const T = this.T, e = this.e; if (this.ready && this.mode !== 'pause' && this.mode !== 'map' && this.mode !== 'edit') this.weather(Math.min(sdt, .05)); if (this.mode !== 'pause') { if (this.mode !== 'map') { this.ground.tracks(this.focus); this.fx.ambient(T, this.spec, e.cam.position, sdt); } this.fx.update(T, Math.min(sdt, .05), e.cam); this.props.update(G.uTime.value); } this.forest.update(e.cam);
+    const T = this.T, e = this.e; if (this.ready && this.mode !== 'pause' && this.mode !== 'map' && this.mode !== 'edit') this.weather(Math.min(sdt, .05)); if (this.mode !== 'pause') { if (this.mode !== 'map') { this.ground.tracks(this.focus); this.fx.ambient(T, this.spec, e.cam.position, sdt); } this.mesh.outdoors(Math.min(sdt, .05), T, this.fx, this.on === 'board' && this.mode === 'ride' ? this.rider : null); this.fx.update(T, Math.min(sdt, .05), e.cam); this.props.update(G.uTime.value); } this.forest.update(e.cam);
     e.render(this.mode === 'pause' ? 0 : Math.min(sdt, .05), this.focus, this.ground);
   }
   // What the board leaves behind. Flat it presses a shallow lane; on edge it cuts a narrow, deep groove and throws the snow to the outside; sideways it scrapes a wide patch and ploughs a bank in front of itself
