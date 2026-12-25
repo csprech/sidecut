@@ -18,7 +18,7 @@ ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r =
   vec2 q = g*${GRID}.; g = (q - fract(q*.5)*2.*k)/${GRID}.; w = iNode.xy + g*iNode.z; float h = groundH(w); d = length(vec3(w.x, h, w.y) - uEye);
   if (uLod.x > .5 && d < 40.) h += trkH(trkL(w, iNode.z/${GRID}.*.76*exp2(k)))*smoothstep(40., 25., d);
   if (uWater.w > .5 && h < uWater.x) h -= (uWater.x - h)*min(d*.002, 40.); // far away the floor of the sea sinks, or it would shimmer through
-  vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y + 1024.)/2048., .5), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
+  vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y + 1024.)/2048., (w.x + 512.)/1024.), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
 
 const FRAG = /* glsl */`
 varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind; uniform vec4 uWater;
@@ -95,7 +95,7 @@ export class Ground {
   // upload a freshly built terrain
   load(T) {
     this.T = T; for (const k of ['tPlay', 'tMid', 'tFar', 'tSurf', 'tPath', 'tRock']) this[k]?.dispose(); this.tRock = new THREE.DataTexture(T.rock || new Uint8Array(1), T.rock ? PW : 1, T.rock ? PH : 1, THREE.RedFormat); this.tRock.unpackAlignment = 1; this.tRock.needsUpdate = true;
-    this.tPlay = f32tex(T.play, PW, PH); this.tMid = f32tex(T.mid, MN, MN); this.tFar = f32tex(T.far, FN, FN); this.tPath = f32tex(T.pathX, PH, 1);
+    this.tPlay = f32tex(T.play, PW, PH); this.tMid = f32tex(T.mid, MN, MN); this.tFar = f32tex(T.far, FN, FN); this.tPath = f32tex(T.pathF || T.pathX, PH, T.pathF ? T.pathF.length / PH : 1); /* one middle line for the whole width, or one for every strip where several groomed runs lie side by side */
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
     G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); this.normals(true); this.wide.load(T); this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling

@@ -8,6 +8,7 @@ import { People } from './people.js';
 import { Site, contest, wild } from './site.js';
 import { rockGeo, rocks, ROCK } from './rocks.js';
 import { resort, poles } from './resort.js';
+import { DRESS } from './hood.js';
 import { viewOf } from './runs.js';
 import { Lift } from './lift.js'; import { pillow } from './pillows.js';
 export { Forest } from './forest.js';
@@ -21,7 +22,7 @@ const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye; varying vec3
 ` + SNOWMAP + SNOWLOOK + `
   void main(){ vec3 P = vP, V = normalize(uCam - P), Nm = normalize(vN), N = Nm; float d = distance(P, uCam), mic = smoothstep(80., 8., d); vec3 T = normalize(cross(Nm, vec3(0., 0., 1.)) + 1e-4), B = cross(T, Nm);
   { vec3 p1 = dFdx(P), p2 = dFdy(P); vec2 u1 = dFdx(vUv2), u2 = dFdy(vUv2); vec3 a2 = cross(p2, Nm), a1 = cross(Nm, p1), t = a2*u1.x + a1*u2.x, b = a2*u1.y + a1*u2.y; if (dot(t, t) > 1e-14 && dot(b, b) > 1e-14){ T = normalize(t); B = normalize(b); } }
-  gX = dFdx(vUv2); gY = dFdy(vUv2); float n1 = texture2D(uNoise, vUv2*.013 + .2).r, n3 = texture2D(uNoise, vUv2*.13).r, fresh = uWx.x, shaped = vDye.z; vec2 qw = vec2(P.x - textureLod(uPath, vec2((P.z + 1024.)/2048., .5), 0.).r, P.z); float worn = wornAt(qw).x;
+  gX = dFdx(vUv2); gY = dFdy(vUv2); float n1 = texture2D(uNoise, vUv2*.013 + .2).r, n3 = texture2D(uNoise, vUv2*.13).r, fresh = uWx.x, shaped = vDye.z; vec2 qw = vec2(P.x - textureLod(uPath, vec2((P.z + 1024.)/2048., (P.x + 512.)/1024.), 0.).r, P.z); float worn = wornAt(qw).x;
   if (shaped < .5 && d < 900.){ vec2 wp = RW*P.xz*vec2(.046, .017) + 2.; float h0 = texture2D(uNoise, wp).r; vec2 dr = vec2(texture2D(uNoise, wp + vec2(.014, 0.)).r - h0, texture2D(uNoise, wp + vec2(0., .014)).r - h0)/.014*vec2(.046, .017); Nm = normalize(Nm - vec3(dr*RW, 0.).xzy*.30*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))*smoothstep(.45, .75, Nm.y)); N = Nm; } /* loose snow lies in the same low drifts as the ground beside it, so no edge shows */
   // the last steps before a lip are raked and shaved by hand and stay hard; past the knuckle the landing is chewed up and soft
   float wall = shaped*smoothstep(.93, .72, Nm.y), shave = shaped*smoothstep(4.5, 1.5, abs(vDye.x))*(1. - .6*wall), chewed = shaped*smoothstep(-1., 4., vDye.y)*step(vDye.y, 8.99); Kind k; k.lane = 0.; k.ice = 0.; k.cord = shaped*(1. - worn*.94)*(1. - wall*.8)*(1. - shave*.7)*(1. - chewed)*(1. - fresh*.85); k.tracks = shaped*mix(.22, .85, worn)*(1. - shave*.8)*(1. - .7*fresh); k.skied = sat(shaped*worn*.55 + chewed*.6 + wall*.8)*(1. - shave)*(1. - fresh); k.loose = chewed*.38*smoothstep(.3, .6, n3) + (1. - shaped)*.03; k.wind = 0.; k.crust = 0.; k.pow = max(1. - shaped, fresh*.8); k.sel = vec2(smoothstep(.44, .56, n1), smoothstep(.56, .44, n1)); k.sel /= max(max(k.sel.x, k.sel.y), .5);
@@ -62,9 +63,9 @@ export class Props {
   set(mesh, g) { mesh.geometry.dispose(); mesh.geometry = g; mesh.cast.m.geometry = g; mesh.visible = !!(g.attributes.position?.count); }
   // the venue: a part for every 96 m square, sorted down the hill (see `strip`)
   dress(T, spec) {
-    for (const q of this.site) { this.e.uncast(q.c); q.c.m.geometry.dispose(); } this.site = []; const S = new Site(T); if (T.lines?.length) contest(S, spec); else if (T.glade) wild(S, T.glade);
+    for (const q of this.site) { this.e.uncast(q.c); q.c.m.geometry.dispose(); } this.site = []; const S = new Site(T); if (DRESS[spec.dress]) DRESS[spec.dress](S, spec); else if (T.lines?.length) contest(S, spec); else if (T.glade) wild(S, T.glade);
     else { if (spec.lift) resort(S, spec); for (const o of T.features) if (o.f.t === 'gate') { const F = S.at(o.x, o.z, o.f.r || 0); S.arch(F, Math.max(6.4, o.p.w), F.snow(0, 0) + 4.1, SIGN.park, { tall: .8 }); } }
-    if (spec.markers) poles(S, spec); if (spec.lift) this.lift.build(S, T, spec); else this.lift.clear();
+    if (spec.markers) poles(S, spec); if (spec.lift || spec.lifts) this.lift.build(S, T, spec); else this.lift.clear();
     const cells = [...S.cells.values()].filter(g => g.count).sort((a, b) => a.row - b.row || a.col - b.col), J = join(cells); J.parts.forEach((q, i) => { const ball = q.g.boundingSphere, { mesh, c } = this.cast(q.g, 0); ball.radius += 3; c.m.frustumCulled = true; this.site.push({ mesh, c, ball, row: cells[i].row, start: q.start, end: q.start + q.count }); }); for (const s of this.strips) { s.mesh.geometry.dispose(); s.mesh.geometry = s.c.m.geometry = J.part(); s.mesh.visible = false; } for (const m of this.runs) { m.geometry.dispose(); m.geometry = J.part(); m.visible = false; } this.people.load(S.people); return S.heaps;
   }
   // What is in view is drawn in one to three runs of squares. For shadows the squares near the camera count one by one, all further down the hill as one, all further up as another
