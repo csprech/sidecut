@@ -13,8 +13,9 @@ export default place => ({
     { name: 'Central Couloir', sub: 'Straight from the summit. Sixty degrees at the entrance', pts: [TOP, [58, 908], [57, 893], [56, 880], [54, 866], [54, 838], [46, 822], [42, 790], [58, 756], [70, 742], [62, 722], [44, 706], [16, 676], [32, 648], [26, 620], [10, 588], [14, 560], [26, 538], [-8, 446], [-100, 240]], hits: 3 },
     { name: 'Straight Down', sub: 'Over the band in the middle of the face and over the one at the foot', pts: [TOP, [58, 908], [57, 893], [56, 880], [54, 866], [54, 838], [46, 822], [42, 790], [44, 768], [50, 744], [46, 722], [24, 694], [8, 668], [4, 640], [2, 612], [-2, 590], [-10, 566], [-28, 540], [-40, 460], [-100, 240]], hits: 5 },
   ],
+  card: [399, -391, 196.5, 3, 5], stand: { x: 402, z: -353 },
   spec: {
-    groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .85, ice: .05, trees: { density: 0, line: 2000 }, spawn: { x: 50, z: 922 },
+    dress: 'bec', groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .85, ice: .05, trees: { density: 0, line: 2000 }, spawn: { x: 50, z: 922 },
     env: { hour: 10.5, cloud: .12, haze: .6, wind: 2, snow: 0, seed: .31, dec: 0 },
     layout: T => { pads(T, [[50, 922, 2.4], [136, 937, 2], [118, 921, 2.2], [-37, 889, 2.2], [-130, 824, 2.2]]); return []; },
   },
