@@ -82,9 +82,21 @@ Press X to step off. If you are moving, the rider brakes first. Press X again to
 | Bec des Rosses, Verbier, Switzerland | The face of the freeride finals: 570 m at up to 60 degrees |
 | Maniitsoq, West Greenland | 1,200 m from the gneiss towers to a fjord with ice in it |
 | Aoraki, Liebig Range, New Zealand | Couloirs and flutes above a glacier lake |
+| Mt. Hood Meadows, Oregon | Bowls, canyons and a park on the east side of the same volcano |
+| Palisades Tahoe, California | KT-22: the Fingers, Chute 75 and McConkey's under the chair |
+| Corbet's Couloir, Wyoming | From the tram dock over the cornice |
+| Aiguille du Midi, Chamonix, France | A hanging glacier and couloirs below the cable car, 900 m |
+| Lofoten, Norway | Gullies between granite walls, down to a fjord |
+| Trollaskagi, Iceland | From the summits down to the sea |
+| Vilyuchinsky, Kamchatka, Russia | A volcano above the Pacific |
+| Rishiri, Hokkaido, Japan | A volcano that is an island |
+| Portillo, Chile | The Super C and the walls above the lake |
+| Toubkal, Morocco | Two valleys and a black wall in the High Atlas |
+| Tharpu Chuli, Annapurna, Nepal | 1,000 m from 5,650 m up |
+| Andvord Bay, Antarctic Peninsula | Glaciers down to the ice in the bay |
 | Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
 
-The ground of the five new places comes from national surveys at one height per metre, and the mountains round them from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
+The ground of most of these places comes from laser or satellite surveys with a height every one to five metres. Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is ours; the mountains round them from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
 
 **Helicopter.** It stands beside you with the rotor turning. Push the left stick forward or press A to drop in, or wait and watch it leave over the edge. Where no machine can stand it hovers, and you jump. At the bottom of a place without lifts it picks you up again. A skips the flight.
 
@@ -92,7 +104,7 @@ The ground of the five new places comes from national surveys at one height per 
 
 **Snow slides.** Loose snow runs down beside your turns on steep faces, and it can take you along. In Simulation a wind slab can break as well: ride off to the side. RB opens the airbag. **Settings > Riding > Snow slides** turns this off or up.
 
-**Freeride.** The five new mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
+**Freeride.** These mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
 
 ## Contest courses
 
@@ -217,4 +229,4 @@ The game loads `assets/rider/rider.png`, a data file stored as a picture: bones,
 
 ## Credits
 
-Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), IGN RGE ALTI (Licence Ouverte), Kartverket (CC BY 4.0), the Geospatial Information Authority of Japan, REMA and ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
