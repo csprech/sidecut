@@ -180,3 +180,37 @@ def tents(z, t):
                 if j < H and 0 <= i < W: m = max(m, r[j, i] - d * t[y, x])
             r[y, x] = m
     return r
+
+@njit(**J)
+def _at(h, u, v): i, j = min(max(int(math.floor(u)), 0), h.shape[1] - 2), min(max(int(math.floor(v)), 0), h.shape[0] - 2); fx, fy = min(max(u - i, 0.), 1.), min(max(v - j, 0.), 1.); return (h[j, i] * (1 - fx) + h[j, i + 1] * fx) * (1 - fy) + (h[j + 1, i] * (1 - fx) + h[j + 1, i + 1] * fx) * fy
+@njit(parallel=True, **J)
+def edges(b, far, c, ux, uz):
+    """Where a cornice can grow: ground that is flat or climbs with the wind and then falls away steeply. (ux, uz) points to where the wind comes from. Gives 0 to 1 on the line along the top, 0 elsewhere, and the slope with which the wind leaves it."""
+    H, W = b.shape; E = np.zeros((H, W), np.float32); R = np.zeros((H, W), np.float32)
+    for y in prange(H):
+        for x in range(W):
+            if far[y, x] > .3: continue
+            q = b[y, x]; fall = (q - _at(b, x - 9 * ux / c, y - 9 * uz / c)) / 9
+            if fall < .45: continue
+            rise = (q - _at(b, x + 9 * ux / c, y + 9 * uz / c)) / 9
+            if rise < -.3: continue
+            m = 9.; k0 = 0.  # the line lies where the ground bends most
+            for k in range(-5, 6):
+                X, Y = x + k * ux / c, y + k * uz / c; bend = _at(b, X + 5 * ux / c, Y + 5 * uz / c) + _at(b, X - 5 * ux / c, Y - 5 * uz / c) - 2 * _at(b, X, Y)
+                if bend < m - 1e-4: m = bend; k0 = k
+            if abs(k0) > .8 or m > -1.2: continue
+            E[y, x] = min(1., (fall - .45) / .35, (rise + .3) / .25, (.3 - far[y, x]) / .25, (-1.2 - m) / 1.8); R[y, x] = min(max((b[y, x] - _at(b, x + 5 * ux / c, y + 5 * uz / c)) / 5, -.2), .15)
+    return E, R
+@njit(parallel=True, **J)
+def roof(h, L, R, c, ux, uz, most):
+    """The snow that the wind builds out over the edge: from every cell with a reach L (metres) a roof goes on in the direction of the wind with the slope R, bent down a little, and ends in a sharp lip."""
+    H, W = h.shape; r = h.copy(); n = int(most / .5) + 1
+    for y in prange(H):
+        for x in range(W):
+            m = h[y, x]
+            for k in range(1, n + 1):
+                d = k * .5; X, Y = int(math.floor(x + ux * d / c + .5)), int(math.floor(y + uz * d / c + .5))
+                if X < 0 or Y < 0 or X >= W or Y >= H: break
+                if L[Y, X] >= d: m = max(m, h[Y, X] + R[Y, X] * d - .035 * d * d)
+            r[y, x] = m
+    return r
