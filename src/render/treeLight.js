@@ -17,7 +17,7 @@ vec3 bark(vec2 uv, float kind, vec3 N, vec3 wd, float seed, out float sn){ float
   else if (kind > 10.5) c = mix(vec3(.15, .14, .13), vec3(.27, .255, .24), g); else if (kind > 8.5) c = mix(vec3(.075, .045, .03), mix(vec3(.20, .125, .080), vec3(.27, .145, .075), smoothstep(.1, .5, uv.y)), g); else c = mix(vec3(.045, .036, .030), vec3(.135, .110, .092), g);
   sn = smoothstep(.62, .80, dot(N, wd)*.5 + .42 + (n - .5)*.7 + (uSnowLoad - .8)*.55) + smoothstep(.55, .85, N.y); sn = sat(sn); return mix(c, vec3(.84, .87, .91), sn*.95); }
 // a tree is a cloud of thin things: light wraps round it, shines through the edges and gets lost inside. ao is already in the colour
-vec3 leafLit(vec3 N, vec3 V, vec3 alb, float ao, float sv, vec3 am){ float nl = dot(N, uSun), w = sat((nl + .38)/1.38), t = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl); return alb*(uSunCol*gRed*sv*(w + t*.55)*mix(.50, 1., ao)/PI + am); }
+vec3 leafLit(vec3 N, vec3 V, vec3 alb, float ao, float sv, vec3 am){ float nl = dot(N, uSun), w = sat((nl + .38)/1.38), t = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl); return alb*(uSunCol*sv*(w + t*.55)*mix(.50, 1., ao)/PI + am); }
 `;
 export const BAND = /* glsl */`uniform vec4 uBand; // the two distances where one level dissolves into the next: from, to, from, to
 vec2 bands(float d){ return 1. - vec2(smoothstep(uBand.x, uBand.y, d), smoothstep(uBand.z, uBand.w, d)); }
