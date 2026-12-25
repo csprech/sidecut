@@ -35,7 +35,7 @@ const world = { // cards: share of the groups of trees far away, crowd: how many
 };
 // body, clothes, board
 const rider = {
-  low: {},
+  low: { cloth: 0 },
   medium: {},
   high: {},
   ultra: {},
