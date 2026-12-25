@@ -4,6 +4,7 @@ import { pads } from './pads.js';
 const OUT = [[-24, 396], [-100, 240]], TOP = [50, 922];
 export default place => ({
   name: 'Bec des Rosses', region: 'Verbier, Switzerland', elev: [3222, 2650], level: 3, lat: 46.07, lon: 7.3, blurb: 'The last contest of the freeride winter is held here. Six hundred metres at fifty degrees, rock everywhere, and the judges watching from across the valley.',
+  card: [220, 300, 200, 18, 80],
   drops: [{ id: 'summit', name: 'Summit', x: 50, z: 922, yaw: 0, note: 'The contest start' }],
   runs: [
     { name: 'East Face', sub: 'The easiest way off the top, and still forty-five degrees', pts: [[136, 937], [146, 916], [170, 890], [216, 857], [294, 852], [340, 832], [364, 800], [374, 760], [368, 710], [350, 665], [320, 630], [272, 600], [210, 562], [150, 536], [92, 505], ...OUT], hits: 2 },
