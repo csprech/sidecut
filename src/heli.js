@@ -1,0 +1,83 @@
+// The helicopter and its pilot. Nothing here follows a rail: two tonnes hang from a rotor disc, the disc tilts, the thrust tips with it, and the machine goes where that pulls it.
+// Rotor thrust from blade element theory and momentum theory (Leishman, Principles of Helicopter Aerodynamics; ground effect after Cheeseman and Bennett 1955), a body with real moments of inertia, a tail rotor against the torque, skids on springs.
+// The pilot wants a speed, leans the thrust for it and works collective, cyclic and pedals with hands that take time. No pictures and no sounds here, so all of it can be tested by itself.
+import * as THREE from 'three';
+import { clamp, smooth, lerp, noise, wrap, DEG } from './util.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), g = 9.81;
+export const MACHINE = { m: 2000, I: [4700, 4200, 1300], R: 5.345, rpm: 390, cg: 1.25, hub: 1.82, tail: 6.35, skid: 1.085, top: 632e3 }; // kg, kg m2 about x (pitch) y (yaw) z (roll), m, turns a minute, height of the centre of mass over the skids, hub over that, tail rotor behind, half the track, watts
+const { m, I, R, cg, hub: HH, tail: TL } = MACHINE, W = m * g, OM = MACHINE.rpm * Math.PI / 30, A = Math.PI * R * R, SIG = .0625, CLA = 5.7, KH = 50e3, MAST = 3 * DEG, FEET = []; for (const x of [-1, 1]) for (const z of [-1.75, -.1, 1.5]) FEET.push([x * MACHINE.skid, -cg, z]);
+const KS = 42e3, CS = 5200, MU = .38, H = 1 / 240;
+
+export class Heli {
+  constructor(seed = 1) {
+    this.c = V(); this.v = V(); this.q = new THREE.Quaternion(); this.w = V(); this.p = V(); this.f = V(0, 0, -1); this.r = V(1, 0, 0); this.u = V(0, 1, 0); this.wind = V(); this.air = V(); this.rho = 1.12; this.seed = seed * 17.3; this.live = false; this.t = 0; this.left = 0;
+    this.turn = .4; this.tail = 0; this.spin = 1; this.door = 0; this.lamps = 1; this.landing = 0; this.bend = [0, 0, 1]; this.th = .1; this.vi = 9.9; this.T = W; this.a = 0; this.b = 0; this.Tt = 1100; this.power = 3e5; this.on = 0; this.agl = 0; this.ground = 0; this.slap = 0;
+    this.stick = { a: 0, b: 0, th: .1, ped: 1100 }; this.trim = V(); this.job = { k: 'sit', light: .5 };
+  }
+  // on its skids (over 0: hanging that high), nose along yaw, rotor at full speed
+  place(T, x, z, yaw, over = 0, light = .45) {
+    this.live = true; this.t = 0; this.left = 0; const s = Math.sin(yaw), c = Math.cos(yaw), h = (u, v) => T.height(x + c * u + s * v, z + s * u - c * v), a = (h(0, 1.7) - h(0, -1.6)) / 3.3, b = (h(1.08, 0) - h(-1.08, 0)) / 2.16, f = V(s, over ? 0 : a, -c).normalize(), r = V(c, over ? 0 : b, s).normalize(), u = r.clone().cross(f).normalize(); r.copy(f).cross(u);
+    let top = -1e9; for (const [X, , Z] of FEET) top = Math.max(top, h(X, -Z) - (over ? 0 : -a * Z + b * X)); this.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, u, f.clone().negate())); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.a = this.b = 0; this.vi = 9.9 * Math.sqrt(over ? 1 : light); this.T = W * (over ? 1 : light); this.trim.set(0, 0, 0); this.basis(); this.c.set(x, top + over, z).addScaledVector(this.u, cg - (over ? 0 : W * (1 - light) / 6 / KS)); this.job = over ? { k: 'hover', x, z, y: top + over, yaw } : { k: 'sit', light, yaw }; const L = this.lift(this.T); this.th = this.stick.th = L; this.stick.a = this.stick.b = 0; this.stick.ped = this.Tt = 700; this.basis();
+  }
+  // in the air, already flying
+  fly(T, p, v, yaw) { this.live = true; this.t = 0; this.left = 0; this.q.setFromAxisAngle(UP, -yaw); this.c.copy(p).addScaledVector(UP, cg); this.v.copy(v); this.w.set(0, 0, 0); this.a = this.b = 0; this.T = W; this.vi = 4; this.trim.set(0, 0, 0); this.basis(); this.th = this.stick.th = this.lift(W); }
+  basis() { const { f, r, u, q } = this; f.set(0, 0, -1).applyQuaternion(q); u.set(0, 1, 0).applyQuaternion(q); r.set(1, 0, 0).applyQuaternion(q); this.p.copy(this.c).addScaledVector(u, -cg); }
+  get yaw() { return Math.atan2(this.f.x, -this.f.z); }
+  get speed() { return this.v.length(); }
+  lift(T) { const vt = OM * R, ct = T / (this.rho * A * vt * vt), l = (this.vn ?? 0) + this.vi; return 3 * (2 * ct / (SIG * CLA) + l / vt / 2); } // blade angle that gives this thrust, in the air as it streams now
+
+  step(dt, T) { this.left += Math.min(dt, .1); let n = 0; while (this.left >= H - 1e-9 && n++ < 30) { if (n % 4 === 1) this.pilot(H * 4, T); this.sub(T); this.left -= H; } this.after(dt, T); }
+  sub(T) {
+    const { c, v, w, u, r, f, rho } = this, e = this.air.copy(v).sub(this.wind), vx = e.dot(r), vy = e.dot(u), vz = -e.dot(f), S = this.stick; // air past the body: x to the right, y up, z towards the tail
+    // hands and disc: the disc follows the stick within a tenth of a second, and lags behind when the body rolls or pitches under it
+    const kd = 1 - Math.exp(-H / .07); this.a += ((S.a + w.x * .065) - this.a) * kd; this.b += ((S.b - w.z * .065) - this.b) * kd; this.th += (S.th - this.th) * (1 - Math.exp(-H / .12)); this.Tt += (S.ped - this.Tt) * (1 - Math.exp(-H / .10));
+    // inflow: the faster the machine flies, the more fresh air the disc gets, and near the snow the stream cannot get away
+    const vt = OM * R, vn = this.vn = vy * Math.cos(this.a) - vz * Math.sin(this.a + MAST), vh2 = Math.max(this.T, 0) / (2 * rho * A), vi = this.vi, V2 = vx * vx + vz * vz, z = Math.max(this.agl + 3.07, 2.4), ge = 1 - (R / (4 * z)) ** 2 / (1 + V2 / (vi * vi + 1)), want = vh2 / Math.sqrt(V2 + (vn + vi) ** 2 + 1) * ge; this.vi += (want - vi) * (1 - Math.exp(-H / .10));
+    const mu2 = V2 / (vt * vt); this.T = Math.max(-.2 * W, rho * A * vt * vt * SIG * CLA / 2 * (this.th / 3 * (1 + 1.5 * mu2) - (vn + this.vi) / vt / 2)); const Th = this.T; this.power = Math.max(6e4, Th * (vn + this.vi * 1.15) + 9e4 * (1 + 4.6 * mu2) + .5 * rho * .95 * Math.abs(vz) ** 3 * .4); const Q = this.power * .94 / OM;
+    const sa = Math.sin(this.a + MAST), sb = Math.sin(this.b), cz = Math.sqrt(Math.max(.2, 1 - sa * sa - sb * sb)), V1 = Math.hypot(vx, vy, vz), k = .5 * rho * V1; let Fx = -Th * sb, Fy = Th * cz * .965, Fz = -Th * sa, Mx = HH * -Th * sa - KH * this.a, My = Q, Mz = HH * Th * sb + KH * this.b; // hub force and hub moment
+    Fx -= this.Tt; My -= TL * this.Tt; Mz += 1.0 * this.Tt; Fx -= k * 5 * vx; Fy -= k * 4.5 * vy; Fz -= k * .95 * vz; // tail rotor, then the drag of the body
+    { const fx = -k * 3.4 * (vx + w.y * 6.6), sy = -k * 3.3 * (vy - w.x * 4.8) + k * .010 * vz * 3.3; Fx += fx; My += fx * 6.6; Mz -= fx * 1.2; Fy += sy; Mx += -sy * 4.8; } // fin and stabiliser keep the nose in the wind
+    Mx -= 900 * w.x; My -= 1500 * w.y; Mz -= 500 * w.z;
+    // skids: six places on springs, with the friction of steel on packed snow
+    let on = 0, wx = 0, wy = -W, wz = 0; if (this.agl < 1.2) for (const [X, Y, Z] of FEET) { const px = c.x + r.x * X + u.x * Y - f.x * Z, py = c.y + r.y * X + u.y * Y - f.y * Z, pz = c.z + r.z * X + u.z * Y - f.z * Z, d = T.height(px, pz) - py; if (d <= 0) continue; const ox = w.y * Z - w.z * Y, oy = w.z * X - w.x * Z, oz = w.x * Y - w.y * X, qx = v.x + r.x * ox + u.x * oy - f.x * oz, qy = v.y + r.y * ox + u.y * oy - f.y * oz, qz = v.z + r.z * ox + u.z * oy - f.z * oz, N = Math.max(0, KS * d * (1 + 2.5 * d) - CS * qy), s = Math.hypot(qx, qz), h = MU * N / Math.max(s, .10), gx = -qx * h, gz = -qz * h; on += N;
+      wx += gx; wy += N; wz += gz; const bx = r.x * gx + r.y * N + r.z * gz, by = u.x * gx + u.y * N + u.z * gz, bz = -(f.x * gx + f.y * N + f.z * gz); Mx += Y * bz - Z * by; My += Z * bx - X * bz; Mz += X * by - Y * bx; } this.on = on / W;
+    const HX = r.x * Fx + u.x * Fy - f.x * Fz, HZ = r.z * Fx + u.z * Fy - f.z * Fz; if (on > 0 && HX * HX + HZ * HZ < (MU * on) ** 2 && v.x * v.x + v.z * v.z < .004 && Math.abs(w.y) < .06) { v.x = v.z = w.y = 0; wx = -HX; wz = -HZ; My = 0; } const im = H / m; v.x += (r.x * Fx + u.x * Fy - f.x * Fz + wx) * im; v.y += (r.y * Fx + u.y * Fy - f.y * Fz + wy) * im; v.z += (r.z * Fx + u.z * Fy - f.z * Fz + wz) * im; c.addScaledVector(v, H);
+    w.x += (Mx - (I[2] - I[1]) * w.y * w.z) / I[0] * H; w.y += (My - (I[0] - I[2]) * w.z * w.x) / I[1] * H; w.z += (Mz - (I[1] - I[0]) * w.x * w.y) / I[2] * H; const q = this.q, hx = w.x * H / 2, hy = w.y * H / 2, hz = w.z * H / 2, { x, y, z: zz, w: ww } = q; q.set(x + ww * hx + y * hz - zz * hy, y + ww * hy + zz * hx - x * hz, zz + ww * hz + x * hy - y * hx, ww - x * hx - y * hy - zz * hz).normalize(); this.basis(); this.t += H;
+  }
+  after(dt, T) {
+    const { p } = this; this.ground = T.height(p.x, p.z); this.agl = p.y - this.ground; this.turn = (this.turn + this.spin * OM * dt) % (Math.PI * 2); this.tail = (this.tail + this.spin * 218.5 * dt) % (Math.PI * 2); this.bend[0] = this.a + MAST; this.bend[1] = this.b; this.bend[2] = clamp(this.T / W, 0, 2);
+    // blades slap when they cut through their own wake: slow descent and steep turns
+    const s = Math.hypot(this.v.x, this.v.z), sink = -this.v.y; this.slap = clamp(smooth(6, 16, s) * (1 - smooth(34, 48, s)) * smooth(1, 3.2, sink) * (1 - smooth(8, 14, sink)) + .8 * smooth(1.18, 1.5, this.T / W) * smooth(12, 25, s));
+  }
+  // ---------------------------------------------------------------- the pilot
+  // what the machine has to do next. sit: skids on the snow, `light` of the weight carried by the rotor. lift: straight up to y, then `then`. go: off over the edge along `dir`, later along `out`. come: in from the air to a place, `then`. hover, land: stay over a place, set down on it
+  give(job) { this.job = { ...job, t0: this.t }; return this; }
+  pilot(dt, T) {
+    const J = this.job, { v, p } = this, S = this.stick, yaw = this.yaw, tj = this.t - (J.t0 || 0), n = (a, k) => noise(this.t * a + this.seed, k * 7.7); this.agl = p.y - T.height(p.x, p.z);
+    const D = this.D ||= V(), acc = this.acc ||= V(); D.set(0, 0, 0); let face = J.yaw ?? yaw, k = .75, most = 3.2, side = 4.5, tilt = 26, lead = 0; // wanted speed, wanted heading
+    if (J.k === 'sit') { J.now = (J.now ?? J.light) + clamp(J.light - (J.now ?? J.light), -dt * .35, dt * .35); S.th += clamp(this.lift(W * J.now) - S.th, -dt * .12, dt * .12); S.a += (-this.w.x * .1 - S.a) * .2; S.b += (this.w.z * .1 - S.b) * .2; S.ped += (this.power * .94 / OM / TL - S.ped) * .2; this.trim.set(0, 0, 0); return; }
+    if (J.k === 'lift' || J.k === 'hover' || J.k === 'land') {
+      const x = J.x ??= p.x, z = J.z ??= p.z, dx = x - p.x + n(.23, 1) * .22, dz = z - p.z + n(.21, 2) * .22, far = Math.hypot(dx, dz), sp = Math.min(3.5, far * .42) / Math.max(far, 1e-3); D.x = dx * sp; D.z = dz * sp; const y = J.k === 'land' ? -1e9 : J.y + n(.17, 3) * .10; D.y = J.k === 'land' ? -lerp(.38, 1.1, smooth(.2, 2, this.agl)) : clamp((y - p.y) * .8, -1.6, J.up || 1.5); if (J.k === 'lift') D.y *= smooth(0, .8, tj);
+      if (J.k === 'land' && this.on > .04 && this.agl < .10) { this.job = { k: 'sit', now: clamp(this.T / W, .4, .95), light: J.light ?? .45, t0: this.t, yaw, done: J }; return; } if (J.k === 'lift' && p.y > J.y - .25 && tj > 1) { if (J.then) return this.give(J.then); J.k = 'hover'; }
+    } else if (J.k === 'go') {
+      // over the edge: nose down, follow the slope a little less steeply than it falls, then turn out into the valley
+      const turn = J.turn ?? 5, a = tj < turn ? J.dir : J.dir + wrap((J.out ?? J.dir) - J.dir) * smooth(turn, turn + (J.over || 6), tj), vmax = J.v ?? 50, cur = Math.hypot(v.x, v.z), sp = Math.min(vmax, cur + 7 + 2.6 * tj), sx = Math.sin(a), sz = -Math.cos(a); D.x = sx * sp; D.z = sz * sp; let need = -1e9; const lx = v.x, lz = v.z, L = Math.max(cur, 3); for (let s = 0; s <= 6; s++) { const t = s * .55, hx = p.x + (lx * (1 - t / 6) + D.x * t / 6) * t, hz = p.z + (lz * (1 - t / 6) + D.z * t / 6) * t, hh = T.height(hx, hz) + lerp(J.low ?? 2.2, J.clear ?? 14, smooth(4, 45, Math.hypot(hx - p.x, hz - p.z) + L)); need = Math.max(need, (hh - p.y) / Math.max(t, .5)); }
+      D.y = clamp(Math.max(need, (J.sink ?? -19) * smooth(8, 24, cur)), -22, 7); { const e = smooth(0, 2.2, tj); most = lerp(1.6, J.push ?? 4.4, e); side = lerp(2.2, 6, e * smooth(3, 14, cur)); } tilt = 31; k = 1.05; face = cur > 7 ? Math.atan2(v.x, -v.z) : J.face ?? J.dir; if (cur <= 7) face = yaw + wrap((J.face ?? J.dir) - yaw) * smooth(0, 2, tj); if (J.till && tj > J.till) return this.give(J.then || { k: 'gone' });
+    } else if (J.k === 'come') {
+      // slow down evenly on the way in, a slope of seven degrees or so down to three metres over the place, turn the nose the way it will stand, then set down
+      const dx = J.x - p.x, dz = J.z - p.z, d = Math.hypot(dx, dz), ux = dx / Math.max(d, .01), uz = dz / Math.max(d, .01), dec = J.dec ?? 1.5, sp = Math.min(J.v ?? 42, d < 9 ? d * .62 : Math.sqrt(2 * dec * Math.max(d - 3, 0)) + .8), cur = v.x * ux + v.z * uz; D.x = ux * sp; D.z = uz * sp; if (d > 9 && cur > sp - 6) lead = -dec * smooth(sp - 8, sp - 1, cur);
+      const over = (J.over ?? 3) + Math.max(0, d - 6) * Math.tan((J.slope ?? 7) * DEG); let y = J.y + over; for (let s = 1; s <= 5; s++) { const t = s * .7, h = T.height(p.x + v.x * t, p.z + v.z * t) + Math.min(9, 2.6 + d * .08); y = Math.max(y, h); } D.y = clamp((y - p.y) * .9 - (d > 12 ? cur * Math.tan((J.slope ?? 7) * DEG) : 0) * (p.y < y + 3 ? .9 : 1.2), -8, 6); face = d > 42 ? Math.atan2(v.x, -v.z) : J.yaw === undefined ? yaw : yaw + wrap(J.yaw - yaw) * smooth(42, 8, d); most = 3.6; tilt = 24; this.landing = 1;
+      if (d < .7 && Math.hypot(v.x, v.z) < .7 && Math.abs(wrap((J.yaw ?? yaw) - yaw)) < .12) return this.give(J.hang ? { k: 'hover', x: J.x, z: J.z, y: J.y + (J.over ?? 3), yaw: J.yaw, done: J } : { k: 'land', x: J.x, z: J.z, yaw: J.yaw, light: J.light });
+    } else { D.copy(v).setY(0).setLength(J.v ?? 48); D.y = clamp((T.height(p.x + v.x * 3, p.z + v.z * 3) + (J.clear ?? 60) - p.y) * .3, -5, 6); face = Math.atan2(v.x, -v.z); tilt = 30; if (J.out !== undefined) { const a = yaw + clamp(wrap(J.out - yaw), -.5, .5); D.set(Math.sin(a) * (J.v ?? 48), D.y, -Math.cos(a) * (J.v ?? 48)); } }
+    // wanted speed to wanted pull: along the way it flies and across it, each with its own limit
+    const s = Math.hypot(v.x, v.z), ex = D.x - v.x, ez = D.z - v.z, fx = s > 3 ? v.x / s : this.f.x, fz = s > 3 ? v.z / s : this.f.z; let al = (ex * fx + ez * fz) * k, ac = (-ex * fz + ez * fx) * k; al = clamp(al, -most, most) + (s > 3 ? lead : 0); ac = clamp(ac, -side, side); if (s < 1.5 && this.on < .02 && Math.abs(ex) + Math.abs(ez) < 1.5) { this.trim.x = clamp(this.trim.x + ex * dt * .3, -1.2, 1.2); this.trim.z = clamp(this.trim.z + ez * dt * .3, -1.2, 1.2); } if (this.on < .02 && Math.abs(D.y - v.y) < 1) this.trim.y = clamp(this.trim.y + (D.y - v.y) * dt * .5, -1.2, 1.2);
+    acc.set(fx * al - fz * ac + this.trim.x, clamp((D.y - v.y) * 1.5, -4.2, 4.2) + this.trim.y, fz * al + fx * ac + this.trim.z); const q2 = s * s * .5 * this.rho * .95 / m; // and what the air takes away
+    const F = this.F ||= V(); F.copy(acc).addScaledVector(UP, g); F.x += fx * q2; F.z += fz * q2; { const h = Math.hypot(F.x, F.z), mx = F.y * Math.tan(tilt * DEG); if (h > mx) { F.x *= mx / h; F.z *= mx / h; } }
+    // from the pull to the attitude: thrust stands on the disc, the disc leans three degrees forward of the body, and a little to the right against the tail rotor
+    const U = (this.U ||= V()).copy(F).normalize(); const sf = Math.sin(face), cf = Math.cos(face), ff = this.ff ||= V(), rr = this.rr ||= V(); ff.set(sf, 0, -cf); ff.addScaledVector(U, -ff.dot(U)).normalize(); rr.copy(ff).cross(U); U.addScaledVector(ff, -MAST * .62).addScaledVector(rr, this.Tt / W * .77).normalize(); ff.addScaledVector(U, -ff.dot(U)).normalize(); rr.copy(ff).cross(U);
+    // how far off, seen from the body: turn about x lifts the nose, about y to the left, about z lifts the right side
+    const { f, r, u } = this, X = u.dot(ff) - U.dot(f), Y = f.dot(rr) - ff.dot(r), Z = r.dot(U) - rr.dot(u); const wx = clamp(X * 1.9 + n(.5, 4) * .012, -.55, .55), wz = clamp(-Z * 2.3 + n(.6, 5) * .016, -.85, .85), wy = clamp(Y * .9 + n(.35, 6) * .010, -.65, .65) + (s > 12 ? -ac / s : 0);
+    const cm = Math.max(this.T, .3 * W) * HH + KH, need = (this.w.x - wx) * -3.2 * I[0], roll = (wz - this.w.z) * 4.6 * I[2], slew = (o, to, by) => o + clamp(to - o, -by, by), lim = 9.5 * DEG; S.a = slew(S.a, clamp(-need / cm - this.w.x * .065 - .021, -lim, lim), dt * 1.1); S.b = slew(S.b, clamp((roll - this.Tt * 1.0) / cm + this.w.z * .065, -lim, lim), dt * 1.3);
+    const vert = clamp(F.y * m / Math.max(.6, u.y) / .965, .25 * W, Math.min(1.75 * W, (MACHINE.top - 9e4) / Math.max(4, (this.vn || 0) + this.vi * 1.15))); S.th = slew(S.th, clamp(this.lift(vert), 0, .36), dt * (J.k === 'lift' && this.on > .02 ? .040 : .24)); const Q = this.power * .94 / OM; S.ped = slew(S.ped, clamp((Q - (wy - this.w.y) * 3.2 * I[1]) / TL, -1200, 3800), dt * 9000);
+  }
+}

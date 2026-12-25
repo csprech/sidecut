@@ -54,4 +54,11 @@ const slides = {
   high: { dust: 4, clods: 420 },
   ultra: { dust: 3, clods: 700 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k] }]));
+// helicopter wash
+const heli = {
+  low: { wash: 0, washRes: 4 },
+  medium: { wash: 8, washRes: 4 },
+  high: { wash: 10, washRes: 3 },
+  ultra: { wash: 16, washRes: 2 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k] }]));
