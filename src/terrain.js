@@ -18,7 +18,7 @@ export class Terrain{
  setFeatures(list){this.defs=list;this.features=list.map(f=>compile(f,this));this.index()}
  index(){this.cells.clear();for(const o of this.features){const a=(o.x-o.R+4096)>>5,b=(o.x+o.R+4096)>>5,c=(o.z-o.R+4096)>>5,d=(o.z+o.R+4096)>>5;for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const k=i*4096+j;let L=this.cells.get(k);if(!L)this.cells.set(k,L=[]);L.push(o)}}}
  // -------- generation
- build(spec){const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.rock=own?new Uint8Array(PW*PH):null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
+ build(spec){this.slides?.reset();const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.rock=own?new Uint8Array(PW*PH):null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
   if(B.type==='gen')this.generate(B);
   const w=spec.groom?.width??34;
   this.path(spec);const nat=this.base,N=noise;
@@ -92,9 +92,9 @@ export class Terrain{
   if(kind==='trees'||kind==='clear'){const P=this.paintTrees||(this.paintTrees=new Uint8Array((PW>>2)*(PH>>2)));for(let j=j0>>2;j<=j1>>2;j++)for(let i=i0>>2;i<=i1>>2;i++){const d=Math.hypot(i*4+2-PW/2-x,j*4+2-PH/2-z)/r;if(d<1){const k=j*(PW>>2)+i;P[k]=kind==='clear'?1:clamp(Math.max(P[k],1)+amt*90*(1-d),1,255)}}}
   return[i0,j0,i1,j1]}
  // sparse RLE of quantised height deltas
- encodeDelta(){return rle(PW*PH,k=>Math.round((this.play[k]-this.base[k])*50))}
+ encodeDelta(){this.slides?.hide(true);const s=rle(PW*PH,k=>Math.round((this.play[k]-this.base[k])*50));this.slides?.hide(false);return s}
  applyDelta(s){unrle(s,(k,v)=>{this.play[k]=this.base[k]+v/50})}
- encodePaint(){const s=this.surf,M=this.mask;return{a:M&&rle(PW*PH/4,k=>{if(!M[k])return 65535;const i=(k%512)*2,j=Math.floor(k/512)*2,q=(j*PW+i)*4;return(s[q]>>4)|(s[q+1]>>4)<<4|(s[q+2]>>4)<<8}),t:this.paintTrees?b64enc(packBytes(this.paintTrees)):null}}
+ encodePaint(){this.slides?.hide(true);const s=this.surf,M=this.mask,r={a:M&&rle(PW*PH/4,k=>{if(!M[k])return 65535;const i=(k%512)*2,j=Math.floor(k/512)*2,q=(j*PW+i)*4;return(s[q]>>4)|(s[q+1]>>4)<<4|(s[q+2]>>4)<<8}),t:this.paintTrees?b64enc(packBytes(this.paintTrees)):null};this.slides?.hide(false);return r}
  applyPaint(p){if(p.a)unrle(p.a,(k,v)=>{if(v===65535)return;(this.mask||(this.mask=new Uint8Array(PW*PH/4)))[k]=1;const i=(k%512)*2,j=Math.floor(k/512)*2;for(let b=0;b<2;b++)for(let a=0;a<2;a++){const q=((j+b)*PW+i+a)*4;this.surf[q]=(v&15)*17;this.surf[q+1]=(v>>4&15)*17;this.surf[q+2]=(v>>8&15)*17}},true);if(p.t)this.paintTrees=unpackBytes(b64dec(p.t),(PW>>2)*(PH>>2));}
 }
 function rle(n,f){const o=[];let k=0;while(k<n){const v=f(k);let r=1;while(k+r<n&&r<65535&&f(k+r)===v)r++;o.push(r,v&65535);k+=r}return b64enc(new Uint8Array(new Uint16Array(o).buffer))}

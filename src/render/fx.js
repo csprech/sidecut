@@ -1,10 +1,9 @@
-// Snow in the air: pieces thrown by the edges, the mist that hangs behind them, landings, sloughs, snow guns, snow running before the wind, and falling snow.
+// Snow in the air: pieces thrown by the edges, the mist that hangs behind them, landings, snow guns, snow running before the wind, and falling snow.
 // Every piece flies by its own weight: air holds a grain back far more than a clod. Clods that come down on firm snow roll until they lie still.
 // Simulated on the CPU, drawn as sun-lit billboards.
 import * as THREE from 'three';
 import { G, material, use } from './shaders.js';
 import { clamp, lerp, smooth } from '../util.js';
-import { Sloughs } from './slough.js';
 const MAX = 7000, Rn = Math.random, V = () => new THREE.Vector3(), HOLD = r => Math.min(8, .00075 / Math.max(r, 5e-5)); // drag per metre for a ball of snow of this radius: 3/8 of air over snow density times 0.6 over r
 // kinds: 0 mist, 1 a piece in the air, 2 snow gun, 3 snow running along the ground, 4 a piece on the ground, 5 a handful of loose grains thrown together (one card with many grains on it that spread as they fly)
 const BLEND = { side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
@@ -30,7 +29,7 @@ export class Fx {
         vec3 sw = vec3(sin(uTime*(1.1 + 1.7*fat) + iO.x*40.), 0., cos(uTime*(.9 + 1.4*iO.w) + iO.z*40.))*(.10 + .16*fat)*(1. - .6*uGale); vec3 p = mod(iO.xyz*S + uOff*(.78 + .44*iO.w) + sw - uCam, S) - S*.5; float d = length(p); vec3 w = p + uCam; vec4 c = viewMatrix*vec4(w, 1.); vec2 v = (mat3(viewMatrix)*uVel).xy*.0042; float l = length(v); vec2 t = l > 1e-4 ? v/l : vec2(0., 1.);
         float s0 = .0060 + .0145*fat*fat*fat, px = d/(projectionMatrix[1][1]*uRes.y*.5), s = max(s0, px*.8); c.xy += t*q.y*(s + l) + vec2(-t.y, t.x)*q.x*s; vZ = -c.z; vP = w; vS = iO.w*50.; vA = min(1., s0/s*2.2)*pow(s/(s + l*.5), .55)*smoothstep(S*.5, S*.36, d)*(S > 40. ? smoothstep(9., 16., d) : S > 20. ? smoothstep(3., 5.5, d) : smoothstep(.35, 1.1, d)); gl_Position = projectionMatrix*c; if (vA < .02) gl_Position = vec4(2., 2., 2., 1.); }`,
       frag: SOFT + `varying vec2 q; varying float vZ, vA, vS; varying vec3 vP; void main(){ float an = atan(q.y, q.x), r = length(q)*(1. + .16*sin(an*3. + vS) + .11*sin(an*5. + vS*1.7)); if (r > 1.) discard; float a = smoothstep(1., .25, r)*vA; a *= step(0., sceneZ() - vZ); if (a < .004) discard; float mu = max(dot(normalize(vP - uCam), uSun), 0.); vec3 c = uSunCol*(.22 + .8*pow(mu, 6.))*cloudShade(vP) + shAmb(vec3(0., 1., 0.))*1.45; c = applyFog(c, vP); gl_FragColor = vec4(c*a, a); }` });
-    this.flakes = new THREE.Mesh(f, this.flakeMat); this.flakes.frustumCulled = false; engine.fxScene.add(this.flakes); this.snow = 0; this.wind = V(); this.lastCam = V(); this.acc = {}; this.slough = new Sloughs(this); this.soft = 0; this.tmp = [V(), V(), V(), V()];
+    this.flakes = new THREE.Mesh(f, this.flakeMat); this.flakes.frustumCulled = false; engine.fxScene.add(this.flakes); this.snow = 0; this.wind = V(); this.lastCam = V(); this.acc = {}; this.soft = 0; this.tmp = [V(), V(), V(), V()];
   }
   add(x, y, z, vx, vy, vz, life, size, alpha, kind) {
     let i = this.n; if (i >= MAX * Math.min(1, this.k + .15)) { i = Rn() * this.n | 0; } else this.n++;
@@ -60,7 +59,7 @@ export class Fx {
     // deep snow opens in front of the board: pieces of the walls break off and tumble out to both sides, and a little fine snow hangs behind
     const pw = smooth(.2, .9, sf.powder) * clamp((sp - 4) / 14); c = this.rate('pow', pw * 62, dt);
     for (let i = 0; i < c; i++) { const u = -.5 * R.sw + (Rn() - .5) * .9, s = Rn() < .5 ? -1 : 1, k = Rn(), mist = Rn() < .55, m = mist ? .5 : .25 + .25 * k; this.add(P.x + f.x * u + r.x * s * .15, P.y + .05, P.z + f.z * u + r.z * s * .15, v.x * m + r.x * s * (.4 + 1.1 * k), v.y * m + .25 + .9 * k * k, v.z * m + r.z * s * (.4 + 1.1 * k), .4 + Rn() * .9, mist ? .06 + Rn() * .13 : .005 + Rn() ** 3 * .026, mist ? .08 + .10 * pw : .95, mist ? 0 : 1); }
-    if (R.landT < dt * 1.5 && R.landImpact > .12) this.burst(P, n, v, clamp(R.landImpact * 1.3), sf.powder); if (this.T) this.slough.start(this.T, R, dt);
+    if (R.landT < dt * 1.5 && R.landImpact > .12) this.burst(P, n, v, clamp(R.landImpact * 1.3), sf.powder);
   }
   ambient(T, spec, focus, dt) {
     const env = spec.env, wx = this.wind.x, wz = this.wind.z, w = Math.hypot(wx, wz);
@@ -70,7 +69,7 @@ export class Fx {
       const lip = clamp(best * 1.6); this.add(X, Y + .04 + Rn() * .16, Z, wx * .8, .1, wz * .8, .9 + Rn() * (1.4 + lip * 1.8), .14 + Rn() * .40 + lip * .5, .08 + Rn() * .07 + lip * .12, 3); } }
   }
   update(T, dt, cam) {
-    const { P, V: Ve, D } = this, wx = this.wind.x, wz = this.wind.z; this.T = T; if (dt > 0) this.slough.update(T, dt); const A = this.a.array, B = this.b.array, C = this.c.array; this.tick = (this.tick || 0) + 1; let n = this.n;
+    const { P, V: Ve, D } = this, wx = this.wind.x, wz = this.wind.z; this.T = T; const A = this.a.array, B = this.b.array, C = this.c.array; this.tick = (this.tick || 0) + 1; let n = this.n;
     for (let i = 0; i < n; i++) {
       const a = i * 3, d = i * 6; D[d] += dt; const k = D[d + 4]; let dead = D[d] >= D[d + 1];
       if (!dead && k === 4) { // on the ground: rolls down the slope, or rubs along until it lies still
@@ -89,5 +88,5 @@ export class Fx {
     this.du.uRes.value.set(this.e.w, this.e.h); const u = this.flakeMat.uniforms, vel = this.tmp[3].copy(this.wind); vel.y -= 1.2; u.uGale.value = smooth(3, 9, this.wind.length()); u.uOff.value.addScaledVector(vel, dt); u.uVel.value.copy(vel).addScaledVector(cam.position, -1 / Math.max(dt, .004)).addScaledVector(this.lastCam, 1 / Math.max(dt, .004)); if (u.uVel.value.length() > 60) u.uVel.value.setLength(60); this.lastCam.copy(cam.position);
     this.fg.instanceCount = Math.floor(this.FN * this.snow * Math.min(1, .2 + this.k * .8)); this.flakes.visible = this.snow > .02; if (this.warm > 0) { /* drawn once behind the loading screen, or the first spray stops the picture for a tenth of a second */ this.warm--; this.mesh.visible = true; if (!n) this.geo.instanceCount = 1; this.flakes.visible = true; this.fg.instanceCount = Math.max(3, this.fg.instanceCount); }
   }
-  clear() { this.n = 0; this.slough.L.length = 0; }
+  clear() { this.n = 0; }
 }
