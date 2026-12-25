@@ -6,8 +6,8 @@ arg = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:]) if '--'
 def clear():
     for c in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):
         for o in list(c): c.remove(o)
-def shape(lv):  # every piece of the machine at one level, with corner normals
-    import importlib; kit.LV = lv; kit.ALL.clear(); import machine; machine.build(); wn = []
+def shape(lv, what='machine'):  # every piece of the machine or of the track pattern at one level, with corner normals
+    kit.LV = lv; kit.ALL.clear(); __import__(what).build(); wn = []
     for i, o in enumerate(kit.ALL):
         f = o['f']; tri = [(q[0], q[k], q[k + 1]) for q in f for k in range(1, len(q) - 1)]; o['tri'] = tri; tu = [(u[0], u[k], u[k + 1]) for u in o['uv'] for k in range(1, len(u) - 1)] if o['uv'] is not None else None
         m = bpy.data.meshes.new('m'); m.from_pydata([tuple(p) for p in o['v']], [], tri); m.update(); m.set_sharp_from_angle(angle=math.radians(o['sharp'])); ob = bpy.data.objects.new('p%d' % i, m); bpy.context.scene.collection.objects.link(ob); w = ob.modifiers.new('n', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 50; w.thresh = .01; wn.append(ob); o['tu'] = tu
@@ -70,6 +70,6 @@ VIEW = dict(side=((6, .1, -.1), (0, .1, -.1), -3.7), left=((-6, .1, -.1), (0, .1
 if __name__ == '__main__':
     t = time.time(); clear()
     if 'view' in arg:
-        lv = int(arg.get('lv', '0')); P = shape(lv); print('pieces', len(P), 'points', sum(len(o['v']) for o in P), 'triangles', sum(len(o['tri']) * (2 if o['mir'] else 1) for o in P), round(time.time() - t, 1), 's'); clear(); v = arg['view']; look(P, v.split(',') if v[0] != '(' else v.split('|'), arg.get('to', 'v_')); print('done', round(time.time() - t, 1), 's')
+        lv = int(arg.get('lv', '0')); P = shape(lv); import track, machine; B = shape(lv, 'track'); print('track', sum(len(o['tri']) for o in B) * track.N2 // 2, 'loop', round(track.path(track.circles(machine.P))[2], 3)); P = P + [q for o in B for q in track.looped(o, machine.P, .02)]; print('pieces', len(P), 'points', sum(len(o['v']) for o in P), 'triangles', sum(len(o['tri']) * (2 if o['mir'] else 1) for o in P), round(time.time() - t, 1), 's'); clear(); v = arg['view']; look(P, v.split(',') if v[0] != '(' else v.split('|'), arg.get('to', 'v_')); print('done', round(time.time() - t, 1), 's')
     else:
-        import pack; pack.write([shape(i) for i in (0, 1, 2)], arg.get('out', 'assets/sled'), shade, curve, both); print('done', round(time.time() - t, 1), 's')
+        import pack; pack.write([shape(i) for i in (0, 1, 2)], [shape(i, 'track') for i in (0, 1, 2)], arg.get('out', 'assets/sled'), shade, curve, both); print('done', round(time.time() - t, 1), 's')
