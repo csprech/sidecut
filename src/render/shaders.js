@@ -140,15 +140,15 @@ export const ROCKS = /* glsl */`
 uniform sampler2D uRock, uRockN; uniform vec3 uRockTint, uRockA, uRockB; uniform vec4 uRockP, uRockS, uRockW;
 ${BLOCKS}${DRAWN}
 void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if (k < .004) return; vec3 a = texture2D(uRockN, P.zy*s).rgb*2. - 1., b = texture2D(uRockN, P.xz*s + .37).rgb*2. - 1., c = texture2D(uRockN, P.xy*s + .71).rgb*2. - 1.; g += k*(vec3(0., a.y, a.x)*w.x + vec3(b.x, 0., b.y)*w.y + vec3(c.x, c.y, 0.)*w.z); float t = dot(texture2D(uRock, P.zy*s).rgb*w.x + texture2D(uRock, P.xz*s + .37).rgb*w.y + texture2D(uRock, P.xy*s + .71).rgb*w.z, vec3(.33)); l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
-vec4 rkB = vec4(0.); // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1
+vec4 rkB = vec4(0.); vec3 rkF = vec3(0.); float rkK = 1.; // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1; the way the small triangle itself faces; how little it was pulled out of shape. On the side of a block the spot on the wall hardly moves while the rock goes on for metres: there nothing may be drawn by that spot
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, float gully){
   float jK = clamp(1.55/max(uRockP.z, .60), .70, 1.65);
-  vec3 w = pow(abs(Nm), vec3(5.)); w /= w.x + w.y + w.z; vec3 g = vec3(0.); float l = 1.;
+  vec3 w = pow(abs(rkB.w > .5 ? rkF : Nm), vec3(5.)); w /= w.x + w.y + w.z; vec3 g = vec3(0.); float l = 1.;
   rockTri(P, w, 2.1*jK, .58*smoothstep(18., 3., d), g, l); rockTri(P, w, .62*jK, .58*smoothstep(60., 9., d), g, l); rockTri(P, w, .085, .7*smoothstep(1500., 250., d), g, l); rockTri(P, w, .0135, .6*smoothstep(9000., 1500., d), g, l); rockTri(P, w, .0026, .8*smoothstep(150., 900., d), g, l);
-  vec3 B = mix(P, rkB.xyz, rkB.w); float n = texture2D(uNoise, B.xz*.031 + B.y*.017).r, n2 = texture2D(uNoise, B.xz*.0071 + B.y*.009 + .41).r, n3 = texture2D(uNoise, B.xz*.083 - B.y*.047 + .19).r, st = smoothstep(.94, .60, Nm.y), ex = length(dFdx(P)), ey = length(dFdy(P)), px = .4*(max(ex, ey) + sqrt(ex*ey));
-  Crag c = Crag(0., 1., 0., 0., 0., vec3(0.)); vec3 q = bkAt(B, n, n3), S = bkSize(); bkDraw(q, S, px, rkB.w, c); bkDraw(q, S*BK2, px, rkB.w, c); vec2 bed = bkHash(vec3(floor(q.y/S.y), floor(q.y/S.y/BK2.y), 3.)).xy - .5;
+  vec3 B = rkB.w > .5 && rkK > .02 ? rkB.xyz : P; float n = texture2D(uNoise, B.xz*.031 + B.y*.017).r, n2 = texture2D(uNoise, B.xz*.0071 + B.y*.009 + .41).r, n3 = texture2D(uNoise, B.xz*.083 - B.y*.047 + .19).r, st = smoothstep(.94, .60, Nm.y), ex = length(dFdx(P)), ey = length(dFdy(P)), px = .4*(max(ex, ey) + sqrt(ex*ey));
+  Crag c = Crag(0., 1., 0., 0., 0., vec3(0.)); vec3 q = bkAt(B, n, n3), S = bkSize(); bkDraw(q, S, px, rkB.w, c); bkDraw(q, S*BK2, px, rkB.w, c); c.g *= rkK; c.cav = mix(1., c.cav, rkK); c.led *= rkK; c.edge *= rkK; vec2 bed = bkHash(vec3(floor(q.y/S.y), floor(q.y/S.y/BK2.y), 3.)).xy - .5;
   #ifdef GLINTS
-  if (d < 26.){ Crag e = Crag(0., 1., 0., 0., 0., vec3(0.)); float k = smoothstep(26., 10., d); bkDraw(q, S*BK2*.24, px, 0., e); c.g += e.g*.7*k; c.cav *= mix(1., e.cav, .55*k); c.tone += e.tone*.5*k; }
+  if (d < 26.){ Crag e = Crag(0., 1., 0., 0., 0., vec3(0.)); float k = smoothstep(26., 10., d); bkDraw(rkB.w > .5 ? bkAt(P, n, n3) : q, S*BK2*.24, px, 0., e); c.g += e.g*.7*k; c.cav *= mix(1., e.cav, .55*k); c.tone += e.tone*.5*k; }
   #endif
   vec2 ja = bkA(), jb = ja*.56 + vec2(-ja.y, ja.x)*.83; vec3 bg = (vec3(ja.x, .18, ja.y)*c.g.x + vec3(uRockS.z, 1., uRockS.w)*c.g.y + vec3(jb.x, -.12, jb.y)*c.g.z)*mix(.35, 1., st); float cav = sat(.40 + l*.52)*c.cav, led = c.led*st*smoothstep(.40, .56, n3*.6 + n*.4 + c.tone*.12 + .04), bTone = clamp(.5 + c.tone*.42 + (bed.x*.62 + bed.y*.40)*uRockP.x + bed.y*.22*uRockP.w, 0., 1.);
   // meltwater streaks, thin ice, and rime
