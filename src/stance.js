@@ -12,7 +12,7 @@ const relief = (x, z, firm, loose) => noise(x * 1.9, z * 1.9) * .0075 * firm + n
 // later, as people do. So nobody ever stands dead still, and nothing repeats
 export class Footing {
   constructor() { this.rnd = rng(1); this.reset(); }
-  reset() { this.heave = this.pitch = this.roll = 0; this.x = this.v = this.y = this.w = this.xd = this.vd = this.yd = this.wd = 0; this.puff = 0; this.breath = 1; this.air = [0, 0, 0, 0]; }
+  reset() { this.heave = this.pitch = this.roll = 0; this.x = this.v = this.y = this.w = this.xd = this.vd = this.yd = this.wd = 0; this.puff = this.worn = this.lung = 0; this.breath = 1; this.air = [0, 0, 0, 0]; }
   // f, toe, n: the length of the board, toward the toes, up from the snow. on: standing on snow. Gives heave (m), pitch and roll (radians, nose up, toes up) and the lean x (toward the toes), y (toward the nose)
   step(R, toe, dt, on, still) {
     const sf = R.sf || {}, p = R.p, f = R.f, pw = sf.powder || 0, sp = R.speed, go = on ? smooth(.6, 5, sp) * smooth(0, .25, R.landT ?? 1) : 0, skid = Math.min(1, (R.skid || 0) * 1.4) * (1 - pw); let h = 0, pi = 0, ro = 0;
@@ -21,7 +21,8 @@ export class Footing {
     const m = Math.max(1, Math.round(dt * 120)), e = dt / m, q = still * .6, load = clamp(R.gl ?? 1, .3, 2.4); if (!on) { for (const c of ['x', 'v', 'y', 'w', 'xd', 'vd', 'yd', 'wd']) this[c] *= Math.exp(-5 * dt); }
     { const a = this.air, d = Math.sqrt(dt) * 4.2; for (let i = 0; i < 4; i += 2) { a[i + 1] += (-a[i] * 14 - a[i + 1] * 4.5) * dt + (this.rnd() - .5) * d * 2.2; a[i] += a[i + 1] * dt; } } /* hands are never quite still in the air: they feel for the balance, each time a little differently */
     if (on) for (let i = 0; i < m; i++) { const g = () => (this.rnd() - .5) * q / Math.sqrt(e) * .55; this.v += (10.9 * (this.x - this.roll * 2.2) * load - 34 * this.xd - 8.5 * this.vd + g()) * e; this.w += (10.9 * (this.y - this.pitch * 1.6) * load - 34 * this.yd - 8.5 * this.wd + g()) * e; this.x += this.v * e; this.y += this.w * e; const d = 1 - Math.exp(-e / .09); this.xd += (this.x - this.xd) * d; this.vd += (this.v - this.vd) * d; this.yd += (this.y - this.yd) * d; this.wd += (this.w - this.wd) * d; }
-    this.puff = damp(this.puff, clamp((R.gl || 1) * .25 + (R.carveG || 0) * .45 + (on ? 0 : .35) - .2) * smooth(.5, 3, sp), .12, dt); this.breath += dt * (1.6 + 2.6 * this.puff); return this; // hard riding makes for hard breathing
+    this.puff = damp(this.puff, clamp((R.gl || 1) * .25 + (R.carveG || 0) * .45 + (on ? 0 : .35) - .2 + .15 * this.worn) * smooth(.5, 3, sp), .12, dt); this.breath += dt * (on ? 1.6 + 2.6 * this.puff : .5); // hard riding makes for hard breathing, 15 to 40 breaths a minute. In the air it is held
+    this.worn = clamp(this.worn + dt * (sp > 2 ? (this.puff - .20) / 55 : -.035)); this.lung = Math.sin(this.breath + .35 * Math.sin(this.breath)) * (.004 + .017 * this.puff); return this; // worn: 0-1, how tired the legs are: two minutes of hard riding fill it, half a minute of standing empties it. lung: how far the breath lifts the shoulders, m
   }
 }
 // ---------------------------------------------------------------- the stance
