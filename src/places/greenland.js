@@ -6,7 +6,7 @@ export default place => ({
     { id: 'shelf', name: 'The shelf', x: 82, z: 363, yaw: 14, note: 'Wide and flat, 720 m over the fjord' },
     { id: 'saddle', name: 'The saddle', x: 430, z: 867, yaw: 0, note: 'Flat and roomy, with a steep way in' },
     { id: 'notch', name: 'The notch', x: -47, z: 891, yaw: 40, note: 'A ledge of snow between the towers' },
-    { id: 'shoulder', name: 'The shoulder', x: 140, z: 906, yaw: 40, note: 'A shoulder of snow over the big wall' }],
+    { id: 'shoulder', name: 'The shoulder', x: 140, z: 902, yaw: 0, note: 'A shoulder of snow over the big wall' }],
   card: [0, -1500, 180, 8, 300],
   runs: [
     { name: 'Shelf to beach', sub: '720 m down a wide valley with small steps', hits: 5, w: 130, pts: [[82, 363], [46, 330], [19, 292], [2, 251], [6, 205], [23, 161], [39, 116], [44, 71], [23, 28], [-6, -9], [-33, -48], [-54, -91], [-76, -134], [-98, -177], [-122, -218], [-141, -261], [-154, -306], [-170, -350], [-179, -395], [-172, -441], [-143, -478], [-123, -517], [-94, -552], [-71, -593], [-47, -631], [-46, -679], [-46, -727]] },
