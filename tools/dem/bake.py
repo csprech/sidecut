@@ -67,10 +67,10 @@ def shore(h, P, x, z, c):  # what stands in the water of the arctic and antarcti
     d = distance_transform_edt(~w) * c; return np.where(w, L - .5, np.minimum(np.maximum(h - s + L, L + .3), L + .3 + k * d + 4 * np.maximum(0, d - 25)))
 
 def couloirs(g, P, x, z, beds):
-    """Known couloirs that the 30 m model smeared: the floor follows the ground along the line, always down, the walls rise to both sides, and on the open side a rib holds it. beds: takes the floors, they are swept clean again after the rock has been made."""
+    """Known couloirs that the 30 m model smeared: the floor follows the ground along the line, always down (fall: at least this much, rise over run), the walls rise to both sides, and on the open side a rib holds it. beds: takes the floors, they are swept clean again after the rock has been made."""
     for q in P.get('couloirs') or []:
         p = np.array(q['pts'], float); w, d = q.get('w', 30), q.get('d', 12); l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); s = np.arange(0, l[-1], .5); X, Z = [blur(np.interp(s, l, p[:, k]), 20, mode='nearest') for k in (0, 1)]; i, j = np.round(X - x[0, 0]).astype(int), np.round(Z - z[0, 0]).astype(int)
-        y = np.minimum.accumulate(blur(map_coordinates(g, [Z - z[0, 0], X - x[0, 0]], order=1), 30, mode='nearest')); m = np.ones(g.shape, bool); m[j, i] = False; S = np.zeros(g.shape, int); S[j, i] = np.arange(len(s)); D, (a, b) = distance_transform_edt(m, return_indices=True); k = S[a, b]; e = sm(0, 50, s[k]) * sm(0, 90, s[-1] - s[k]) * sm(w / 2 + 60, w / 2 + 22, D); W = w * (1 + .25 * rough(g.shape, 1, 70, 11))
+        u = q.get('fall', 0) * s; y = np.minimum.accumulate(blur(map_coordinates(g, [Z - z[0, 0], X - x[0, 0]], order=1), 30, mode='nearest') + u) - u; m = np.ones(g.shape, bool); m[j, i] = False; S = np.zeros(g.shape, int); S[j, i] = np.arange(len(s)); D, (a, b) = distance_transform_edt(m, return_indices=True); k = S[a, b]; e = sm(0, 50, s[k]) * sm(0, 90, s[-1] - s[k]) * sm(w / 2 + 60, w / 2 + 22, D); W = w * (1 + .25 * rough(g.shape, 1, 70, 11))
         c = d * np.clip(.8 + .3 * rough(g.shape, 1, 34, 12) + .22 * rough(g.shape, 1, 11, 13), .2, 1.5); t = (D - W / 2) / 8; floor = blur(y[k], 3) - .55 * d; wall = c * sm(0, 1, t) * (1 - sm(1.15, 3.1, t) * .9); f = floor + .12 * d * np.minimum(1, 2 * D / W) ** 2 + wall
         g = g + (np.where(t > 0, np.maximum(f, g + .4 * wall), np.minimum(f, g + d * .2)) - g) * e; beds.append((f - wall, e * sm(W / 2 + 2, W / 2 - 5, D)))
     return g
@@ -122,6 +122,7 @@ def bake(id, look=None):
     if P.get('rock') is not False and (P['play'].split(',')[0] in ('cop30', 'tiles') or P.get('rock')): g0 = rock.refine(g, P); g = np.where(w, g, g0) if w is not None else g0
     for f, q in beds: g = g + (f + .7 * np.tanh((g - f) * .4) - g) * q
     g = glacier.bridge(g, 1, P); h, D, lips = snow.winter(g, 1, P)
+    for _, q in beds: d = np.maximum(D, 1.3 * q); h = h + d - D; D = d  # a couloir keeps its snow where the open face beside it is bare: what comes down from the walls lies in it
     if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
     X, Z = field(1024, 1024, 8); m0 = shore(heights(P, P['mid'], X, Z, 8, off), P, X, Z, 8); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
     # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border
