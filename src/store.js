@@ -3,7 +3,7 @@ import { clamp, b64enc, b64dec } from './util.js';
 import { defaultSetup, ASSIST } from './physics.js'; import { CATALOG } from './features.js'; import { LOCATIONS } from './world.js'; import { CAMERA } from './camera.js';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del = k => { try { localStorage.removeItem(k); } catch { } };
 const DEF = () => ({
-  look: 1, setup: { ...defaultSetup, outfit: 9, boardGfx: 4, size: null, wear: null }, assist: 'standard', help: { spin: 'same', rail: 'same' },
+  look: 1, setup: { ...defaultSetup, outfit: 9, boardGfx: 4, size: null, wear: null }, assist: 'standard', help: { spin: 'same', rail: 'same' }, slides: 'auto',
   gfx: { preset: 'high', tuned: false, custom: {}, dynamic: true, target: 60, cap: false, blur: true, exposure: 0, fov: 1, dpr: 1.5 },
   input: { deadzone: .12, swap: false, invert: false, rumble: 1, trig: true, hold: 'hold', feet: { curve: .2, gain: 1 }, arms: { curve: 0, gain: 1 }, map: {}, keys: {}, pads: {} }, audio: { volume: .8 }, hud: { review: 'always', speed: true, trick: 'full', sticks: true, map: true }, view: 0, cam: { ...CAMERA }, weather: 'live', last: 'mammoth', run: 0, runs: {}, lessons: {}, book: {}, style: { spin: 0, flip: 0, grab: 0, butter: 0, rail: 0, switch: 0 },
 });
@@ -11,7 +11,7 @@ export function loadOpt() {
   const d = DEF(); let s = {}; try { s = JSON.parse(get('sidecut.opt')) || {}; } catch { }
   if (!s.look && s.setup && !s.setup.outfit && !s.setup.colors && !s.setup.wear) delete s.setup.outfit; s.look = 1; // anyone who never picked an outfit gets the new default one
   for (const k in d) if (s[k] !== undefined && s[k] !== null && typeof s[k] === typeof d[k]) d[k] = typeof d[k] === 'object' ? { ...d[k], ...s[k] } : s[k];
-  if (!LOCATIONS[d.last]) d.last = 'mammoth'; if (!ASSIST[d.assist]) d.assist = 'standard'; for (const k of ['spin', 'rail']) if (!ASSIST[d.help[k]]) d.help[k] = 'same'; if (!/^(low|medium|high|ultra)$/.test(d.gfx.preset)) d.gfx.preset = 'high'; { const s = d.setup; if (s.fit !== undefined) { s.size = s.fit < .5 ? { jw: .22, jl: .15, pw: .25, pl: .2 } : s.fit > 1 ? { jw: 1, jl: .8, pw: 1, pl: .95 } : null; delete s.fit; } } /* clothes used to come in three fits */ return d;
+  if (!LOCATIONS[d.last]) d.last = 'mammoth'; if (!ASSIST[d.assist]) d.assist = 'standard'; for (const k of ['spin', 'rail']) if (!ASSIST[d.help[k]]) d.help[k] = 'same'; if (!/^(auto|off|loose|real)$/.test(d.slides)) d.slides = 'auto'; if (!/^(low|medium|high|ultra)$/.test(d.gfx.preset)) d.gfx.preset = 'high'; { const s = d.setup; if (s.fit !== undefined) { s.size = s.fit < .5 ? { jw: .22, jl: .15, pw: .25, pl: .2 } : s.fit > 1 ? { jw: 1, jl: .8, pw: 1, pl: .95 } : null; delete s.fit; } } /* clothes used to come in three fits */ return d;
 }
 let timer; export function saveOpt(o) { clearTimeout(timer); timer = setTimeout(() => set('sidecut.opt', JSON.stringify(o)), 250); }
 

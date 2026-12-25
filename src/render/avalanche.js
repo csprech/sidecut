@@ -42,6 +42,12 @@ export class SlideView {
     // the same tiles from above, for the map the dust lives in
     const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(MAXT * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iT', at); g.instanceCount = 0; this.uO = { value: new THREE.Vector4() };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, uO: this.uO }, vertexShader: `attribute vec4 iT; uniform vec4 uO; varying vec2 q; void main(){ vec2 k = position.xz*${TS}.; q = (iT.zw + ${RIM}. + k)/vec2(${AW}., ${AH}.); gl_Position = vec4((iT.xy + k - uO.xy)*uO.w*2. - 1., 0., 1.); }`, fragmentShader: 'precision highp float; uniform highp sampler2D uFlow; varying vec2 q; void main(){ gl_FragColor = vec4(textureLod(uFlow, q, 0.).xyz, 1.); }' })); m.frustumCulled = false; this.top = new THREE.Scene(); this.top.add(m); this.flat = { g, at }; this.eye = new THREE.Camera();
+    // avalanche airbag: continuous U-shaped ripstop-nylon collar pillow emerging from the pack over the shoulders and behind the neck, hidden until pulled
+    const bg = new THREE.Group(), bm = material({ uniforms: {}, vert: 'varying vec3 vP, vN, vL; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vP = w.xyz; vL = position; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }', frag: 'varying vec3 vP, vN, vL; void main(){ vec3 n0 = normalize(vN), V = normalize(uCam - vP); float cr = texture2D(uNoise, vL.xy*3.2 + .1).r - .5, cr2 = texture2D(uNoise, vL.yz*6.5 + .4).r - .5; vec3 N = normalize(n0 + vec3(cr*.14, cr2*.12, (cr - cr2)*.10)); float seam = smoothstep(.045, .0, abs(vL.z + .19)), rib = .94 + .06*sin(atan(vL.y, vL.x)*10. + cr*2.), sv = sunVis(vP, n0); vec3 alb = mix(vec3(.88, .18, .04), vec3(.68, .11, .02), seam*.55)*rib; float snow = smoothstep(.62, .92, n0.y)*smoothstep(.45, .75, texture2D(uNoise, vP.xz*4.5 + .2).r)*.25; alb = mix(alb, vec3(.93, .95, .97), snow); vec3 amb = giAt(vP).rgb*.72 + shAmb(N)*.45; vec3 c = alb*(uSunCol*max(dot(N, uSun), 0.)*sv/PI + amb) + vec3(.022)*pow(max(dot(N, normalize(V + uSun)), 0.), 9.)*sv*uSunCol; gl_FragColor = vec4(applyFog(c, vP), 1.); }' });
+    const arc = new THREE.CatmullRomCurve3([new THREE.Vector3(-.22, -.20, -.18), new THREE.Vector3(-.25, .04, -.19), new THREE.Vector3(-.15, .21, -.19), new THREE.Vector3(0, .26, -.19), new THREE.Vector3(.15, .21, -.19), new THREE.Vector3(.25, .04, -.19), new THREE.Vector3(.22, -.20, -.18)]);
+    const tg = new THREE.TubeGeometry(arc, 24, .145, 14, false); { const p = tg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -.19 + (p.getZ(i) + .19) * .72); tg.computeVertexNormals(); } bg.add(new THREE.Mesh(tg, bm));
+    const cap = new THREE.SphereGeometry(.145, 12, 10); for (const s of [-1, 1]) { const m = new THREE.Mesh(cap, bm); m.position.set(s * .22, -.20, -.18); m.scale.set(1, 1, .72); bg.add(m); }
+    bg.visible = false; bg.frustumCulled = false; e.scene.add(bg); this.bag = bg; this._bm = new THREE.Matrix4(); this._br = new THREE.Vector3(); this._bf = new THREE.Vector3(); this._bu = new THREE.Vector3();
   }
   splat(t, O) { const r = this.r, c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); this.uO.value.copy(O); r.setClearColor(0, 0); r.setRenderTarget(t); r.clear(true, false, false); r.setClearColor(c, a); if (this.flat.g.instanceCount) r.render(this.top, this.eye); }
   quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; }
@@ -89,8 +95,11 @@ export class SlideView {
     const t = g.nPlay, u = g.nm.uniforms; u.h.value = g.tPlay; u.rk.value = g.tRock; u.on.value = T.rock ? 1 : 0; u.s.value.set(PW, PH); u.c.value = 1; t.scissor.set(x0 - 1, z0 - 1, x1 - x0 + 2, z1 - z0 + 2); t.scissorTest = true; pass(r, g.nm, t); t.scissorTest = false; t.scissor.set(0, 0, PW, PH);
   }
   // once per picture, before anything is drawn. S: what slides now, or what slid then in a replay. dt: time that passed. wind, see: how it blows and where the rider is
-  frame(S, dt, wind, see) {
+  frame(S, dt, wind, see, body, bag = 0) {
     this.tick++; if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
+    if (S.scars.length) { for (const q of S.scars) { this.g.stamps.bury(q.x, q.z, q.r); this.g.addStamp(q.x, q.z, q.dx, q.dz, q.r, q.r * .85, q.dep, q.rim, 0, 0, q.deb, q.pack, q.dx, q.dz, q.skid); } S.scars.length = 0; }
+    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, 2, b.sx, b.sy, b.sz, b.yaw); S.blocks.length = 0; }
+    if (bag > .01 && body?.P?.neck) { const P = body.P, u = this._bu.copy(P.chestU).normalize(), f = this._bf.copy(P.chestF).normalize(), r = this._br.crossVectors(u, f).normalize(); f.crossVectors(r, u).normalize(); this._bm.makeBasis(r, u, f); this.bag.position.copy(P.neck).addScaledVector(u, -.12); this.bag.quaternion.setFromRotationMatrix(this._bm); const s = .25 + .75 * clamp(bag); this.bag.scale.setScalar(s); this.bag.visible = true; } else this.bag.visible = false;
     const n = S.n, F = this.flat, B = F.at.array; for (const q of this.sets) q.n = 0; if (n) {
       if (S.ver !== this.last) { this.last = S.ver; this.pack(S); } this.u.uAcc.value = Math.min(S.acc, 1 / 60); this.u.uT.value = (this.u.uT.value + dt) % 1e4; this.uDt.value = dt; const c = this.e.cam.position, T = this.g.T;
       for (let q = 0; q < n; q++) { const s = S.live[q]; if (!(S.hm[s] > 0)) continue; const x = S.bx[s] * TS - PW / 2, z = S.bz[s] * TS - PH / 2, y = S.b[s * N2 + 136], d = Math.hypot(Math.max(x - c.x, 0, c.x - x - TS), y - c.y, Math.max(z - c.z, 0, c.z - z - TS)), o = this.sets[d < 42 ? 0 : 1], A = o.at.array, k = o.n++ * 4; A[k] = x; A[k + 1] = z; A[k + 2] = q % COLS * CELL; A[k + 3] = (q / COLS | 0) * CELL; }
@@ -99,5 +108,5 @@ export class SlideView {
     for (const q of this.sets) { q.g.instanceCount = q.n; q.mesh.visible = q.mo.visible = q.n > 0; if (q.n) { q.at.clearUpdateRanges(); q.at.addUpdateRange(0, q.n * 4); q.at.needsUpdate = true; } }
     if (n || this.clods.n) this.clods.frame(S, this.g.T, dt); if (n || this.dust.live) this.dust.frame(S, dt, (t, O) => this.splat(t, O), wind, see);
   }
-  clear() { this.clods.clear(); this.dust.off(); }
+  clear() { this.clods.clear(); this.dust.off(); this.bag.visible = false; }
 }

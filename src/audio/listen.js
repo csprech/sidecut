@@ -14,6 +14,9 @@ export class Ear {
     const t = e.type, C = this.crowd, d = this.crowdD || 60; if (t === 'pop') this.say('pop', e.v); else if (t === 'land') { if (e.air < .12) return; this.say('land', e.impact, Math.sin((e.tilt || 0) * .01745), (e.beta || 0) / 90, e.air); this.tired = Math.min(1, this.tired + .03 + e.impact * .012); if (C > .02 && e.air > .7) this.say('cheer', clamp((e.air - .5) / 1.6 + (e.inv ? .2 : 0)), d, C); }
     else if (t === 'slap') this.say('slap', e.v); else if (t === 'railOn') this.say('railOn', kindOf(e.kind), (e.hit || 0) + .5, R?.rail?.len || 6, R?.rs || 0, e.clip || 0); else if (t === 'clank') this.say('clank', kindOf(e.kind), e.v, R?.rail?.len || 6, R?.rs || 2); else if (t === 'railOff') this.say('railOff');
     else if (t === 'bail') { if (R) { this.say('fall', clamp((e.res?.impact ?? 3) + (e.impact || 0) * .25, 2, 14)); if (C > .02) this.say('gasp', clamp((e.res?.air || .4) / 1.5), d, C); this.tired = 1; } else this.say('crash', 8); }
+    else if (t === 'whumpf') this.say('crack', .55, 0, 2);
+    else if (t === 'slab') this.say('crack', 1.25, 0, 4);
+    else if (t === 'airbag') this.say('bag', 1);
   }
   // what the board and the body are doing, written into the part that is kept for the replay
   body(g, p) {
@@ -44,6 +47,7 @@ export class Ear {
     { const s = mode === 'ride' && (g.on === 'fall' || g.rider.mode === 'bail') ? g.rag.x[0] : g.focus, dx = s.x - x, dy = s.y - y, dz = s.z - z, r = dx * e[0] + dy * e[1] + dz * e[2], f = -(dx * e[8] + dy * e[9] + dz * e[10]); p[P.dist] = self ? 1 : Math.hypot(dx, dy, dz); p[P.az] = self ? 0 : Math.atan2(r, Math.hypot(f, dx * e[4] + dy * e[5] + dz * e[6])) * (f < 0 ? -1 : 1) + (f < 0 ? Math.PI * Math.sign(r || 1) : 0); }
     p[P.cut] = this.cut; p[P.slow] = rate; p[P.live] = play ? 1 : 0; const yaw = p[P.yaw] = Math.atan2(-e[8], e[10]); p[P.gale] = gale; const storm = p[P.storm] = clamp(.55 * (X.snow || 0) + .7 * smooth(6, 14, gale)), still = clamp(1 - gale / 5) * (1 - storm);
     this.trees(g, T, x, y, z, e, play && !rp ? p : null, dt); p[P.trees] = this.tL; p[P.treesR] = this.tR;
+    { const S = T.slides; let sum = 0, sv = 0, sx = 0, sz = 0; if (play && S?.n) { for (let q = 0; q < S.n; q++) { const s = S.live[q], v = S.vm[s], h = S.hm[s]; if (v < .5 || h < .015) continue; const tx = S.bx[s] * 16 + 8 - 512 - x, tz = S.bz[s] * 16 + 8 - 1024 - z, ty = S.b[s * 256 + 136] - y, d2 = tx * tx + ty * ty + tz * tz, w = v * Math.min(h, 1.5) / (1 + d2 / 700); sum += w; sv += w * v; sx += w * tx; sz += w * tz; } } p[P.slide] = sum > 1e-4 ? clamp(Math.sqrt(sum * .38), 0, 1.5) : 0; p[P.slideV] = sum > 1e-4 ? sv / sum : 0; p[P.slideAz] = sum > 1e-4 ? Math.atan2(sx, -sz) - yaw : 0; }
     if ((this.look -= dt) <= 0) { this.look = .5; this.around(T, x, y, z); } { const w = this.walls; p[P.echoL] = w.d; p[P.echoR] = w.e; p[P.echo] = w.g * (1 - .7 * storm); p[P.rev] = w.rev * (1 - .5 * storm); }
     if (!play && mode !== 'menu') { p[P.crowd] = 0; return; }
     { const n = g.run && !g.spec.custom ? CROWD[LOCATIONS[g.spec.base.loc]?.set] || 0 : 0; if (n && this.rec !== g.run) { this.rec = g.run; const [fx, fz] = g.run.along(1); this.fx = fx; this.fz = fz; this.fy = T.ground(clamp(fx, -500, 500), clamp(fz, -1000, 1000)) + 1.5; } if (n) { const dx = this.fx - x, dy = this.fy - y, dz = this.fz - z, d = Math.hypot(dx, dy, dz); this.crowdD = d; this.crowd = d < 420 ? n * Math.pow(18 / Math.max(18, d), .95) * (1 - .6 * storm) : 0; p[P.crowdAz] = Math.atan2(dx, -dz) - yaw; p[P.crowdD] = d; } else this.crowd = 0; p[P.crowd] = this.crowd; }

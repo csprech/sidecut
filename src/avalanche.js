@@ -6,7 +6,7 @@ import { clamp, lerp, smooth, noise, damp } from './util.js';
 export const TS = 16, BX = 64, BZ = 128, MAXT = 720, STEP = 1 / 60; // cells along a tile, tiles across and along the field, tiles that can be open at once, s
 const G = 9.81, PW = 1024, PH = 2048, N2 = TS * TS, EPS = 2e-4, MASS = 76;
 // RUB: friction at rest and at speed, and the speed by which most of it is gone. XI: m/s2. TAU: stress to overcome, Pa. RHO: density of the moving layer, kg/m3. BULK: a metre of moving snow was this much loose snow. PACK: and settles to this much
-export const RUB = .56, RUN = .40, FLU = 2.5, XI = 3600, TAU = 9, RHO = 170, BULK = 1.7, PACK = .8;
+export const RUB = .56, RUN = .40, FLU = 2.5, XI = 3600, TAU = 9, RHO = 170, BULK = 1.7, PACK = .8, SLAB_EXP = 1.15;
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const _w = new V3(), fround = Math.fround;
 // How much snow each part of a body catches for its weight, m2/kg: hips, chest, head, arms, legs, and the board that is strapped to it
@@ -42,27 +42,28 @@ function sweep(n, live, lo, hi, step, line, h, u, w, h2, u2, w2, b, g, ny, dt) {
 
 export class Slides {
   constructor(T) {
-    this.T = T; this.mode = 'loose'; this.live = new Int16Array(MAXT); this.n = 0; this.used = 0; this.acc = 0; this.t = 0; this.map = new Int16Array(BX * BZ).fill(-1); this.undo = new Map(); this.fresh = 0; this.mods = new Set(); this.ver = 0; this.got = { h: 0, u: 0, w: 0, gx: 0, gz: 0, y: 0 }; this.stat = { v: 0, vol: 0, area: 0 }; this.feel = { d: 0, v: 0, a: 0, swept: 0, x: 0, z: 0 }; this.was = 9; this.why = 'Swept away by the sluff';
+    this.T = T; this.mode = 'loose'; this.live = new Int16Array(MAXT); this.n = 0; this.used = 0; this.acc = 0; this.t = 0; this.map = new Int16Array(BX * BZ).fill(-1); this.undo = new Map(); this.fresh = 0; this.mods = new Set(); this.ver = 0; this.got = { h: 0, u: 0, w: 0, gx: 0, gz: 0, y: 0 }; this.stat = { v: 0, vol: 0, area: 0 }; this.feel = { d: 0, v: 0, a: 0, swept: 0, x: 0, z: 0, slab: 0 }; this.was = 9; this.why = 'Swept away by the sluff';
+    this.scars = []; this.blocks = []; this.events = []; this.cracks = []; this.broken = new Set(); this.whumpfT = -9; this.slabAtT = -9;
   }
-  get busy() { return this.n > 0; }
+  get busy() { return this.n > 0 || this.cracks.length > 0; }
   // What the mountain may do: as set in the riding settings (off, loose, real), or left to the assists. Slopes where contests are held have been made safe, so no slab breaks there
   rule(o, run) { const s = o.slides && o.slides !== 'auto' ? o.slides : o.assist === 'sim' ? 'real' : 'loose'; this.mode = s === 'real' && run && !run.pts ? 'loose' : s; }
   slot(bx, bz) { return bx < 0 || bz < 0 || bx >= BX || bz >= BZ ? -1 : this.map[bz * BX + bx]; }
   alloc() {
     const F = () => new Float32Array(MAXT * N2); for (const k of ['h', 'u', 'w', 'h2', 'u2', 'w2', 'b', 'gx', 'gz', 'ny', 'kxx', 'kxz', 'kzz', 'er', 'dz', 'dp', 'still']) this[k] = F();
-    this.bx = new Int16Array(MAXT); this.bz = new Int16Array(MAXT); for (const k of ['xl', 'xh', 'zl', 'zh']) this[k] = new Int16Array(MAXT).fill(-1); this.on = new Uint8Array(MAXT); this.rest = new Uint16Array(MAXT); this.edge = new Uint8Array(MAXT); this.vm = new Float32Array(MAXT); this.hm = new Float32Array(MAXT); this.dirty = new Uint8Array(MAXT);
+    this.bx = new Int16Array(MAXT); this.bz = new Int16Array(MAXT); for (const k of ['xl', 'xh', 'zl', 'zh']) this[k] = new Int16Array(MAXT).fill(-1); this.on = new Uint8Array(MAXT); this.rest = new Uint16Array(MAXT); this.edge = new Uint8Array(MAXT); this.vm = new Float32Array(MAXT); this.hm = new Float32Array(MAXT); this.dirty = new Uint8Array(MAXT); this.mark = new Uint8Array(MAXT * N2); this.slabT = new Uint8Array(MAXT);
   }
   // Nothing moves any more. For a new mountain, whose ground is not the one that was changed
-  reset() { this.undo.clear(); this.map.fill(-1); this.n = this.used = 0; this.acc = this.t = 0; this.stat.v = this.stat.vol = this.stat.area = 0; Object.assign(this.feel, { d: 0, v: 0, a: 0, swept: 0 }); this.ver++; }
+  reset() { this.undo.clear(); this.map.fill(-1); this.n = this.used = 0; this.acc = this.t = 0; this.stat.v = this.stat.vol = this.stat.area = 0; Object.assign(this.feel, { d: 0, v: 0, a: 0, swept: 0, slab: 0 }); this.scars.length = this.blocks.length = this.events.length = this.cracks.length = 0; this.broken.clear(); this.whumpfT = this.slabAtT = -9; this.ver++; }
   // What slid stays as it lies. A new start softens it, like the old tracks, until fresh snow has covered it. k: how much of it is left, 0 brings the untouched mountain back
   soften(k = 0) {
     const T = this.T, gone = []; for (const [key, o] of this.undo) { let most = 0; this.each(key, (c, q) => { const d = o.dz[q] * k; most = Math.max(most, Math.abs(d)); this.lay(o, c, q, Math.abs(d) < .012 ? 0 : d); }); this.mods.add(key); if (most < .012) gone.push(key); }
-    const keep = this.undo; this.undo = new Map(); this.reset(); for (const [key, o] of keep) if (!gone.includes(key)) this.undo.set(key, o);
+    const keep = this.undo, broke = k > .1 ? new Set(this.broken) : null; this.undo = new Map(); this.reset(); for (const [key, o] of keep) if (!gone.includes(key)) this.undo.set(key, o); if (broke) this.broken = broke;
   }
   clear() { this.soften(0); }
   each(key, f) { const x0 = (key % BX) * TS, z0 = Math.floor(key / BX) * TS; for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) f((z0 + j) * PW + x0 + i, j * TS + i); }
   // the ground at one survey point, moved by d from how it was built. Whatever somebody dug there in the meantime stays
-  lay(o, c, q, d) { const T = this.T, P = T.play, own = P[c] === fround(o.play[q] + o.dz[q]); P[c] = own ? o.play[q] + d : P[c] - o.dz[q] + d; o.dz[q] = d; T.surf[c * 4 + 1] = o.pw[q] * (d < 0 ? 1 - .75 * clamp(-d * 9) : 1 - .35 * clamp(d * 5)); }
+  lay(o, c, q, d) { const T = this.T, P = T.play, own = P[c] === fround(o.play[q] + o.dz[q]); P[c] = own ? o.play[q] + d : P[c] - o.dz[q] + d; o.dz[q] = d; T.surf[c * 4 + 1] = o.pw[q] * (d < 0 ? 1 - .82 * clamp(-d * 6) : 1 - .35 * clamp(d * 5)); T.surf[c * 4 + 2] = d < -.03 ? Math.min(255, o.ic[q] + clamp(-d * 2.5) * 95) : o.ic[q]; }
   // for saving a mountain: the ground without what slid (off), and with it again (on)
   hide(off) { for (const [key, o] of this.undo) { if (off) { o.held = o.dz.slice(); this.each(key, (c, q) => this.lay(o, c, q, 0)); } else if (o.held) { this.each(key, (c, q) => this.lay(o, c, q, o.held[q])); o.held = null; } } }
   // loose snow lying here that a slide can take along, m measured straight down
@@ -70,10 +71,10 @@ export class Slides {
   // a new tile: the bed, how steep it is and how it bends, all from the nine survey points round each cell (the ground is a cubic B-spline over them)
   open(bx, bz) {
     if (bx < 1 || bz < 1 || bx > BX - 2 || bz > BZ - 2) return -1; const key = bz * BX + bx, was = this.map[key]; if (was >= 0) return was; if (!this.h) this.alloc(); if (this.used >= MAXT) return -1;
-    const s = this.used++, o = s * N2, T = this.T, P = T.play, x0 = bx * TS, z0 = bz * TS, near = T.near(x0 + 8 - PW / 2, z0 + 8 - PH / 2), { b, gx, gz, ny, kxx, kxz, kzz, er, h, u, w, h2, u2, w2, dz, dp, still } = this; this.map[key] = s; this.bx[s] = bx; this.bz[s] = bz; this.on[s] = 0; this.rest[s] = 0; this.edge[s] = 0; this.vm[s] = this.hm[s] = 0; this.dirty[s] = 0;
-    let save = this.undo.get(key); const old = !!save; if (!old) this.undo.set(key, save = { play: new Float32Array(N2), pw: new Uint8Array(N2), dz: new Float32Array(N2) }); const bumpy = near && near.some(f => f.off);
+    const s = this.used++, o = s * N2, T = this.T, P = T.play, x0 = bx * TS, z0 = bz * TS, near = T.near(x0 + 8 - PW / 2, z0 + 8 - PH / 2), { b, gx, gz, ny, kxx, kxz, kzz, er, h, u, w, h2, u2, w2, dz, dp, still } = this; this.map[key] = s; this.bx[s] = bx; this.bz[s] = bz; this.on[s] = 0; this.rest[s] = 0; this.edge[s] = 0; this.vm[s] = this.hm[s] = 0; this.dirty[s] = 0; this.slabT[s] = 0; this.mark.fill(0, o, o + N2);
+    let save = this.undo.get(key); const old = !!save; if (!old) this.undo.set(key, save = { play: new Float32Array(N2), pw: new Uint8Array(N2), ic: new Uint8Array(N2), dz: new Float32Array(N2) }); const bumpy = near && near.some(f => f.off);
     for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) {
-      const c = (z0 + j) * PW + x0 + i, k = o + j * TS + i, a = P[c - PW - 1], d = P[c - PW], e = P[c - PW + 1], f = P[c - 1], g = P[c], m = P[c + 1], n = P[c + PW - 1], q = P[c + PW], r = P[c + PW + 1]; if (!old) { save.play[j * TS + i] = g; save.pw[j * TS + i] = T.surf[c * 4 + 1]; } h[k] = u[k] = w[k] = h2[k] = u2[k] = w2[k] = dp[k] = still[k] = 0; dz[k] = save.dz[j * TS + i];
+      const c = (z0 + j) * PW + x0 + i, k = o + j * TS + i, a = P[c - PW - 1], d = P[c - PW], e = P[c - PW + 1], f = P[c - 1], g = P[c], m = P[c + 1], n = P[c + PW - 1], q = P[c + PW], r = P[c + PW + 1]; if (!old) { save.play[j * TS + i] = g; save.pw[j * TS + i] = T.surf[c * 4 + 1]; save.ic[j * TS + i] = T.surf[c * 4 + 2]; } h[k] = u[k] = w[k] = h2[k] = u2[k] = w2[k] = dp[k] = still[k] = 0; dz[k] = save.dz[j * TS + i];
       let y = (a + e + n + r + 4 * (d + f + m + q) + 16 * g) / 36, sx = (e - a + 4 * (m - f) + r - n) / 12, sz = (n - a + 4 * (q - d) + r - e) / 12, xx = (a + e - 2 * d + 4 * (f + m - 2 * g) + n + r - 2 * q) / 6, zz = (a + n - 2 * f + 4 * (d + q - 2 * g) + e + r - 2 * m) / 6, xz = (r - n - e + a) / 4;
       if (bumpy) { const x = x0 + i + .5 - PW / 2, z = z0 + j + .5 - PH / 2, H = (p, t) => T.height(p, t), hx = H(x + 1, z), lx = H(x - 1, z), hz = H(x, z + 1), lz = H(x, z - 1); y = H(x, z); sx = (hx - lx) / 2; sz = (hz - lz) / 2; xx = clamp(hx + lx - 2 * y, -1, 1); zz = clamp(hz + lz - 2 * y, -1, 1); }
       b[k] = y; gx[k] = sx; gz[k] = sz; ny[k] = 1 / (1 + sx * sx + sz * sz); kxx[k] = xx; kxz[k] = xz; kzz[k] = zz; er[k] = this.loose(c, Math.hypot(sx, sz)) * clamp(1 - Math.abs(dz[k]) * 6);
@@ -91,15 +92,69 @@ export class Slides {
   }
   lower(k, s, d) { this.b[k] -= d; this.dz[k] -= d; this.dirty[s] = 1; }
   // Time goes on. R: the rider whose board sets snow going
-  tick(dt, R) { if (this.mode === 'off') return; if (R && R.mode === 'ground') this.board(R, dt); if (!this.n) { this.acc = 0; return; } this.acc += dt; for (let k = 0; this.acc >= STEP - 1e-9; k++) { this.acc -= STEP; if (k < 4) this.step(); } }
+  tick(dt, R) { if (this.mode === 'off') return; if (R) { if (R.mode === 'ground') this.board(R, dt); else { this.feel.d = damp(this.feel.d, 0, 10, dt); this.feel.swept = Math.max(0, this.feel.swept - dt); } } if (!this.n && !this.cracks.length) { this.acc = 0; return; } this.acc += dt; for (let k = 0; this.acc >= STEP - 1e-9; k++) { this.acc -= STEP; if (k < 4) this.step(); } }
+  // Slab hazard at survey cell (i, j): deterministic from slope (30-48 deg), wind-loading on lee aspects, powder depth and snowpack spatial pockets. No dice.
+  slabAt(i, j, minSlope = .56) {
+    if (i < 24 || j < 24 || i > PW - 24 || j > PH - 24) return null; const c = j * PW + i, T = this.T, S = T.surf; if (this.broken.has(c) || S[c * 4] > 70 || T.rock && T.rock[c] > 110) return null;
+    const pw = S[c * 4 + 1] / 255 + this.fresh * .45; if (pw < .18) return null; const P = T.play, gx = (P[c + 1] - P[c - 1]) * .5, gz = (P[c + PW] - P[c - PW]) * .5, sl = Math.hypot(gx, gz); if (sl < minSlope || sl > 1.38) return null;
+    const wx = T.wind || 0, wz = T.windZ || 0, wl = Math.hypot(wx, wz), ux = wl > .4 ? wx / wl : .78, uz = wl > .4 ? wz / wl : .62; // lee slope faces the way the wind blows
+    const lee = clamp(.5 + .5 * (-gx * ux - gz * uz) / sl), patch = noise(i * .014 + 3.1, j * .014 + 7.7), fine = noise(i * .041 + 11.4, j * .041 + 2.3);
+    const angle = smooth(.55, .74, sl) * (1 - .45 * smooth(1.05, 1.38, sl)), load = clamp(lee * .55 + .25 + (wl > 3 ? .20 * smooth(3, 10, wl) : 0) + this.fresh * .45), thick = clamp((.26 + .52 * clamp(pw) + .24 * lee + .22 * this.fresh) * (.72 + .56 * patch), .22, 1.05);
+    const weak = angle * load * smooth(.18, .65, pw) * clamp(.55 + .9 * patch + .25 * (fine - .5), .15, 1.45);
+    return { c, gx, gz, sl, lee, thick, weak };
+  }
+  // Start a dry slab fracture that propagates uphill and across connected steep snowpack at ~28 m/s (Heierli et al. 2008 anticrack model), dropping a real crown wall and launching blocks
+  triggerSlab(x, z, o = {}) {
+    const i0 = Math.floor(x + PW / 2), j0 = Math.floor(z + PH / 2), minS = o.minSlope ?? .54, h0 = this.slabAt(i0, j0, minS); if (!h0) return false;
+    const maxCells = o.maxCells ?? Math.round(360 + 520 * clamp(h0.weak)), maxR = o.maxR ?? 34, front = [], seen = new Set(), l = h0.sl || 1, dx = -h0.gx / l, dz = -h0.gz / l;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = i0 + a, j = j0 + b, c = j * PW + i; if (this.slabAt(i, j, minS)) { seen.add(c); front.push(i, j, 0); } }
+    if (!front.length) return false;
+    this.cracks.push({ front, seen, i0, j0, dx, dz, crown: h0.thick, maxCells, maxR, minS, cells: 0, acc: 0 });
+    this.slabAtT = this.t; this.sudden = true; this.events.push({ type: 'slab', x, z, crown: h0.thick }); return true;
+  }
+  propagate(dt) {
+    const C = this.cracks; if (!C.length) return; const T = this.T, dirs = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+    for (let q = C.length - 1; q >= 0; q--) {
+      const f = C[q]; f.acc += dt * 28; // ~28 m/s fracture propagation
+      while (f.acc >= 1 && f.front.length && f.cells < f.maxCells) {
+        f.acc -= 1; const next = [], cur = f.front;
+        for (let p = 0; p < cur.length && f.cells < f.maxCells; p += 3) {
+          const i = cur[p], j = cur[p + 1], gen = cur[p + 2], h = this.slabAt(i, j, f.minS); if (!h) continue;
+          const x = i + .5 - PW / 2, z = j + .5 - PH / 2; let tree = false; if (T.treesNear) T.treesNear(x, z, t => { if (Math.hypot(t.x - x, t.z - z) < 2.2) tree = true; }); if (tree) continue;
+          const s = this.wake(i >> 4, j >> 4); if (s < 0) continue; this.broken.add(h.c); f.cells++; this.slabT[s] = 1;
+          const rx = i - f.i0, rz = j - f.j0, along = rx * f.dx + rz * f.dz, side = Math.abs(-rx * f.dz + rz * f.dx), edge = clamp(1 - Math.max(0, side - f.maxR * .5) / (f.maxR * .5), .25, 1) * clamp(1 - Math.max(0, along - 9) / 14, .35, 1), d = h.thick * edge;
+          const k = s * N2 + (j & 15) * TS + (i & 15), l = h.sl || 1, vx = -h.gx / l * 1.9, vz = -h.gz / l * 1.9, m = d * SLAB_EXP;
+          this.er[k] *= .2; this.lower(k, s, d); this.h[k] += m; this.u[k] += m * vx; this.w[k] += m * vz; this.still[k] = 0;
+          if ((i & 1) === 0 && (j & 1) === 0 && !(this.mark[k] & 1)) { this.mark[k] |= 1; this.scars.push({ x, z, dx: -h.gx / l, dz: -h.gz / l, r: 1.65, dep: clamp(d * .35, .025, .10), rim: 0, deb: .25, pack: .95, skid: .8 }); }
+          if (this.blocks.length < 180 && hash(i * 3 + 7, j * 5 + 13) < .075) { const r = clamp(d * (.24 + .26 * hash(i, j + 9)), .12, .34); this.blocks.push({ x, y: this.b[k] + m * .75, z, vx: vx * 1.1, vy: (vx * this.gx[k] + vz * this.gz[k]) + .35, vz: vz * 1.1, r, sx: 1.1 + .5 * hash(i + 1, j), sy: .45 + .25 * hash(i, j + 3), sz: 1.0 + .5 * hash(i + 5, j), yaw: hash(i + 2, j + 2) * 6.283 }); }
+          for (const [a, b] of dirs) {
+            const ni = i + a, nj = j + b, nc = nj * PW + ni; if (f.seen.has(nc)) continue;
+            const nrx = ni - f.i0, nrz = nj - f.j0, na = nrx * f.dx + nrz * f.dz, ns = Math.abs(-nrx * f.dz + nrz * f.dx), jig = .78 + .44 * noise(ni * .075 + 2.3, nj * .075 + 5.7); // organic curved crown uphill (na < 0) and across (ns)
+            if (na < -f.maxR * 1.1 * jig || na > 16 || ns > f.maxR * jig || Math.hypot(nrx, nrz) > f.maxR * 1.25 * jig) continue;
+            if (hash(ni, nj) < (a && b ? .35 : .88)) { f.seen.add(nc); next.push(ni, nj, gen + 1); }
+          }
+        }
+        f.front = next; this.sudden = true;
+      }
+      if (!f.front.length || f.cells >= f.maxCells) C.splice(q, 1);
+    }
+  }
   // What the board pushes out of the way. On a gentle slope it stays where it lands. Where the snow lies steeper than it can stand, that is how a sluff begins
   board(R, dt) {
-    const sp = R.speed, sk = R.sink, land = R.landT < this.was && R.landT < .1; this.was = R.landT; if (sp < 1.5 || !(sk > .02) && !land || R.n.y > .845) return; const p = R.p, i = Math.floor(p.x + PW / 2), j = Math.floor(p.z + PH / 2), sf = R.sf; if (i < 20 || j < 20 || i > PW - 20 || j > PH - 20 || sf.wall || sf.rock || sf.groom > .5 || sf.powder < .15) return;
+    const sp = R.speed, sk = R.sink, land = R.landT < this.was && R.landT < .1; this.was = R.landT; if (sp < 1.5 || !(sk > .02) && !land || R.n.y > .866) return; const p = R.p, i = Math.floor(p.x + PW / 2), j = Math.floor(p.z + PH / 2), sf = R.sf; if (i < 20 || j < 20 || i > PW - 20 || j > PH - 20 || sf.wall || sf.rock || sf.groom > .5 || sf.powder < .15) return;
+    if (this.mode === 'real' && this.t - this.slabAtT > 4) { // heavy turn or landing on a steep wind-loaded bowl can fracture a buried weak layer
+      const h = this.slabAt(i, j); if (h) {
+        const stress = (land ? 1.35 * clamp(R.landImpact, .2, 1.4) : clamp((R.carveG - .2) * .55 + Math.abs(R.slip) * .10, 0, 1.3)) * h.weak;
+        if (stress > .52) this.triggerSlab(p.x, p.z);
+        else if (stress > .32 && this.t - this.whumpfT > 6) { this.whumpfT = this.t; this.events.push({ type: 'whumpf', x: p.x, z: p.z, crown: h.thick }); }
+      }
+    }
+    if (R.n.y > .845) return;
     if (land && R.landImpact > .1) this.add(p.x + R.v.x / sp * .8, p.z + R.v.z / sp * .8, 2.4 * clamp(R.landImpact) * sf.powder / BULK, R.v.x * .5, R.v.z * .5, true); // a landing knocks a whole crater loose
     // a board going across its own length moves a furrow as long as itself, one running straight only as wide as it is
     const vl = R.v.dot(R.r), vf = R.v.dot(R.f), wide = (1.35 * Math.abs(vl) + .24 * Math.abs(vf)) / sp, vol = wide * sp * dt * sk * .85 / BULK, k = .75 * vl, q = .45 * vf, sx = R.r.x * k + R.f.x * q, sz = R.r.z * k + R.f.z * q, l = 1.3 / Math.max(1, Math.hypot(sx, sz)); this.add(p.x + sx * l + R.n.x * .5, p.z + sz * l + R.n.z * .5, vol, sx, sz, true); // it lands beside the board, on the side it was thrown to
     // Loose snow stands no steeper than about forty degrees by itself. Close to that, a loaded edge brings down the soft layer around it as well as its own furrow. The harder the turn, the more
-    const steep = smooth(.806, .735, R.n.y), load = clamp(Math.max((R.carveG - .35) / 1.2, Math.abs(vl) / 4)); if (steep * load > .02) this.shake(p.x + sx * l * .8 + R.n.x * .7, p.z + sz * l * .8 + R.n.z * .7, 1.5, 7 * steep * load * dt, sx * .4 + R.n.x * 1.5, sz * .4 + R.n.z * 1.5);
+    const steep = smooth(.806, .735, R.n.y), load = clamp(Math.max((R.carveG - .25) / 1., Math.abs(vl) / 3)); if (steep * load > .02) this.shake(p.x + sx * l * .8 + R.n.x * .7, p.z + sz * l * .8 + R.n.z * .7, 1.5 + load, 14 * steep * load * dt, sx * .4 + R.n.x * 1.5, sz * .4 + R.n.z * 1.5);
   }
   // the loose layer lets go within r metres of a point. k: how much of it
   shake(x, z, r, k, vx, vz) {
@@ -108,28 +163,32 @@ export class Slides {
     } return got;
   }
   step() {
-    const dt = STEP, { live, h, u, w, h2, u2, w2, b, gx, gz, ny } = this; this.t += dt;
-    for (let q = 0, n = this.n; q < n; q++) { const s = live[q], e = this.edge[s]; if (!e) continue; const x = this.bx[s], z = this.bz[s]; if (e & 1) this.wake(x - 1, z); if (e & 2) this.wake(x + 1, z); if (e & 4) this.wake(x, z - 1); if (e & 8) this.wake(x, z + 1); }
+    const dt = STEP; this.t += dt; this.propagate(dt); if (!this.n) { this.ver++; return; }
+    const { live, h, u, w, h2, u2, w2, b, gx, gz, ny } = this;
+    for (let q = 0, n = this.n; q < n; q++) { const s = live[q], e = this.edge[s]; if (!e) continue; const x = this.bx[s], z = this.bz[s]; const sl = this.slabT[s]; if (e & 1) { const t = this.wake(x - 1, z); if (t >= 0 && sl) this.slabT[t] = 1; } if (e & 2) { const t = this.wake(x + 1, z); if (t >= 0 && sl) this.slabT[t] = 1; } if (e & 4) { const t = this.wake(x, z - 1); if (t >= 0 && sl) this.slabT[t] = 1; } if (e & 8) { const t = this.wake(x, z + 1); if (t >= 0 && sl) this.slabT[t] = 1; } }
     sweep(this.n, live, this.xl, this.xh, 1, TS, h, u, w, h2, u2, w2, b, gx, ny, dt); sweep(this.n, live, this.zl, this.zh, TS, 1, h2, w2, u2, h, w, u, b, gz, ny, dt); this.rub(dt);
     let m = 0; for (let q = 0; q < this.n; q++) { const s = live[q]; if (this.rest[s] > 20) { this.on[s] = 0; this.edge[s] = 0; if (this.dirty[s]) this.commit(s); } else live[m++] = s; } this.n = m; const c = Math.round(this.t / STEP) % 6; for (let q = 0; q < m; q++) { const s = live[q]; if (this.dirty[s] && (s % 6) === c) this.commit(s); } this.ver++;
   }
   // friction, what the layer digs out of the ground, and what it leaves behind
   rub(dt) {
-    const { live, h, u, w, b, gx, gz, ny, kxx, kxz, kzz, er, dz, dp, still } = this; let top = 0, vol = 0, area = 0;
+    const { live, h, u, w, b, gx, gz, ny, kxx, kxz, kzz, er, dz, dp, still, mark, scars } = this; let top = 0, vol = 0, area = 0;
     for (let q = 0; q < this.n; q++) {
-      const s = live[q], o = s * N2; let vm = 0, hm = 0, edge = 0, moved = false;
+      const s = live[q], o = s * N2, x0 = this.bx[s] * TS - PW / 2, z0 = this.bz[s] * TS - PH / 2; let vm = 0, hm = 0, edge = 0, moved = false;
       for (let k = o, e = o + N2; k < e; k++) {
         let H = h[k]; if (H <= EPS) { if (H > 0) { h[k] = u[k] = w[k] = 0; } continue; }
         const N = ny[k], c = Math.sqrt(N), X = gx[k], Z = gz[k], hn = H * c; let U = u[k] / H, W = w[k] / H; const bend = kxx[k] * U * U + 2 * kxz[k] * U * W + kzz[k] * W * W, pull = Math.max(-G, bend) * N * dt; U -= pull * X; W -= pull * Z; // thrown outward over a bulge, pressed into a hollow
         const y = U * X + W * Z; let V = Math.sqrt(U * U + W * W + y * y); const press = Math.max(0, G + bend) * c, grip = press * (RUN + (RUB - RUN) * Math.exp(-V / FLU)) + TAU / (RHO * hn);
         if (V > 1e-4) { let v = (V - grip * dt) / (1 + dt * G * V / (XI * hn)); if (v < 0) v = 0; else if (v > 42) v = 42; const f = v / V; U *= f; W *= f; V = v; } else { U = W = V = 0; }
+        const i = k & 15, j = (k - o) >> 4, even = (i & 1) === 0 && (j & 1) === 0;
         if (V > .8) { // it eats into the loose snow under it, the faster the more, and has to carry that along
-          const e0 = er[k]; if (e0 > 0) { const sl = Math.sqrt(1 / N - 1), d = Math.min(e0, .011 * (V - .8) * dt * smooth(.52, .84, sl) * smooth(.0, .08, hn)); if (d > 0) { er[k] = e0 - d; b[k] -= d * BULK; dz[k] -= d * BULK; const n = H + d, f = H / n; U *= f; W *= f; H = n; moved = true; } }
+          const e0 = er[k]; if (e0 > 0) { const sl = Math.sqrt(1 / N - 1), d = Math.min(e0, .020 * (V - .8) * dt * smooth(.52, .84, sl) * smooth(.0, .08, hn)); if (d > 0) { er[k] = e0 - d; b[k] -= d * BULK; dz[k] -= d * BULK; const n = H + d, f = H / n; U *= f; W *= f; H = n; moved = true; } }
+          if (even && dz[k] < -.022 && !(mark[k] & 1) && scars.length < 400) { mark[k] |= 1; const l = Math.hypot(U, W) || 1; scars.push({ x: x0 + i + .5, z: z0 + j + .5, dx: U / l, dz: W / l, r: 1.5, dep: clamp(-dz[k] * .35, .016, .085), rim: 0, deb: .18, pack: .9, skid: .72 }); }
           still[k] = 0;
         } else if (V < .25) { // it has stopped: the pile settles and becomes ground
-          const a = still[k] += dt; if (a > .25) { const d = Math.min(H, .7 * dt + H * dt * 2); H -= d; b[k] += d * PACK; dz[k] += d * PACK; dp[k] += d * PACK; er[k] += d * .2; moved = true; if (H < .004) { b[k] += H * PACK; dz[k] += H * PACK; dp[k] += H * PACK; H = 0; still[k] = 0; } }
+          const a = still[k] += dt; if (a > .25) { const d = Math.min(H, .7 * dt + H * dt * 2); H -= d; b[k] += d * PACK; dz[k] += d * PACK; dp[k] += d * PACK; er[k] += d * .2; moved = true; if (H < .004) { b[k] += H * PACK; dz[k] += H * PACK; dp[k] += H * PACK; H = 0; still[k] = 0; }
+            if (even && dp[k] > .032 && !(mark[k] & 2) && scars.length < 400) { mark[k] |= 2; const gl = Math.hypot(X, Z) || 1; scars.push({ x: x0 + i + .5, z: z0 + j + .5, dx: -X / gl, dz: -Z / gl, r: 1.65, dep: 0, rim: clamp(dp[k] * .32, .024, .13), deb: clamp(.55 + dp[k] * 1.4, .55, 1), pack: .45, skid: .2 }); } }
         }
-        h[k] = H; u[k] = U * H; w[k] = W * H; if (H <= 0) continue; vol += H; area++; if (V > vm) vm = V; if (H > hm) hm = H; const i = k & 15, j = (k - o) >> 4; if (i < 2) edge |= 1; if (i > 13) edge |= 2; if (j < 2) edge |= 4; if (j > 13) edge |= 8;
+        h[k] = H; u[k] = U * H; w[k] = W * H; if (H <= 0) continue; vol += H; area++; if (V > vm) vm = V; if (H > hm) hm = H; if (i < 2) edge |= 1; if (i > 13) edge |= 2; if (j < 2) edge |= 4; if (j > 13) edge |= 8;
       }
       this.vm[s] = vm; this.hm[s] = hm; this.edge[s] = edge; if (moved) this.dirty[s] = 1; if (hm > 0) this.rest[s] = 0; else this.rest[s]++; if (vm > top) top = vm;
     }
@@ -149,7 +208,8 @@ export class Slides {
   piled(x, z) { if (!this.used) return 0; const fx = x + PW / 2 - .5, fz = z + PH / 2 - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let d = 0; for (let q = 0; q < 4; q++) { const i = i0 + (q & 1), j = j0 + (q >> 1); if (i < 0 || j < 0 || i >= PW || j >= PH) continue; const s = this.map[(j >> 4) * BX + (i >> 4)]; if (s >= 0) d += (q & 1 ? ax : 1 - ax) * (q >> 1 ? az : 1 - az) * this.dp[s * N2 + (j & 15) * TS + (i & 15)]; } return d; }
   // The rider standing in it. It pushes the board and the legs along, an edge finds nothing to hold on to, and the body stays behind while the feet are carried off. True when that is the end of standing up
   push(S, dt) {
-    const f = this.feel, o = this.at(S.p.x, S.p.z), n = S.n, d = (o.h - .03) * n.y, sn = S.snow; if (S.t < .1) f.swept = 0; if (!(d > 0)) { f.d = damp(f.d, 0, 10, dt); f.v = f.a = 0; f.swept = Math.max(0, f.swept - dt); return false; }
+    const f = this.feel, o = this.at(S.p.x, S.p.z), n = S.n, d = (o.h - .03) * n.y, sn = S.snow; if (S.t < .1) f.swept = 0; if (!(d > 0)) { f.d = damp(f.d, 0, 10, dt); f.v = f.a = f.slab = 0; f.swept = Math.max(0, f.swept - dt); return false; }
+    const s = this.slot(Math.floor(S.p.x + PW / 2) >> 4, Math.floor(S.p.z + PH / 2) >> 4); f.slab = s >= 0 && this.slabT[s] ? 1 : 0; this.why = f.slab ? 'Caught in the avalanche' : 'Swept away by the sluff';
     _w.set(o.u, -(n.x * o.u + n.z * o.w) / Math.max(.2, n.y), o.w); f.v = _w.length(); f.x = o.u; f.z = o.w; f.d = damp(f.d, d, 25, dt); _w.sub(S.v); _w.addScaledVector(n, -_w.dot(n)); const rel = _w.length(), al = rel > .01 ? Math.abs(_w.dot(S.r)) / rel : 0, ln = rel > .01 ? Math.abs(_w.dot(S.f)) / rel : 0;
     const area = (1.5 * al + .28 * ln) * Math.min(d, .12) + .30 * clamp(d - .12, 0, .75), a = Math.min((.5 * RHO * 1.2 * rel * rel + 3 * RHO * G * d) * area / MASS, rel / dt * .8, 90); // m/s2
     if (rel > .01) { _w.multiplyScalar(a * dt / rel); S.v.add(_w); S.lfv -= _w.dot(S.f) / .9; S.lrv -= _w.dot(S.r) / .9; } f.a = a / G;
@@ -164,9 +224,9 @@ export class Slides {
     const { X, V, nb } = rag, bag = rag.bag || 0;
     for (let i = 0; i < nb; i++) {
       const k = i * 3, o = this.at(X[k], X[k + 2]), pile = o.h > 0 ? 0 : this.piled(X[k], X[k + 2]); if (!(o.h > .02) && pile < .02) continue; const r = HALF[i];
-      if (!(o.h > .02)) { const y = this.T.height(X[k], X[k + 2]) - X[k + 1] + r * .5; if (y > 0) { const f = Math.exp(-40 * h); V[k] *= f; V[k + 1] *= f; V[k + 2] *= f; rag.W[k] *= f; rag.W[k + 1] *= f; rag.W[k + 2] *= f; } continue; }
+      if (!(o.h > .02)) { const y = this.T.height(X[k], X[k + 2]) + r - X[k + 1]; if (y > 0) { V[k + 1] += G * h * clamp(y / Math.max(r, .06)); const f = Math.exp(-45 * h); V[k] *= f; V[k + 1] *= f; V[k + 2] *= f; rag.W[k] *= f; rag.W[k + 1] *= f; rag.W[k + 2] *= f; } continue; }
       const up = X[k + 1] - o.y, in_ = clamp((o.h - up + r) / (2 * r)); if (in_ <= 0) continue; const sh = .55 + .9 * clamp(up / o.h), fx = o.u * sh, fz = o.w * sh, fy = (o.u * o.gx + o.w * o.gz) * sh, dx = fx - V[k], dy = fy - V[k + 1], dz = fz - V[k + 2], rel = Math.sqrt(dx * dx + dy * dy + dz * dz), sp = Math.hypot(o.u, o.w), g = 1 - Math.exp(-(.5 * RHO * 1.2 * CATCH[i] * rel + 2.2 + (sp < .6 ? 14 : 0)) * in_ * h);
-      V[k] += dx * g; V[k + 1] += dy * g * .8; V[k + 2] += dz * g; V[k + 1] += G * in_ * h * (.2 + .38 * smooth(1, 5, sp)) * (1 + (i < 3 ? 1.5 : .3) * bag); rag.wet = Math.max(rag.wet || 0, in_);
+      V[k] += dx * g; V[k + 1] += dy * g * .8; V[k + 2] += dz * g; V[k + 1] += G * in_ * h * (.2 + .38 * smooth(1, 5, sp) + (i < 3 ? 1.05 : .25) * bag * smooth(.1, 1.5, sp)); rag.wet = Math.max(rag.wet || 0, in_);
     }
   }
 }
