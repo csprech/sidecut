@@ -363,8 +363,8 @@ export class Rider {
     let want = -S.kappa * vf * lerp(1 - .65 * smooth(.15, .6, Math.abs(lx)), 1, eng) * Math.exp(-Math.max(0, Math.abs(vl) - .6) * .45), k = lerp(4.5, 17, eng); // a washed-out edge stops steering
     const slipA = Math.atan2(vl, Math.abs(vf)); // >0: moving toward board-right
     if (slide > .05 && sp > .8) { // pivot the board across the direction of travel
-      const active = Math.abs(lean) > .12, side = active ? Math.sign(lean) : (S.brake || (S.brake = su.goofy ? 1 : -1));
-      const target = (active ? Math.abs(lean) : 1) * lerp(85, 90, smooth(.5, .95, slide) * smooth(.92, .75, n.y)) * DEG * Math.min(1, slide * 1.6) * side; // nose turned toward 'side'
+      if (!S.brake) S.brake = Math.abs(lean) > .12 ? Math.sign(lean) : su.goofy ? 1 : -1; else if (lean * S.brake < -.6) S.brake = -S.brake; // the side the nose is turned to. It only changes when the stick is pushed well over: a nudge steers the slide, it does not end it
+      const w = lean * S.brake, target = (w > .5 ? w : w > 0 ? 1 - w : 1 - w * .3) * lerp(85, 90, smooth(.5, .95, slide) * smooth(.92, .75, n.y)) * DEG * Math.min(1, slide * 1.6) * S.brake; // half over with the nose it is a drift, all the way a slash; a little the other way and the board stands past square
       want = clamp(-(target + Math.atan2(vl, vf * S.sw)) * 6.5 * S.sw, -7, 7); k = 13; /* measured past square as well, or the board goes round and round */
       if (slide > .55 && n.y < .93 && Math.abs(r.y) > .2 && sp < 5) want = lerp(want, clamp(f.y / Math.max(.2, Math.abs(r.y)) * Math.sign(r.y) * 9, -6, 6), smooth(5, 1.5, sp)); // coming to a stop on a steep face: square the board horizontally across the fall line
     } else if (slide > .55 && n.y < .93 && Math.abs(r.y) > .2 && sp > .05) { want = clamp(f.y / Math.max(.2, Math.abs(r.y)) * Math.sign(r.y) * 9, -6, 6); k = 12; } else {
