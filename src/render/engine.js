@@ -74,7 +74,7 @@ export class Engine {
       const T = this.shadow; T.viewport.set((c & 1) * S, (c >> 1) * S, S, S); T.scissor.copy(T.viewport); T.scissorTest = true; r.setRenderTarget(T); r.clear(false, true, false); r.render(this.shadowScene, L); if (this.q.soft) this.soft.update(c, R, RANGE[c]); this.shInit = Math.max(this.shInit, c + 1);
     }
   }
-  warmUp(passes) { warm(this.r, [[this.scene, this.cam], [this.shadowScene, this.lcam[0]], [this.fxScene, this.cam]], passes); }
+  warmUp(passes) { warm(this.r, [[this.fxScene, this.cam]], passes); }
   render(dt, focus, ground, onCull) {
     if (!this.frame) this.warmUp();
     const r = this.r, cam = this.cam, q = this.q; this.resize(); this.frame++; r.info.reset(); cam.updateMatrixWorld(); const ph = this.ph, P = ph.ask(this.photo, dt, cam); if (P && ph.done) return this.develop(dt, ph.out); G.uCam.value.copy(cam.position); G.uPix.value = 2 / (cam.projectionMatrix.elements[5] * this.h); G.uTime.value += dt; { const H = G.uSH.value; G.uUp.value.copy(H[0]).add(H[1]).sub(H[6]).sub(H[8]).addScaledVector(G.uSunCol.value, G.uWx.value.w * Math.max(G.uSun.value.y, .05) / Math.PI); } ground.updateGI(this.frame < 30 ? 3 : 1); ground.foc.copy(focus); if (P) ph.aim(cam, this.w, this.h, this.far(focus), aperture(cam.fov, this.stop)); const ck = this.clock; ck.mark('shadow'); this.shadows(focus, ground); ck.mark('scene');

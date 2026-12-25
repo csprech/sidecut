@@ -67,10 +67,11 @@ export class Wash {
     const p = this.power; out.set(0, 0, 0); if (p < .02) return out; const h = this.heli, cx = h ? h.p.x : this.c.x, cz = h ? h.p.z : this.c.z, dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz) + 1e-3, q = r / R0; if (q > 6) return out; const hh = Math.max(0, y - this.c.y - (h ? h.p.y - this.c.y - h.agl : 0)), un = q < 1.6 ? q / 1.6 : q < 2 ? 1 : Math.pow(2 / q, 1.7), lay = Math.exp(-Math.max(0, hh - .5) / (.9 + .25 * r)), s = 18.5 * p * un * lay * (.72 + .56 * (.5 + .5 * noise(this.t * 3.1 + dx * .4, dz * .4)) + .18 * noise(this.t * 9.7, r * .8)), w = -9.9 * p * (1 - smooth(.8, 1.15, q)) * smooth(.2, 2.2, hh);
     return out.set(dx / r * s, w, dz / r * s);
   }
+  mat(N) { return this.march[N] ||= material({ vert: VERT, frag: MARCH, defines: { STEPS: N }, uniforms: this.u, depthTest: false, depthWrite: false }); }
   // rendered from inside the pass that draws the snow in the air, when the depth of this picture is known
   draw(r, cam) {
     const q = this.e.q, N = q.wash ?? 14; if (!N || !this.sky.vol?.texture) return; const div = q.washRes || 3, src = r.getRenderTarget(), w = Math.max(8, Math.round(src.width / div)), h = Math.max(8, Math.round(src.height / div)), u = this.u; if (!this.low || this.low.width !== w || this.low.height !== h) { this.low?.dispose(); this.low = rt(w, h); this.lay.uniforms.t.value = this.low.texture; this.lay.uniforms.uSmall.value.set(w, h); }
-    const m = this.march[N] ||= material({ vert: VERT, frag: MARCH, defines: { STEPS: N }, uniforms: u, depthTest: false, depthWrite: false }); u.uVol.value = this.sky.vol.texture; u.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); pass(r, m, this.low); r.setRenderTarget(src);
+    const m = this.mat(N); u.uVol.value = this.sky.vol.texture; u.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); pass(r, m, this.low); r.setRenderTarget(src);
   }
   clear() { this.amt = this.power = this.U = 0; this.loose = 1; this.mesh.visible = false; }
 }

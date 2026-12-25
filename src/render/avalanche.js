@@ -51,6 +51,7 @@ export class SlideView {
   }
   splat(t, O) { const r = this.r, c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); this.uO.value.copy(O); r.setClearColor(0, 0); r.setRenderTarget(t); r.clear(true, false, false); r.setClearColor(c, a); if (this.flat.g.instanceCount) r.render(this.top, this.eye); }
   quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; }
+  get parts() { return [[this.top, this.eye, this.dust.src]]; }
   sheet(defines) {
     return material({ defines, alphaToCoverage: true, uniforms: { ...use('uPlayH', 'uMidH', 'uFarH', 'uPlayN'), ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
       frag: SNOWY + `varying vec4 vF; varying vec2 vG; varying vec3 vP; uniform sampler2D uPlayN, uLump, uClod; uniform float uT;
