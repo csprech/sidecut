@@ -40,4 +40,11 @@ const rider = {
   high: {},
   ultra: {},
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k] }]));
+// helicopter wash
+const heli = {
+  low: { wash: 0, washRes: 4 },
+  medium: { wash: 8, washRes: 4 },
+  high: { wash: 10, washRes: 3 },
+  ultra: { wash: 16, washRes: 2 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...heli[k] }]));

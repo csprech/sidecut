@@ -114,8 +114,8 @@ export class HeliMesh {
   load() {
     return this.wait ||= Promise.all([file ||= read(), new THREE.TextureLoader().loadAsync(new URL('skin.png', AT).href)]).then(([F, t]) => {
       t.flipY = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; const u = this.u, e = this.e; u.uSkin.value = t; u.uSigns.value = signs(); u.uHub.value.set(...F.hub); u.uTail.value.set(...F.tail); this.F = F;
-      const set = (m, g) => { m.geometry.dispose(); m.geometry = g; }; set(this.hull, shape(F, [['body'], ['cabin'], ['crew'], ['riders'], ['door', 1]])); set(this.glass, shape(F, [['glass'], ['doorglass', 1]])); set(this.far[0], shape(F, [['mid']])); set(this.far[1], shape(F, [['far']])); set(this.rotor, shape(F, [['hub', 1], ['tailhub', 3], ['arms', 1], ['blade', 2, 0], ['blade', 2, 1], ['blade', 2, 2], ['tailarms', 3]])); set(this.disc, discs()); set(this.lamp, lamps());
-      this.cast = [e.caster(this.hull, this.dh, 1), e.caster(this.far[0], this.dh, 3, 0), e.caster(this.rotor, this.dr, 1)]; this.ready = true;
+      const set = (m, g) => { m.geometry.dispose(); m.geometry = g; }, rg = shape(F, [['hub', 1], ['tailhub', 3], ['arms', 1], ['blade', 2, 0], ['blade', 2, 1], ['blade', 2, 2], ['tailarms', 3]]), rs = new THREE.BufferGeometry(); for (const k in rg.attributes) rs.setAttribute(k, rg.attributes[k]); rs.setIndex(rg.index); set(this.hull, shape(F, [['body'], ['cabin'], ['crew'], ['riders'], ['door', 1]])); set(this.glass, shape(F, [['glass'], ['doorglass', 1]])); set(this.far[0], shape(F, [['mid']])); set(this.far[1], shape(F, [['far']])); set(this.rotor, rg); set(this.disc, discs()); set(this.lamp, lamps());
+      this.cast = [e.caster(this.hull, this.dh, 1), e.caster(this.far[0], this.dh, 3, 0), e.caster(this.rotor, this.dr, 2)]; this.cast[2].m.geometry = rs; this.ready = true;
     });
   }
   set visible(v) { this.live = v; if (!v) for (const m of this.all) m.visible = false; }

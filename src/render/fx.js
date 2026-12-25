@@ -70,13 +70,14 @@ export class Fx {
       const lip = clamp(best * 1.6); this.add(X, Y + .04 + Rn() * .16, Z, wx * .8, .1, wz * .8, .9 + Rn() * (1.4 + lip * 1.8), .14 + Rn() * .40 + lip * .5, .08 + Rn() * .07 + lip * .12, 3); } }
   }
   update(T, dt, cam) {
-    const { P, V: Ve, D } = this, wx = this.wind.x, wz = this.wind.z; this.T = T; if (dt > 0) this.slough.update(T, dt); const A = this.a.array, B = this.b.array, C = this.c.array; this.tick = (this.tick || 0) + 1; let n = this.n;
+    const { P, V: Ve, D } = this, wx = this.wind.x, wz = this.wind.z, ws = this.wash?.power > .02 ? this.wash : null, wb = this.tmp[2]; this.T = T; if (dt > 0) this.slough.update(T, dt); const A = this.a.array, B = this.b.array, C = this.c.array; this.tick = (this.tick || 0) + 1; let n = this.n;
     for (let i = 0; i < n; i++) {
       const a = i * 3, d = i * 6; D[d] += dt; const k = D[d + 4]; let dead = D[d] >= D[d + 1];
       if (!dead && k === 4) { // on the ground: rolls down the slope, or rubs along until it lies still
         const v = Math.hypot(Ve[a], Ve[a + 2]); if (v > 0) { const e = .3, h = T.height(P[a], P[a + 2]), gx = (T.height(P[a] + e, P[a + 2]) - h) / e, gz = (T.height(P[a], P[a + 2] + e) - h) / e; Ve[a] -= 9.81 * gx * dt; Ve[a + 2] -= 9.81 * gz * dt; const s = Math.hypot(Ve[a], Ve[a + 2]), f = 5.2 * dt, m = s > f ? (s - f) / s : 0; Ve[a] *= m; Ve[a + 2] *= m; P[a] += Ve[a] * dt; P[a + 2] += Ve[a + 2] * dt; P[a + 1] = h + D[d + 2] * .5; Ve[a + 1] = 0; if (s * m < .12) Ve[a] = Ve[a + 2] = 0; }
       } else if (!dead) {
-        const piece = k === 1, rx = wx - Ve[a], ry = -Ve[a + 1], rz = wz - Ve[a + 2], dr = 1 - Math.exp(-(piece ? HOLD(D[d + 2]) * Math.sqrt(rx * rx + ry * ry + rz * rz) : k === 2 ? .9 : k === 3 ? .5 : k === 5 ? 1.1 : 3.1) * dt), g = piece || k === 5 ? 9.81 : k === 2 ? 1.6 : k === 3 ? .7 : 1.5; Ve[a] += rx * dr; Ve[a + 1] += -g * dt + ry * dr; Ve[a + 2] += rz * dr; P[a] += Ve[a] * dt; P[a + 1] += Ve[a + 1] * dt; P[a + 2] += Ve[a + 2] * dt;
+        let bx = wx, by = 0, bz = wz; if (ws && (P[a] - ws.c.x) ** 2 + (P[a + 2] - ws.c.z) ** 2 < 1156) { ws.at(P[a], P[a + 1], P[a + 2], wb); bx += wb.x; by += wb.y; bz += wb.z; }
+        const piece = k === 1, rx = bx - Ve[a], ry = by - Ve[a + 1], rz = bz - Ve[a + 2], dr = 1 - Math.exp(-(piece ? HOLD(D[d + 2]) * Math.sqrt(rx * rx + ry * ry + rz * rz) : k === 2 ? .9 : k === 3 ? .5 : k === 5 ? 1.1 : 3.1) * dt), g = piece || k === 5 ? 9.81 : k === 2 ? 1.6 : k === 3 ? .7 : 1.5; Ve[a] += rx * dr; Ve[a + 1] += -g * dt + ry * dr; Ve[a + 2] += rz * dr; P[a] += Ve[a] * dt; P[a + 1] += Ve[a + 1] * dt; P[a + 2] += Ve[a + 2] * dt;
         if ((i + this.tick) % 3 === 0) { const h = T.height(P[a], P[a + 2]); if (P[a + 1] < h) {
           if (k === 5) dead = true; else if (!piece) { P[a + 1] = h + (k === 3 ? .05 : .02); Ve[a + 1] = Math.abs(Ve[a + 1]) * .1; if (k !== 3) { Ve[a] *= .7; Ve[a + 2] *= .7; } }
           else if (D[d + 2] < .006) dead = true; else if (this.soft > .4) { dead = true; if (D[d + 2] > .009) this.land?.(P[a], P[a + 2], D[d + 2]); } // it drops into soft snow and leaves a dimple
