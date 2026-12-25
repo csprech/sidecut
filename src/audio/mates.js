@@ -1,0 +1,15 @@
+// What there is to hear of the friends around you: picks the three nearest, tells the synthesizer (company.js) once per picture what they are doing, and notices when one of them jumps, lands, hits a rail or falls. Called by listen.js while you ride in a room.
+import { P } from './dsp.js'; import { CO, CN } from './company.js'; import { clamp } from '../util.js';
+const wooden = (T, p) => { let m = 1e9, k = ''; for (const o of T.near(p.x, p.z) || []) for (const R of o.rails) for (const a of R.pts) { const d = Math.hypot(a[0] - p.x, a[2] - p.z); if (d < m) { m = d; k = R.kind; } } return /wood|log|box/.test(k); };
+const FAR = 130, M = { ground: 1, air: 2, rail: 3, bail: 4, foot: 5, sled: 6 };
+export class Mates {
+  constructor(ear) { this.ear = ear; this.s = Array(CO).fill(null); this.k = new Float32Array(CO); this.t = 0; }
+  frame(g, p, dt, on) {
+    const L = g.others.peers?.L, E = this.ear; if (!L || !on) { this.k.fill(0); p.fill(0, P.co); return; } if ((this.t -= dt) <= 0) { this.t = .25; const near = [...L.values()].filter(q => q.here && !q.muted && q.d < FAR).sort((a, b) => a.d - b.d).slice(0, CO); for (let i = 0; i < CO; i++) if (this.s[i] && !near.includes(this.s[i])) { if (this.k[i] < .02) this.s[i] = null; } else if (this.s[i]) near.splice(near.indexOf(this.s[i]), 1); for (let i = 0; i < CO && near.length; i++) if (!this.s[i]) { this.s[i] = near.shift(); this.k[i] = 0; } } // whoever has a voice keeps it as long as he is among the nearest
+    for (let i = 0; i < CO; i++) { const q = this.s[i], o = P.co + i * CN; if (!q) continue; const near = q.here && !q.muted && !q.dead && q.d < FAR; this.k[i] = clamp(this.k[i] + (near && this.best(q, L) ? 4 : -4) * dt); p[o] = this.k[i]; const c = q.P, m = c.mode; if (!near) { if (q.dead) this.s[i] = null; p[o + 1] = 0; continue; } if (E.turn % CO === i) q.occ = E.echo.detour(g.T, E.cx, E.cy, E.cz, c.c.x, c.c.y, c.c.z); p[o + 1] = M[m] || 0; E.seen(p, o + 2, c.p.x, c.p.y, c.p.z); p[o + 5] = q.occ > .15 ? q.occ : 0; p[o + 6] = c.speed; p[o + 7] = c.slip; p[o + 8] = c.sf.powder || 0; p[o + 9] = m === 'sled' ? q.sled?.rpm || 1700 : q.wood ? 2 : 1; }
+    for (const q of L.values()) this.blows(q, g);
+  }
+  best(q, L) { let n = 0; for (const o of L.values()) if (o !== q && o.here && !o.muted && o.d < q.d) n++; return n < CO; }
+  blows(q, g) { const c = q.P, m = c.mode, w = q.heard; q.heard = m; const vy = q.vyWas || 0; q.vyWas = c.v.y; if (!w || !q.here || q.muted || q.d > FAR || q.s.cut) return; const say = (a, v) => { const [x, y, z, o] = this.ear.over(c.p.x, c.p.y, c.p.z); this.ear.au.hit('mate', a + .9 * clamp(c.sf.powder || 0), v, x, y, z, o); }; if (q.s.landed) say(1, Math.max(.4, c.landImpact)); else if (m === w) return; else if (m === 'air' && (w === 'ground' || w === 'rail') && c.v.y > .8) say(0, clamp(c.v.y, .5, 5)); else if (m === 'rail') { q.wood = wooden(g.T, c.p); say(2, 1 + Math.abs(vy)); } else if (m === 'bail') say(3, clamp(c.speed * .6, 2, 10)); }
+  step(q) { if (q.here && !q.muted && q.d < 26) { const c = q.P; this.ear.au.hit('mate', 4 + .9 * clamp(c.sf.powder || 0), 1, c.p.x, c.p.y, c.p.z, 0); } }
+}
