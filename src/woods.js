@@ -17,7 +17,8 @@ function map(o, cell, at, far) { const N = WN, p = far ? 1 : 3, w = N + 2 * p, H
 // Between the middles of the cells it blends, a little noise frays the edge, and a few small ones stand about outside
 export const standOf = s => { const b = atob(s), a = new Uint8Array(32768); for (let i = 0; i < a.length; i++) a[i] = (b.charCodeAt(i >> 2) >> (i & 3) * 2 & 3) * 85; return a; };
 export const standAt = (a, x, z) => { const u = clamp(x / 8 + 63.5, 0, 126.999), v = clamp(z / 8 + 127.5, 0, 254.999), i = Math.floor(u), j = Math.floor(v), k = j * 128 + i, q = lerp(lerp(a[k], a[k + 1], u - i), lerp(a[k + 128], a[k + 129], u - i), v - j) / 255; return q > 0 ? Math.max(smooth(.28, .72, q + .22 * noise(x * .13 + 5, z * .13)), .06 * smooth(.02, .2, q)) : 0; };
-
+// Where the single trees stand, for places somebody has looked at from the air (tools/dem/trees.py): how likely a tree is at a spot, or -1 where the picture ends or there is none. p: 4 m cells around the middle of the field, 255 is all crowns
+export const crowns = (p, x, z) => { if (!p) return -1; const i = Math.floor(x / 4 + p.w / 2), j = Math.floor(z / 4 + p.h / 2); return i < 0 || j < 0 || i >= p.w || j >= p.h ? -1 : Math.min(1, p.a[(j * p.w + i) * p.ch] / 140); };
 export class Woods {
   constructor(T, spec) { const t = spec.trees || {}; this.T = T; this.o = { line: t.line ?? 1e9, den: t.density ?? 0, wet: T.water == null ? null : (x, z, h) => T.deep(x, z, h) }; this.none = !(this.o.den > .02); const [h, n] = [T.mid, Math.round(Math.sqrt(T.mid.length))], near = (x, z) => { const i = clamp(Math.round(x / 8 + n / 2 - .5), 0, n - 1), j = clamp(Math.round(z / 8 + n / 2 - .5), 0, n - 1); return h[j * n + i]; }; if (spec.base?.type === 'real' && T.ring) return this.real(T.ring, h, n); this.mid = this.none ? new Uint8Array(WN * WN) : map(this.o, WMID, near, false); }
   // where satellites saw the forest (ring.js). The tree line is the height that 97 of 100 wooded spots stay below

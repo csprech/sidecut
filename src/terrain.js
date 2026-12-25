@@ -1,7 +1,7 @@
 import {clamp,lerp,smooth,noise,fbm,ridged,bspline,rng,b64enc,b64dec} from './util.js';
 import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
-import {Woods,standAt} from './woods.js';import {scour} from './scour.js';import {pads} from './pad.js';
+import {Woods,standAt, crowns} from './woods.js';import {scour} from './scour.js';import {pads} from './pad.js';
 import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
@@ -65,11 +65,11 @@ export class Terrain{
   for(let j=0;j<FN;j++)for(let i=0;i<FN;i++){const x=(i-FN/2+.5)*FC,z=(j-FN/2+.5)*FC,r=Math.hypot(x,z);F[j*FN+i]=lerp(H(x,z),700+ridged(x*.00011+sd,z*.00011,7,.5)*1900,smooth(4200,9000,r))}}
  plant(spec){const T=spec.trees||{},line=T.line??1e9,den=T.density??0;this.trees=[];const r=rng((spec.base.seed||7)*31+5);const P=this.paintTrees,W=this.woods=new Woods(this,spec),S=spec.base.type==='real'&&this.own?.stand;
   if(den>0||P){const st=5.2;for(let z=-1500;z<1500;z+=st)for(let x=-900;x<900;x+=st){const a=r(),b=r(),c=r(),d=r(),px=x+a*st*1.3,pz=z+b*st*1.3;const inside=Math.abs(px)<PW/2-2&&Math.abs(pz)<PH/2-2;
-    const h=this.ground(px,pz);let cl=fbm(px*.007+40,pz*.007,3)*.9+.32-smooth(line-140,line+40,h)*1.5;let q=S&&inside?standAt(S,px,pz)*clamp(.35+den*.6):den*clamp(cl*1.5);
-    if(inside){const j=Math.floor(pz+PH/2),dd=Math.abs(px-this.pathX[j]),w=(spec.groom?.width??34)*.5;q*=this.glade?smooth(7,34,dd):spec.groom?.width===0?smooth(5,16,dd):smooth(w+5,w+26,dd)}
+    const h=this.ground(px,pz);let cl=fbm(px*.007+40,pz*.007,3)*.9+.32-smooth(line-140,line+40,h)*1.5;let q=S&&inside?standAt(S,px,pz)*clamp(.35+den*.6):den*clamp(cl*1.5);const seen=crowns(this.wood,px,pz);if(seen>=0)q=seen;
+    if(inside&&seen<0){const j=Math.floor(pz+PH/2),dd=Math.abs(px-this.pathX[j]),w=(spec.groom?.width??34)*.5;q*=this.glade?smooth(7,34,dd):spec.groom?.width===0?smooth(5,16,dd):smooth(w+5,w+26,dd)}
     q*=(1-smooth(760,930,Math.abs(px)+noise(pz*.01,3)*60))*(1-smooth(1360,1530,Math.abs(pz)+noise(px*.01,7)*60));if(this.lines.length)q*=smooth(5,22,this.lineEdge(px,pz));if(this.pistes)q*=smooth(3,15,offPiste(this,px,pz));if(inside)q=room(this,spec,px,pz,q);
     if(P&&inside){const v=P[(Math.floor(pz+PH/2)>>2)*(PW>>2)+(Math.floor(px+PW/2)>>2)];if(v)q=v===1?0:Math.max(q,(v-1)/254)}
-    if(!inside&&!W.none)q=Math.max(q,W.at(px,pz)*smooth(-20,240,Math.max(Math.abs(px)-PW/2,Math.abs(pz)-PH/2)+noise(px*.008,pz*.008)*110))*(1-smooth(800,900,Math.abs(px)))*(1-smooth(1390,1500,Math.abs(pz))); // beyond the slopes nobody can ride into a tree, and the real wood is closed there
+    if(!inside&&seen<0&&!W.none)q=Math.max(q,W.at(px,pz)*smooth(-20,240,Math.max(Math.abs(px)-PW/2,Math.abs(pz)-PH/2)+noise(px*.008,pz*.008)*110))*(1-smooth(800,900,Math.abs(px)))*(1-smooth(1390,1500,Math.abs(pz))); // beyond the slopes nobody can ride into a tree, and the real wood is closed there
     if(c>q||inside&&this.rockAt(px,pz)>.5||this.water!==null&&this.deep(px,pz,h-1.5)>0)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
     const near=this.near(px,pz);if(near&&near.some(o=>(px-o.x)**2+(pz-o.z)**2<(o.d.rail||o.d.off?o.R+3:2)**2&&this.inFeature(o,px,pz)))continue;
     const s=(5+d*d*13)*(T.size??1)*lerp(1,.45,smooth(line-220,line,h));this.trees.push({x:px,z:pz,y:h,s,r:a*6.28,k:Math.floor(b*4)})}}
