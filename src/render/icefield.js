@@ -53,14 +53,12 @@ vec4 mirror(vec3 P, vec3 R, float sg, float t){ float l = max(length(R.xz), .02)
   for (int i = 0; i < STEPS; i++){ float n = t*GROW + 3., H = rise(P.xz + D*n), a = H/n; if (a > best){ best = a; tb = n; } if (th < 0. && H > tr*n){ float q = max(tr*t - was, 0.); th = mix(t, n, q/(q + H - tr*n + 1e-3)); } if (best - tr > 2.5*sg && th > 0. || tr*n > uTop) break; t = n; was = H; if (n > 32000.) break; }
   float k = smoothstep(-1.9*sg - .001, 1.9*sg + .001, best - tr); if (k < .004) return vec4(0.); vec3 X = th > 0. ? vec3(P.xz + D*th, uLevel + tr*th).xzy : vec3(P.xz + D*tb, uLevel + best*tb).xzy; return vec4(applyFog(land(X), X), k); }
 #endif
-vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz)*q.zy); }
-// Voronoi edge distance: x = distance to crack seam, y = cell id
-vec2 crack(vec2 p){ vec2 i = floor(p), f = p - i; float a = 9., b = 9., id = 0.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 o = vec2(float(x), float(y)), h = h2(i + o), r = o + .15 + .7*h - f; float d = dot(r, r); if (d < a){ b = a; a = d; id = h.x; } else if (d < b) b = d; }
-  return vec2(sqrt(b) - sqrt(a), id); }
-// Trapped air/methane bubbles suspended inside the ice slab
-float bubbles(vec2 p){ vec2 i = floor(p), f = p - i, h = h2(i); float r = length(f - (.2 + .6*h)); return smoothstep(.14*h.y + .03, .01, r)*step(.66, h.x); }
-
+// Cracks. Every family runs one way, wavers, starts and stops. A crack is a wall standing in the ice: looking down at a slant you see it as a pale ribbon that goes down from the line at the top (the ray through the ice either passes it within the thickness of the ice or does not).
+// p: metres, dir: across the cracks, gap: metres between them, wide: of the line at the top, thick: of the ice, slip: how far the ray in the ice goes sideways for every metre down. x: the line, y: the ribbon, z: how deep the ray meets it
+vec3 cracks(vec2 p, vec2 dir, float gap, float wide, float thick, vec2 slip, float px){
+  vec2 al = vec2(-dir.y, dir.x); float v = dot(p, al), u = dot(p, dir) + (ns(vec2(v*.004, .31) + gap*.013) - .5)*gap*2.4 + (ns(vec2(v*.031, floor(dot(p, dir)/gap*.25)*.37 + gap*.07)) - .5)*gap*.38 + (ns(vec2(v*.19, gap*.03)) - .5)*min(gap*.10, .7), q = u/gap, id = floor(q), at = (id + .5 + (fract(sin(id*91.7 + gap)*4375.5) - .5)*.7)*gap - u; // metres to the crack of this strip
+  float on = smoothstep(.50, .56, ns(vec2(v/gap*.021 + id*.173, id*.317 + gap*.11))), w = wide*(.35 + 1.3*ns(vec2(v*.17, id*.53))), l = on*clamp((w + px)/max(px, w) - 0., 0., 1.)*smoothstep(w*.5 + px, max(w*.5 - px, 0.), abs(at))*min(1., w/px + .10);
+  float go = dot(slip, dir), t = at/(abs(go) > 1e-3 ? go : 1e-3), r = on*step(0., t)*smoothstep(thick, thick*.25, t)*smoothstep(.02, .20, abs(go)); return vec3(l, r, t); }
 void main(){
   vec3 P = vP, r = P - uCam; float d = length(r); r /= d;
   if (d > ${(REACH * .95).toFixed(1)}){ d = min((uCam.y - uLevel)/max(-r.y, 1e-5), 130000.); P = uCam + r*d; }
@@ -68,81 +66,33 @@ void main(){
   #ifdef LAKE
   if (max(abs(P.x), abs(P.z)) < 4000. ? textureLod(uPool, P.xz/8192. + .5, 0.).r < .4 : textureLod(uPool, P.xz/65536. + .5, 0.).g < .4) discard;
   #endif
-  float dep = max(0., uLevel - floorAt(P.xz));
-  // windblown snow drifts aligned with prevailing wind (matching frozenSnow in src/ice.js)
-  vec2 wp = vec2(P.x*.8 - P.z*.6, P.x*.6 + P.z*.8);
-  float s0 = uSeed*.17, d1 = ns(wp*vec2(.0038, .0105) + s0), d2 = ns(wp*vec2(.0125, .038) + .41), d3 = ns(wp*vec2(.042, .11) + .73);
-  float snow = smoothstep(.43, .67, d1*.60 + d2*.29 + d3*.11);
-  // shallow bank ice is frosted and snow-bridged so the shore seam melts naturally
-  float shoreFrost = smoothstep(.85, .02, dep);
-  snow = max(snow, shoreFrost*.86);
-
-  // refracted view ray inside ice slab (n = 1.31)
-  vec3 refr = refract(-V, vec3(0., 1., 0.), 1./1.31);
-  vec2 slip = refr.xz/max(-refr.y, .25);
-  float detail = smoothstep(260., 28., d);
-  vec2 warp = (vec2(ns(P.xz*.021), ns(P.zx*.021 + .37)) - .5)*2.4;
-
-  // Multi-layer parallax internal pressure cracks & suspended bubbles
-  vec2 c0 = crack((P.xz + warp)*.062); // major sweeping thermal fractures (~16 m cells)
-  float major0 = smoothstep(.048, .003, c0.x);
-  float deepCrack = 0., subBubble = 0., fineCrack = 0.;
+  float dep = max(0., uLevel - floorAt(P.xz)), px = d*.0011/max(V.y, .06), near = smoothstep(70., 12., d);
+  // drifts lie along the wind and are frozen on. The numbers are those of frozenSnow() in src/ice.js; close by the edge is eaten out finer
+  vec2 wp = vec2(P.x*.8 - P.z*.6, P.x*.6 + P.z*.8); float s0 = uSeed*.17, d1 = ns(wp*vec2(.0038, .0105) + s0), d2 = ns(wp*vec2(.0125, .038) + .41), d3 = ns(wp*vec2(.042, .11) + .73), e1 = ns(wp*vec2(.13, .47) + .2), e2 = ns(wp*vec2(.71, 1.9) + .6);
+  float bank = smoothstep(.55, .03, dep + (d2 - .5)*.5), f = max(d1*.55 + d2*.29 + d3*.16, bank*.72) + ((e1 - .5)*.055 + (e2 - .5)*.03)*smoothstep(400., 60., d), snow = smoothstep(.505, .565, f), dust = smoothstep(.40, .54, f)*(.18 + .5*smoothstep(.42, .62, e1))*.55;
+  vec4 tk = d < 120. ? trkL(P.xz, max(.06, d*.003)) : vec4(0.); float scrape = sat(tk.r*24. + tk.b*.85 + tk.a*.45)*(1. - snow); // an edge on bare ice leaves white grooves
+  // what is in the ice
+  vec3 q = refract(-V, vec3(0., 1., 0.), 1./1.31); vec2 slip = q.xz/max(-q.y, .3); float thick = .55;
+  vec3 k1 = cracks(P.xz, vec2(.94, .34), 47., .16, thick, slip, px), k2 = cracks(P.xz, vec2(-.42, .907), 21., .035, thick, slip, px), k3 = vec3(0.), k4 = k3; float bub = 0., old = smoothstep(.35, .62, ns(P.xz*.0071 + .8)); // old: windows of clear black ice between ice that froze from slush and is grey
   #ifndef FAST
-  if (detail > .01){
-    vec2 p1 = P.xz + slip*.16, p2 = P.xz + slip*.38;
-    vec2 c1 = crack((p1 + warp)*.062), c2 = crack((p2 + warp)*.062);
-    deepCrack = (smoothstep(.055, .005, c1.x)*.75 + smoothstep(.065, .008, c2.x)*.55)*detail;
-    vec2 fm = crack((P.xz + warp*.25)*.34);
-    fineCrack = smoothstep(.052, .006, fm.x)*detail*smoothstep(95., 14., d);
-    float bDen = mix(1., .38, smoothstep(.4, 4.5, dep));
-    subBubble = (bubbles(p1*2.4)*.7 + bubbles(p2*1.7 + 3.1)*.55)*bDen*smoothstep(60., 8., d);
-  }
+  if (d < 220.) k3 = cracks(P.xz, vec2(.55, -.835), 7.3, .014, thick, slip, px)*smoothstep(220., 120., d); if (d < 60.) k4 = cracks(P.xz, vec2(.17, .985), 1.9, .004, .16, slip, px)*smoothstep(60., 25., d);
+  // gas from the bottom freezes in as flat white discs, one above the other
+  if (d < 45.) for (int i = 0; i < 4; i++){ float t = .06 + .12*float(i); vec2 g = (P.xz + slip*t)*1.9, c = floor(g), h = vec2(hash1(c), hash1(c + 5.3)), z = g - c - .25 - .5*h; float cl = smoothstep(.50, .66, ns(c*.043 + .15)), R = (.03 + .15*fract(h.x*7.1)*fract(h.x*3.3))*(.6 + .5*fract(h.y*3.7 + float(i)*.37)); bub = max(bub, cl*step(.45, fract(h.y*5.3 + h.x))*smoothstep(R, R*.72, length(z)*(1. + .9*(ns(g*.9 + h) - .5)))*exp(-t*2.6)*smoothstep(45., 20., d)); }
   #endif
-
-  // Live board/ski tracks: white frosty edge-scrape on bare ice, carved groove on snow patches
-  vec4 tk = d < 120. ? trkL(P.xz, max(.06, d*.003)) : vec4(0.);
-  float scrape = sat(tk.r*24. + tk.b*.85 + tk.a*.45)*(1. - snow*.8);
-
-  // Micro-surface normal: frost ripples + crack lip bevel + subtle skate/wind scratches
-  float nA = ns(P.xz*.31), nB = ns(P.xz*.31 + vec2(.006, 0.)), nC = ns(P.xz*.31 + vec2(0., .006));
-  vec2 gIce = vec2(nB - nA, nC - nA)*28.*mix(.35, 1., shoreFrost);
-  vec3 N = normalize(vec3(-gIce.x, 1., -gIce.y));
-  float sv = sunVis(P, vec3(0., 1., 0.)); vec3 amb = giAt(P).rgb;
-
-  // Bare black ice body: abyssal dark blue-teal over deep water, frosted turquoise near shallow bank
-  vec3 deepIce = mix(vec3(.010, .028, .046), vec3(.14, .28, .36), exp(-dep*.55));
-  // internal parallax fractures glow cyan-blue deeper down, frosty white right at the surface
-  vec3 crackCol = mix(vec3(.20, .48, .66), vec3(.78, .88, .94), major0*.75);
-  vec3 iceBase = deepIce + vec3(.08, .22, .32)*deepCrack*.85 + crackCol*(major0*.52 + fineCrack*.28) + vec3(.72, .84, .90)*subBubble*.45;
-  iceBase = mix(iceBase, vec3(.74, .82, .88), clamp(scrape*.75 + shoreFrost*.45, 0., .88));
-
-  // Specular glint & Fresnel reflection on the ice
-  float rough = clamp(mix(.065, .24, smoothstep(.2, .85, nA)*.45 + major0*.35 + scrape*.65 + shoreFrost*.5), .05, .42);
-  vec3 H = normalize(V + uSun), R = reflect(-V, N); R.y = max(abs(R.y), .012); R = normalize(R);
-  float nv = max(dot(N, V), .02), nl = max(dot(N, uSun), 0.), F = .018 + .982*pow(1. - nv, 5.);
-  vec3 E = uSunCol*gRed*sv*nl/PI + amb*.92;
-  vec3 spec = uSunCol*gRed*sv*F*D_ggx(sat(dot(N, H)), max(rough*rough, .004))*.28*sat(nl*4.);
+  float line = max(max(k1.x, k2.x), max(k3.x, k4.x)), rib = 0.; { vec3 k[4]; k[0] = k1; k[1] = k2; k[2] = k3; k[3] = k4; for (int i = 0; i < 4; i++) if (k[i].y > 0.){ vec2 X = P.xz + slip*k[i].z; rib = max(rib, k[i].y*(.10 + .55*smoothstep(.38, .75, ns(vec2(X.x + X.y, k[i].z*2.2)*.33 + float(i)*.3)))*exp(-k[i].z*2.2)); } } rib *= near*.9 + .1; // the face of a crack is shells and feathers: some of it shines, some lets you through
+  vec2 g = (vec2(ns(P.xz*.043 + .1), ns(P.xz*.043 + .6)) - .5)*.010 + (vec2(ns(P.xz*.9), ns(P.xz*.9 + .5)) - .5)*.018*near*(1. + 3.*scrape); vec3 N = normalize(vec3(g.x, 1., g.y)); float sv = sunVis(P, vec3(0., 1., 0.)); vec3 amb = giAt(P).rgb, E = uSunCol*gRed*sv*max(uSun.y, 0.)/PI + amb*.95;
+  vec3 clear = mix(vec3(.0045, .016, .021), vec3(.055, .085, .080), exp(-dep*1.1)), body = mix(clear, vec3(.115, .170, .190), (1. - old)*(.35 + .65*ns(P.xz*.11))*.8); body = mix(body, vec3(.42, .56, .62), rib*.55); body = mix(body, vec3(.66, .74, .78), clamp(bub*.6 + line*.62, 0., .9)); body = mix(body, vec3(.72, .79, .84), scrape*.8);
+  float rough = clamp(.035 + .10*(1. - old)*ns(P.xz*.37) + .3*scrape + .16*dust + .1*line, .035, .42), nv = max(dot(N, V), .02), F = (.018 + .982*pow(1. - nv, 5.))/(1. + 6.*rough*rough*8.); vec3 R = reflect(-V, N), H = normalize(V + uSun); R.y = max(abs(R.y), .012); R = normalize(R);
   #if STEPS > 0
-  vec4 m = mirror(P, R, rough*.45 + .004, max(4., dep*3. + 8.));
+  vec4 m = mirror(P, R, rough*.30 + .002, max(4., dep*3. + 8.));
   #else
   vec4 m = vec4(0.);
   #endif
-  vec3 env = mix(skyLod(R, 1. + rough*6.5), m.rgb, m.a*(1. - rough*.6));
-  // sunlit ice-slab subsurface bounce along pressure cracks
-  vec3 sss = uSunCol*gRed*sv*vec3(.12, .42, .58)*(major0 + deepCrack*.7)*(.15 + .45*pow(sat(dot(-V, uSun)), 2.5));
-  vec3 cIce = iceBase*E*(1. - F*.65) + env*F*(1. - scrape*.6) + spec*(1. - m.a*.85) + sss;
-
-  // Windblown snow drifts over the ice (with snowLit so they seamlessly match the surrounding snowpack)
-  vec3 c = cIce;
-  if (snow > .005){
-    float sN1 = ns(wp*vec2(.09, .24)), sN2 = ns(wp*vec2(.09, .24) + vec2(.008, 0.)), sN3 = ns(wp*vec2(.09, .24) + vec2(0., .008));
-    vec3 Nsn = normalize(vec3((sN1 - sN2)*12., 1., (sN1 - sN3)*12.));
-    float sAo = clamp(1. - tk.r*4.5, .65, 1.);
-    vec3 cSnow = snowLit(P, Nsn, vec3(0., 1., 0.), V, d, sv, amb, sAo, .85, vec3(.985, .995, 1.));
-    c = mix(cIce, cSnow, snow);
-  }
-  c = applyFog(c, P);
-  gl_FragColor = vec4(c, 1.); // static surface: full temporal stability
+  float al = max(rough*rough, .003); vec3 cIce = body*E*(1. - F) + mix(skyLod(R, 1. + rough*9.), m.rgb, m.a)*F + uSunCol*gRed*sv*min(F*D_ggx(sat(dot(N, H)), al)*.25/max(nv, .1), 9.)*(1. - m.a);
+  cIce = mix(cIce, E*vec3(.80, .84, .88), dust*(1. - scrape)); vec3 c = cIce;
+  if (snow > .005){ vec2 e = vec2(.0045, 0.), z = vec2(ns(wp*vec2(.13, .47) + .2 + e) - e1, ns(wp*vec2(.13, .47) + .2 + e.yx) - e1)*vec2(.13, .47)/.0045*.10 + vec2(ns(wp*vec2(.042, .11) + .73 + e) - d3, ns(wp*vec2(.042, .11) + .73 + e.yx) - d3)*vec2(.042, .11)/.0045*.35; z *= smoothstep(500., 80., d)*(1. - .7*bank); vec2 w = vec2(z.x*.8 + z.y*.6, -z.x*.6 + z.y*.8);
+    float ao = clamp(1. - tk.r*4.5, .65, 1.); vec3 Ns = normalize(vec3(-w.x, 1., -w.y)); c = mix(cIce, snowLit(P, Ns, vec3(0., 1., 0.), V, d, sv, amb, ao, .85, vec3(.985, .995, 1.)), snow); }
+  gl_FragColor = vec4(applyFog(c, P), 1.); // it lies still, so the frames may add up for as long as they like
 }`;
 
 // ---- Procedural Iceberg & Sea Ice Floe Geometries (non-indexed for crisp faceted glacial planes)

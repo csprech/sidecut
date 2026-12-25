@@ -1,15 +1,9 @@
 // Frozen lakes, sea ice floes and icebergs, worked out on numbers alone so physics, collision and tests can share them with the picture.
-import { clamp, lerp, smooth, noise, rng } from './util.js';
+import { clamp, lerp, smooth, noise as wave, rng } from './util.js'; import { ns } from './cover.js';
+const noise = (x, y) => .5 + .5 * wave(x, y);
 
-// Windblown snow drifts across a frozen lake (0 bare black ice, 1 deep wind-packed snow patch).
-// Aligned along the prevailing wind (RW in snow.js: cos .8, sin -.6) so snow patches and ice streaks match the shader.
-export function frozenSnow(x, z, seed = 0) {
-  const s = seed * 37.1, u = x * .8 - z * .6, v = x * .6 + z * .8;
-  const broad = noise(u * .0095 + s, v * .026 + s * .7);
-  const streak = noise(u * .031 + s * 1.3 + 4.2, v * .095 + 1.9);
-  const detail = noise(u * .085 + 7.1, v * .22 + s);
-  return smooth(.42, .68, broad * .62 + streak * .28 + detail * .10);
-}
+// Snow blown over a frozen lake: 0 bare black ice, 1 a hard drift. The same numbers as in the picture (render/icefield.js), so the board slides where the ice looks bare
+export function frozenSnow(x, z, seed = 0) { const u = x * .8 - z * .6, v = x * .6 + z * .8, s = (seed || .2) * .17; return smooth(.505, .565, ns(u * .0038 + s, v * .0105 + s) * .55 + ns(u * .0125 + .41, v * .038 + .41) * .29 + ns(u * .042 + .73, v * .11 + .73) * .16); }
 
 // Deterministic placement of icebergs (tabular slabs, sculpted spires, growlers) and sea-ice floes in open water.
 // Never puts ice on dry land, never overlaps shore or spawn, and respects lake masks (T.pool).
