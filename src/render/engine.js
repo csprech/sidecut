@@ -4,7 +4,7 @@ import { G, use, fsq, pass, rt, setDefines, material, warm, spin as turn } from 
 import { clamp } from '../util.js'; import { Temporal } from './temporal.js'; import { Photo, aperture } from './photo.js'; import { Lens } from './lens.js'; import { GpuClock } from '../gpuClock.js';
 
 import { SoftShadow } from './shadow.js'; import { SSGI, INDIRECT } from './ssgi.js'; import { PRESETS } from './presets.js'; export { PRESETS };
-const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
+export const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
 
 export class Engine {
   constructor(canvas) {
