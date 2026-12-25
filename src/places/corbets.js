@@ -18,7 +18,8 @@ export default place => ({
   spec: {
     groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .85, ice: .03, trees: { density: .4, line: 3010, size: .95 }, spawn: { x: 22, z: 782, h: .28 },
     lifts: [{ name: 'Thunder', foot: [146, -914], top: [74, 107], z: [66, 36, -23, -225, -328, -429, -548, -589, -689, -774, -812, -898], H: 11 }, { name: 'Sublette', foot: [663, -419], top: [174, 588], z: [560, 403, 345, 236, 204, 28, -90, -200, -300, -386], H: 11, side: -1 }],
-    mounds: [{ x: 48.1, z: 686.8, yaw: -.61, w: 10.5, d: 23.4, h: 7.1 }, { x: 43, z: 677.5, yaw: -1.2, w: 18.8, d: 33.6, h: 5.6 }], // what the wind leaves in the head of the S&S by February
+    dress: 'corbets', tram: { top: [-92, 908, 10.6], towers: [[-57.5, 751, 15], [33, 335, 28], [121, -67, 34], [243, -614, 38]], foot: [678, -2597, 1940] }, blow: [.64, .77], // where OpenStreetMap has them
+    houses: [{ x: -92.9, z: 911.9, yaw: .2147, w: 19.2, d: 26, h: 13, low: 9, drift: .5 }, { x: -66, z: 935, yaw: -.416, w: 10.5, d: 22, h: 6, drift: .9 }, { x: -14, z: 843, yaw: -.62, w: 7, d: 9, h: 3.4, drift: .8 }, ...[[-57.5, 751, 15], [33, 335, 28], [121, -67, 34], [243, -614, 38]].map(([x, z, h]) => ({ x, z, yaw: .2147, w: 3.4 + h * .11, d: 3.4 + h * .11, h: h - 9 }))],
     env: { hour: 9.6, dec: -8, cloud: .1, haze: .6, wind: 2, snow: 0, seed: .31, temp: -9 }, layout: place([]),
   },
 });

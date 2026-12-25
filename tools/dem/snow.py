@@ -32,6 +32,9 @@ def winter(g, c, P, storms=30, say=False):
         fast.fall(D, sl, hold, stick, tan(36), .4, rel); rel = np.maximum(rel, np.minimum(ke * blur(Q, 2.2 / c) ** .55 * np.clip(sl - tan(38), 0, 1), np.minimum(.4 * D, .1))); fast.slide(h, sl, fast.rank(h), c, rel, tan(33), 55., 2., Q, E); D = np.maximum(0, D - rel + blur(E, 2.6 / c)); S += Q
     if say: print('  storms %.0f s' % (time.time() - t0)); t0 = time.time()
     deep = sm(.6, 2.2, D); h = g + D; h = h * (1 - deep) + blur(h, 1.6 / c) * deep; D = np.maximum(0, h - g)
+    if o.get('shed'): s0, s1 = o['shed']; D *= 1 - .96 * sm(tan(s0), tan(s1), slope(blur(g + D, 1.2 / c), c))  # dry inland snow does not lie as steep as it sticks in a storm: it is blown and sluffed off the walls
+    for q in o.get('cones', []) if c <= 2 else []: D = cone(g, D, c, *q)
+    if o.get('shed') and c <= 2: h = g + D; D += np.minimum(fast.brim(h) - h, 1.6)  # and it lies level in the holes that leaves at the foot of a wall
     if wet > 0 and c <= 2: D = spines(g, D, c, wet, o, N, S)
     if say: print('  spines %.0f s' % (time.time() - t0))
     lips = []
@@ -52,7 +55,18 @@ def cornices(g, D, c, ux, uz, far, o, N):
         P = np.array(P); keep[k[q[0]]] = True; w = np.pad(P, ((2, 2), (0, 0)), 'edge'); P = (w[:-4] + 2 * w[1:-3] + 3 * w[2:-2] + 2 * w[3:-1] + w[4:]) / 9; a, e = P[:, 0] - ux * P[:, 2], P[:, 1] - uz * P[:, 2]; i, j = np.clip((a / c + W / 2).astype(int), 0, W - 1), np.clip((e / c + H / 2).astype(int), 0, H - 1)
         for run in np.split(np.arange(len(P)), np.nonzero(np.hypot(np.diff(a), np.diff(e)) > 9)[0] + 1):
             if len(run) > 5: out.append({'pts': [[round(float(a[m]), 1), round(float(r[max(0, j[m] - 1):j[m] + 2, max(0, i[m] - 1):i[m] + 2].max()), 1), round(float(e[m]), 1)] for m in run], 'out': [round(-ux, 3), round(-uz, 3)], 'size': [round(float(P[m, 2]), 1) for m in run]})
+    if o.get('lips'):
+        for q in out: n = len(q['size']); q['size'] = [round(min(v, 1.3) * min(1, .25 + .35 * min(i, n - 1 - i)), 2) for i, v in enumerate(q['size'])]  # the roof is in the ground already: what hangs from it is its thin edge, and that runs out at both ends
     return np.where(maximum_filter(keep[lab], size=int(2 * most * 1.5 / c) | 1), np.maximum(D, r - g), D), out
+
+def cone(g, D, c, x0, z0, y0, k):
+    """What falls through a slot in the rock lies below it as a cone: its tip at x0, z0 with the height y0, and from there k metres down for every metre of way, round corners too, until it meets the ground."""
+    H, W = g.shape; R = int(70 / c); i, j = int(x0 / c + W / 2), int(z0 / c + H / 2); s = np.s_[j - R:j + R, i - R:i + R]; h = (g + D)[s]; d = np.full_like(h, 1e6); d[R, R] = 0; steps = [(a, b) for a in range(-2, 3) for b in range(-2, 3) if math.gcd(a, b) == 1]
+    for n in range(3 * R):
+        e = d
+        for a, b in steps: v = np.roll(e, (a, b), (0, 1)) + math.hypot(a, b) * c; d = np.where((v < d) & (h < y0 - k * v), v, d)
+        if (d == e).all(): break
+    D = D.copy(); u = np.maximum(h, y0 - k * d); u = np.where(d < 1e6, blur(u, 1 / c), h); D[s] += np.maximum(0, u - h); return D
 
 def stripes(vx, vz, c, gap, N, carry):
     """Even stripes about `gap` metres apart along a field of directions, -1 in the runnels to 1 on the backs. Where the directions fan out new ones start in between. Noise is filtered again and again to one width and combed along the field until it holds still, the way sand ripples and other even patterns grow (Swift and Hohenberg 1977). carry: ribs of the ground, the backs settle on them."""
