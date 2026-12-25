@@ -3,7 +3,7 @@ import { clamp } from './util.js';
 
 const MULT = ['', '', 'Double ', 'Triple ', 'Quad ', 'Quint '];
 export function nameAir(r, goofy, into) { // r.spin > 0 is counter-clockwise (left)
-  const sp0 = Math.abs(r.spin); let rot = Math.round((sp0 + (sp0 > 100 && !r.inv ? r.off || 0 : 0)) / 180) * 180; if (into === 'across') rot = Math.max(0, Math.round((sp0 - 90) / 180) * 180 + 90); /* a quarter turn into a slide is the slide itself, three quarters is a 270 on */ const parts = [], swIn = r.tkSw < 0, pipe = r.wall && Math.abs(r.turn) > 25;
+  const sp0 = Math.abs(r.spin), acrossOut = r.fromRail && r.railOut?.across; let rot = Math.round((sp0 + (sp0 > 100 && !r.inv ? r.off || 0 : 0)) / 180) * 180; if (into === 'across' || acrossOut) rot = Math.max(0, Math.round((sp0 - 90) / 180) * 180 + 90); /* a quarter turn into or out of a slide is the slide itself, three quarters is a 270 */ const parts = [], swIn = r.tkSw < 0, pipe = r.wall && Math.abs(r.turn) > 25;
   // off a wall you come down the way you went up, so a plain air already counts as a half turn: one more half makes it a 360. Turning up the pipe instead is an alley-oop
   let oop = false; if (pipe && !r.inv && rot) { oop = r.spin * r.turn < 0; rot += oop ? -180 : 180; if (oop && !rot) parts.push('Air to Fakie'); }
   // a regular rider turning left opens the chest downhill = frontside; mirrored for goofy and again for switch
@@ -11,7 +11,9 @@ export function nameAir(r, goofy, into) { // r.spin > 0 is counter-clockwise (le
   const fl = Math.abs(r.flip), ro = Math.abs(r.roll), flipOnly = r.inv > 0 && Math.hypot(r.flip, r.roll) > 235 * r.inv && rot <= 360 * r.inv + 60 && Math.max(fl, ro) > 215 * r.inv;
   if (flipOnly) { if (swIn) parts.push('Switch'); parts.push((MULT[r.inv] || '') + (fl >= ro ? (r.flip < 0 ? 'Tamedog' : 'Wildcat') : ((r.roll > 0) !== goofy) !== swIn ? 'Frontflip' : 'Backflip')); }
   else if (rot >= 180) {
-    if (oop) parts.push('Alley-Oop'); if (swIn && fs && !oop) parts.push(rot === 180 ? 'Half Cab' : 'Cab'); else { if (swIn) parts.push('Switch'); parts.push(fs ? 'Frontside' : 'Backside'); }
+    if (acrossOut && !r.inv && rot >= 270 && r.railOut.dir && r.spin * r.railOut.dir < 0) parts.push('Pretzel');
+    else if (acrossOut && !r.inv && rot >= 270 && r.railOut.inSpin && Math.abs(r.railOut.inSpin) > 130 && r.spin * r.railOut.inSpin > 0) parts.push('Same-Way');
+    else { if (oop) parts.push('Alley-Oop'); if (swIn && fs && !oop) parts.push(rot === 180 ? 'Half Cab' : 'Cab'); else { if (swIn) parts.push('Switch'); parts.push(fs ? 'Frontside' : 'Backside'); } }
     if (r.inv > 0) parts.push((MULT[r.inv] || '') + (r.inv === 1 && r.thr && r.thr.a > 1 && rot <= 900 ? r.thr.flip > 0 ? 'Rodeo' : 'Misty' : 'Cork')); /* thrown more over than round it is a flip with a spin in it: backward a rodeo, forward a misty. The other way about it is a cork */ else if (r.minUp < .55 && rot >= 360 && !pipe) parts.push('Off-axis'); if (parts.at(-1) !== 'Half Cab') parts.push(String(rot));
   } else if (r.inv > 0) parts.push((MULT[r.inv] || '') + 'Flip');
   const g = r.grabs ? Object.entries(r.grabs).filter(a => a[1].t > .12).sort((a, b) => b[1].t - a[1].t) : [];
@@ -59,14 +61,14 @@ export class TrickLog {
     const goofy = R.setup.goofy, fl = this.fl; if (fl) for (const e of R.events) if (e.type === 'land') { e.shifty = Math.abs(R.twist) < .6 && !e.grabs ? fl.tw : 0; e.missed = fl.reach > .12 && fl.got < .85; e.goofy = goofy; } this.watch(R, dt);
     for (const e of R.events) {
       if (e.type === 'land') {
-        let pre = this.pre; this.pre = null; if (e.nose && pre && !pre.s && pre.t < .9) pre = null; /* a short press that only loads the nose is a nollie */ if (e.air < .22 && Math.abs(e.spin) < 120) { this.spread(pre, out); continue; } const j = judge(e, goofy), plain = j.rot < 180 && !j.g.length && !e.inv;
-        if (plain && (e.air < .6 && !e.wall || e.fromRail)) { this.spread(pre, out); continue; } if (e.nose && !pre && !e.fromRail && !e.inv) j.name = j.name === 'Ollie' ? 'Nollie' : 'Nollie ' + j.name; if (pre) { j.name = `${pre.name} to ${j.name}`; j.style = Math.min(20, j.style + 6); j.diff = Math.min(32, j.diff + 3 + pre.s / 60); j.total = Math.min(100, j.amp + j.diff + j.style + j.exec); }
+        let pre = this.pre; this.pre = null; if (e.nose && pre && !pre.s && pre.t < .9) pre = null; /* a short press that only loads the nose is a nollie */ if (e.air < .22 && Math.abs(e.spin) < 120) { this.spread(pre, out); continue; } const j = judge(e, goofy), plain = (e.fromRail && e.railOut?.across ? j.rot < 270 : j.rot < 180) && !j.g.length && !e.inv;
+        if (plain && (e.air < .6 && !e.wall || e.fromRail)) { this.spread(pre, out); continue; } if (e.nose && !pre && !e.inv) j.name = j.name === 'Ollie' ? 'Nollie' : 'Nollie ' + j.name; if (pre) { j.name = `${pre.name} to ${j.name}`; j.style = Math.min(20, j.style + 6); j.diff = Math.min(32, j.diff + 3 + pre.s / 60); j.total = Math.min(100, j.amp + j.diff + j.style + j.exec); }
         this.add({ ...j, name: e.fromRail ? j.name + ' out' : j.name, air: e.air, height: e.height, dist: e.dist, land: landingWord(e) + (e.missed && !j.held ? ', missed the grab' : ''), clean: e.clean, beta: e.beta, tilt: e.tilt, impact: e.impact }, out);
       } else if (e.type === 'railOff') {
-        if (!e.names.length || e.time < .12) continue; const nm = [], a = e.into && nameAir(e.into, goofy, /slide/i.test(e.names[0]) ? 'across' : 'along'); if (a && a.rot >= 180) nm.push(a.name + ' to');
+        if (!e.names.length || e.time < .12) continue; const nm = [], a = e.into && nameAir(e.into, goofy, /slide|blunt/i.test(e.names[0]) ? 'across' : 'along'); if (a && a.rot >= 180) nm.push(a.name + ' to');
         nm.push(e.names.slice(0, 3).join(' to ')); const s = Math.round(Math.abs(e.spin) / 180) * 180; if (s >= 180) nm.push(s + ' on');
-        const diff = Math.min(32, 6 + e.names.length * 5 + s / 36 + (e.into ? Math.abs(e.into.spin) / 40 : 0)), style = Math.min(20, e.len * 1.1 + (/Press|slide/.test(e.names.join()) ? 5 : 0)), exec = e.fell ? 4 : (e.full ? 22 : 12) - (e.clip || 0) * 7 - Math.min(7, Math.max(0, (e.still ?? 0) - 1.2) * 4) - Math.min(7, (1 - (e.sq ?? 1)) * 24); // a still, square slide is a clean one
-        this.add({ name: nm.join(' '), amp: 0, diff, style, exec, total: Math.min(100, diff + style + exec + 10), land: e.fell ? 'Slipped off' : 'To the end', caught: e.clip > .25, rail: true, dist: e.len }, out);
+        const diff = Math.min(32, 6 + e.names.length * 5 + s / 36 + (e.into ? Math.abs(e.into.spin) / 40 : 0)), style = Math.min(20, e.len * 1.1 + (/Press|slide|blunt/i.test(e.names.join()) ? 5 : 0) + clamp((e.pressT || 0) * 3.5 + (e.offCenter || 0) * 3, 0, 7)), exec = e.fell ? 4 : (e.full ? 22 : e.cleanOff ? 16 : 12) - (e.clip || 0) * 7 - Math.min(7, Math.max(0, (e.still ?? 0) - 1.2) * 4) - Math.min(7, (1 - (e.sq ?? 1)) * 24); // a still, square slide is a clean one
+        this.add({ name: nm.join(' '), amp: 0, diff, style, exec, total: Math.min(100, diff + style + exec + 10), land: e.fell ? 'Slipped off' : e.cleanOff ? 'Stepped off' : 'To the end', caught: e.clip > .25, rail: true, dist: e.len }, out);
       } else if (e.type === 'bail') { out.bail = e; this.line = []; this.butter = this.pre = this.done = null; } else if (e.type === 'railOn' && this.pre) { this.spread(this.pre, out); this.pre = null; }
     }
     if (R.mode === 'ground' && Math.abs(R.press) > .42 && R.speed > 1.5) { const b = this.butter ||= { t: 0, from: R.turned, nose: R.press * R.sw > 0 }; b.t += dt; b.yaw = R.turned - b.from; } // the angle the board really went through
