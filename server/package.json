@@ -1,0 +1,17 @@
+{
+ "name": "sidecut-server",
+ "version": "1.0.0",
+ "description": "Hands out the game and lets friends ride together",
+ "type": "module",
+ "private": true,
+ "license": "ISC",
+ "engines": {
+  "node": ">=20"
+ },
+ "scripts": {
+  "start": "node server.mjs"
+ },
+ "dependencies": {
+  "ws": "^8.23.4"
+ }
+}
