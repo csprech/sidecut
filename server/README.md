@@ -24,7 +24,7 @@ It packs the game (about 90 MB), copies it over, installs what it needs, starts 
 
 If you are already on the server and have the game's folder there, this does the same: `sudo sh server/deploy/install.sh ride.example.com`
 
-What the script changes on the server: the game goes to `/opt/sidecut` with its own copy of Node.js, a service called `sidecut` runs it as a user without any rights, and Caddy (a web server) brings the certificate. If another web server is already there, the script stops before it changes anything.
+What the script changes on the server: the game goes to `/opt/sidecut` with its own copy of Node.js, a service called `sidecut` runs it as a user without any rights, and Caddy (a web server) brings the certificate. If Caddy is there already and serves other sites, they stay as they are: the script adds one line at the end of `/etc/caddy/Caddyfile` (the old file is kept beside it as `Caddyfile.before-sidecut`) and takes a free port. If a different web server is there, the script stops before it changes anything.
 
 ## Way 2: with Docker
 
@@ -76,7 +76,15 @@ Without Docker they go into `/etc/sidecut.env`, with Docker into `server/.env`, 
 
 ## Another web server is already there
 
-Then let that one pass everything on. Install Node.js 20 or newer, run `npm ci --omit=dev` in `server/`, and start `HOST=127.0.0.1 TRUST_PROXY=1 node server.mjs` as a service (`server/deploy/sidecut.service` is a template). For nginx, inside the `server` block that has your certificate:
+If it is Caddy, installed as a program, way 1 does everything. If it is Caddy inside Docker, put your address into `server/.env` as above, start only the game with `docker compose -f server/compose.yaml up -d --build game`, bring both into one Docker network (`docker network connect sidecut_default NAME-OF-YOUR-CADDY`), and add this to your own Caddyfile:
+
+```
+ride.example.com {
+  reverse_proxy sidecut-game-1:8080
+}
+```
+
+With any other, let that one pass everything on. Install Node.js 20 or newer, run `npm ci --omit=dev` in `server/`, and start `HOST=127.0.0.1 TRUST_PROXY=1 node server.mjs` as a service (`server/deploy/sidecut.service` is a template). For nginx, inside the `server` block that has your certificate:
 
 ```
 location / {

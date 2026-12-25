@@ -5,7 +5,7 @@ set -eu
 DOMAIN="${1:-${DOMAIN:-}}"; NODE_MAJOR=22; BASE=/opt/sidecut
 say() { printf '%s\n' "$*"; }; die() { printf 'Stopped: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run it with sudo"
-printf '%s' "$DOMAIN" | grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$' || die "give the address of the game, for example: sudo sh install.sh ride.example.com"
+printf '%s' "$DOMAIN" | grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$' || die "give the address of the game, for example: sudo sh install.sh ride.example.com"; DOMAIN=$(printf '%s' "$DOMAIN" | tr 'A-Z' 'a-z')
 HERE=$(cd "$(dirname "$0")/../.." && pwd); [ -f "$HERE/index.html" ] && [ -f "$HERE/server/server.mjs" ] || die "the game's files are not beside this script"
 command -v apt-get >/dev/null && command -v systemctl >/dev/null || die "this script is for Ubuntu or Debian"
 
@@ -31,15 +31,18 @@ chown -R root:root "$NEW"; chmod -R u=rwX,go=rX "$NEW"
 OLD=$(readlink -f "$BASE/current" 2>/dev/null || true); ln -sfn "$NEW" "$BASE/next"; mv -Tf "$BASE/next" "$BASE/current"
 
 # ---- service and web address
-[ -f /etc/sidecut.env ] || printf '# Settings of the game server, one NAME=value a line. The list is in server/README.md. Afterwards: sudo systemctl restart sidecut\n#MAX_RIDERS_PER_ROOM=8\n' > /etc/sidecut.env
+if [ ! -f /etc/sidecut.env ]; then P=8080; while ss -ltnH "( sport = :$P )" 2>/dev/null | grep -q . && [ $P -lt 8180 ]; do P=$((P + 1)); done # the first number nobody else on this server uses
+  printf '# Settings of the game server, one NAME=value a line. The list is in server/README.md. Afterwards: sudo systemctl restart sidecut\nPORT=%s\n#MAX_RIDERS_PER_ROOM=8\n' $P > /etc/sidecut.env; fi
 cp "$HERE/server/deploy/sidecut.service" /etc/systemd/system/sidecut.service; systemctl daemon-reload; systemctl enable --quiet sidecut; systemctl restart sidecut
 PORT=$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' /etc/sidecut.env | tail -n1); PORT=${PORT:-8080}
 up() { i=0; while [ $i -lt 30 ]; do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && return 0; i=$((i + 1)); sleep 1; done; return 1; }
 if ! up; then journalctl -u sidecut -n 20 --no-pager >&2 || true; if [ -n "$OLD" ] && [ -d "$OLD" ] && [ "$OLD" != "$NEW" ]; then ln -sfn "$OLD" "$BASE/next"; mv -Tf "$BASE/next" "$BASE/current"; systemctl restart sidecut; rm -rf "$NEW"; die "the new version did not start, the old one runs again"; fi; die "the server did not start, see above"; fi
-sed -e "s/{\$DOMAIN}/$DOMAIN/" -e "s/{\$UPSTREAM:127.0.0.1:8080}/127.0.0.1:$PORT/" "$HERE/server/Caddyfile" > /etc/caddy/sidecut.caddy; C=/etc/caddy/Caddyfile
-if [ ! -f "$C" ] || grep -q 'The Caddyfile is an easy way to configure' "$C"; then [ ! -f "$C" ] || cp "$C" "$C.before-sidecut"; printf 'import /etc/caddy/sidecut.caddy\n' > "$C"; elif ! grep -q 'sidecut.caddy' "$C"; then cp "$C" "$C.before-sidecut"; printf '\nimport /etc/caddy/sidecut.caddy\n' >> "$C"; fi
-caddy validate --config "$C" --adapter caddyfile >/dev/null 2>&1 || die "Caddy does not understand $C. Your old file is $C.before-sidecut"
-systemctl enable --quiet caddy; systemctl reload-or-restart caddy
+sed -e "s/{\$DOMAIN}/$DOMAIN/" -e "s/{\$UPSTREAM:127.0.0.1:8080}/127.0.0.1:$PORT/" "$HERE/server/Caddyfile" > /etc/caddy/sidecut.caddy; C=/etc/caddy/Caddyfile; KEPT=""
+# other sites Caddy serves here stay as they are: one line is added at the end, and taken away again if Caddy does not like the result
+has() { J=$(caddy adapt --config "$C" --adapter caddyfile 2>/dev/null) || return 1; printf '%s' "$J" | grep -qF "\"$DOMAIN\"" && printf '%s' "$J" | grep -qF "\"127.0.0.1:$PORT\""; }
+if [ ! -f "$C" ] || grep -q 'The Caddyfile is an easy way to configure' "$C"; then [ ! -f "$C" ] || cp -p "$C" "$C.before-sidecut"; printf 'import /etc/caddy/sidecut.caddy\n' > "$C"; elif ! grep -q 'sidecut.caddy' "$C" && ! has; then cp -p "$C" "$C.before-sidecut"; KEPT=1; printf '\nimport /etc/caddy/sidecut.caddy\n' >> "$C"; fi
+systemctl enable --quiet caddy
+if ! has || ! systemctl reload-or-restart caddy; then [ -z "$KEPT" ] || { cat "$C.before-sidecut" > "$C"; systemctl reload-or-restart caddy || true; }; die "Caddy does not accept the game's address beside what is in $C. The game itself runs on port $PORT, and your other sites are as they were. What Caddy says: caddy adapt --config $C"; fi
 if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then ufw allow 80/tcp >/dev/null; ufw allow 443 >/dev/null; fi
 
 # ---- the last three versions are kept
