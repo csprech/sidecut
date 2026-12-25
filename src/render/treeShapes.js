@@ -79,6 +79,8 @@ export const WOODS = {
   meadows: [['fir1', .28, 0], ['fir3', .22, 0], ['spruce3', .22, .4], ['fir2', .10, -.3], ['snag1', .03, 0], ['young1', .15, 0]],
   phoenix: [['larch1', .24, .2], ['beech1', .30, .6], ['pine1', .22, -.8], ['pine2', .16, -.8], ['young1', .08, 0]],
   rosa: [['fir1', .30, -.4], ['fir3', .20, -.4], ['beech1', .26, .9], ['spruce1', .16, -.2], ['young1', .08, 0]],
+  kamchatka: [['birch1', .38, .6], ['birch2', .46, .6], ['snag1', .05, 0], ['young1', .11, -.5]], // stone birch, bare in winter, and creeping pine
+  rishiri: [['birch1', .30, .7], ['birch2', .24, .7], ['fir1', .20, -.8], ['spruce2', .16, -.8], ['young1', .10, 0]],
   other: [['spruce1', .30, 0], ['spruce2', .22, 0], ['fir1', .20, -.3], ['fir2', .12, -.3], ['spruce3', .08, .3], ['young1', .08, 0]],
 };
 const mem = new Map();
