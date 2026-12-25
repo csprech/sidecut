@@ -197,6 +197,6 @@ export class Ragdoll {
     for (const [s, f, u, t] of [['L', FL, UL, TL], ['R', FR, UR, TR]]) { const w = P['wr' + s], e = P['el' + s]; P['tip' + s].copy(w).addScaledVector(t0.copy(w).sub(e).normalize(), this.tips[s]); dir(P['elH' + s], u, 0, 0, 1); dir(P['knH' + s], t, 0, 0, 1); B.grip[s] = damp(B.grip[s], 0, 8, 1 / 60); }
     const b = this.nb > BRD, set = (s, i) => { const l = this.toe[s]; rot(i, l[0], l[1], l[2]); P['to' + s].set(X[i * 3] + ox, X[i * 3 + 1] + oy, X[i * 3 + 2] + oz); }; set('L', b ? BRD : SL); set('R', b ? BRD : SR);
     if (b) { dir(P.boardF, BRD, 0, 0, 1); dir(P.boardU, BRD, 0, 1, 0); P.footU.copy(P.boardU); P.board.set(X[BRD * 3], X[BRD * 3 + 1], X[BRD * 3 + 2]); } else dir(P.footU, SL, 0, 1, 0);
-    for (let i = 0; i < 3; i++) B.flex[i] = this.flex[i] *= .85; return B.pack();
+    for (let i = 0; i < 3; i++) B.flex[i] = this.flex[i] *= .85; B.felled = this.front; /* how he lies: he gets up from there */ return B.pack();
   }
 }
