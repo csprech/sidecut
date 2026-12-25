@@ -55,5 +55,5 @@ export function onFoot(W, T, dt) {
 }
 // A snowmobile runs over water for as long as it is fast. Below about 45 km/h the track goes under, the engine drowns and the rider is off
 export function drown(S, T, dt) {
-  if (T.water === null || T.water === undefined) return T; const d = wet(T, S.p.x, S.p.z); if (d <= 0) { S.under = 0; return S.under0 ? under(T) : T; } const v = S.v.length(), s = S.under = clamp((S.under || 0) + (v > 12.5 ? -.6 : lerp(1.5, .2, clamp(v / 12.5))) * dt, 0, 1.6), U = under(T); U.sink = s; S.v.multiplyScalar(Math.exp(-(.12 + 2.6 * s) * dt)); if (s > .55 && d > .5) S.crash = 'The snowmobile drowned'; return U;
+  if (T.water === null || T.water === undefined) return T; const d = wet(T, S.p.x, S.p.z); if (d <= 0) { S.under = 0; return S.under0 ? under(T) : T; } const v = S.v.length(), s = S.under = clamp((S.under || 0) + (v > 12.5 ? -.6 : lerp(1.5, .2, clamp(v / 12.5))) * dt, 0, 1.6), U = under(T); U.sink = s; S.v.multiplyScalar(Math.exp(-(.10 + .0035 * v + 2.6 * s) * dt)); if (s > .55 && d > .5) S.crash = 'The snowmobile drowned'; return U;
 }
