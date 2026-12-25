@@ -120,7 +120,15 @@ for (const [label, inRx, outDir, outPow, pressLy, tuckOut, pat] of [
 // 9. The shoulders bring the board round when they are held over, not when they are wound up, and it stays where you leave it
 {
   const turn = (kind, on, off) => { const q = runRail('chill', (I, R) => { if (R.mode === 'rail') I.rx = R.railT > on && R.railT < off ? 1 : 0; }, { len: 34, kind }), y = t => (q.tr.find(r => r.t > t) || q.tr.at(-1)).y; return [y(on + .5), y(off), y(off + .5), y(off + .9)].map(v => -v); };
-  const a = turn('rail', .3, 1.5), b = turn('log', .3, 1.5); ok('shoulders held over bring the board round after them, slower on wood, and it stays there', a[0] < 14 && a[1] > 28 && Math.abs(a[3] - a[2]) < 6 && a[2] > a[1] - 4 && b[1] < a[1] * .7, `steel ${a.map(v => v.toFixed(0) + '°').join(' ')}, log ${b.map(v => v.toFixed(0) + '°').join(' ')}`);
+  const a = turn('rail', .3, 1.5), b = turn('log', .3, 1.5); ok('shoulders held over bring the board round after them, slower on wood, and it stays there', a[0] < 8 && a[1] > 45 && Math.abs(a[3] - a[2]) < 6 && a[2] > a[1] - 4 && b[1] < a[1] * .7, `steel ${a.map(v => v.toFixed(0) + '°').join(' ')}, log ${b.map(v => v.toFixed(0) + '°').join(' ')}`);
+  const wind = turn('rail', .3, .9)[2], full = turn('rail', .3, 1.5)[2]; ok('winding up for .6 s leaves the board straight, holding on for 1.2 s makes a boardslide of it', Math.abs(wind) < 6 && full > 80 && full < 110, `${wind.toFixed(0)}° and ${full.toFixed(0)}°`);
+}
+
+// 9b. A hop in the middle of the rail is a jump like any other: the trigger says how long, the shoulders how far round, and you come down on the steel the way you turned
+{
+  const hop = (rt, hold, w) => { let at = null, up = 0; const q = runRail('standard', (I, R, { on }) => { if (R.mode === 'rail' && up < 2) { const t = R.railT - .5; if (!up) { I.rt = t > 0 && t < hold ? rt : 0; I.rx = t > hold - .05 ? w : t > -.15 ? -w * .8 : 0; } if (up === 1) { up = 2; at = -R.ryw * D; } } else if (on && R.mode === 'air') { if (!up) up = 1; if (R.airT < .12) I.rx = w; } }, { len: 30, v0: 7 }); return { at, fell: !!q.bail }; };
+  const S = [[.6, .25, 0], [.6, .25, .3], [.6, .25, .5], [.6, .25, .8], [1, .35, .3], [1, .35, .5]].map(a => hop(...a)), y = S.map(s => s.at);
+  ok('a hop on the rail turns by what the shoulders put in', S.every(s => s.at !== null && !s.fell) && Math.abs(y[0]) < 4 && y[1] > 15 && y[2] > y[1] + 15 && y[3] > y[2] + 15 && y[4] > y[1] + 15 && y[5] > y[2] + 30, y.map(v => (v ?? NaN).toFixed(0) + '°').join(' '));
 }
 
 // 10. A press has a point of balance: up to there it goes as deep as you push, past it the weight goes on by itself and only easing off saves it

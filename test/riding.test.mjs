@@ -18,6 +18,11 @@ test('every kind of snow rides its own way: how hard an edge holds, how far a st
 test('a turn loads the legs, going over to the other edge takes the load off', () => {
   let mx = 0, mn = 9; go(hill(13), 13, (I, R, t) => { I.lx = t < .5 ? 0 : t < 1.7 ? .75 : t < 1.85 ? 0 : -.75; if (t > .9 && t < 1.7) mx = Math.max(mx, R.load); if (t > 1.7 && t < 2.3) mn = Math.min(mn, R.load); }, 2.3); assert.ok(mx > 1.5 && mx < 2.4, 'in the turn ' + mx); assert.ok(mn < .5, 'between ' + mn);
 });
+test('a touch of the brake costs speed, not the line: let go and the board swings back under you, steer with the nose and it carves out of the slide', () => {
+  const check = (v, lt, secs, o = {}) => { let slip = 0; const R = go(hill(o.deg || 9), v, (I, R, t) => { I.lt = t > .3 && t < .3 + secs ? lt : 0; if (o.lx && t > .3 + secs) I.lx = o.lx; if (t > .8 + secs) slip = Math.max(slip, Math.abs(Math.atan2(R.v.dot(R.r), Math.abs(R.v.dot(R.f))))); }, secs + 1.6, 'standard', o); return { way: wrap(dir(R.v) - (o.h || 0)) * 57.3, slip: slip * 57.3, v: R.speed }; };
+  for (const v of [8, 11, 15, 20]) for (const lt of [.3, .5, .75, 1]) for (const s of [.4, .8]) for (const goofy of [false, true]) { const q = check(v, lt, s, { goofy }); assert.ok(Math.abs(q.way) < 11 && q.slip < 9, `${v} m/s, trigger ${lt} for ${s} s: ${q.way.toFixed(0)} degrees off the line, board ${q.slip.toFixed(0)} across`); }
+  const off = check(12, .6, .5, { lx: -.6 }); assert.ok(off.way < -25, 'carves out of it ' + off.way);
+});
 test('regular, goofy, switch, left and right turn alike', () => {
   const one = (lx, o) => { let d0; const R = go(hill(13), 12, (I, R, t) => { I.lx = t > .3 ? lx : 0; if (t <= .3) d0 = dir(R.v); }, 2, 'standard', o); return Math.abs(wrap(dir(R.v) - d0)) * 57.3; }, a = [one(.7), one(-.7), one(.7, { goofy: true }), one(.7, { h: Math.PI, sw: -1 })]; assert.ok(Math.max(...a) - Math.min(...a) < 2 && a[0] > 60, a.join(' '));
 });

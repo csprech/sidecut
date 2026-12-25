@@ -6,8 +6,9 @@ import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
 import {coast} from './coast.js';
-import {frozenSnow} from './ice.js';
+import {frozenSnow} from './ice.js';import {solids} from './solid.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128;
+const SOLID=[];
 export class Terrain{
  constructor(){this.play=new Float32Array(PW*PH);this.base=new Float32Array(PW*PH);this.surf=new Uint8Array(PW*PH*4);this.pathX=new Float32Array(PH);this.features=[];this.cells=new Map();this.trees=[];this.treeCells=new Map()}
  midAt(x,z){return bspline(this.mid,MN,MN,x/MC+MN/2,z/MC+MN/2)}
@@ -81,7 +82,7 @@ export class Terrain{
  railNear(x,z){let m=9;for(const o of this.near(x,z)||[])for(const R of o.rails)for(let i=1;i<R.pts.length;i++){const a=R.pts[i-1],b=R.pts[i],dx=b[0]-a[0],dz=b[2]-a[2],t=clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1));m=Math.min(m,Math.hypot(a[0]+dx*t-x,a[2]+dz*t-z)-R.r)}return m}
  // a place to stand, or with ride on a place to start riding from: the way straight down from it has to be free too, for `far` metres
  clearSpot(x,z,r=1,ride=false){
-  const ok=(a,b,far,lax)=>{if(Math.abs(a)>500||b<-1000||b>1010||this.water!==null&&!this.frozen&&this.height(a,b)===this.water)return false;if(this.rockAt(a,b)>.5)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;
+  const ok=(a,b,far,lax)=>{if(Math.abs(a)>500||b<-1000||b>1010||this.water!==null&&!this.frozen&&this.height(a,b)===this.water)return false;if(this.rockAt(a,b)>.42||this.rockAt(a+.7,b)>.6||this.rockAt(a-.7,b)>.6||this.rockAt(a,b+.7)>.6||this.rockAt(a,b-.7)>.6)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;for(const q of solids(this,a,b,r+.5,SOLID)){const l=q.vx*q.vx+q.vz*q.vz,t=l?clamp(((a-q.x)*q.vx+(b-q.z)*q.vz)/l):0;if(Math.hypot(q.x+q.vx*t-a,q.z+q.vz*t-b)<Math.max(q.r,q.w)+r+.2)return false}
    if(Math.hypot(this.height(a+1,b)-this.height(a-1,b),this.height(a,b+1)-this.height(a,b-1))>=(ride?2.96:3.2))return false;if(!ride)return true;
    let px=a,pz=b,h=this.height(a,b),lo=h,vx=0,vz=-1,s0=null;for(let i=0;i<far;i++){const gx=this.height(px+.8,pz)-this.height(px-.8,pz),gz=this.height(px,pz+.8)-this.height(px,pz-.8),l=Math.hypot(gx,gz),k=i?.4:.9;if(l>.02){vx=vx*(1-k)-gx/l*k;vz=vz*(1-k)-gz/l*k}const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;px+=vx;pz+=vz;const q=this.height(px,pz),d=h-q;if(this.hit?.d.rock||i<8&&this.rockAt(px,pz)>.6||q>lo+.3||d>(lax?3.2:1.55)||!lax&&s0!==null&&(d-s0>.65||s0-d>.75))return false;s0=d;if((!lax||i<9)&&this.railNear(px,pz)<.75)return false;let t=false;if(!lax||i<6)this.treesNear(px,pz,e=>{if(Math.hypot(e.x-px,e.z-pz)<.8)t=true});if(t)return false;lo=Math.min(lo,q);h=q}return true};
   for(const[far,n,lax]of ride?[[22,120,0],[15,170,0],[14,260,1]]:[[0,90,1]])for(let i=0;i<n;i++){const d=i*(ride?.12:.22),q=i*2.4,a=x+Math.cos(q)*d,b=z+Math.sin(q)*d;if(ok(a,b,far,lax))return{x:a,z:b}}return ride?this.clearSpot(x,z,r):{x:clamp(x,-500,500),z:clamp(z,-1000,1010)}}

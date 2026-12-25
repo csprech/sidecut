@@ -1,7 +1,7 @@
 // Big mountain: what deep snow does to a hard landing, what an edge can hold where it is steep, where a rider can stand there, and how thin the air is.
 // Deep snow stops a board like a crash barrier stops a car: it is pressed together under the base, layer after layer, and has to be brought up to speed as well. Plastic wave in snow after Wakahama and Sato (J. Glaciol. 1977), densities and
 // strengths by hand hardness after the ICSSG classification (2009). Checked against what people did: 78 m head first left a hole of 3.7 m, 26 to 30 m on a board into very deep snow is ridden away, 10 m onto a hard flat is not.
-import { clamp, lerp, smooth } from './util.js';
+import { clamp, lerp, smooth, wrap } from './util.js'; import { solids } from './solid.js';
 
 const M = 76, G = 9.81, BODY = .86, PACK = 430, BASE = .34; // rider with gear, kg. PACK: what the snow under the board is pressed to, kg/m3. BASE: the board's base that lies on it, m2
 // What snow z metres in does to a board that goes down at v, m/s2 on the whole rider. loose: 1 fresh and light, 0 packed by the wind
@@ -26,15 +26,12 @@ export function plunge(vn, sp, U, arm, legs, gn = 7) {
 // On steep snow (30-55 degrees) a rider tips the board further into the hill and cuts a shelf with the uphill edge; on glare ice there is nothing to cut into.
 // Moessner & Innerhofer (J. Glaciol.): lateral edge resistance has a cohesive snow-penetration term alongside normal load. Below ~24 degrees steep is 0, so flat-run braking is untouched.
 export const edgeLim = ny => lerp(.42, .96, smooth(.95, .60, ny));
-export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf, edge) {
+export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf) {
+  // Braking. What a sliding edge gives rests on the weight that is on it, and on a steep face little is left of that. What stops a rider there is the snow the edge cuts away, and it does not ask how heavy they stand on it:
+  // the steeper the hill pulls, the further they tip the board into it, up to what the snow bears. So a stop takes a little longer with every degree and hardly ends on a hard board of wind at 55
+  if (slide > .05) { const dig = smooth(.45, .95, slide); return (kin + (Math.max(cap, kin) - kin) * Math.exp(-Math.max(0, Math.abs(vl) - .25) / sn.brittle) * dig) * Nf + G * clamp((Math.sqrt(1 - ny * ny) - .17) / .58) * eng * Math.max(dig * (.68 * smooth(.62, 1.6, hold / G) + .6 * sn.deep), Math.min(.9, sn.deep * (.36 + .035 * vl * vl))); } /* a board pushed sideways through deep snow has to throw it aside, on its edge or not */
   const steep = smooth(.965, .74, ny), soft = clamp(1 - sn.chatter * .75) * smooth(.72, 1.15, sn.hold); // ice (hold .62) gives no shelf to cut into
-  if (slide > .05) {
-    const dig = smooth(.45, .95, slide), bite = dig * steep * eng * smooth(.72, 1.05, sn.hold);
-    const k = lerp(kin, hold * lerp(.82, 1.05, soft) * (1 + .18 * (edge - .75)), bite); // digging the uphill edge hard recruits cutting resistance
-    cap = k + (Math.max(cap, k) - k) * Math.exp(-Math.max(0, Math.abs(vl) - .25) / sn.brittle) * dig;
-  }
-  const shelf = steep * eng * soft * (sn.deep * (3.6 + .16 * vl * vl) + lerp(.8, 2.5, smooth(.84, .58, ny)) * (slide > .4 ? smooth(.4, .9, slide) : .8)); // snow shelf & wedge ploughed under the edge, independent of cos(slope)
-  return cap * Nf + shelf;
+  return cap * Nf + steep * eng * soft * (sn.deep * (3.6 + .16 * vl * vl) + lerp(.64, 2, smooth(.84, .58, ny))); // snow shelf & wedge ploughed under the edge, independent of cos(slope)
 }
 // ISA standard atmosphere air density (kg/m3): 1.225 at sea level, 1.007 at 2000 m, 0.819 at 4000 m
 export const airDensity = y => 1.225 * Math.pow(Math.max(.2, 1 - 2.25577e-5 * Math.max(0, y)), 4.25588);
@@ -53,6 +50,21 @@ export function sharkAt(T, x, z, sf, sink, load, sp) {
   if (h >= smooth(.45, .14, d) * .32) return null; // deterministic rock distribution in thin snowpack
   if (d - (.20 + sink + .10 * clamp(load, .5, 2.5)) > .05) return null; // riding light clears deeper tips
   return { key: cx * 4096 + cz, sev: clamp((.42 - d) / .28 + clamp(load - 1) * .25, .25, 1), wear: clamp(.08 + (.42 - d) * .42, .08, .22) };
+}
+const BY = [], beside = (b, x, z) => { const l = b.vx * b.vx + b.vz * b.vz, t = l ? clamp(((x - b.x) * b.vx + (z - b.z) * b.vz) / l) : 0; return Math.hypot(b.x + b.vx * t - x, b.z + b.vz * t - z) - Math.max(b.r, b.w); };
+// How far somebody gets who sets off from here this way, before rock, a trunk, a house, a step down or a bank, m
+export function openWay(T, x, z, a, far = 14) {
+  const s = Math.sin(a), c = Math.cos(a); let y = T.height(x, z);
+  for (let d = 1; d <= far; d++) { const X = x + s * d, Z = z - c * d, q = T.height(X, Z), hit = T.hit?.d; if (hit?.rock || !hit && (y - q > 1.8 || q - y > .7 || T.rockAt(X, Z) > .4)) return d - 1; for (const b of solids(T, X, Z, .9, BY)) if ((b.k === 'house' || b.k === 'tower' || b.k === 'tree') && beside(b, X, Z) < .9) return d - 1; y = q; } return far;
+}
+// Which way a rider looks who is put down somewhere. Up to 28 degrees the board points down the hill, or where it was told to (h), and past what is in the way. From 40 on nobody lets go like that, and nobody does above a step or a rock:
+// you stand on the edge across the slope, look down, and leave when you are ready, with the chest to the valley unless there is no room on that side. In between it is something of both
+const LOOK = [0, .35, -.35, .7, -.7, 1.1, -1.1];
+export function wayOff(T, x, z, h, goofy, stand) { // stand: across the slope however gentle it is, unless it is as good as flat
+  const gx = (T.height(x + 1, z) - T.height(x - 1, z)) / 2, gz = (T.height(x, z + 1) - T.height(x, z - 1)) / 2, g = Math.hypot(gx, gz), s = stand && g > .09 ? 1 : smooth(.53, .84, g), down = Math.atan2(-gx, gz), Q = Math.PI / 2; if (s < .02 && (h !== undefined || g < .03)) return h;
+  if (s < .02) { let best = down, top = -1; for (const o of LOOK) { const q = openWay(T, x, z, down + o); if (q > top) { top = q; best = down + o; } if (q >= 14) return best; } if (top > 9 || g < .2) return best; }
+  const to = h ?? down, own = wrap(to - down), at = side => to + wrap(down + side * Q - to) * s; let side = Math.abs(own) > .3 ? Math.sign(own) : goofy ? 1 : -1, o = openWay(T, x, z, at(side)); if (Math.abs(own) <= .3 && o < 11) { const q = openWay(T, x, z, at(-side)); if (q > o + 3) { side = -side; o = q; } }
+  return o < 14 && h === undefined ? down + side * Q : at(side);
 }
 // After sliding over a cliff or into bare rock, restart uphill and clear of the drop rather than on the cliff edge or boulders below
 export function cliffRecover(T, p, bailP, find, assist) {
