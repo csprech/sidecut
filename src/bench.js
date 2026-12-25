@@ -23,7 +23,7 @@ export function compare(A, B) { // A, B: lists of results
 }
 // what each level would cost on this machine, told from the level that was run. whole: the prices in savings.js
 export function advise(res, whole, levels, goal = LATE) {
-  const i = levels.indexOf(res.level), of = (w, j) => whole[w].fix[j] + whole[w].pix[j], L = levels.map((level, j) => { const card = res.all.card ? res.all.card.p95 * of('card', j) / of('card', i) : null, main = res.all.main.p95 * of('main', j) / of('main', i); return { level, card, main, fits: Math.max(card ?? 0, main) < goal * .88 }; }), best = [...L].reverse().find(x => x.fits); return { levels: L, best: best?.level || levels[0], enough: !!best };
+  const [W, H] = (res.screen || '1920x1080').split('x'), px = W * H / 2073600, i = levels.indexOf(res.level), of = (w, j) => whole[w].fix[j] + whole[w].pix[j] * px, L = levels.map((level, j) => { const card = res.all.card ? res.all.card.p95 * of('card', j) / of('card', i) : null, main = res.all.main.p95 * of('main', j) / of('main', i); return { level, card, main, fits: Math.max(card ?? 0, main) < goal * .88 }; }), best = [...L].reverse().find(x => x.fits); return { levels: L, best: best?.level || levels[0], enough: !!best };
 }
 
 // ---- the course
