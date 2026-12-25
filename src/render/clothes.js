@@ -72,6 +72,7 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
   void main(){ int k = int(vQ.x + .5), m = int(vM.x + .5);
 #ifdef SEWN
     if (k == 1 && vQ.z > uHem + .125 + .20*max(uLeg.x, uLeg.y)) discard;
+    if (k == 13 && uWear.w < 1.5 && vL.z - .022 > (vL.y - 1.52)*.75) discard; // lying back, a hood ends at the side of the collar
 #endif
     bool hood = k == 13, back = !gl_FrontFacing; if (hood) k = 0; vec3 V = normalize(uCam - vP), N = normalize(vN); if (back) N = -N; vec3 Ng = N, L = vL, n0 = normalize(vN*vT), alb = uC[k < 11 ? k : 0];
 #ifdef GEAR
