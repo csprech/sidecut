@@ -1,0 +1,41 @@
+# The game with automatic HTTPS. Put your address into server/.env (see .env.example), then:
+#   docker compose -f server/compose.yaml up -d --build
+name: sidecut
+services:
+  game:
+    build: { context: .., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 600m
+    pids_limit: 64
+    stop_grace_period: 8s
+    environment:
+      TRUST_PROXY: "1" # only Caddy can reach it
+      SERVER_NAME: ${SERVER_NAME:-}
+      MAX_RIDERS_PER_ROOM: ${MAX_RIDERS_PER_ROOM:-8}
+      MAX_ROOMS: ${MAX_ROOMS:-12}
+      MAX_RIDERS: ${MAX_RIDERS:-48}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    logging: { driver: json-file, options: { max-size: 2m, max-file: "3" } }
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [game]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 200m
+    environment:
+      DOMAIN: ${DOMAIN:?Put DOMAIN=your.address into server/.env}
+      UPSTREAM: game:8080
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: { driver: json-file, options: { max-size: 2m, max-file: "3" } }
+volumes:
+  caddy-data:
+  caddy-config:
