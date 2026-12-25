@@ -1,6 +1,7 @@
 """The land from 3.5 to 98 km around a place, as the eye needs it: cells grow with distance, so every one is about four pixels wide on the screen.
-python tools/dem/ring.py <id> [<id> ...]     (after bake.py: it reads where the place lies from assets/dem/<id>.json or meta.json)
-Writes assets/dem/<id>_ring.png, a data file in the shape of a picture, 0.3 to 0.4 MB: heights, and what covers the ground: trees, bare rock, glacier, water, houses.
+python tools/dem/ring.py <id> [<id> ...] | all  [--from <work copy>]   (after bake.py: it reads where the place lies from assets/dem/<id>.json or meta.json, of another work copy if you name one)
+Writes assets/dem/<id>_ring.png, a data file in the shape of a picture, 0.3 to 0.4 MB: heights, and what covers the ground: trees, bare rock, glacier, water, houses. A file that already belongs to the same spot is left alone.
+Then it lists all of them in assets/dem/rings.json, which the game reads. When a place moves, run this again: the game ignores a file that belongs to another spot.
 
 Heights: Copernicus GLO-30 (c) DLR, Airbus, provided by the EU and ESA; sea beds and holes from Terrain Tiles on AWS.
 Cover: (c) ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0.
@@ -42,7 +43,7 @@ def land(lo, la, res):  # class of the ground at each point: 10 trees, 20 bushes
                     np.savez_compressed(f, a=r, tf=np.array(tf[:6]))
                 except rasterio.errors.RasterioIOError as e:
                     if not any(q in str(e) for q in ('404', '403', 'not recognized', 'does not exist')): raise
-                    np.savez(f, a=np.full((1, 1), 80, np.uint8), tf=np.array([3., 0, o, 0, -3., a + 3]))  # no sheet: open sea
+                    np.savez(f, a=np.full((1, 1), 70 if a < -60 else 80, np.uint8), tf=np.array([3., 0, o, 0, -3., a + 3]))  # no sheet: open sea
             z = np.load(f); r = z['a']; c, q = ~rasterio.Affine(*z['tf']) * (lo[m], la[m]); out[m] = r[np.clip(q.astype(int), 0, r.shape[0] - 1), np.clip(c.astype(int), 0, r.shape[1] - 1)]
     return out
 
@@ -60,18 +61,36 @@ def pack(t, k): return (t[:, 0::4] | t[:, 1::4] << 2 | t[:, 2::4] << 4 | t[:, 3:
 def png(f, b):  # bytes as a grey picture, packed with nothing but deflate
     W = 2048; b = b + bytes(-len(b) % W); r = b''.join(b'\0' + b[i:i + W] for i in range(0, len(b), W)); ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d)); open(f, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', W, len(b) // W, 8, 0, 0, 0, 0)) + ch(b'IDAT', zlib.compress(r, 9)) + ch(b'IEND', b''))
 
+def spot(id, root): O = os.path.join(root, 'assets', 'dem'); f = f'{O}/{id}.json'; return json.load(open(f)) if os.path.exists(f) else json.load(open(f'{O}/meta.json'))[id]
+def current(f, P):  # does the file belong to this very spot?
+    if not os.path.exists(f): return False
+    b = data(f); return b[:4] == b'RING' and np.allclose(struct.unpack('<ddd', b[36:60]), (P['lat'], P['lon'], P['bearing']), atol=1e-4)
+def data(f):  # the bytes of such a picture
+    b = open(f, 'rb').read(); o, z, W = 8, b'', 0
+    while o < len(b):
+        n, t = struct.unpack('>I4s', b[o:o + 8]); d = b[o + 8:o + 8 + n]; o += 12 + n
+        if t == b'IHDR': W = struct.unpack('>I', d[:4])[0]
+        if t == b'IDAT': z += d
+    r = zlib.decompress(z); return b''.join(r[i + 1:i + 1 + W] for i in range(0, len(r), W + 1))
 def bake(id, root=ROOT):
-    O = os.path.join(root, 'assets', 'dem'); f = f'{O}/{id}.json'; P = json.load(open(f)) if os.path.exists(f) else json.load(open(f'{O}/meta.json'))[id]
+    O = os.path.join(ROOT, 'assets', 'dem'); P = spot(id, root)
+    if current(f'{O}/{id}_ring.png', P): return print(f'{id}: is up to date')
     u = (np.arange(NU) + .5) / NU * 4; c = C0 * (C1 / C0) ** ((np.arange(NV) + .5) / NV); U, C = np.meshgrid(u, c); x, z = place(U, C); e, n = turn(P['bearing'], x, z); h = np.zeros(x.shape); w = np.zeros((2,) + x.shape, np.uint8)
     for lo, hi, res in ((0, 11000, 30), (11000, 30000, 60), (30000, 1e9, 150)):
         r = (c >= lo) & (c < hi); q = grid(['cop30', 'tiles'], P['lat'], P['lon'], e[r], n[r], res); q[~np.isfinite(q)] = 0; h[r] = q
     for lo, hi, res, k in ((0, 9000, 10, 3), (9000, 25000, 20, 4), (25000, 50000, 40, 4), (50000, 1e9, 80, 4)):
         r = (c >= lo) & (c < hi); s = C[r] * 8 / NU, C[r] * math.log(C1 / C0) / NV; w[:, r] = cover(P, x[r], z[r], (np.maximum(*s), np.maximum(*s)), res, k)
     g = (np.arange(MN) + .5 - MN / 2) * MC; X, Z = np.meshgrid(g, g); m = cover(P, X, Z, (MC, MC), 10, 3)
+    if P['lat'] < -60: w[1] = np.where(h < 1, 3, 2)  # no map of the cover there: ice, and the sea
     a = h / c[:, None]; bands = []
     for l in range(LV): a, *d = split(a); k = max(.5 ** l, .25) * Q; bands.append([np.sign(b) * np.floor(np.abs(b) / (k * s) + .42) for b, s in zip(d, (1, 1, 1.4))])
     v = np.concatenate([b.ravel() for b in [np.round(a / (Q * .25))] + [b for d in bands[::-1] for b in d]]).astype(np.int64); y = np.where(v >= 0, v * 2, -v * 2 - 1); big = y[y >= 255]; assert big.size == 0 or big.max() < 2**32
     b = struct.pack('<4sIIIfffIIddd', b'RING', 1, NU, NV, C0, C1, Q, LV, big.size, P['lat'], P['lon'], P['bearing']) + big.astype('<u4').tobytes() + np.minimum(y, 255).astype(np.uint8).tobytes() + pack(*w) + pack(*m)
-    f = f'{O}/{id}_ring.png'; png(f, b); t, k = w; print(f"{id}: {os.path.getsize(f) / 1e3:.0f} kB, heights {h.min():.0f} to {h.max():.0f} m, wooded {t.mean() / 3:.0%}, bare {(k == 1).mean():.0%}, glacier {(k == 2).mean():.0%}, water {(k == 3).mean():.0%}, houses {(k == 4).mean():.1%}; near: wooded {m[0].mean() / 3:.0%}"); return h, w, m
+    f = f'{O}/{id}_ring.png'; png(f, b); t, k = w; print(f"{id}: {os.path.getsize(f) / 1e3:.0f} kB, heights {h.min():.0f} to {h.max():.0f} m, wooded {t.mean() / 3:.0%}, bare {(k == 1).mean():.0%}, glacier {(k == 2).mean():.0%}, water {(k == 3).mean():.0%}, houses {(k == 4).mean():.1%}; near: wooded {m[0].mean() / 3:.0%}", flush=True); return h, w, m
 if __name__ == '__main__':
-    for id in sys.argv[1:]: bake(id)
+    a = sys.argv[1:]; root = ROOT
+    if '--from' in a: i = a.index('--from'); root = a[i + 1]; del a[i:i + 2]
+    D = os.path.join(root, 'assets', 'dem')
+    if a == ['all']: a = sorted(set(json.load(open(f'{D}/meta.json'))) | {f[:-5] for f in os.listdir(D) if f.endswith('.json') and f not in ('meta.json', 'rings.json')})
+    for id in a: bake(id, root)
+    D = os.path.join(ROOT, 'assets', 'dem'); L = sorted(f[:-9] for f in os.listdir(D) if f.endswith('_ring.png')); open(f'{D}/rings.json', 'w', newline='').write(json.dumps(L) + '\n')
