@@ -1,6 +1,6 @@
 // The running world: owns terrain, renderer, rider, replay buffer and the per-frame order of operations. No interface code here.
 import * as THREE from 'three';
-import { Terrain } from './terrain.js'; import { Rider, assistOf, defaultSetup, safeSpot, rollIn } from './physics.js'; import { Body, Ragdoll, PN, at, blend, shift } from './pose.js'; import { TrickLog } from './tricks.js'; import { Tape } from './tape.js';
+import { Terrain } from './terrain.js'; import { Rider, assistOf, defaultSetup, safeSpot, rollIn } from './physics.js'; import { cliffRecover } from './cliff.js'; import { Body, Ragdoll, PN, at, blend, shift } from './pose.js'; import { TrickLog } from './tricks.js'; import { Tape } from './tape.js';
 import { Engine, PRESETS } from './render/engine.js'; import { G, fsq, pass, rt } from './render/shaders.js'; import { Sky } from './render/sky.js'; import { Ice } from './render/ice.js'; import { Ground } from './render/ground.js'; import { ahead } from './render/ahead.js'; import { Forest, Props } from './render/objects.js'; import { RiderMesh, loadRider } from './render/riderMesh.js'; import { Fx } from './render/fx.js';
 import { FollowCam, FreeCam, WalkCam } from './camera.js'; import { Film } from './replay.js'; import { Walker, Works } from './foot.js'; import { Sled } from './sled.js'; import { walkPose, sitPose, sledBoard } from './figure.js'; import { loadBase, runsAt } from './world.js'; import { Weather } from './weather.js'; import { clamp, lerp, smooth, damp, noise } from './util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), nextFrame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(() => setTimeout(f)); setTimeout(f, 120); });
@@ -59,7 +59,7 @@ export class Game {
   replant() { this.T.plant(this.spec); this.forest.load(this.T); this.ground.canopy(); }
   setup(ride) { const o = this.opt; Object.assign(this.rider.setup, defaultSetup, o.setup); if (ride) this.mesh.u.uFill.value = .3; this.rider.setup.contest = !!(ride && this.run); /* helmets are compulsory in contests */ this.rider.assist = assistOf(o.assist, o.help); this.mesh.style(this.rider.setup); }
   drop(at) { // place the rider: marker, top, or a given spot
-    this.park(); const p = at || this.marker || this.spawn; this.setup(true); this.rider.reset(p.x, p.z, p.h); this.roll(p.v); this.rag.on = false; this.bailT = 0; this.body.reset(); this.cam.snap = true; this.e.cut = true; this.repN = 0; this.log.line = []; this.log.butter = null; this.out.trick = null; this.ground.clearTracks(); this.fromTop = p === this.spawn; this.hooks.drop?.(true);
+    this.park(); const p = at || this.marker || this.spawn; this.setup(true); this.rider.reset(p.x, p.z, p.h); this.roll(p.v); this.rag.on = false; this.bailP = null; this.bailT = 0; this.body.reset(); this.cam.snap = true; this.e.cut = true; this.repN = 0; this.log.line = []; this.log.butter = null; this.out.trick = null; this.ground.clearTracks(); this.fromTop = p === this.spawn; this.hooks.drop?.(true);
   }
   // you drop in already rolling, faster where it is steeper, so there is no long wait to get going again
   roll(v) { const R = this.rider; if (v === undefined || v === null) rollIn(R); else R.v.copy(R.f).multiplyScalar(v); }
@@ -104,7 +104,7 @@ export class Game {
   glide() { const c = this.e.cam; this.cb = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov, t: 0 }; } // ease from this view into the next camera
   ease(dt) { const b = this.cb, c = this.e.cam; if (!b) return; b.t += dt / .6; if (b.t >= 1) { this.cb = null; c.updateProjectionMatrix(); return; } const k = smooth(0, 1, b.t), f = c.fov; c.position.lerpVectors(b.p, c.position, k); c.quaternion.slerpQuaternions(b.q, c.quaternion.clone(), k); c.fov = lerp(b.f, f, k); c.updateProjectionMatrix(); c.fov = f; this.e.cut = b.t < .5; }
   settled(d, dt) { if (!(this.bk < 1)) return d; this.bk += dt / .38; return blend(this.from, d, smooth(0, 1, this.bk), this.pose); }
-  recover() { const p = this.rag.x[0], q = safeSpot(this.T, p.x, p.z, this.rider.assist); this.rider.reset(q.x, q.z); rollIn(this.rider); this.rag.on = false; this.bailT = 0; this.body.reset(); this.body.act('rise'); this.e.cut = true; this.hooks.drop?.(); }
+  recover() { const p = this.rag.x[0], q = cliffRecover(this.T, p, this.bailP, safeSpot, this.rider.assist); this.rider.reset(q.x, q.z); rollIn(this.rider); this.rag.on = false; this.bailP = null; this.bailT = 0; this.body.reset(); this.body.act('rise'); this.e.cut = true; this.hooks.drop?.(); }
 
   // -------- one frame. dt is real time; I the input state
   frame(dt, I) {
@@ -138,7 +138,7 @@ export class Game {
     const R = this.rider, out = this.out; out.trick = out.bail = out.review = null; const was = R.mode; let air = R.mode === 'air' ? R.airT : 0;
     if (R.mode !== 'bail') { const D = dt + (this.late || 0) * this.time; if (I.sub) for (const q of I.sub) { R.step(Object.assign(this.isub ||= {}, I, q), D * q.k); this.tape.put(R.t, this.isub); } /* what the thumbs did between the two pictures, in the order they did it */ else { R.step(I, D); this.tape.put(R.t, I); } this.late = 0; const S = this.sled; if (S.live && R.speed > 3 && R.mode !== 'bail' && Math.abs(R.p.x - S.p.x) < 3 && Math.abs(R.p.z - S.p.z) < 3) { const q = V().copy(R.p).sub(S.p); if (Math.abs(q.dot(S.r)) < .55 && Math.abs(q.dot(S.f)) < 1.5 && Math.abs(q.dot(S.u)) < .85) R.bail('Hit the snowmobile'); } } for (const e of R.events) this.hooks.event?.(e, R); this.log.update(R, dt, out); if (R.events.length || R.mode === 'rail') out.review = this.tape.watch(R);
     for (const e of R.events) if (e.type === 'land' && e.air > .2) this.cam.hit(e.impact * (1 - .5 * clamp(e.hole || 0))); else if (e.type === 'railOn') this.cam.hit(1 + (e.hit || 0) * 1.5); else if (e.type === 'clank' && e.v > 1.2) this.cam.hit(e.v * .8); R.events.length = 0; let d;
-    if (R.mode === 'bail') { if (!this.rag.on) { this.track(R, dt); this.rag.start(this.body, R, this.T); this.fx.burst(R.p, R.n, R.v, .8, R.sf.powder || 0); } d = this.rag.step(dt); this.bailT += dt; this.tumble(dt); }
+    if (R.mode === 'bail') { if (!this.rag.on) { this.bailP = { x: R.p.x, z: R.p.z, y: R.p.y, tk: R.fell === 'air' ? { x: R.tkP.x, z: R.tkP.z, y: R.tkP.y } : null }; this.track(R, dt); this.rag.start(this.body, R, this.T); this.fx.burst(R.p, R.n, R.v, .8, R.sf.powder || 0); } d = this.rag.step(dt, I?.lt || 0); this.bailT += dt; this.tumble(dt); }
     else { d = this.body.update(R, Math.max(dt, .0005)); this.track(R, dt); this.fx.rider(R, dt); }
     d = this.settled(d, dt); this.snowOn(R, dt); d = this.sunk(d); this.mesh.apply(d, G.uTime.value, R.speed); const c = this.camState(R, d); c.far = 1; this.focus.copy(c.c); this.cam.update(c, this.T, dt); this.record(d, R, dt); if (out.trick) this.mark(out.trick.name, out.trick.air); if (was !== 'bail' && R.mode === 'bail') this.mark('Fall');
   }

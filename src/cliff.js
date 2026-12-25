@@ -23,3 +23,45 @@ export function plunge(vn, sp, U, arm, legs, gn = 7) {
     if (z >= U.deep) { if (out) left = Math.max(left, v); v = 0; } else v = Math.max(0, v + (gn - a) * h); if (!out && b > 0) { b += (gn - F) * h; s += (b - v) * h; if (s >= arm) { left = Math.max(0, b - v); out = true; } } /* legs used up: from here on the whole weight sits on the board */ z = Math.min(U.deep, z + v * h); top = Math.max(top, z); if (v <= 0) z = Math.max(0, z - Math.min(3, Math.max(.35, w * .13)) * h); w = Math.max(0, w - d * h); if (t < .3) sum += d * h; }
   return { left, hole: top, lost: sp - w, back: clamp(sum * .045, 0, .38) };
 }
+// On steep snow (30-55 degrees) a rider tips the board further into the hill and cuts a shelf with the uphill edge; on glare ice there is nothing to cut into.
+// Moessner & Innerhofer (J. Glaciol.): lateral edge resistance has a cohesive snow-penetration term alongside normal load. Below ~24 degrees steep is 0, so flat-run braking is untouched.
+export const edgeLim = ny => lerp(.42, .96, smooth(.95, .60, ny));
+export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf, edge) {
+  const steep = smooth(.965, .74, ny), soft = clamp(1 - sn.chatter * .75) * smooth(.72, 1.15, sn.hold); // ice (hold .62) gives no shelf to cut into
+  if (slide > .05) {
+    const dig = smooth(.45, .95, slide), bite = dig * steep * eng * smooth(.72, 1.05, sn.hold);
+    const k = lerp(kin, hold * lerp(.82, 1.05, soft) * (1 + .18 * (edge - .75)), bite); // digging the uphill edge hard recruits cutting resistance
+    cap = k + (Math.max(cap, k) - k) * Math.exp(-Math.max(0, Math.abs(vl) - .25) / sn.brittle) * dig;
+  }
+  const shelf = steep * eng * soft * (sn.deep * (3.6 + .16 * vl * vl) + lerp(.8, 2.5, smooth(.84, .58, ny)) * (slide > .4 ? smooth(.4, .9, slide) : .8)); // snow shelf & wedge ploughed under the edge, independent of cos(slope)
+  return cap * Nf + shelf;
+}
+// ISA standard atmosphere air density (kg/m3): 1.225 at sea level, 1.007 at 2000 m, 0.819 at 4000 m
+export const airDensity = y => 1.225 * Math.pow(Math.max(.2, 1 - 2.25577e-5 * Math.max(0, y)), 4.25588);
+// Topographic ridge speed-up and gully shelter (after Liston & Sturm 1998, MicroMet): 1.0 on any uniform plane, up to 1.6 on an exposed ridge, down to 0.35 in a deep gully
+export function windExposure(T, x, z) {
+  const d = 28, c = T.ground(x, z) - (T.ground(x + d, z) + T.ground(x - d, z) + T.ground(x, z + d) + T.ground(x, z - d)) * .25;
+  return c >= 0 ? lerp(1, 1.6, smooth(0, 9, c)) : lerp(1, .35, smooth(0, 9, -c));
+}
+// Bare rock grinds P-tex and dulls steel edges; thin survey snowpack hides submerged rock tips ("sharks")
+export const rockWear = (sp, load, rock, dt) => rock > .3 && sp > .5 ? clamp(rock) * sp * clamp(load, .3, 3) * .038 * dt : 0;
+export function sharkAt(T, x, z, sf, sink, load, sp) {
+  if (sp < 2.5 || sf.rock || sf.groom > .25 || T.hit || !(T.own || T.depthAt)) return null;
+  const i = Math.floor(x + 512), j = Math.floor(z + 1024), d = T.depthAt ? T.depthAt(x, z) : i >= 0 && j >= 0 && i < 1024 && j < 2048 ? T.own.snow[j * 1024 + i] * .02 : 2;
+  if (d <= .04 || d >= .45) return null;
+  const cx = Math.floor(x / 1.6), cz = Math.floor(z / 1.6), q = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, h = q - Math.floor(q);
+  if (h >= smooth(.45, .14, d) * .32) return null; // deterministic rock distribution in thin snowpack
+  if (d - (.20 + sink + .10 * clamp(load, .5, 2.5)) > .05) return null; // riding light clears deeper tips
+  return { key: cx * 4096 + cz, sev: clamp((.42 - d) / .28 + clamp(load - 1) * .25, .25, 1), wear: clamp(.08 + (.42 - d) * .42, .08, .22) };
+}
+// After sliding over a cliff or into bare rock, restart uphill and clear of the drop rather than on the cliff edge or boulders below
+export function cliffRecover(T, p, bailP, find, assist) {
+  const rock = T.rockAt(p.x, p.z) > .45, sl = Math.hypot(T.height(p.x + 1, p.z) - T.height(p.x - 1, p.z), T.height(p.x, p.z + 1) - T.height(p.x, p.z - 1)) * .5;
+  const fellCliff = bailP && (bailP.y - p.y > 10 || bailP.tk && bailP.tk.y - p.y > 6);
+  if (fellCliff || rock || sl > 1.35) {
+    const up = bailP?.tk || bailP;
+    if (up) { const q = find(T, up.x, up.z + 4, assist); if (T.rockAt(q.x, q.z) <= .45) return q; }
+    return find(T, p.x, p.z + 8, assist);
+  }
+  return find(T, p.x, p.z, assist);
+}
