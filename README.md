@@ -71,9 +71,32 @@ Press X to step off. If you are moving, the rider brakes first. Press X again to
 
 **Snowmobile.** RT drives, LT brakes and reverses, LS steers and tips the nose in the air. Trees and heavy landings throw you off.
 
+## The mountains
+
+**Choose a mountain** opens a globe with every place on it, or an index you can sort by drop, steepness or level. Each place has a page with a contour map, its lines with length, drop and steepness, and its helicopter landings. Pick a line and you start at its top. Pick a landing and the helicopter puts you down there.
+
+| Big mountain | What it is |
+|---|---|
+| Mt. Hood, Timberline, Oregon | The easy one: groomed runs under the Palmer and the Magic Mile, a park between two gullies, a superpipe, natural halfpipes down to the lodge |
+| Haines, Takhinsha Mountains, Alaska | Ribs and gullies side by side, 900 m down to the glacier |
+| Bec des Rosses, Verbier, Switzerland | The face of the freeride finals: 570 m at up to 60 degrees |
+| Maniitsoq, West Greenland | 1,200 m from the gneiss towers to a fjord with ice in it |
+| Aoraki, Liebig Range, New Zealand | Couloirs and flutes above a glacier lake |
+| Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
+
+The ground of the five new places comes from national surveys at one height per metre, and the mountains round them from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
+
+**Helicopter.** It stands beside you with the rotor turning. Push the left stick forward or press A to drop in, or wait and watch it leave over the edge. Where no machine can stand it hovers, and you jump. At the bottom of a place without lifts it picks you up again. A skips the flight.
+
+**Cliffs and steeps.** Look before you jump: the landing decides. Steep powder takes a lot out of a long fall, a flat landing takes nothing. On steep snow you slide on after a fall until something stops you. Hold LT to dig in.
+
+**Snow slides.** Loose snow runs down beside your turns on steep faces, and it can take you along. In Simulation a wind slab can break as well: ride off to the side. RB opens the airbag. **Settings > Riding > Snow slides** turns this off or up.
+
+**Freeride.** The five new mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
+
 ## Contest courses
 
-**Choose a mountain** has eight contest venues next to the six parks. Pick one, then pick an event.
+Eight of the places are contest venues. Pick one, then pick an event.
 
 | Place | Events |
 |---|---|
@@ -123,7 +146,7 @@ Settings > Riding has three assist levels. Chill forgives bad angles, hard landi
 
 ## Building
 
-**Build a mountain** starts from a blank slope, a template or one of the fourteen real places. You can:
+**Build a mountain** starts from a blank slope, a template or one of the real places. You can:
 
 - place jumps, hips, rollers, pipes, spines, rails, boxes, logs, rocks and trees, and change their dimensions
 - raise, lower, smooth, flatten and roughen the snow, and paint powder, ice and groomed runs
@@ -153,19 +176,23 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 The sound is worked out while you ride, from the same numbers that move the board. There is no music and no loop.
 
-- **Snow.** Edge angle, load, slip, speed, hardness and depth set how loud and how bright it is. A clean carve hisses, a skid roars, ice scrapes and chatters, powder rushes softly, and in the air the board is silent. A flat board hums over fresh corduroy.
-- **Contacts.** Board, rails, body and helmet are things that ring. A landing is as heavy as the speed you come down with, sharp on hard snow and dull in powder. Steel rings after you, a box and a log do not, and the note of a rail changes with where you stand on it.
-- **Air.** Wind grows about 13 dB each time the airspeed doubles, comes from the side the air comes from, and is duller under a hood or a helmet. It drops away at the top of a big jump.
-- **Places.** Trees on each side, trunks that rush past, birds in calm weather, chairs rattling over lift towers, echoes from the slopes and pipe walls, and people at the finish who cheer a landing and gasp at a fall. A storm swallows whatever is far away. Boots squeak when the snow is colder than about 5 degrees below zero.
+- **Snow.** Edge angle, load, slip, speed, hardness and depth set how loud and how bright it is. A clean carve hisses, a skid roars, ice scrapes and chatters, powder rushes softly, and in the air the board is silent. Fresh corduroy buzzes with your speed. Crust hisses while it holds and breaks in plates. Spring snow is low and wet, stones scratch through a thin cover, and water sprays and splashes.
+- **Contacts.** Board, rails, body and helmet are things that ring. A landing is as heavy as the speed you come down with, sharp on hard snow and dull in powder.
+- **Rails.** A steel rail has the notes of its length, its legs and its wall. Which of them answer depends on where you are on it, how hard you press and how much of the board lies on it: flat it is dull, across it or on one end it rings. A big pipe booms, a box is dull, a log knocks. The rail rings on behind you, where you left it.
+- **Air.** Wind grows about 13 dB each time the airspeed doubles and is duller under a hood or a helmet. The ear that faces it hears least, the one in the lee hears more and lower. It is weaker behind a ridge, between trees and when you crouch, and drops away at the top of a big jump.
+- **Two ears.** Nose and tail, your clothes, the rail, the snowmobile, the helicopter, the lift, people, waves on the shore and avalanches all sound from where they are, with the delay between the ears, the shadow of the head and the colour of the outer ear. Air takes the highs from far sounds, more or less by temperature and humidity. Behind a ridge or a house a sound comes over the edge, and duller.
+- **The mountain answers.** Rays over the terrain find the walls around you. A cliff across the valley gives a landing back after the right time and from its side, pipes and couloirs flutter, fresh snow and forests swallow, and an open bowl gives nothing back.
+- **Places.** Trees on each side, trunks that rush past, birds in calm weather, chairs rattling over lift towers, and people at the finish who cheer a landing and gasp at a fall. A storm swallows whatever is far away. Boots squeak when the snow is colder than about 5 degrees below zero.
+- **Mix.** Blows, steel and falls are heard first: wind and snow give way to them for a moment. Nothing else is turned up or down, and the peaks stay under -1 dB.
 - **Replays** play the ride again from where the camera is, with distance, delay and pitch.
 
-Settings > Sound has a volume for everything and one each for the board, the wind, the surroundings and the interface.
+Settings > Sound has a choice between headphones and speakers, a volume for everything and one each for the board, the wind, the surroundings and the interface. Low graphics use a simpler sound with one place for the whole board.
 
-`src/audio/dsp.js` makes the sound and knows nothing about the game, `src/audio/listen.js` reads the game, and `src/audio.js` joins them in an audio thread. `tools/sound/pack.py` builds `assets/sound` from field recordings, all CC0 and listed in `assets/sound/README.txt`.
+`src/audio/dsp.js` makes the sound and knows nothing about the game, `src/audio/place.js` brings each sound to the two ears, `src/audio/echoes.js` finds the walls, what lies behind a ridge and the shore, `src/audio/listen.js` reads the game, and `src/audio.js` joins them in an audio thread. `tools/sound/pack.py` builds `assets/sound` from field recordings, all CC0 and listed in `assets/sound/README.txt`.
 
 ## Tests
 
-- `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, peaks, clicks and processor time
+- `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, level and delay between the ears, echoes by distance, the notes of rails by length, peaks, clicks and processor time
 - `npm test`: physics, features and full runs on every mountain, how each kind of snow holds, brakes and glides, that nothing in the air changes your spin, how hard you can land, the follow camera and the replay cameras, stick curves and timing, what the vibration tells you with closed eyes, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, that marks in the snow stay where they were made, that loose cloth flutters, floats and drops without going through the body, and sound
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile, `test/settings.mjs` the control settings, the panel after a try and the replay
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
@@ -190,4 +217,4 @@ The game loads `assets/rider/rider.png`, a data file stored as a picture: bones,
 
 ## Credits
 
-Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
