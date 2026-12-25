@@ -1,5 +1,5 @@
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
-import { clamp } from './util.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js';
+import { clamp } from './util.js'; import { unpng, heights } from './dem.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js';
 export const heading = (T, z) => { const j = clamp(Math.round(z + 1024), 7, 2040), X = T.pathX; return Math.atan2(X[j - 6] - X[j + 6], 12); };
 // place([type, z, offset from centre line, params, extra turn in degrees])
 const place = list => T => list.map(([t, z, u, p = {}, turn = 0]) => { const a = heading(T, z), x = T.pathX[clamp(Math.round(z + 1024), 0, 2047)]; return { t, x: +(x + u * Math.cos(a)).toFixed(2), z: +(z + u * Math.sin(a)).toFixed(2), r: +(a + turn * Math.PI / 180).toFixed(4), p }; });
@@ -84,19 +84,9 @@ export const TEMPLATES = [
   { name: 'Pipe yard', blurb: 'Two halfpipes side by side for long sessions.', spec: () => G0({ base: { type: 'gen', seed: 14, steep: 17, ridges: .5, bumps: .1, bowl: .3 }, groom: { width: 110, smooth: 40, x0: 0 }, layout: place([['pipe', 940, -24, { h: 6.7, w: 20, len: 200 }], ['pipe', 940, 24, { h: 4, w: 16, len: 200, ang: 74 }]]) }) },
 ];
 
-// PNG decoding without canvas, so privacy settings that add noise to canvas reads cannot disturb the terrain
-export async function png16(url) {
-  const b = new Uint8Array(await (await fetch(url)).arrayBuffer()), dv = new DataView(b.buffer); let o = 8, w = 0, h = 0, ch = 3; const parts = [];
-  while (o < b.length) { const n = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === 'IHDR') { w = dv.getUint32(o + 8); h = dv.getUint32(o + 12); ch = { 0: 1, 2: 3, 4: 2, 6: 4 }[b[o + 17]]; } else if (t === 'IDAT') parts.push(b.subarray(o + 8, o + 8 + n)); o += 12 + n; }
-  const raw = new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), st = w * ch, a = new Uint8Array(st * h);
-  for (let y = 0; y < h; y++) { const f = raw[y * (st + 1)], s = y * (st + 1) + 1, d = y * st; for (let x = 0; x < st; x++) { const l = x >= ch ? a[d + x - ch] : 0, u = y ? a[d + x - st] : 0, c = x >= ch && y ? a[d + x - st - ch] : 0; let p = 0; if (f === 1) p = l; else if (f === 2) p = u; else if (f === 3) p = (l + u) >> 1; else if (f === 4) { const q = l + u - c, pa = Math.abs(q - l), pb = Math.abs(q - u), pc = Math.abs(q - c); p = pa <= pb && pa <= pc ? l : pb <= pc ? u : c; } a[d + x] = raw[s + x] + p; } }
-  return { w, h, ch, a };
-}
-// one metre survey of the playable field: heights, and the depth of snow in steps of 2 cm (0 is bare rock)
-export function survey(p, m) { const n = p.w * p.h, h = new Float32Array(n), snow = new Uint8Array(n); for (let i = 0, k = 0; i < n; i++, k += p.ch) { h[i] = m.min + (p.a[k] * 256 + p.a[k + 1]) * m.scale; snow[i] = p.a[k + 2]; } return { h, snow }; }
+export const png16 = async url => unpng(new Uint8Array(await (await fetch(url)).arrayBuffer()));
 let meta; const cache = new Map();
 export async function loadBase(id) {
   if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
-  const f = async k => { const p = await png16(`./assets/dem/${id}_${k}.png`), n = p.w * p.h, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = m[k].min + (p.a[i * p.ch] * 256 + p.a[i * p.ch + 1]) * m[k].scale; return o; };
-  const [mid, far, play] = await Promise.all([f('mid'), f('far'), m.play && png16(`./assets/dem/${id}_play.png`)]); const r = { mid, far, lat: m.lat, bearing: m.bearing, own: play ? survey(play, m.play) : null }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+  const f = async k => heights(await png16(`./assets/dem/${id}_${k}.png`), m[k]), [mid, far, play] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null]), r = { mid: mid.h, far: far.h, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
 }
