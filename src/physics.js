@@ -73,7 +73,7 @@ export class Rider {
   emit(type, d = {}) { this.events.push({ type, t: this.t, ...d }); }
 
   reset(x, z, heading) {
-    const T = this.ter; this.t = 0; this.acc = 0;
+    const T = this.ter; this.t = 0; this.acc = 0; this.dive = 0; this.f.set(0, 0, 0);
     this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.normal(this.p, this.n.set(0, 1, 0));
     if (heading === undefined) { this.f.set(this.n.x, 0, this.n.z); if (this.f.lengthSq() < 1e-5) this.f.set(0, 0, -1); }
     else this.f.set(Math.sin(heading), 0, -Math.cos(heading));
@@ -461,13 +461,13 @@ export class Rider {
     const inSp = S.landedTo?.spin || 0; S.railOut = fromRail ? { across: Math.abs(Math.sin(S.ryw)) > .48, dir: Math.abs(inSp) > 45 ? Math.sign(inSp) : Math.sign(S.railFromYaw || S.ryw), inSpin: inSp } : null;
     const sqAmt = fromRail && !thrown && S.assist.square > 0 && Math.abs(I.rx) < .28 ? (S.predict(), clamp((S.wayOut() - S.ryw - S.twist * .42) / Math.max(.18, S.tLand) * 1.6 - spin, -(2 + 12 * S.assist.square ** 2), 2 + 12 * S.assist.square ** 2) * clamp(S.assist.square * 1.25)) : 0; // gentle hands-off landing square-up on Chill/Standard only; removed immediately if a shoulder throw arrives
     S.L.copy(S.u).addScaledVector(S.r, (S.setup.goofy ? -1 : 1) * clamp(.03 + Math.abs(spin) * .011, 0, .22) * (fromRail ? .5 : 1)).multiplyScalar(spin); if (sqAmt) { S.railSqV.copy(S.u).multiplyScalar(sqAmt); S.L.add(S.railSqV); } if (fromRail) S.L.addScaledVector(_b.set(-S.rt.z, 0, S.rt.x).normalize().crossVectors(S.u, _b), S.bal * Math.sign(S.rv || 1) * (S.slipped ? 3.4 : S.cleanOff ? .35 : 1.1)); else S.L.addScaledVector(S.f, clamp(S.edge, -.6, .6) * 5.5); S.tuck = clamp((S.crouch - .18) * .8); S.predict(); if (!fromRail && S.assist.aim) S.aimRail(pf); // leaving on an edge carries a tilt into the air
-    { const h = k => { const q = Math.sin(Math.round(S.tkV * 1e3) * .0917 + Math.round(S.p.x * 1e3) * .0129 + Math.round(S.p.z * 1e3) * .0782 + k * 37.7) * 43758.5453; return (q - Math.floor(q)) * 2 - 1; }, m = S.assist.miss * smooth(.15, .7, S.tLand) * (1 + .22 * clamp(Math.abs(spin) / 6, 0, 2)); S.aimF = (h(1) * .13 + .02 * S.sw * -1) * m; S.aimR = h(2) * .1 * m; S.aimZ = h(3) * .2; S.brink(); } // nobody comes down dead centre every time: a little off the nose or tail, toes or heels
+    { const h = k => { const q = Math.sin(Math.round(S.tkV * 1e3) * .0917 + Math.round(S.p.x * 1e3) * .0129 + Math.round(S.p.z * 1e3) * .0782 + k * 37.7) * 43758.5453; return (q - Math.floor(q)) * 2 - 1; }, m = S.assist.miss * smooth(.15, .7, S.tLand) * (1 + .22 * clamp(Math.abs(spin) / 6, 0, 2)); S.aimF = (h(1) * .13 + .02 * S.sw * -1) * m; S.aimR = h(2) * .1 * m; S.aimZ = h(3) * .2; } // nobody comes down dead centre every time: a little off the nose or tail, toes or heels
     S.popT = 0;
     S.camF.set(S.v.x, 0, S.v.z); if (S.camF.lengthSq() < 1) S.camF.set(S.f.x, 0, S.f.z); S.camF.normalize();
     S.fromRail = !!fromRail; S.Ls.set(0, 0, 0); S.Lf.set(0, 0, 0); S.flip0 = 0; S.thr = S.missed = null; S.short = S.latePop = false; S.goal = undefined; S.fix = 0; S.held = 0; S.cap = S.extra = 1; S.tuckTo = null; S.air0 = S.tLand; S.tkLx = I.lx; S.tkRt = pf > .15 ? 0 : I.rt; S.arms.set(0, 0, 0); S.give();
     S.lipH = 0; S.wallAir = S.n.y < lerp(.40, .58, S.assist.pipe) && S.v.y > .5; // leaving a near-vertical wall: drift back over the transition instead of onto the deck
     if (S.wallAir) { const o = _a.set(S.n.x, 0, S.n.z).clone(); S.ter.height(S.p.x, S.p.z); const q = S.ter.hit; if (q?.d.pipe) { S.lipH = q.p.h; /* in a pipe, height counts from the lip */ const k = o.x * q.s - o.z * q.c; o.x -= q.s * k; o.z += q.c * k; } /* a pipe runs downhill: only what goes across it counts */ o.normalize(); const vo = S.v.dot(o), t = Math.max(.3, 2 * S.v.y / G); S.v.addScaledVector(o, (.8 / t - vo) * S.assist.pipe); S.predict(); }
-    S.path = 0; if (S.wallAir) { // up the wall and down again: the flight bends round, and without thinking about it the rider turns with it. A spin comes on top of that
+    S.brink(); S.path = 0; if (S.wallAir) { // up the wall and down again: the flight bends round, and without thinking about it the rider turns with it. A spin comes on top of that
       const N = S.landN, a = _a.copy(S.v).addScaledVector(N, -S.v.dot(N)), b = _b.copy(S.landV).addScaledVector(N, -S.landV.dot(N)); if (a.length() > 1 && b.length() > 1) { S.path = Math.atan2(_c.crossVectors(a, b).dot(N), a.dot(b)); S.pathW = S.path / Math.max(.35, S.tLand - .08); } }
     if (S.drop) { S.foot = Math.max(pf, smooth(.3, .75, S.n.y)); S.L.addScaledVector(S.r, -S.If * clamp(S.nod, 0, 2.6) * (1 - pf)); } else S.foot = 1; // rolled over an edge the nose is already going down, and where it is steep there is little left to push against to stop that. A jump is a push with both legs: it sets that right
     if (S.thr) S.Lw.copy(S.L); else S.level(); S.B.copy(S.L);
@@ -477,7 +477,7 @@ export class Rider {
 
   // Off a cliff there is time, and it counts how you come down. Into deep snow a rider leans back for what it will do to the board, as far as experience goes. The left stick is the body: forward or back is how you will stand on the board when the snow comes
   brink() {
-    const S = this, N = S.landN, T = S.ter; S.ownF = S.ownR = 0; S.drop = S.wild() && !S.toRail && !S.wallAir && S.tLand > .55 && S.p.y - S.landP.y > 2.5; if (!S.drop) return; const vn = -S.landV.dot(N), sp = Math.sqrt(Math.max(0, S.landV.lengthSq() - vn * vn)), U = under(T, S.landP.x, S.landP.z, T.surface(S.landP.x, S.landP.z, S.sf2 ||= {}), N.y, S.hole); if (U.deep > .12 && vn > 3) S.aimF -= S.sw * plunge(vn, sp, U, .4, S.assist.legs).back * clamp(S.assist.help);
+    const S = this, N = S.landN, T = S.ter; S.ownF = S.ownR = 0; S.drop = S.wild() && !S.toRail && !S.wallAir && S.tLand > .55 && S.p.y - S.landP.y > 2.5 && ![.3, .6, .9].some(k => (T.near(lerp(S.p.x, S.landP.x, k), lerp(S.p.z, S.landP.z, k)) || []).some(o => o.rails.length)); /* with steel under the flight it is a jump onto a rail */ if (!S.drop) return; const vn = -S.landV.dot(N), sp = Math.sqrt(Math.max(0, S.landV.lengthSq() - vn * vn)), U = under(T, S.landP.x, S.landP.z, T.surface(S.landP.x, S.landP.z, S.sf2 ||= {}), N.y, S.hole); if (U.deep > .12 && vn > 3) S.aimF -= S.sw * plunge(vn, sp, U, .4, S.assist.legs).back * clamp(S.assist.help);
   }
   stays() { // would a jump from here come straight back down on the same curve?
     const S = this, T = S.ter, k = clamp(S.legV, 0, 4) * BODY, x = S.v.x + S.n.x * k, y = S.v.y + S.n.y * k, z = S.v.z + S.n.z * k; for (let t = .06; t < .34; t += .04) if (S.p.y + y * t - .5 * G * t * t < T.height(S.p.x + x * t, S.p.z + z * t) - .03) return true; return false;

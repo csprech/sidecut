@@ -66,7 +66,7 @@ const water = {
   low: { waves: 64, waveN: 12, mirror: 0, tank: 128, fast: 1, floes: .35, iceCast: 0 },
   medium: { waves: 256, waveN: 32, mirror: 12, tank: 256, floes: .7, iceCast: 1 },
   high: { waves: 256, waveN: 48, mirror: 20, tank: 448, floes: 1, iceCast: 1 },
-  ultra: { waves: 384, waveN: 48, mirror: 24, tank: 512, floes: 1, iceCast },
+  ultra: { waves: 384, waveN: 48, mirror: 24, tank: 512, floes: 1, iceCast: 1 },
 };
 // mountains, rock, cornices. wide: cells once round in the map of the land outside the slopes, ring: corners of its mesh once round, cliffs: near rock outcrops/talus density, cornices: overhanging ridge cornices
 const cliffs = {
