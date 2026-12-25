@@ -64,7 +64,7 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     if (pat < 1.5){ vec2 f = abs(fract(u*8.) - .5); float bx = smoothstep(.27, .24, f.x), by = smoothstep(.27, .24, f.y); vec3 c = mix(alb, uC2, .42*bx + .42*by); vec2 l = abs(fract(u*8. + .5) - .5); return mix(c, vec3(.62, .57, .47), .55*max(smoothstep(.035, .02, l.x), smoothstep(.035, .02, l.y))); }
     if (pat < 2.5){ vec3 q = vec3(L.xy*.55, L.z*.55); float a1 = textureLod(uNoise, q.xy*.9 + q.z*.37, 3.).r + textureLod(uNoise, q.zy*1.1 + q.x*.3, 3.).r - 1., a2 = textureLod(uNoise, q.xy*1.12 + q.z*.46 + 1.3, 3.).r + textureLod(uNoise, q.zy*1.37 + q.x*.37 + 5.3, 3.).r - 1.; vec3 c = mix(alb, uC2, smoothstep(.03, .045, a1)); c = mix(c, uC2*.35, smoothstep(.10, .115, a2)); return mix(c, alb*1.55, smoothstep(-.12, -.135, a2)); }
     if (top) return mix(alb, uC2, max(smoothstep(.004, -.004, 1.315 + abs(L.x)*.16 - L.y)*(1. - m), m*step(a.x, .15))); return mix(alb, uC2, smoothstep(.70, .74, n0.x*sign(L.x))); }
-#ifndef SEWN
+#ifdef GEAR
   vec3 mirrored(vec3 R, float sv, vec3 am){ // what a mirror sees from here: the sky, the real skyline, and below it lit snow and dark forest
     vec2 d = normalize(R.xz + 1e-4); float top = -.05; for (int i = 0; i < 7; i++){ float s = 130.*pow(1.95, float(i)); vec2 q = uCam.xz + d*s; if (max(abs(q.x), abs(q.y)) < 4000.) top = max(top, (textureLod(uMidH, q/8192. + .5, 0.).r - vP.y)/s); }
     float el = R.y/max(length(R.xz), .05), n = textureLod(uNoise, vec2(atan(d.y, d.x)*2.2282, .31 + clamp(el, -1., 1.)*3.1), 0.).r, wood = smoothstep(.25, .62, n)*.7; vec3 snowy = .80*(uSunCol*max(uSun.y, .05)/PI*mix(.55, 1., sv) + am), far = mix(snowy, snowy*vec3(.10, .13, .13), wood*smoothstep(-.45, -.02, el - top)); far = mix(far, shAmb(vec3(0., 1., 0.))*.9, .25*smoothstep(-.5, 0., el - top)); return mix(far, skyLod(vec3(R.x, max(R.y, .01), R.z), .5), smoothstep(-.012, .012, el - top - (n - .5)*.03)); }
@@ -74,7 +74,7 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     if (k == 1 && vQ.z > uHem + .125 + .20*max(uLeg.x, uLeg.y)) discard;
 #endif
     bool hood = k == 13, back = !gl_FrontFacing; if (hood) k = 0; vec3 V = normalize(uCam - vP), N = normalize(vN); if (back) N = -N; vec3 Ng = N, L = vL, n0 = normalize(vN*vT), alb = uC[k < 11 ? k : 0];
-#ifndef SEWN
+#ifdef GEAR
     if (k == 11) alb = texture2D(uFace, L.xy).rgb;
 #endif
    
@@ -101,7 +101,8 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
       else if (fab == 3){ float tw = sin((c.x + c.y)*4400.), sb = texture2D(uNoise, vec2(c.x*41., c.y*2.3)).r - .5, sw = texture2D(uNoise, vec2(c.x*2.1, c.y*37.)).r - .5; H += tw*.00009*seen(.0016); float worn = k == 1 ? smoothstep(-.02, .09, L.z)*(smoothstep(.20, .04, abs(L.y - .52))*.8 + smoothstep(.24, .06, abs(L.y - .74))*.6) + smoothstep(.0, -.10, L.z)*smoothstep(.16, .04, abs(L.y - .84))*.7 : 0.; alb = mix(alb, vec3(dot(alb, vec3(.33)))*1.6 + .055, sat(worn*(.30 + blot*.9 + w1.b*.35))*.55); alb *= 1. + sb*.42 + sw*.20 + tw*.10*seen(.0016) + blot*.12; rough = .90; f0 = .028; sheen = .06; } // denim: slubs along the warp, pale where knees and seat rub
       else { vec2 q = fract(c/.0022 + vec2(0., step(.5, fract(c.x/.0044))*.5)) - .5; H += .0002*(.25 - dot(q, q))*4.*seen(.0022); alb *= 1. + blot*.14 + fine_*.18*seen(.02); rough = .72; f0 = .035; sheen = .03; }
       if (k == 1 && fab != 3 || k == 0) alb = mix(alb, alb*1.18 + .003, smoothstep(.40, .75, w1.a + (w2.a - .5)*.5)); alb = alb*.97 + .006; if (k == 1) alb *= mix(.72, 1., smoothstep(.10, .24, L.y + blot*.08)); } // wet, darker hems
-#else
+#endif
+#ifdef GEAR
     if (k == 2){ float u = L.y, r = L.z, tt = L.x, n = texture2D(uNoise, L.xy*9. + r*5.).r; if (m == 0){ rough = .50; f0 = .04; H += n*.0010*seen(.03) + texture2D(uNoise, L.xy*70. + r*31.).r*.00012*seen(.004); float toe = tt - .070 + u*.35, eye = abs(r) - .031 - max(0., tt - .02)*.05, heel = tt + .072 + (u - .06)*.15; if (u < .10){ panel(-toe, r + u, .0010, alb); if (toe > 0.) alb *= .80; } if (tt > -.05 && u > .05) panel(eye, u, -.0012, alb); if (heel < .02) panel(max(heel, u - .12), u, .0010, alb); if (u > .29) alb = mix(alb, vec3(.03), .5); sew(u - .292, r + tt, alb); if (r > 0.) ink = word(vec2(.5 + (tt + .050)/.070, .5 + (u - .225 - (tt + .05)*.1)/.014)); } else if (m == 1){ alb = vec3(.44, .43, .41); rough = .72; H += n*.0005*seen(.02); } else if (m == 2){ alb = vec3(.022); rough = .66; float lug = step(.42, fract(tt*44. + step(0., r)*.5)); if (u < .016) H += .0035*lug; } else if (m == 3){ alb = mix(vec3(.45), alb, .35); rough = .85; H += .0002*sin((tt + u)*3000.)*seen(.002); } else { alb = vec3(.10); rough = .4; } }
     if (k == 3){ float al = a.x, e = dot(vec3(n0.x*sx, n0.yz), vec3(-.807, -.566, -.165)) - .22; int part = abs(al - .590) < .0100 ? 2 : al < .580 ? 3 : e > 0. ? 1 : 0; float n = texture2D(uNoise, c*17.).r; rough = .80; f0 = .03; // back, palm of soft leather, wrist strap, cuff
       if (part == 1){ alb = alb*.52 + .006; rough = .58; f0 = .04; H += n*.0007 + texture2D(uNoise, c*61.).r*.0002*seen(.006); } else if (part == 0){ sheen = .05; H += n*.0006; alb *= .92 + .22*(n - .5); alb *= 1. - .4*smoothstep(-.10, .0, e); if (e < -.5) ink = word(vec2(.5 + (.100 - L.z)*sx/.050, .5 - (al - .622)/.0095))*.9; } else if (part == 2){ alb = vec3(.030); rough = .62; H += .0002*sin(al*4200.)*seen(.0016); float bk = max(abs(al - .590) - .0080, abs(L.z - .105) - .010); H += .002*smoothstep(.001, -.001, bk); alb = mix(alb, vec3(.20), smoothstep(.001, -.001, bk)*.7); } else { alb *= .80; H += .0010*sin(al*900.)*seen(.007); } }
@@ -111,12 +112,14 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
 #endif
 #ifdef SEWN
     if (k == 6){ H += .0004*sin(L.y*1500.)*seen(.004); if (uFab.z < .5){ float br = length((L - vec3(0., 1.602, .140))/vec3(.034, .022, .05)), n = texture2D(uNoise, c*29.).r; alb = mix(alb, vec3(.74, .78, .82), uCold*smoothstep(1.25, .25, br + (n - .5)*1.3)*.75); } } // breath freezes on the cloth over the mouth
-#else
+#endif
+#ifdef GEAR
     if (k == 7){ if (m == 1){ alb = vec3(.035); rough = 1.; f0 = .02; sheen = .10; } else { rough = .40; f0 = .04; coat = .20; } } if (k == 8){ if (m == 1){ alb = vec3(.03); rough = .4; } else { rough = .82; H += .00028*sin((L.x + L.z)*3000.)*seen(.002) + .0002*sin(L.y*2400.)*seen(.0026); float y = L.y - 1.703 - .5*(.004 - .0), e = abs(L.y - 1.704); alb = mix(alb, alb*.35, line(e - .0135, .0011)); if (L.z < -.02) ink = word(vec2(.5 - L.x/.12, .5 + (L.y - 1.706)/.0155)); } }
 #endif
 #ifdef SEWN
     if (k == 10){ if (m == 41){ rough = .70; H += .0003*sin((L.y + L.x)*2600.)*seen(.0024); alb = vec3(.022); } else if (m == 42){ alb = vec3(.028); rough = .42; } else if (L.z < -.12){ float bk = -L.z; zip(L.y - 1.413 - (L.z + .125)*.1, L.x + L.z, smoothstep(.128, .118, ax), alb, rough); float pk = max(ax - .082, abs(L.y - 1.200) - .090); if (bk > .24){ zip(max(ax - .078, L.y - 1.284), L.x + L.y, smoothstep(.0, .004, L.y - 1.120), alb, rough); ink = word(vec2(.5 - L.x/.105, .5 + (L.y - 1.225)/.0175)); } float cs = max(abs(ax - .104) - .0095, 1.10 - L.y); if (bk > .16 && cs < 0.){ alb = vec3(.020); H += .0014 + .0003*sin(L.y*2600.)*seen(.0024); rough = .7; } } else if (L.z > 0.) sew(ax - .098, L.y, alb); }
-#else
+#endif
+#ifdef GEAR
     if (k == 11){ vec3 b = alb; float n = texture2D(uNoise, L.xy*29.).r; rough = .43 + .16*(n - .5); f0 = .028; H += texture2D(uNoise, L.xy*61.).r*.00022*seen(.004); alb *= vec3(1.03, .97, .94); vec2 ck = abs(L.xy - vec2(.5, .5)); alb *= mix(vec3(1.), vec3(1.12, .80, .78), uCold*.55*smoothstep(.15, .0, abs(ck.x - .13))*smoothstep(.13, .0, abs(L.y - .53))); alb *= mix(vec3(1.), vec3(1.14, .80, .78), uCold*.7*smoothstep(.055, .0, length((L.xy - vec2(.5, .545))*vec2(1., .8)))); }
 #endif
     alb = mix(alb, inkC, ink); if (back && k < 2){ alb *= k == 1 || hood ? .85 : .55; ao *= k == 1 || hood ? .7 : .5; sheen = 0.; coat = 0.; }
@@ -124,7 +127,7 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
       vec2 q = fab >= 0 || k == 3 ? c : L.xy + L.z*vec2(.73, .41); float n = texture2D(uNoise, q*1.3 + .11).r - .5, g = texture2D(uNoise, q*15.).r, s = snow*(k == 11 ? .25 : k == 2 ? 1.15 : k == 3 ? 1.1 : k == 7 || k == 4 ? .6 : fuzz > 0. || fab == 3 ? 1.2 : 1.); if (k == 1) s += snow*.45*smoothstep(.42, .10, L.y);
       s += smoothstep(.0, .35, s)*(clamp(Ng.y, -.6, 1.)*.13 + (1. - ao)*.16) + n*(.25 + s*1.1); float d = sat(s*1.25 - .06), fine_ = smoothstep(.0, .09, g - (.91 - .46*d))*step(.001, d), clump = smoothstep(.0, .06, s - .70 + (g - .5)*.35); stuck = max(mix(d*d*.42, fine_, seen(.011)), clump); alb = mix(alb, vec3(.86, .89, .93), stuck); H += stuck*(.0007 + clump*(.0016 + .0014*g)); rough = mix(rough, .95, stuck); coat *= 1. - stuck; wrap = mix(wrap, .2, stuck); }
     N = bump(N, H*(back ? -1. : 1.)); if (k != 5){ float t = dot(N, V), lo = fuzz > 0. ? .05 : .16; if (t < lo) N = normalize(N + V*(lo - t)); } /* the lip of a fold that turns from the eye does not shine like glass */ float sv = sunVis(vP, Ng), open_ = mix(1., smoothstep(.05, .45, ao), .55); vec3 am = ambient(vP, N, sv)*(1. + uFill), o; float nv = sat(dot(N, V)); vec3 Hn = normalize(V + uSun); float nh = sat(dot(N, Hn)), nl = sat(dot(N, uSun));
-#ifndef SEWN
+#ifdef GEAR
     if (k == 5){ // a coated lens: a mirror on dark glass, whose colour shifts towards its edges
       vec3 R = reflect(-V, N), e = mirrored(R, sv, am); float g = 1. - nv, fr = mix(.27, 1., pow(g, 4.)); vec3 tint = mix(alb*1.55 + .05, mix(alb.brg*1.3 + .12, vec3(.9), g*.6), smoothstep(.25, .95, g + .22*N.x*sx)); o = e*tint*fr*mix(.55, 1., ao) + alb*.018*am; float w = texture2D(uNoise, L.xy*9.).r, fl = smoothstep(.96 - snow*.34, 1.02 - snow*.34, texture2D(uNoise, L.xy*13.).r + (w - .5)*.5)*step(.30, snow); o += uSunCol*sv*(D_ggx(nh, .018)*.020 + D_ggx(nh, .12)*.012*(.4 + w))*tint; o = mix(o, vec3(.86, .9, .94)*(am + uSunCol*sv*nl/PI), fl*.8); }
     else
