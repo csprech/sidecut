@@ -12,7 +12,7 @@ import { clamp, smooth } from '../util.js';
 
 const V2 = () => new THREE.Vector2(), V3 = (...a) => new THREE.Vector3(...a), V4 = (...a) => new THREE.Vector4(...a);
 G.uPond = { value: V4(0, 0, 1e6, 1e6) }; // the box round the lake: middle and half size
-G.uWater = { value: V4(-1e5, 0, 0, 0) }; // level in metres above the sea, or far below everything; height of the strip that the tide keeps free of snow; ice on the shore; 1 when all land below the level is under water, as at the sea
+G.uWater ||= { value: V4(-1e5, 0, 0, 0) }; // level in metres above the sea, or far below everything; height of the strip that the tide keeps free of snow; ice on the shore; 1 when all land below the level is under water, as at the sea
 const GR = 9.81, REACH = 30000, ROUND = 7.43e6; // where the sheet starts to bend down, and the radius of the Earth as light sees it (air bends it by a seventh)
 
 // what the water is made of: share of the light it sends back from the deep in red, green and blue, how fast light fades in it per metre, the ground under it, and how much steeper that ground really is than the sloping floor in the height map

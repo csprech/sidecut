@@ -1,5 +1,5 @@
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
-import { clamp } from './util.js'; import { unpng, heights } from './dem.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js';
+import { clamp } from './util.js'; import { unpng, heights } from './dem.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
 export const heading = (T, z) => { const j = clamp(Math.round(z + 1024), 7, 2040), X = T.pathX; return Math.atan2(X[j - 6] - X[j + 6], 12); };
 // place([type, z, offset from centre line, params, extra turn in degrees])
 const place = list => T => list.map(([t, z, u, p = {}, turn = 0]) => { const a = heading(T, z), x = T.pathX[clamp(Math.round(z + 1024), 0, 2047)]; return { t, x: +(x + u * Math.cos(a)).toFixed(2), z: +(z + u * Math.sin(a)).toFixed(2), r: +(a + turn * Math.PI / 180).toFixed(4), p }; });
@@ -91,5 +91,5 @@ let meta, rings; const cache = new Map();
 const ringAt = async (id, m) => { rings ||= await (await fetch('./assets/dem/rings.json')).json().catch(() => []); if (!rings.includes(id)) return null; const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
 export async function loadBase(id) {
   if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
-  const f = async k => heights(await png16(`./assets/dem/${id}_${k}.png`), m[k]), [mid, far, play, ring] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringAt(id, m)]), r = { mid: mid.h, far: far.h, ring, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+  const f = async k => heights(await png16(`./assets/dem/${id}_${k}.png`), m[k]), [mid, far, play, ring, wood] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringAt(id, m), m.trees ? png16(`./assets/dem/${id}_trees.png`) : null]), r = { mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
 }
