@@ -41,7 +41,7 @@ void layOut(vec3 P, vec3 pX, vec3 pY, vec2 g, float groomed){ float t = length(g
 ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_FragColor = vec4(0., 0., 0., 1.); return; } vec3 P = vP, V = normalize(uCam - P); float d = vD, edge = min(512. - abs(P.x), 1024. - abs(P.z)), away = max(abs(P.x), abs(P.z)); vec3 pX = dFdx(P), pY = dFdy(P); vec2 g = vec2(0.), gb; vec4 pb = vec4(0.); bool play = inPlay(P.xz); Wide wl;
   if (edge < 26.){ wl = wideAt(P, pX, pY); if (away > 1950.){ gl_FragColor = vec4(applyFog(wideLit(wl, P, V, d, vWood.rgb), P), 1.); return; } g = -wl.N.xz/wl.N.y; } gb = g; vec4 pn = vec4(0., 0., -1., 0.); if (edge > 2.){ float e = smoothstep(2., 26., edge); pn = texture2D(uPlayN, playUV(P.xz)); pb = textureLod(uPlayN, playUV(P.xz), 3.); g = mix(g, pn.rg, e); gb = mix(gb, pb.rg, e); }
   float bare = play ? pn.b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
-  vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.); layOut(P, pX, pY, gb, sf.r);
+  vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.); float ab = 0.; if (uGlacier.x > .01){ ab = sf.a; sf.a = 0.; } /* no trees on a glacier: here the shade of the crowns says how deep in a crevasse this is */ layOut(P, pX, pY, gb, sf.r);
   // rock breaks through where it is too steep to hold snow
   float n1 = ns(P.xz*.0031), n2 = ns(P.xz*.021 + .3), n3 = textureGrad(uNoise, sP*.13, gX*.13, gY*.13).r; float rk = 0.; vec3 alb = vec3(0.); float far = smoothstep(40., 260., d);
   if (!play || edge < 60.){ float wild = play ? smoothstep(60., 10., edge) : 1.; vec2 dg = vec2(ns(P.xz*.0072) - ns(P.xz*.0072 + vec2(.004, 0.)), ns(P.xz*.0072 + .5) - ns(P.xz*.0072 + vec2(.5, .504)))*3.2; N = normalize(Nm + vec3(dg.x, 0., dg.y)*wild*(.25 + slope*.6)); }
@@ -71,7 +71,7 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   if (bm > .14 && rk < .98 && bare > -.5 && d < 240.){ // wind and warm rock keep a gap open at the foot of a wall. Above a rock the snow lies right against it
     vec2 u = playUV(P.xz), e = vec2(1.5/1024., 1.5/2048.), r = vec2(textureLod(uPlayN, u + vec2(e.x, 0.), 0.).b - textureLod(uPlayN, u - vec2(e.x, 0.), 0.).b, textureLod(uPlayN, u + vec2(0., e.y), 0.).b - textureLod(uPlayN, u - vec2(0., e.y), 0.).b); c *= mix(vec3(1.), vec3(.46, .54, .66), smoothstep(.14, .44, bm)*(.10 + .62*smoothstep(-.1, .5, dot(r, g)/max(slope, .3)))*(1. - .45*sv)*smoothstep(240., 60., d)); }
   if (rk > .002){ c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully), rk); }
-  if (uGlacier.x > .01) c = glacier(c, rk, ice, P, Nm, V, d, sv, amb);
+  if (uGlacier.x > .01) c = glacier(c, rk, ab, P, Nm, V, d, sv, amb);
   if (uWater.y > 0. && P.y < uWater.x + uWater.y*2.2 + .3 && P.y > uWater.x - 1.) c = shore(c, rk, bare, P, Nm, V, d, sv, amb);
   if (fo > .01) c = woodGround(c, fo, P, V, Nm, sv, amb, n2, n3);
   if (uWx.y > .01 && d < 520.){ // snow running along the ground where the wind is strong enough to lift it: thin snakes at first, in a gust a closed sheet. By them you see the gust coming
@@ -120,7 +120,7 @@ export class Ground {
     // height bounds per quadtree node, for culling
     this.tree.clear();
   }
-  canopy() { this.field.plant(this.T.trees); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } this.tSurf.needsUpdate = true; }
+  canopy() { this.field.plant(this.T.trees); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } if (this.T.abyss) for (const [k, v] of this.T.abyss) s[k * 4 + 3] = v; this.tSurf.needsUpdate = true; }
   normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.fo.value = t === this.nPlay ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
   composite(soft) { // terrain plus shaped features on a 2 m grid, used by the light transport
     const T = this.T, c = this.comp, p = T.play; for (let j = 0; j < 1024; j++) for (let i = 0; i < 512; i++) { const k = j * 2 * PW + i * 2; c[j * 512 + i] = (p[k] + p[k + 1] + p[k + PW] + p[k + PW + 1]) * .25; }

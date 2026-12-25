@@ -24,5 +24,5 @@ export function coast(T,spec){const W=spec.water;T.pool=T.pond=T.pools=null;T.ti
  ledge(N,PW,PH,L,1,.55,3.2,T.pool&&(k=>T.pool(k%PW+.5-PW/2,(k/PW|0)+.5-PH/2)));const tide=T.tide,top=L+tide*1.5+.2;
  for(let j=0;j<PH;j++)for(let i=0;i<PW;i++){const k=j*PW+i,h=N[k];if(h>top)continue;const x=i+.5-PW/2,z=j+.5-PH/2;if(T.pool&&!T.pool(x,z))continue;
   const end=L+tide*(.72+.5*noise(x*.045,z*.045+5)+.22*noise(x*.19+3,z*.19)),t=1-smooth(end-.12,end,h);if(t<=0)continue;
-  const gx=N[k+(i<PW-1?1:0)]-N[k-(i?1:0)],gz=N[k+(j<PH-1?PW:0)]-N[k-(j?PW:0)],steep=smooth(.55,.85,Math.hypot(gx,gz)/2);/* on a bank steeper than that the strip is narrower than one cell, and the picture draws it by its height */if(h>L){const q=own?Math.min(.8,own.snow[k]*.02):.3;N[k]=lerp(h,Math.max(h-q,Math.min(h,L+.04)),t)}if(R)R[k]=Math.max(R[k],255*t*(1-steep));S[k*4+1]*=1-t;S[k*4]*=1-t}
- placeIce(T,spec)}
+  const gx=N[k+(i<PW-1?1:0)]-N[k-(i?1:0)],gz=N[k+(j<PH-1?PW:0)]-N[k-(j?PW:0)],steep=smooth(.55,.85,Math.hypot(gx,gz)/2);/* on a bank steeper than that the strip is narrower than one cell, and the picture draws it by its height */if(h>L){const q=own?Math.min(.8,own.snow[k]*.02):.3;N[k]=lerp(h,Math.max(h-q,Math.min(h,L+.04)),t)}if(R)R[k]=Math.max(R[k],255*t*(1-steep));if(own)own.snow[k]*=1-t*(1-steep);if(T.snow)T.snow[k]*=1-t*(1-steep);S[k*4+1]*=1-t;S[k*4]*=1-t}
+ T.play.set(N);placeIce(T,spec)}

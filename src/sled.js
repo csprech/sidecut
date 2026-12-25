@@ -1,6 +1,6 @@
 // Snowmobile: a rigid body on six sprung contacts (two skis that steer, a driven track). The machine you see is in render/sledMesh.js; `look` is what moves on it.
 import * as THREE from 'three';
-import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js'; import { drown } from './wade.js';
+import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js'; import { drown } from './wade.js'; import { pit } from './crevasse.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), G = 9.81, M = 380, I3 = [250, 300, 105], REST = .50; // pitch, yaw, roll
 const PTS = [[-.47, -1.08, 0], [.47, -1.08, 0], [-.17, .05, 1], [.17, .05, 1], [-.17, .95, 1], [.17, .95, 1]].map(([x, z, t]) => ({ r: V(x, -REST, z), t, c: 0 })), HULL = [V(-.37, .56, -.40), V(.37, .56, -.40), V(0, .38, .8), V(0, .2, -1.2)];
 const a = V(), b = V(), F = V(), Q1 = new THREE.Quaternion();
@@ -19,7 +19,7 @@ export class Sled {
   }
   world(x, y, z, o = V()) { return o.copy(this.p).addScaledVector(this.r, x).addScaledVector(this.u, y).addScaledVector(this.f, -z); }
   step(I, dt, T) { const n = Math.max(1, Math.round(Math.min(dt, .1) * 240)), h = Math.min(dt, .1) / n; this.crash = null; for (let k = 0; k < n && !this.crash; k++) this.sub(I, h, T); this.brk = damp(this.brk, I.lt, 12, dt); this.sight(dt, T); this.draw(dt); }
-  sub(I, dt, T) { T = drown(this, T, dt);
+  sub(I, dt, T) { T = drown(this, T, dt); pit(this, T);
     const { p, v, w, q, u, f, r, n } = this; this.basis(); const vf = v.dot(f), sp = v.length(); this.speed = sp; T.height(p.x, p.z); const sf = T.surface(p.x, p.z, this.sf), pw = sf.powder, ice = sf.ice; this.norm(T, p.x, p.z); this.sink = damp(this.sink, .022 + pw * (.12 - .06 * clamp(sp / 12) + .05 * clamp((this.look.v - vf) / 14)), 3, dt); const sink = this.sink;
     { const s = vf < 0 ? -1.35 : 1.35, e = T.height(p.x + f.x * s, p.z + f.z * s) - (p.y + sink + f.y * s - REST * u.y), into = Math.abs(vf), d = T.hit?.d; if (e > .5 && into > .4) { /* the skis meet something upright: it stops the sled, it does not throw it up in the air */ if (into > (d?.soft ? 13 : 8.5)) this.crash = d?.rock ? 'Hit a rock' : 'Hit a wall'; const l = Math.hypot(f.x, f.z) || 1; a.set(f.x / l * s / 1.35, 0, f.z / l * s / 1.35); v.addScaledVector(a, -Math.max(0, v.dot(a)) * 1.25); if (v.y > 2) v.y = 2; p.addScaledVector(a, -.03); w.multiplyScalar(.8); } }
     this.steer = damp(this.steer, I.lx * 34 * DEG / (1 + Math.max(0, sp - 3) / 11), 7, dt); this.thr = damp(this.thr, I.rt, 6, dt); this.lean = damp(this.lean, I.lx * clamp(sp / 9), 5, dt); const tq = V(), cs = Math.cos(this.steer), sn = Math.sin(this.steer); F.set(0, -G * M, 0).addScaledVector(v, -.42 * sp); let load = 0, hit = 0;

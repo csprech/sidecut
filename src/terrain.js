@@ -5,7 +5,7 @@ import {Woods,standAt, crowns} from './woods.js';import {scour} from './scour.js
 import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
-import {coast} from './coast.js';
+import {coast} from './coast.js';import {crevasses} from './crevasse.js';
 import {frozenSnow} from './ice.js';import {solids} from './solid.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128;
 const SOLID=[];
@@ -48,7 +48,7 @@ export class Terrain{
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=groomed?1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2):0;const s=k*4;
     this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){this.surf[s+1]*=smooth(.05,.9,own.snow[k]*.02)}}}
-  if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;if(spec.scour)scour(this,spec);if(spec.houses||spec.mounds)drifts(this,spec);this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);this.grade();this.play.set(nat);this.cover();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);coast(this,spec);this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
+  if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;if(spec.scour)scour(this,spec);if(spec.houses||spec.mounds)drifts(this,spec);this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);this.grade();this.play.set(nat);this.cover();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);coast(this,spec);crevasses(this,spec);this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
   if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);if(spec.sculpt||spec.paint)this.cover();
   this.setFeatures(spec.features||=[]);this.plant(spec)}

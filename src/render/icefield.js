@@ -10,40 +10,22 @@ const V4 = (...a) => new THREE.Vector4(...a);
 // x: glacier/crevasse strength (0 off), yz: flow direction (cos, sin), w: min elevation (metres)
 G.uGlacier = { value: V4(0, 0, -1, -1e5) };
 
-// ---- Glacier ice & transverse crevasse shading for ground.js (ZERO extra texture samplers — uses only uNoise + uGlacier)
+// ---- glacier ice for the ground material. ab: how deep in a crevasse the spot lies (crevasse.js writes it where trees write the shade under their crowns; 0 outside), rk: how much of it is rock
+// Snow turns to firn and firn to ice as it is buried: white with a grey line for every summer near the rim, then bluer the deeper it goes, because ice swallows red light a hundred times faster than blue (S. Warren, R. Brandt 2008)
 export const GLACIER = /* glsl */`uniform vec4 uGlacier;
-vec3 glacier(vec3 c, float rk, float ice, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
-  float slope = length(Nm.xz)/max(Nm.y, .12);
-  float band = smoothstep(uGlacier.w - 40., uGlacier.w + 80., P.y)*(1. - rk*.85);
-  if (band < .01) return c;
-  vec2 fl = vec2(dot(P.xz, uGlacier.yz), dot(P.xz, vec2(-uGlacier.z, uGlacier.y)));
-  float w1 = (ns(P.xz*.0047 + .13) - .5)*22., w2 = (ns(P.xz*.019 + .71) - .5)*5.5;
-  // transverse tension crevasses open where glacier ice bends over convexities / moderate-to-steep slopes
-  float zone = smoothstep(.18, .48, slope)*smoothstep(1.35, .75, slope)*smoothstep(.38, .66, ns(P.xz*.0029 + .41) + uGlacier.x*.25);
-  float u = (fl.x + w1 + w2)*.058, id = floor(u), f = fract(u) - .5;
-  float broken = smoothstep(.32, .68, ns(vec2(fl.y*.009 + id*.37, id*.17)));
-  float gap = abs(f)/max(.04 + .08*broken, .02), slot = (1. - smoothstep(.25, 1.0, gap))*broken*zone*band*uGlacier.x;
-  float lip = smoothstep(1.45, .85, gap)*smoothstep(.35, .85, gap)*broken*zone*band*uGlacier.x;
-  // exposed compressed blue glacier ice: bare ice patches, crevasse walls, and ablated serac faces
-  float blue = clamp(max(ice*smoothstep(.25, .75, ice + uGlacier.x*.35), smoothstep(.46, .74, ns(P.xz*.013 + P.y*.006) + slope*.22)*uGlacier.x*.65)*(1. - rk), 0., 1.)*band;
-  if (blue > .01){
-    float rib = ns(vec2(fl.x*.24, fl.y*.08 + P.y*.15)), cup = ns(P.xz*.72 + .3);
-    vec3 Ng = normalize(Nm + vec3(rib - .5, 0., cup - .5)*.32*smoothstep(160., 25., d));
-    vec3 H = normalize(V + uSun), R = reflect(-V, Ng);
-    float nl = max(dot(Ng, uSun), 0.), nv = max(dot(Ng, V), .02), F = .018 + .982*pow(1. - nv, 5.);
-    vec3 iceAlb = mix(vec3(.20, .48, .66), vec3(.56, .76, .85), smoothstep(.28, .78, rib));
-    vec3 sss = uSunCol*gRed*sv*vec3(.12, .44, .62)*(.25 + .75*pow(sat(dot(-V, uSun)), 3.))*.32;
-    vec3 gCol = iceAlb*(uSunCol*gRed*sv*nl/PI*.85 + amb*.95) + sss + uSunCol*gRed*sv*F*D_ggx(sat(dot(Ng, H)), .14)*.35*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .04, R.z), 2.4)*F*.72;
-    c = mix(c, gCol, blue*.78);
-  }
-  if (lip > .01) c *= 1. + lip*.14; // sun-caught snow bridge edge
-  if (slot > .01){
-    float core = smoothstep(.15, .85, slot);
-    vec3 abyss = mix(vec3(.12, .38, .56), vec3(.018, .095, .185), core)*(amb*.9 + uSunCol*gRed*sv*.12*(1. - core));
-    c = mix(c, abyss, smoothstep(.02, .55, slot)*.92);
-  }
-  return c;
-}
+vec3 glacier(vec3 c, float rk, float ab, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
+  float slope = length(Nm.xz)/max(Nm.y, .05), dm = max(0., ab*255. - 40.)*.0651, in1 = smoothstep(.12, .30, ab), high = smoothstep(uGlacier.w - 40., uGlacier.w + 80., P.y);
+  float n1 = ns(P.xz*.0061 + .13), n2 = ns(P.xz*.043 + P.y*.031), wall = max(in1, smoothstep(1.32, 1.62, slope + (n1 - .5)*.7 + (n2 - .5)*.35)*uGlacier.x*high)*(1. - rk); if (wall < .01) return c;
+  vec2 al = vec2(-Nm.z, Nm.x)/max(length(Nm.xz), .02); float run = smoothstep(-.35, .35, abs(al.x) - abs(al.y) + (ign() - .5)*.5) > .5 ? P.x : P.z + 37., fine = smoothstep(120., 20., d); // along the wall
+  float y = P.y + (ns(P.xz*.023) - .5)*.7 + (ns(vec2(run*.007, .37)) - .5)*1.2, yr = y*.72, line = ns(vec2(.31, floor(yr)*.0731 + .02)), f = fract(yr), dirt = smoothstep(.10, .0, abs(f - .5) - .02*line)*smoothstep(.42, .62, line)*mix(.35, 1., fine); // a summer's dust, one line for every 1.4 m of old snow
+  float deep = in1 > .01 ? smoothstep(.6, 9.5, dm) : smoothstep(.30, .70, ns(P.xz*.0093 + P.y*.013 + .4)*.7 + ns(vec2(run*.03, P.y*.06))*.4), flute = ns(vec2(run*.37, P.y*.045)), chip = ns(vec2(run*.83 + P.y*.21, P.y*.71)); // blue where the ice has just broken off, white where the sun has crumbled it
+  vec3 N = normalize(Nm + vec3(al.x, 0., al.y)*(flute - .5)*.9*mix(.4, 1., fine) + (vec3(chip, ns(vec2(run*.61, P.y*.93)), ns(P.xz*.93)) - .5)*.55*fine);
+  vec3 alb = mix(vec3(.83, .885, .925), mix(vec3(.46, .70, .82), vec3(.20, .47, .68), smoothstep(.35, 1., deep + (flute - .5)*.6)), clamp(deep*1.25 + (chip - .5)*.35, 0., 1.)); alb *= 1. - .22*dirt*(1. - .8*deep);
+  float nl = max(dot(N, uSun), 0.), nv = max(dot(N, V), .05), F = .018 + .5*pow(1. - nv, 5.), open = in1 > .01 ? mix(1., 1./(1. + dm*.42), in1) : 1.; vec3 R = reflect(-V, N), H = normalize(V + uSun), sun = uSunCol*gRed*sv;
+  // light that went into the ice next door and comes out here has lost its red. It is what makes the shade in a crevasse glow
+  vec3 glow = (uSunCol*gRed*max(uSun.y, 0.)/PI*.5 + amb)*vec3(.045, .20, .34)*(in1 > .01 ? 1.8*smoothstep(0., 2., dm)/(1. + dm*.12 + dm*dm*.035) : .9*deep);
+  vec3 g = alb*(sun*(nl*.8 + .10)/PI + amb*open) + glow + sun*F*D_ggx(sat(dot(N, H)), .16)*.35*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .05, R.z), 3.)*F*.6*open;
+  return mix(c, g, wall)*(1. - .28*smoothstep(.05, .14, ab)*(1. - in1)); }
 `;
 
 // ---- Frozen Lake Shader (reuses Water's radial mesh, clipped by uPool)
@@ -396,7 +378,7 @@ export class IceField {
   apply(T, spec) {
     this.T = T; this.spec = spec; this.clearCasters();
     // Glacier / crevasse shading uniform (0 on non-glacier mountains)
-    const W = spec?.water, gl = spec?.glacier ?? W?.glacier;
+    const W = spec?.water, gl = spec?.glacier ?? W?.glacier ?? (T.crevasses?.length ? .6 : 0);
     if (gl) {
       const amt = typeof gl === 'object' ? clamp(gl.amount ?? .85) : clamp(Number(gl) || .85);
       const ang = typeof gl === 'object' ? (gl.dir ?? 0) : 0;
