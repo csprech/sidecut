@@ -112,11 +112,12 @@ export class Ground {
   clearTracks() { this.stamps.redraw(.6); } // a new start: the lines you left are still there, a little softer every time
 
   // upload a freshly built terrain
-  load(T) {
+  async arrive(T, rest) { for (const _ of this.loading(T)) await rest(); }
+  *loading(T) {
     this.T = T; for (const k of ['tPlay', 'tSkirt', 'tMid', 'tFar', 'tSurf', 'tPath', 'tRock']) this[k]?.dispose(); this.tRock = new THREE.DataTexture(T.rock || new Uint8Array(1), T.rock ? PW : 1, T.rock ? PH : 1, THREE.RedFormat); this.tRock.unpackAlignment = 1; this.tRock.needsUpdate = true;
     this.tPlay = f32tex(T.play, PW, PH); this.tMid = f32tex(T.mid, MN, MN); this.tFar = f32tex(T.far, FN, FN); this.tPath = f32tex(T.pathF || T.pathX, PH, T.pathF ? T.pathF.length / PH : 1); /* one middle line for the whole width, or one for every strip where several groomed runs lie side by side */
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
-    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; { const K = T.skirt, n = K ? K.h.length : 1, a = new Float32Array(n * 2); for (let i = 0; K && i < n; i++) { a[i * 2] = K.h[i]; a[i * 2 + 1] = K.snow[i] * .02; } const t = this.tSkirt = new THREE.DataTexture(a, K ? 896 : 1, K ? 1408 : 1, THREE.RGFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uSkirt.value = t; } G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); { const u = this.mFl.uniforms; u.h.value = this.tPlay; u.rk.value = this.tRock; u.on.value = T.rock ? 1 : 0; pass(this.r, this.mFl, this.fl); } this.normals(true); this.wide.load(T); this.composite(); this.stamps.forget(); this.maps.finish();
+    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; { const K = T.skirt, n = K ? K.h.length : 1, a = new Float32Array(n * 2); for (let i = 0; K && i < n; i++) { a[i * 2] = K.h[i]; a[i * 2 + 1] = K.snow[i] * .02; } const t = this.tSkirt = new THREE.DataTexture(a, K ? 896 : 1, K ? 1408 : 1, THREE.RGFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uSkirt.value = t; } G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; yield; this.canopy(); yield; { const u = this.mFl.uniforms; u.h.value = this.tPlay; u.rk.value = this.tRock; u.on.value = T.rock ? 1 : 0; pass(this.r, this.mFl, this.fl); } this.normals(true); yield; this.wide.load(T); yield; this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling
     this.tree.clear();
   }

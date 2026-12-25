@@ -32,7 +32,10 @@ export class Terrain{
  setFeatures(list){this.defs=list;this.features=list.map(f=>compile(f,this));this.index()}
  index(){this.cells.clear();for(const o of this.features){const a=(o.x-o.R+4096)>>5,b=(o.x+o.R+4096)>>5,c=(o.z-o.R+4096)>>5,d=(o.z+o.R+4096)>>5;for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const k=i*4096+j;let L=this.cells.get(k);if(!L)this.cells.set(k,L=[]);L.push(o)}}}
  // -------- generation
- build(spec){this.slides?.reset();const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
+ // all at once, or a slice at a time: `rest` is waited for whenever `ms` have been spent, so the picture goes on while a mountain is built
+ build(spec){for(const _ of this.make(spec));}
+ async raise(spec,rest,ms=20){let t=performance.now();for(const _ of this.make(spec))if(performance.now()-t>ms){await rest();t=performance.now()}}
+ *make(spec){this.slides?.reset();const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
   if(B.type==='gen')this.generate(B);
   const w=spec.groom?.width??34;
   this.path(spec);const nat=this.base,N=noise;
@@ -42,7 +45,7 @@ export class Terrain{
   const sea=this.water??-1e9;for(let j=1;j<PH;j++)if(prof[j]<prof[j-1]+.045&&!(prof[j]<sea&&prof[j]>sea-10.5))prof[j]=prof[j-1]+.045; // always downhill toward -Z, but not out of the water
   const cut=new Float32Array(PH),lay=new Float32Array(PH).fill(1);if(this.glade){const{z,end}=this.glade,raw=new Float32Array(PH);for(let j=PH-1,p=1e9;j>=0;j--){const q=j+.5-PH/2,n=this.midAt(this.pathX[j],q);if(q<z+4&&q>end-30){p=Math.min(n,p-.15);cut[j]=Math.max(p,n-14)-n}raw[j]=n+cut[j]}this.blur(cut,12);this.blur(raw,12);for(let j=8;j<PH-8;j++)lay[j]=(raw[j+8]-raw[j-8])/16} // benches that would stop a rider dead lose a few metres
   this.prof=prof;const rough=(spec.rough??1),pw=spec.powder??.6,groomed=w>0;
-  for(let j=0;j<PH;j++){const z=j+.5-PH/2,cx=this.pathX[j],fall=lay[j],calm=this.glade?lerp(.12,1,smooth(.08,.4,fall)):1,pack=this.glade?1-lerp(.42,1,smooth(.2,.36,fall)):0;for(let i=0;i<PW;i++){const x=i+.5-PW/2,k=j*PW+i;let h=this.midAt(x,z);
+  for(let j=0;j<PH;j++){if((j&31)===31)yield;const z=j+.5-PH/2,cx=this.pathX[j],fall=lay[j],calm=this.glade?lerp(.12,1,smooth(.08,.4,fall)):1,pack=this.glade?1-lerp(.42,1,smooth(.2,.36,fall)):0;for(let i=0;i<PW;i++){const x=i+.5-PW/2,k=j*PW+i;let h=this.midAt(x,z);
     const e=Math.min(PW/2-Math.abs(x),PH/2-Math.abs(z)),ed=smooth(8,70,e),d=Math.abs(x-cx);if(own)h=lerp(h,own.h[k],smooth(2,40,e));
     const wild=groomed?smooth(w*.5,w*.5+30,d):1;
     // wind-shaped detail the survey cannot see
@@ -51,13 +54,14 @@ export class Terrain{
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=groomed?1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2):0;const s=k*4;
     this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){this.surf[s+1]*=smooth(.05,.9,own.snow[k]*.02)}}}
-  if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;if(spec.scour)scour(this,spec);if(spec.houses||spec.mounds)drifts(this,spec);this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);this.grade();this.play.set(nat);this.cover();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);coast(this,spec);this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
+  yield;if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;yield;if(spec.scour)scour(this,spec);yield;if(spec.houses||spec.mounds)drifts(this,spec);yield;this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);yield*this.grade();this.play.set(nat);yield*this.covers();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);yield;yield*coast(this,spec);yield;this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
-  if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);if(spec.sculpt||spec.paint)this.cover();
-  this.setFeatures(spec.features||=[]);this.plant(spec)}
+  if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);if(spec.sculpt||spec.paint)yield*this.covers();yield;
+  this.setFeatures(spec.features||=[]);yield;yield*this.planting(spec)}
+ *covers(){for(let j=0;j<PH;j+=64){this.cover([0,j,PW-1,j+63]);yield}}
  // built courses: strips graded into the hill, with cut and fill banks as wide as the height they have to make up
- grade(){const L=this.lines,N=this.base,S=this.surf;if(!L.length)return;for(const l of L)if(l.y0===null)l.y0=this.midAt(l.x,l.z);
-  for(let j=0;j<PH;j++){const z=j+.5-PH/2;for(let i=0;i<PW;i++){const x=i+.5-PW/2,k=j*PW+i;let W=0,Y=0,e=1e9;for(const l of L){const a=x-l.x,b=z-l.z,s=a*l.sx+b*l.sz,u=b*l.sx-a*l.sz,du=Math.abs(u)-l.w/2,ds=Math.max(-s,s-l.L);if(du>130||ds>130)continue;const d=Math.hypot(Math.max(0,du),Math.max(0,ds));e=Math.min(e,Math.max(du,ds));const y=l.y(s),t=1-smooth(0,7+2.3*Math.abs(y-N[k]),d);if(t<=0)continue;const q=t/(1.000001-t);W+=q;Y+=q*y}
+ *grade(){const L=this.lines,N=this.base,S=this.surf;if(!L.length)return;for(const l of L)if(l.y0===null)l.y0=this.midAt(l.x,l.z);
+  for(let j=0;j<PH;j++){if((j&31)===31)yield;const z=j+.5-PH/2;for(let i=0;i<PW;i++){const x=i+.5-PW/2,k=j*PW+i;let W=0,Y=0,e=1e9;for(const l of L){const a=x-l.x,b=z-l.z,s=a*l.sx+b*l.sz,u=b*l.sx-a*l.sz,du=Math.abs(u)-l.w/2,ds=Math.max(-s,s-l.L);if(du>130||ds>130)continue;const d=Math.hypot(Math.max(0,du),Math.max(0,ds));e=Math.min(e,Math.max(du,ds));const y=l.y(s),t=1-smooth(0,7+2.3*Math.abs(y-N[k]),d);if(t<=0)continue;const q=t/(1.000001-t);W+=q;Y+=q*y}
    if(W)N[k]=(N[k]+Y)/(1+W);if(e<4){const g=1-smooth(-1.5,1,e+noise(x*.05,z*.05)*1.2),q=k*4;S[q]=Math.max(S[q],g*255);S[q+1]*=1-g}}}}
  lineEdge(x,z){let e=1e9;for(const l of this.lines){const[s,u]=l.local(x,z);e=Math.min(e,l.edge(s,u))}return e}
  blur(a,s){const n=a.length,r=Math.round(s);for(let p=0;p<3;p++){const c=new Float64Array(n+2*r+1);let t=0;for(let i=0;i<n+2*r;i++){t+=a[clamp(i-r,0,n-1)];c[i+1]=t}for(let i=0;i<n;i++)a[i]=(c[i+2*r]-c[i])/(2*r)}}
@@ -67,8 +71,9 @@ export class Terrain{
    let h=1900+run;h+=(ridged(x*.0006+sd,z*.0006,6,.5)-.35)*(60+900*v*smooth(300,3800,r)+240*R*v);h+=fbm(x*.004+sd,z*.004,4)*26*(B.bumps??.4)*(.35+v);h+=v*v*70*(B.bowl??.5);return h};
   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++)M[j*MN+i]=H((i-MN/2+.5)*MC,(j-MN/2+.5)*MC);
   for(let j=0;j<FN;j++)for(let i=0;i<FN;i++){const x=(i-FN/2+.5)*FC,z=(j-FN/2+.5)*FC,r=Math.hypot(x,z);F[j*FN+i]=lerp(H(x,z),700+ridged(x*.00011+sd,z*.00011,7,.5)*1900,smooth(4200,9000,r))}}
- plant(spec){const T=spec.trees||{},line=T.line??1e9,den=T.density??0;this.trees=[];const r=rng((spec.base.seed||7)*31+5);const P=this.paintTrees,W=this.woods=new Woods(this,spec),S=spec.base.type==='real'&&this.own?.stand;
-  if(den>0||P){const st=5.2;for(let z=-1500;z<1500;z+=st)for(let x=-900;x<900;x+=st){const a=r(),b=r(),c=r(),d=r(),px=x+a*st*1.3,pz=z+b*st*1.3;const inside=Math.abs(px)<PW/2-2&&Math.abs(pz)<PH/2-2;
+ plant(spec){for(const _ of this.planting(spec));}
+ *planting(spec){const T=spec.trees||{},line=T.line??1e9,den=T.density??0;this.trees=[];const r=rng((spec.base.seed||7)*31+5);const P=this.paintTrees,W=this.woods=new Woods(this,spec),S=spec.base.type==='real'&&this.own?.stand;
+  if(den>0||P){const st=5.2;let row=0;for(let z=-1500;z<1500;z+=st){if((++row&7)===0)yield;for(let x=-900;x<900;x+=st){const a=r(),b=r(),c=r(),d=r(),px=x+a*st*1.3,pz=z+b*st*1.3;const inside=Math.abs(px)<PW/2-2&&Math.abs(pz)<PH/2-2;
     const h=this.ground(px,pz);let cl=fbm(px*.007+40,pz*.007,3)*.9+.32-smooth(line-140,line+40,h)*1.5;let q=S&&inside?standAt(S,px,pz)*clamp(.35+den*.6):den*clamp(cl*1.5);const seen=crowns(this.wood,px,pz);if(seen>=0)q=seen;
     if(inside&&seen<0){const j=Math.floor(pz+PH/2),dd=Math.abs(px-this.pathX[j]),w=(spec.groom?.width??34)*.5;q*=this.glade?smooth(7,34,dd):spec.groom?.width===0?smooth(5,16,dd):smooth(w+5,w+26,dd)}
     q*=(1-smooth(760,930,Math.abs(px)+noise(pz*.01,3)*60))*(1-smooth(1360,1530,Math.abs(pz)+noise(px*.01,7)*60));if(this.lines.length)q*=smooth(5,22,this.lineEdge(px,pz));if(this.pistes)q*=smooth(3,15,offPiste(this,px,pz));if(inside)q=room(this,spec,px,pz,q);
@@ -76,7 +81,7 @@ export class Terrain{
     if(!inside&&seen<0&&!W.none)q=Math.max(q,W.at(px,pz)*smooth(-20,240,Math.max(Math.abs(px)-PW/2,Math.abs(pz)-PH/2)+noise(px*.008,pz*.008)*110))*(1-smooth(800,900,Math.abs(px)))*(1-smooth(1390,1500,Math.abs(pz))); // beyond the slopes nobody can ride into a tree, and the real wood is closed there
     if(c>q||inside&&this.rockAt(px,pz)>.5||this.water!==null&&this.deep(px,pz,h-1.5)>0)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
     const near=this.near(px,pz);if(near&&near.some(o=>(px-o.x)**2+(pz-o.z)**2<(o.d.rail||o.d.off?o.R+3:2)**2&&this.inFeature(o,px,pz)))continue;
-    const s=(5+d*d*13)*(T.size??1)*lerp(1,.45,smooth(line-220,line,h));this.trees.push({x:px,z:pz,y:h,s,r:a*6.28,k:Math.floor(b*4)})}}
+    const s=(5+d*d*13)*(T.size??1)*lerp(1,.45,smooth(line-220,line,h));this.trees.push({x:px,z:pz,y:h,s,r:a*6.28,k:Math.floor(b*4)})}}}yield;
   for(const o of this.features)if(o.f.t==='tree')this.trees.push({x:o.x,z:o.z,y:this.ground(o.x,o.z),s:o.p.s,r:o.id,k:o.id&3,f:o});
   this.treeCells.clear();for(const t of this.trees){const k=((t.x+4096)>>3)*8192+((t.z+4096)>>3);let L=this.treeCells.get(k);if(!L)this.treeCells.set(k,L=[]);L.push(t)}}
  inFeature(o,x,z){const dx=x-o.x,dz=z-o.z,u=dx*o.c+dz*o.s,v=dx*o.s-dz*o.c;return v>-12&&v<o.R+4&&Math.abs(u)<(o.d.pipe?o.p.w/2+9:(o.p.w||4)/2+7)}

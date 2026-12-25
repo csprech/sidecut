@@ -85,11 +85,15 @@ export const TEMPLATES = [
   { name: 'Pipe yard', blurb: 'Two halfpipes side by side for long sessions.', spec: () => G0({ base: { type: 'gen', seed: 14, steep: 17, ridges: .5, bumps: .1, bowl: .3 }, groom: { width: 110, smooth: 40, x0: 0 }, layout: place([['pipe', 940, -24, { h: 6.7, w: 20, len: 200 }], ['pipe', 940, 24, { h: 4, w: 16, len: 200, ang: 74 }]]) }) },
 ];
 
-export const png16 = async url => unpng(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+// files are unpacked by two workers; where a browser has none, right here
+let crew = null, turn = 0; const asked = new Map(), abs = url => new URL(url, document.baseURI).href;
+const hire = () => { try { return [0, 1].map(() => { const w = new Worker(new URL('./demWork.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: { n, r, e } }) => { const q = asked.get(n); asked.delete(n); if (r) q?.ok(r); else q?.no(new Error(e)); }; w.onerror = () => { crew = []; for (const q of asked.values()) q.own(); asked.clear(); }; return w; }); } catch { return []; } };
+const fetched = (url, k, m) => { const here = async () => { const p = await unpng(new Uint8Array(await (await fetch(url)).arrayBuffer())); return k === 'h' ? heights(p, m) : p; }; if (typeof Worker === 'undefined') return here(); crew ||= hire(); if (!crew.length) return here(); return new Promise((ok, no) => { const n = ++turn; asked.set(n, { ok, no, own: () => here().then(ok, no) }); crew[n % crew.length].postMessage({ n, url: abs(url), k, m }); }); };
+export const png16 = url => fetched(url, 'png');
 let meta, rings; const cache = new Map();
 // the real land out to 98 km, for places that have the file (tools/dem/ring.py), if it was made for this very spot
 const ringAt = async (id, m) => { rings ||= await (await fetch('./assets/dem/rings.json')).json().catch(() => []); if (!rings.includes(id)) return null; const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
 export async function loadBase(id) {
   if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
-  const f = async k => heights(await png16(`./assets/dem/${id}_${k}.png`), m[k]), [mid, far, play, ring, wood, skirt] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringAt(id, m), m.trees ? png16(`./assets/dem/${id}_trees.png`) : null, m.skirt ? f('skirt') : null]), r = { skirt, mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+  const f = k => fetched(`./assets/dem/${id}_${k}.png`, 'h', m[k]), [mid, far, play, ring, wood, skirt] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringAt(id, m), m.trees ? png16(`./assets/dem/${id}_trees.png`) : null, m.skirt ? f('skirt') : null]), r = { skirt, mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
 }
