@@ -1,7 +1,7 @@
 // How sliding snow looks. The physics (../avalanche.js) knows a layer: how thick it is and how fast it goes, on every metre. Here that becomes a sheet of churning snow over the ground, drawn only where something moves.
 //   its surface: two pictures of lumps, each carried along by the snow under it for a moment and faded while it jumps back (N. Max and B. Becker, Flow Visualization Using Moving Textures, 1995), drawn out along the way it goes
 import * as THREE from 'three';
-import { G, material, use, fsq, pass, rt } from './shaders.js'; import { GROUND_H, uWide } from './wide.js'; import { SNOWMAP, SNOWLOOK } from './snow.js';
+import { G, material, use, fsq, pass, rt } from './shaders.js'; import { GROUND_H, uWide } from './wide.js'; import { SNOWMAP, SNOWLOOK, TRACKS } from './snow.js';
 import { TS, BX, MAXT } from '../avalanche.js'; import { Dust } from './dust.js'; import { Clods } from './clods.js';
 import { clamp } from '../util.js';
 const PW = 1024, PH = 2048, N2 = TS * TS, RIM = 3, CELL = TS + 2 * RIM, COLS = 36, AW = COLS * CELL, AH = Math.ceil(MAXT / COLS) * CELL; // one picture holds all tiles that move, each with a rim of its neighbours so it can be read smoothly
@@ -53,14 +53,14 @@ export class SlideView {
   quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; }
   get parts() { return [[this.top, this.eye, this.dust.src]]; }
   sheet(defines) {
-    return material({ defines, alphaToCoverage: true, uniforms: { ...use('uPlayH', 'uPlayN'), uWideH: uWide.uWideH, ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
-      frag: SNOWY + `varying vec4 vF; varying vec2 vG; varying vec3 vP; uniform sampler2D uPlayN, uLump, uClod; uniform float uT;
+    return material({ defines, alphaToCoverage: true, uniforms: { ...use('uPlayH', 'uPlayN', 'uFine', 'uFineO', 'uTrack', 'uTrackO', 'uTrkF'), uWideH: uWide.uWideH, ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
+      frag: SNOWY + TRACKS + `varying vec4 vF; varying vec2 vG; varying vec3 vP; uniform sampler2D uPlayN, uLump, uClod; uniform float uT;
       ` + RIDE(u => `textureGrad(t, ${u}, a*s, c*s)`) + HEAP + `
       vec3 deep(vec2 p, vec2 v, float big, float run, vec2 a, vec2 c){ return ride(uLump, p, v*1.2, 1./${LUMP.toFixed(1)}, .55, a, c)*heap(big, run) + ride(uClod, p, v*1.1, 1./3.1, .45, a, c)*vec3(.48, 1., 1.)*mix(1.25, .9, run); }
       void main(){ vec3 P = vP, V = normalize(uCam - P); float d = distance(uCam, P), h = vF.x; vec2 v = vF.yz; float sp = length(v); if (h < .002) discard;
         vec2 dir = sp > .05 ? v/sp : vec2(0., 1.), cr = vec2(-dir.y, dir.x), dx = dFdx(P.xz), dy = dFdy(P.xz); float fa = max(abs(dot(dx, dir)), abs(dot(dy, dir))), fc = max(max(abs(dot(dx, cr)), abs(dot(dy, cr))), .004), run = smoothstep(.6, 5., sp);
         vec2 a = dir*max(fa, .008*sp), c = cr*max(fc, .0014*sp); float big = smoothstep(.03, .30, h); gX = dx; gY = dy;
-        vec3 D = deep(P.xz, v, big, run, a, c); D.yz *= mix(.42, .80, big); float top = h*2.2 + D.x - mix(.07, .02, big); float al = smoothstep(0., .045, top); if (al < .03){ gl_FragColor = vec4(0.); return; }
+        vec3 D = deep(P.xz, v, big, run, a, c); D.yz *= mix(.42, .80, big); float top = h*2.2 + D.x - mix(.07, .02, big); float al = smoothstep(0., .045, top)*(1. - smoothstep(.05, .13, -trkH(trkL(P.xz, max(fa, fc))) - h)); /* the board cuts through a thin slide: his trench stays open, and his legs are seen in it */ if (al < .03){ gl_FragColor = vec4(0.); return; }
         vec2 g = texture2D(uPlayN, playUV(P.xz)).rg + vG; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = normalize(vec3(-g.x - D.y, 1., -g.y - D.z));
         float sv = sunVis(P, Nm)*turn(Nm); vec3 amb = snowAmb(P, Nm, N); Snow s; s.s = D.yz; s.g = vec2(0.); s.pack = s.dep = s.hard = 0.; s.grain = .5; s.fluff = s.dim = s.glaze = 1.; float low = smoothstep(.0, .13, D.x); s.ao = mix(mix(.93, .74, big), 1.04, low); s.sh = mix(mix(vec3(.93, .94, .96), vec3(.74, .76, .80), big), vec3(1.), low); // between the lumps of a deep slide it is dim. A thin one is the colour of the snow it runs over
         #if SNOW_MARCH > 3
