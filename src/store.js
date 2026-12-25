@@ -5,7 +5,7 @@ const get = k => { try { return localStorage.getItem(k); } catch { return null; 
 const DEF = () => ({
   look: 1, setup: { ...defaultSetup, outfit: 9, boardGfx: 4, size: null, wear: null }, assist: 'standard', help: { spin: 'same', rail: 'same' }, slides: 'auto',
   gfx: { preset: 'high', tuned: false, auto: false, custom: {}, dynamic: true, target: 60, cap: false, blur: true, exposure: 0, fov: 1, dpr: 1.5 },
-  input: { deadzone: .12, swap: false, invert: false, rumble: 1, trig: true, hold: 'hold', feet: { curve: .2, gain: 1 }, arms: { curve: 0, gain: 1 }, map: {}, keys: {}, pads: {} }, audio: { volume: .8 }, hud: { review: 'always', speed: true, trick: 'full', sticks: true, map: true }, view: 0, cam: { ...CAMERA }, weather: 'live', last: 'mammoth', run: 0, runs: {}, lessons: {}, book: {}, style: { spin: 0, flip: 0, grab: 0, butter: 0, rail: 0, switch: 0 },
+  input: { deadzone: .12, swap: false, invert: false, rumble: 1, trig: true, hold: 'hold', feet: { curve: .2, gain: 1 }, arms: { curve: 0, gain: 1 }, map: {}, keys: {}, pads: {} }, audio: { volume: .8, ears: 'phones' }, hud: { review: 'always', speed: true, trick: 'full', sticks: true, map: true }, view: 0, cam: { ...CAMERA }, weather: 'live', last: 'mammoth', run: 0, runs: {}, lessons: {}, book: {}, style: { spin: 0, flip: 0, grab: 0, butter: 0, rail: 0, switch: 0 },
 });
 export function loadOpt() {
   const d = DEF(); let s = {}; try { s = JSON.parse(get('sidecut.opt')) || {}; } catch { }
