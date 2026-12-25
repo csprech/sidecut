@@ -606,16 +606,16 @@ export class Rider {
       if (!side) continue;
       const q = m?.q || nearRail(R, p), hl = Math.hypot(q.tx, q.tz) || 1, ox = -q.tz / hl, oz = q.tx / hl; into = -(v.x * ox + v.z * oz) * side;
       if (into > hard) return S.bail('Clipped the rail');
-      if (into > 0) { v.x += ox * side * into * 1.25; v.z += oz * side * into * 1.25; if (into > .5) { S.emit('clank', { v: 1 + into, kind: R.kind }); S.sketch = Math.max(S.sketch, .2 + into * .12); if (air) S.L.addScaledVector(_c.crossVectors(UP, _b.set(ox * side, 0, oz * side)), -into * 1.6); else S.lrv -= clamp(into, 0, 3) * Math.sign(S.r.x * ox * side + S.r.z * oz * side) * .8; } }
+      if (into > 0) { v.x += ox * side * into * 1.25; v.z += oz * side * into * 1.25; if (into > .5) { S.emit('clank', { v: 1 + into, kind: R.kind, dx: ox * side, dz: oz * side }); S.sketch = Math.max(S.sketch, .2 + into * .12); if (air) S.L.addScaledVector(_c.crossVectors(UP, _b.set(ox * side, 0, oz * side)), -into * 1.6); else S.lrv -= clamp(into, 0, 3) * Math.sign(S.r.x * ox * side + S.r.z * oz * side) * .8; } }
       const e = Math.min(gap, 2.2 * DT); p.x += ox * side * e; p.z += oz * side * e; if (air) { S.c.x += ox * side * e; S.c.z += oz * side * e; }
     }
   }
   // only a tip caught it: the board gets knocked, and you come off on the side you came from
   strike(R, m, k) {
-    const S = this, { v } = S, end = Math.sign(m.z) || 1, vn = Math.max(.6, m.vn), J = Math.min(70, vn * 14 + k * 16);
+    const S = this, { v } = S, vx = v.x, vz = v.z, end = Math.sign(m.z) || 1, vn = Math.max(.6, m.vn), J = Math.min(70, vn * 14 + k * 16);
     v.y += J / MASS * 1.5; if (S.mode === 'air') S.L.add(_c.crossVectors(_b.copy(S.f).multiplyScalar(m.x), UP).multiplyScalar(J * .45)); S.pitV = clamp(S.pitV + end * vn * 1.5, -7, 7);
     if (m.across) { const s = -Math.sign(m.z * m.lf || 1), a = Math.max(0, .9 - (v.x * m.ox + v.z * m.oz) * s); v.x += m.ox * s * a; v.z += m.oz * s * a; } else v.multiplyScalar(1 - .1 * k);
-    S.sketch = Math.max(S.sketch, .5); S.railCd = .05; S.legV -= vn; S[end > 0 ? 'bnV' : 'btV'] += (vn + k) * 14; S.emit('clank', { v: 1.4 + vn * .8 + k * 2, kind: R.kind, at: m.z, tip: true });
+    S.sketch = Math.max(S.sketch, .5); S.railCd = .05; S.legV -= vn; S[end > 0 ? 'bnV' : 'btV'] += (vn + k) * 14; const h = Math.hypot(v.x - vx, v.z - vz) || 1; S.emit('clank', { v: 1.4 + vn * .8 + k * 2, kind: R.kind, at: m.z, tip: true, dx: (v.x - vx) / h, dz: (v.z - vz) / h });
   }
   lock(R, m, I, clip = 0) {
     const S = this, { v } = S, q = m.across ? m.q : m.q0, vs = v.x * q.tx + v.y * q.ty + v.z * q.tz; if (Math.abs(vs) < 1) return;
@@ -778,7 +778,7 @@ export class Rider {
         const e = Math.min(deep, .02); p.x += nx * e; p.z += nz * e; if (air) { p.y += ny * e; c.x += nx * e; c.y += ny * e; c.z += nz * e; } if (into <= 0) continue; if (!air) S.along(nx, nz, ox * f.z - oz * f.x);
         const J = into * lin * (q.k === 'net' ? .7 : 1.2), hl = Math.hypot(nx, nz) || 1; v.x += nx * J; v.z += nz * J; if (air) { v.y += ny * J; S.L.add(_c.set(oy * nz - oz * ny, oz * nx - ox * nz, ox * ny - oy * nx).multiplyScalar(into * .9)); }
         else { const h = clamp((y - p.y) / S.leg, 0, 1.6) - .5, b = into * h * 1.1; S.lfv += (nx * f.x + nz * f.z) / hl * b; S.lrv += (nx * r.x + nz * r.z) / hl * b; S.yawRate = clamp(S.yawRate + (oz * nx - ox * nz) * into * (part === 'arm' ? 1.0 : .7), -6, 6); }
-        if (into > .4) { S.sketch = Math.max(S.sketch, .2 + into * .12); if (q.k === 'net') S.emit('slap', { v: 1 + into }); else S.emit('clank', { v: 1 + into * lin, kind: q.k === 'tree' ? 'log' : q.R ? q.R.kind : 'wood' }); }
+        if (into > .4) { S.sketch = Math.max(S.sketch, .2 + into * .12); if (q.k === 'net') S.emit('slap', { v: 1 + into }); else S.emit('clank', { v: 1 + into * lin, kind: q.k === 'tree' ? 'log' : q.R ? q.R.kind : 'wood', dx: nx / hl, dz: nz / hl }); }
       }
     }
   }
