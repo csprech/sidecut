@@ -198,7 +198,7 @@ export class Ragdoll {
     const B = this.body, P = B.P, x = this.x, dir = (v, b, a, c, d) => { rot(b, a, c, d); return v.set(ox, oy, oz); }; for (let i = 0; i < PT.length; i++) if (i !== 3) P[PT[i]].copy(x[i]);
     dir(P.hipsF, PEL, 0, 0, 1); dir(P.chestF, CHE, 0, 0, 1); dir(P.chestU, CHE, 0, 1, 0); setHead(P, dir(t2, HEA, 0, 0, 1), dir(new V3(), HEA, 0, 1, 0));
     for (const [s, f, u, t] of [['L', FL, UL, TL], ['R', FR, UR, TR]]) { const w = P['wr' + s], e = P['el' + s]; P['tip' + s].copy(w).addScaledVector(t0.copy(w).sub(e).normalize(), this.tips[s]); dir(P['elH' + s], u, 0, 0, 1); dir(P['knH' + s], t, 0, 0, 1); B.grip[s] = damp(B.grip[s], 0, 8, 1 / 60); }
-    for (const s of ['L', 'R']) B.keep.arm(P, s, 1, q0.fromArray(Q, CHE * 4), 1 / 60, this.size?.jw, this.size?.pw); // stiff rods are thinner than sleeves: an arm lies on the jacket, not in it
+    for (const s of ['L', 'R']) B.keep.arm(P, s, 1, q0.fromArray(Q, CHE * 4), 1 / 24, this.size?.jw, this.size?.pw); // stiff rods are thinner than sleeves: an arm lies on the jacket, not in it
     const b = this.nb > BRD, set = (s, i) => { const l = this.toe[s]; rot(i, l[0], l[1], l[2]); P['to' + s].set(X[i * 3] + ox, X[i * 3 + 1] + oy, X[i * 3 + 2] + oz); }; set('L', b ? BRD : SL); set('R', b ? BRD : SR);
     if (b) { dir(P.boardF, BRD, 0, 0, 1); dir(P.boardU, BRD, 0, 1, 0); P.footU.copy(P.boardU); P.board.set(X[BRD * 3], X[BRD * 3 + 1], X[BRD * 3 + 2]); } else dir(P.footU, SL, 0, 1, 0);
     for (let i = 0; i < 3; i++) B.flex[i] = this.flex[i] *= .85; B.felled = this.front; /* how he lies: he gets up from there */ return B.pack();
