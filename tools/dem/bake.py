@@ -17,7 +17,7 @@ mid: 1024 x 1024, 8 m. far: 512 x 512, 128 m. All of them hold metres above the 
 import sys, os, json, math, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..'); sys.path.insert(0, HERE)
 from dem import grid
-from scipy.ndimage import gaussian_filter as blur, distance_transform_edt, map_coordinates
+from scipy.ndimage import gaussian_filter as blur, distance_transform_edt, map_coordinates, binary_dilation, binary_erosion, label
 from PIL import Image
 PW, PH, PAD = 1024, 2048, 128
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
@@ -38,11 +38,17 @@ def winter(g, c, P):
 
 def sea(h, P, x, z, c, res):  # the ground under water: shallow at the shore, deeper outside
     if P.get('water') is None: return h, None
-    L = P['water']; e, n = turn(P, x, z); w = h < L + .25
+    L = P['water']; e, n = turn(P, x, z); rim = None
     if L < 1:
-        q = grid(['cop30'], P['lat'], P['lon'], e[::4, ::4], n[::4, ::4], max(30, res)); q = np.nan_to_num(q); q = np.repeat(np.repeat(np.abs(q) < .02, 4, 0), 4, 1)[:h.shape[0], :h.shape[1]]; w |= q & (h < L + 6)
+        q = np.nan_to_num(grid(['cop30'], P['lat'], P['lon'], e[::4, ::4], n[::4, ::4], max(30, res))); q = map_coordinates(q, np.mgrid[:h.shape[0], :h.shape[1]] / 4., order=1, mode='nearest'); o = np.abs(q) < .3; w = (h < L + min(2, .25 + c * .02)) | o & (h < L + 6) | (distance_transform_edt(o) * c > 45)  # the arctic model has floes, waves and false slabs on the water, the 30 m model a flat sea
+        w = specks(w, 60 if c < 4 else 24 if c < 60 else 3)
+    else:  # a lake lies flat at its level. The valley below it is lower still and stays dry
+        w = binary_dilation(binary_erosion(np.abs(h - L) < .6, iterations=2), iterations=3) & (h < L + 1.2); l, k = label(w); w = l == 1 + np.argmax(np.bincount(l.ravel())[1:]) if k and res < 100 else np.zeros_like(w); rim = binary_dilation(w, iterations=3)
     if not w.any(): return h, w
-    return np.where(w, L - np.minimum(9, .07 * distance_transform_edt(w) * c + .3), np.maximum(h, L + .1)), w
+    return np.where(w, L - np.minimum(9, .07 * distance_transform_edt(w) * c + .3), np.maximum(h, L + .1) if rim is None else np.where(rim, np.maximum(h, L + .1), h)), w
+def specks(w, n):  # without islands and puddles of less than n cells
+    for v in (True, False): l, _ = label(w == v); s = np.bincount(l.ravel()); s[0] = n; w = np.where(s[l] < n, not v, w)
+    return w
 
 def shore(h, P, x, z, c):  # what stands in the water of the arctic and antarctic models but not in the 30 m model is ice, waves or a bad match of two pictures
     k = P.get('shore'); L = P.get('water')
