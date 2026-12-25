@@ -49,7 +49,7 @@ export class MapInk {
   // L: [{ kind, no, pts: [[x, y, z], ...] }]
   strokes(L) {
     const A = [], B = [], C = []; for (const { kind, no = -9, pts } of L) { let s = 0; if (pts.length === 1) { A.push(...pts[0]); B.push(...pts[0]); C.push(kind, no, 0, 0); } for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i], d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); A.push(...p); B.push(...q); C.push(kind, no, s, s + d); s += d; } }
-    const at = (n, a, k) => this.lg.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a.length ? a : k), k)); at('a', A, 3); at('b', B, 3); at('c', C, 4); this.lg.instanceCount = A.length / 3;
+    this.lg.dispose(); const at = (n, a, k) => this.lg.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a.length ? a : k), k)); at('a', A, 3); at('b', B, 3); at('c', C, 4); this.lg.instanceCount = A.length / 3;
   }
   // tiles fine enough for this view: cells of about four pixels around x, z, coarser further away
   tiles(x, z, mpp, span) {
@@ -67,6 +67,6 @@ export class MapInk {
     this.u.uDpr.value = W / Math.max(1, r.domElement.clientWidth); this.lu.uRes.value.set(W, H); const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(this.t); r.setClearColor(new THREE.Color(...(this.solo ? INK : [0, 0, 0])), this.solo ? 1 : 0); r.clear(true, true, false); r.render(this.scene, this.cam); this.put.uniforms.t.value = this.t.texture; pass(r, this.put, null); r.autoClear = ac; r.setClearColor(0, 1);
   }
   // everything goes up to the card and through the driver once, behind the loading screen
-  prime(ground, cam) { this.load(ground); this.key = ''; this.set(cam, { x: 0, z: 0, d: 4000, mpp: 2, span: 2000, yaw: 0, cut: [0, 0, 1e6, 0], show: 1, iv: [20, .5, 100, .95] }); const r = this.e.r, t = rt(64, 64, { type: THREE.UnsignedByteType, depthBuffer: true }); r.setRenderTarget(t); r.clear(true, true, false); r.render(this.scene, this.cam); r.setRenderTarget(null); t.dispose(); this.v = null; }
+  prime(ground, cam) { this.load(ground); this.key = ''; this.set(cam, { x: 0, z: 0, d: 4000, mpp: 2, span: 2000, yaw: 0, cut: [0, 0, 1e6, 0], show: 1, iv: [20, .5, 100, .95] }); const e = this.e, r = e.r, n = e.q.msaa || e.q.up ? 4 : 0, t = rt(64, 64, { type: THREE.UnsignedByteType, depthBuffer: true, samples: n }), prev = this.lg.instanceCount; if (!prev) this.lg.instanceCount = 1; r.setRenderTarget(t); r.clear(true, true, false); r.render(this.scene, this.cam); this.put.uniforms.t.value = t.texture; pass(r, this.put, null); this.lg.instanceCount = prev; t.dispose(); this.v = null; }
   free() { this.v = null; this.solo = false; this.t?.dispose(); this.t = null; }
 }
