@@ -1,33 +1,75 @@
 // Cameras: physical follow-cam behaviour (weight, lag, terrain avoidance), replay orbit and the editor's free camera.
 import { Vector3 as V3 } from 'three';
-import { clamp, lerp, damp, smooth, wrap } from './util.js';
+import { clamp, lerp, damp, smooth, wrap, noise } from './util.js';
 export const VIEWS = [
-  { name: 'Follow', d: 3.05, h: .62, fov: 62, side: 0, aim: .30, lag: 9, air: .75 },
-  { name: 'Filmer', d: 3.1, h: .25, fov: 82, side: .9, aim: .35, lag: 9 },
-  { name: 'Wide', d: 7.2, h: 2.1, fov: 56, side: 0, aim: .5, lag: 5 },
+  { name: 'Follow', d: 2.75, h: .95, low: .70, fov: 62, side: .22, w: 1 },
+  { name: 'Filmer', d: 2.05, h: .42, low: .34, fov: 84, side: .85, w: 1.15 },
+  { name: 'Wide', d: 7, h: 2.1, low: 1.7, fov: 54, side: 0, w: .7 },
   { name: 'Helmet', fov: 92 },
+  { name: 'Drone', d: 9.5, h: 4.6, low: 4.2, fov: 40, side: 2.4, w: .45, fly: true },
 ];
 const a = new V3(), b = new V3(), c = new V3(), UP = new V3(0, 1, 0);
+// a spring without overshoot, solved exactly so it behaves the same at any frame rate: x and its speed v go to `to`, which itself moves at tv
+const spring = (x, v, to, tv, w, dt) => { const e = x - to + tv * dt, u = v - tv, q = (u + w * e) * dt, k = Math.exp(-w * dt); return [to + (e + q) * k, tv + (u - w * q) * k]; };
+const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const CAMERA = { shake: still ? 0 : 1, roll: still ? 0 : 1, dist: 1, height: 0 }; // what the camera settings start at
+// the next lip in front of a rider: seconds until he is there, how high it is, or null
+export function nextLip(T, p, v) {
+  const s = Math.hypot(v.x, v.z); if (s < 2.5) return null; const dx = v.x / s, dz = v.z / s; let best = null; const seen = new Set();
+  for (const k of [0, 18, 38]) for (const o of T.near(p.x + dx * k, p.z + dz * k) || []) { if (seen.has(o) || !o.d.lip) continue; seen.add(o); const l = o.d.lip(o.p), x = p.x - o.x, z = p.z - o.z, u = x * o.c + z * o.s, d = l.v - (x * o.s - z * o.c), go = dx * o.s - dz * o.c, side = dx * o.c + dz * o.s; if (go < .75 || d < -.3 || d > s * 2.6 || Math.abs(u + side / go * d) > (o.p.w || 4) / 2 + .8) continue; const t = d / (s * go); if (!best || t < best.t) best = { t, h: l.h, o }; } return best;
+}
+// The follow camera is somebody riding behind you with a wide lens in the hand. The body has weight: it is pulled to its place by springs and never sits on a rail, so it swings a little wide in turns, sinks into the knees before a jump and when it lands, and flies along over the big ones. The hands turn the lens separately.
 export class FollowCam {
-  constructor(cam) { this.cam = cam; this.view = 0; this.dir = new V3(0, 0, -1); this.pos = new V3(); this.look = new V3(); this.pitch = -.2; this.fov = 60; this.t = 0; this.snap = true; this.shake = 0; this.dip = this.dipV = 0; this.up = new V3(0, 1, 0); this.fovK = 1; this.yaw = 0; this.sd = this.om = 0; this.was = new V3(); }
-  // S: {c, v, camF, mode, landT, airH, speed, headP, headF, headU}
+  constructor(cam) { this.cam = cam; this.view = 0; this.set = { ...CAMERA }; this.fovK = 1; this.dir = new V3(0, 0, -1); this.pos = new V3(); this.vel = new V3(); this.rv = new V3(); this.was = new V3(); this.up = new V3(0, 1, 0); this.look = new V3(); this.landAt = new V3(); this.fov = 60; this.t = Math.random() * 90; this.snap = true; this.shake = 0; this.begin(); }
+  begin() { this.dip = this.dipV = this.nod = this.nodV = this.om = this.lift = this.air = this.low = this.sd = this.dodge = this.yv = this.pv = this.yt = this.pt = this.yaw0 = this.pit0 = this.airT = this.tl = this.big = this.rough = this.side = 0; this.lip = null; this.n = 0; }
+  // S: {c, v, camF, mode, airH, hang, speed, headP, headF, headU, sideK, far, wall}
   update(S, T, dt, orbit = 0) {
-    const cam = this.cam, V = VIEWS[this.view]; this.t += dt; const air = S.mode === 'air', sp = S.speed;
-    if (V.name === 'Helmet') { this.up.lerp(S.headU, this.snap ? 1 : 1 - Math.exp(-14 * dt)).normalize(); this.look.lerp(S.headF, this.snap ? 1 : 1 - Math.exp(-12 * dt)).normalize(); cam.position.copy(S.headP).addScaledVector(this.look, .16); cam.up.copy(this.up); cam.lookAt(a.copy(cam.position).add(this.look)); this.setFov(V.fov, dt); cam.up.copy(UP); this.snap = false; this.pos.copy(cam.position); return; }
-    const k = this.snap ? 1 : 1 - Math.exp(-(air ? 1.6 : lerp(2.2, 4.2, clamp(sp / 12))) * dt); { const p = this.was, o = this.snap ? 0 : clamp((p.x * S.camF.z - p.z * S.camF.x) / Math.max(.004, dt), -1.6, 1.6); this.om = this.snap ? 0 : damp(this.om, air ? 0 : o, 2.6, dt); p.copy(S.camF); this.sd = this.snap ? 0 : damp(this.sd, air && !V.side ? .80 * Math.max(smooth(.9, 3.2, S.airH || 0), smooth(.55, 1.25, S.hang || 0)) * (S.sideK ?? 1) : 0, air ? 2.6 : 1.1, dt); } /* the filmer looks into the turn, and in a big air drifts out to the rider's open side so the landing is not behind them */ this.dir.lerp(S.camF, k).normalize(); a.copy(this.dir); if (orbit) a.applyAxisAngle(UP, orbit);
-    const slope = clamp(Math.asin(clamp(S.v.y / Math.max(4, sp), -1, 1)), -.62, .10); this.pitch = this.snap ? slope : damp(this.pitch, air ? Math.min(this.pitch, -.16) : slope, air ? .8 : 2.2, dt);
-    const far = V.d * (S.far || 1) * (1 + smooth(.8, 5, S.airH || 0) * (air ? V.air ?? .34 : 0) + clamp(sp / 34) * .16), cp = Math.cos(this.pitch), s = Math.sin(this.pitch);
-    b.copy(S.c).addScaledVector(a, -far * cp); b.y += V.h * (S.far || 1) - s * far; b.addScaledVector(c.set(-a.z, 0, a.x), V.side * (S.sideK ?? 1) + this.sd); // desired
-    // Off the snow the camera is slow to go up and slow to come down, the way a filmer riding behind is: you see the rider climb out of the frame's middle, hang, and drop back onto the snow
-    if (this.snap) { this.pos.copy(b); this.dip = this.dipV = 0; } else { const y0 = this.pos.y; this.pos.addScaledVector(S.v, dt); if (air) this.pos.y = y0 + S.v.y * dt * .42; const h = 1 - Math.exp(-V.lag * dt), vy = 1 - Math.exp(-(air ? 2.4 : 6.5) * dt); this.pos.x += (b.x - this.pos.x) * h; this.pos.z += (b.z - this.pos.z) * h; this.pos.y += (b.y - this.pos.y) * vy; }
-    // keep above the snow and keep the rider in view over rollers and lips
-    let lift = Math.max(0, T.height(this.pos.x, this.pos.z) + .55 - this.pos.y); for (const f of [.3, .55, .8]) { const x = lerp(this.pos.x, S.c.x, f), z = lerp(this.pos.z, S.c.z, f), y = lerp(this.pos.y, S.c.y, f), need = T.height(x, z) + .3 - y; if (need > 0) lift = Math.max(lift, need / (1 - f)); } this.lift = this.snap ? lift : Math.max(damp(this.lift || 0, lift, lift > (this.lift || 0) ? 14 : 3, dt), Math.max(0, T.height(this.pos.x, this.pos.z) + .3 - this.pos.y));
-    c.copy(S.c).addScaledVector(a, .9 + clamp(sp / 25) * 1.6); c.y += V.aim + s * 1.2 - .25; { const o = this.om * .42; c.x -= a.z * o; c.z += a.x * o; } if (this.snap) this.look.copy(c); else { const y0 = this.look.y; this.look.addScaledVector(S.v, dt); if (air) this.look.y = y0 + S.v.y * dt * .7; this.look.lerp(c, 1 - Math.exp(-(air ? 4.2 : 7) * dt)); }
-    this.shake = damp(this.shake, 0, 6, dt); const j = (clamp((sp - 9) / 26) * .012 + this.shake * .05) * (air ? .4 : 1), t = this.t; { const h = Math.min(dt, .04); this.dipV -= (this.dip * 95 + this.dipV * 13) * h; this.dip = clamp(this.dip + this.dipV * h, -.45, .2); } cam.position.copy(this.pos); cam.position.y += Math.max(this.dip, T.height(this.pos.x, this.pos.z) + .3 - this.pos.y - (this.lift || 0)) + (this.lift || 0) + Math.sin(t * 23) * j; cam.position.x += Math.sin(t * 17.3) * j * .7;
-    cam.up.copy(UP); cam.lookAt(this.look); cam.rotateZ(-this.om * .028 + Math.sin(t * .9) * .0035 + Math.sin(t * 13) * j * .12); this.setFov(V.fov + clamp((sp - 6) / 26) * 13, dt); this.snap = false;
+    const V = VIEWS[this.view] || VIEWS[0], O = this.set, cut = this.snap; if (V.name === 'Helmet') return this.helmet(S, V, dt); if (cut) this.begin(); this.t += dt; this.n++; dt = Math.min(dt, .1); const dd = Math.max(dt, 1e-4), v = S.v, air = S.mode === 'air', rail = S.mode === 'rail', sp = Math.hypot(v.x, v.z), far = (S.far || 1) * O.dist, P = this.pos, W = this.vel, D = this.dir;
+    // where the ride is going: the heading follows with a lag, and the turn rate is what the operator leans into
+    { const o = cut ? 0 : clamp((this.was.x * S.camF.z - this.was.z * S.camF.x) / dd, -1.8, 1.8); this.om = damp(this.om, air ? 0 : o, 2.6, dt); this.was.copy(S.camF); D.lerp(S.camF, cut ? 1 : 1 - Math.exp(-(air ? 1.5 : lerp(2.2, 4.4, clamp(sp / 12))) * dt)).setY(0).normalize(); }
+    // what is coming: the lip ahead, and in the air the place to land
+    if (air) { if (!this.airT || this.n % 6 === 0) this.fall(S, T); else this.tl -= dt; this.airT += dt; this.lip = null; } else { this.airT = 0; if (this.n % 8 === 1) this.lip = nextLip(T, S.c, v); else if (this.lip) this.lip.t -= dt; }
+    const L = this.lip, big = air ? smooth(.55, 1.5, this.airT + this.tl) : 0, sink = L ? smooth(1.7, .55, L.t) * smooth(.4, 1.3, L.h) : 0; this.big = air ? big : damp(this.big, 0, 3, dt); this.air = damp(this.air, air ? big : 0, air ? 7 : 3.2, dt); this.low = damp(this.low, air && this.airT < .5 ? this.low : sink, sink > this.low ? 5 : 2.2, dt);
+    // the wide lens opens a little with speed while the operator closes in, so the rider keeps his size
+    const open = smooth(5, 32, S.speed), f = clamp((V.fov + open * (V.fly ? 4 : 11) + (air ? big * 3 : 0)) * this.fovK, 24, 118), near = Math.pow(Math.tan(V.fov * this.fovK * .00873) / Math.tan(f * .00873), .75), dist = V.d * far * near * (1 + this.air * (V.fly ? .1 : .24));
+    a.copy(D); if (orbit) a.applyAxisAngle(UP, orbit); const rx = -a.z, rz = a.x, open1 = S.sideK ?? 1; this.sd = damp(this.sd, V.fly ? 0 : this.air * (V.side > .5 ? .1 : 1.2) + (rail ? .95 : 0), air ? 3.4 : rail ? 3.2 : 1.6, dt); const side = (V.side + this.sd) * open1 * far + this.dodge;
+    // the place to be: behind on the snow with the lens at hip height, or flying along
+    const dy = cut ? 0 : P.y - S.c.y, back = Math.sqrt(Math.max(.35 * dist * dist, dist * dist - dy * dy)), tx = S.c.x - a.x * back + rx * side, tz = S.c.z - a.z * back + rz * side; let hx = cut ? tx : P.x, hz = cut ? tz : P.z;
+    const H = (x, z) => T.height(x, z), g0 = (H(hx, hz) * 2 + H(hx + a.x * .9, hz + a.z * .9) + H(hx - a.x * .6, hz - a.z * .6)) / 4, g1 = (H(hx + W.x * .12, hz + W.z * .12) - H(hx, hz)) / .12, h = lerp(V.h, V.low, this.low) * (S.far || 1) + O.height; let yg = g0 + h; if (rail) yg = Math.max(yg, S.c.y - .3 + O.height); if (!V.fly) yg = Math.max(yg, S.c.y - dist * .48); /* up a pipe wall he climbs after you */
+    const p = air ? clamp(this.airT / Math.max(.3, this.airT + this.tl)) : 1, ya = S.c.y + (V.fly ? V.h * .8 : S.wall ? -.55 : lerp(.1, 1.4, smooth(0, .62, p)) * far) + O.height * .5, k = this.air * (S.wall ? .6 : 1), ty = lerp(yg, ya, k), tvy = lerp(clamp(g1, -14, 14), v.y, k);
+    if (cut) { P.set(tx, ty, tz); W.set(v.x, tvy, v.z); this.rv.set(v.x, 0, v.z); } else {
+      // speed: he is a little late to notice when you speed up, quicker when you brake
+      const slow = sp < Math.hypot(this.rv.x, this.rv.z) ? 14 : 5.5; this.rv.x = damp(this.rv.x, v.x, slow, dt); this.rv.z = damp(this.rv.z, v.z, slow, dt);
+      const R = this.rv, w1 = 5.2 * V.w, w2 = (air ? 2.6 : 3.6) * V.w, ex = P.x - tx, ez = P.z - tz; let [e1, v1] = spring(ex * a.x + ez * a.z, W.x * a.x + W.z * a.z, 0, R.x * a.x + R.z * a.z, w1, dt), [e2, v2] = spring(ex * rx + ez * rz, W.x * rx + W.z * rz, 0, R.x * rx + R.z * rz, w2, dt);
+      const reach = dist * .42; e2 = clamp(e2, -reach, reach); e1 = clamp(e1, -dist * .5, dist * .3); P.x = tx + a.x * e1 + rx * e2; P.z = tz + a.z * e1 + rz * e2; W.x = a.x * v1 + rx * v2; W.z = a.z * v1 + rz * v2;
+      const y0 = W.y; [P.y, W.y] = spring(P.y, W.y, ty, tvy, lerp(7.5, 5, k) * Math.max(.6, V.w), dt); this.rough = damp(this.rough, Math.min(30, Math.abs(W.y - y0) / dd), 2, dt);
+      { const x = P.x - S.c.x, z = P.z - S.c.z, m = Math.hypot(x, P.y - S.c.y, z), lim = dist * .62; if (m < lim) { const q = Math.hypot(x, z) || 1, s = (lim - m); P.x += x / q * s; P.z += z / q * s; } } // never into the rider
+    }
+    this.trees(S, T, dt, rx, rz, cut);
+    // the lens stays out of the snow, and high enough to see the rider over a roll or a lip
+    let up = 0; const y = H(P.x, P.z); for (const q of [.25, .5, .75]) { const need = H(lerp(P.x, S.c.x, q), lerp(P.z, S.c.z, q)) + .16 - lerp(P.y, S.c.y + .1, q); if (need > 0) up = Math.max(up, need / (1 - q)); } this.lift = cut ? up : damp(this.lift, Math.min(up, 6), up > this.lift ? 12 : 2.6, dt); if (P.y < y + .30) { P.y = y + .30; W.y = Math.max(W.y, clamp(g1, -14, 14)); }
+    // the ground gives him a knock too: knees, then the hands
+    { const s = Math.min(dt, .04); this.dipV -= (this.dip * 110 + this.dipV * 14) * s; this.dip = clamp(this.dip + this.dipV * s, -.4, .15); this.nodV -= (this.nod * 160 + this.nodV * 15) * s; this.nod = clamp(this.nod + this.nodV * s, -.08, .08); this.shake = damp(this.shake, 0, 5.5, dt); }
+    const give = lerp(.35, 1, Math.min(1, O.shake)), t = this.t, live = O.shake * (V.fly ? .25 : 1) * (air ? .55 : 1), hand = live * (.0011 + .0036 * smooth(4, 26, S.speed) + .0028 * smooth(3, 22, this.rough)), kick = live * this.shake * .007, cam = this.cam, C = cam.position; C.set(P.x, Math.max(P.y + this.lift + this.dip * give, y + .24), P.z); C.x += noise(t * .8, 3.1) * hand * 6; C.y += noise(t * 1.1, 9.7) * hand * 4;
+    // hands: hold the rider where he belongs in the picture, a little below the middle on the snow, above it in the air so that the landing shows
+    const wx = S.c.x - C.x, wz = S.c.z - C.z, wd = Math.max(.3, Math.hypot(wx, wz)), tan = Math.tan(this.fov * .00873 || .6), spot = lerp(V.fly ? 0 : -.10 + .17 * this.low, S.wall ? .1 : lerp(0, .24, smooth(.05, .5, p)), this.air); let pit = Math.atan2(S.c.y - C.y, wd) - Math.atan(spot * tan), yaw = Math.atan2(wx, -wz) + this.om * (V.fly ? 0 : .085) - (V.side + this.sd) * open1 * (V.side > .5 ? -.10 : -.035);
+    if (air && !S.wall) { const lx = this.landAt.x - C.x, lz = this.landAt.z - C.z, m = Math.hypot(lx, lz); if (m > 1.5) { yaw += clamp(wrap(Math.atan2(lx, -lz) - yaw) * .3, -.16, .16) * this.air; const want = Math.atan2(this.landAt.y - .8 - C.y, m) + Math.atan(.68 * tan), low = Math.atan2(S.c.y - C.y, wd) - Math.atan(.5 * tan); if (want < pit) pit = lerp(pit, Math.max(low, want), smooth(.2, .5, this.airT + this.tl)); } } // turn a little toward the landing, and tip the lens down until it shows
+    const yaw1 = yaw; if (cut) { this.yaw = yaw; this.pitch = pit; } else { /* the hands know how fast he is moving across the picture, so they do not trail behind */ const ff = 1 - Math.exp(-14 * dt); const rate = d => Math.abs(d) > 4 ? 0 : clamp(d, -2, 2); this.yt += (rate(wrap(yaw - this.yaw0) / dd) * .55 - this.yt) * ff; this.pt += (rate((pit - this.pit0) / dd) * .7 - this.pt) * ff; const q = Math.max(.6, V.w); yaw = this.yaw + wrap(yaw - this.yaw); [this.yaw, this.yv] = spring(this.yaw, this.yv, yaw, this.yt, 8.5 * q, dt); [this.pitch, this.pv] = spring(this.pitch, this.pv, pit, this.pt, (air ? 8.5 : 7) * q, dt); if (Math.abs(this.yaw) > 20) this.yaw = wrap(this.yaw); } this.yaw0 = yaw1; this.pit0 = pit; { const hp = S.headP, top = (hp ? Math.atan2(hp.y + .2 - C.y, Math.max(.4, Math.hypot(hp.x - C.x, hp.z - C.z))) : Math.atan2(S.c.y + 1 - C.y, wd)) - Math.atan(.94 * tan); if (this.pitch < top && top < 1.2) { this.pitch = top; this.pv = Math.max(this.pv, 0); } } /* never cut off the head */ this.pitch = clamp(this.pitch, -1.35, 1.1);
+    const yy = this.yaw + noise(t * .9, 21.3) * hand * 1.4 + noise(t * 7, 5) * kick, pp = this.pitch + this.nod * give + noise(t * 1.25, 40.2) * hand * 1.2 + noise(t * 8.3, 15) * kick, lean = -Math.tanh(this.om * Math.min(sp, 16) / 9) * .040 * O.roll + noise(t * .55, 60.8) * hand * 2 + noise(t * 6.1, 25) * kick * .8, cp = Math.cos(pp);
+    this.look.set(C.x + Math.sin(yy) * cp * 4, C.y + Math.sin(pp) * 4, C.z - Math.cos(yy) * cp * 4); cam.up.copy(UP); cam.lookAt(this.look); cam.rotateZ(lean); this.setFov(f / this.fovK, dt, open > this.wide ? 1.1 : 1.8); this.wide = open; this.snap = false;
   }
-  hit(v) { this.shake = clamp(v / 10); this.dipV = -Math.min(7, v * .62); } // the ground stops the rider, then the camera
-  setFov(f, dt) { f = clamp(f * this.fovK, 24, 118); this.fov = this.snap ? f : damp(this.fov, f, 3, dt); if (Math.abs(this.cam.fov - this.fov) > .01) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); } }
+  // through the rider's own eyes
+  helmet(S, V, dt) { const cam = this.cam, n = this.snap; this.up.lerp(S.headU, n ? 1 : 1 - Math.exp(-14 * dt)).normalize(); this.look.lerp(S.headF, n ? 1 : 1 - Math.exp(-12 * dt)).normalize(); cam.position.copy(S.headP).addScaledVector(this.look, .16); cam.up.copy(this.up); cam.lookAt(a.copy(cam.position).add(this.look)); this.setFov(V.fov, dt); cam.up.copy(UP); this.snap = false; this.pos.copy(cam.position); }
+  // where this flight comes down, as the operator would judge it: a plain throw
+  fall(S, T) { const v = S.v, p = S.c; let t = 0, y = p.y; while (t < 5) { t += .08; y = p.y + v.y * t - 4.905 * t * t; if (y < T.height(p.x + v.x * t, p.z + v.z * t) + .8 && (v.y - 9.81 * t < 0)) break; } this.tl = t; this.landAt.set(p.x + v.x * t, y, p.z + v.z * t); }
+  // trees: look three quarters of a second ahead, pick the side that is already nearer, and never let a trunk come between
+  trees(S, T, dt, rx, rz, cut) {
+    if (!T.treesNear) return; const P = this.pos, W = this.vel; let push = 0; const see = (x, z, k, far) => T.treesNear(x, z, e => { const dx = x - e.x, dz = z - e.z, r = Math.min(2.1, .35 + e.s * .13) * far, m = Math.hypot(dx, dz); if (m > r || P.y > e.y + e.s) return; const s = dx * rx + dz * rz, q = Math.abs(s) > .12 ? Math.sign(s) : Math.sign(this.dodge) || 1; push += q * (1 - m / r) * k; });
+    for (const t of [0, .3, .65]) see(P.x + W.x * t, P.z + W.z * t, 1.5, 1); for (const q of [.3, .6]) see(lerp(P.x, S.c.x, q), lerp(P.z, S.c.z, q), 1.8, .5);
+    this.dodge = cut ? 0 : damp(this.dodge, clamp(push, -1.9, 1.9), Math.abs(push) > Math.abs(this.dodge) ? 6 : 1.6, dt); T.treesNear(P.x, P.z, e => { const dx = P.x - e.x, dz = P.z - e.z, m = Math.hypot(dx, dz), r = .42 + e.s * .02; if (m < r && P.y < e.y + e.s) { const s = m > .02 ? 1 / m : 0; P.x = e.x + (s ? dx * s : rx) * r; P.z = e.z + (s ? dz * s : rz) * r; } });
+  }
+  hit(v) { v = Math.max(0, v); this.shake = Math.max(this.shake, clamp(v / 9)); this.dipV = -Math.min(5, v * .55); this.nodV = -Math.min(1.1, v * .13); } // the ground stops the rider, then the camera
+  setFov(f, dt, k = 3) { f = clamp(f * this.fovK, 24, 118); this.fov = this.snap ? f : damp(this.fov, f, k, dt); if (Math.abs(this.cam.fov - this.fov) > .01) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); } }
 }
 export class WalkCam { // on foot: you turn it, it drifts in behind you while you walk
   constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = -.2; this.d = 3.6; this.at = new V3(); this.snap = true; this.fovK = 1; this.free = 0; }

@@ -197,7 +197,7 @@ export class Rider {
       if (a.out < .3 && i) { if (thrown && ((L[i].t0 > lip - .03 || L[i].t0 - P.t1 < .22) && P.t1 > lip - A.early || p.m > 1.3 && P.t1 > lip - A.early)) { k = P; d = p; break; } } k = L[i]; d = a; }
     if (!k) return null; const early = lip - k.t1, rate = d.m / Math.max(.02, k.t1 - k.t0), u = d.m * (.6 + .4 * clamp(d.out * 2)) * lerp(.45, 1, smooth(1.5, 5.5, rate)) * smooth(A.early + .3, A.early, early); if (u < .28) return null;
     const near1 = u - 1, p = clamp((Math.abs(near1) < .5 ? 1 + Math.sign(near1) * smooth(.06, .5, Math.abs(near1)) * .5 : u > 1.5 ? 1.5 + (u - 1.5) * 2.1 : u) / 2); // the rim of the stick is easy to find: a push from the middle and a throw from edge to edge are the same every time
-    const sn = A.snap, off = clamp((Math.atan2(Math.abs(d.y), Math.abs(d.x)) / DEG - sn) / (90 - 2 * sn)) * 2 - 1, a = (1 + off * Math.sqrt(Math.abs(off))) * Q90 / 2; /* straight is straight and a diagonal is a diagonal, even if the thumb is a little off */ return { p, a, spin: -Math.sign(d.x) * Math.pow(Math.cos(a), .75) * Math.pow(p, 1.15), flip: -Math.sign(d.y) * Math.pow(Math.sin(a), .75) * Math.pow(p, .7), live: S.t - k.t1 < .05 && k.t0 < lip + A.late, t: k.t1 };
+    const sn = A.snap, off = clamp((Math.atan2(Math.abs(d.y), Math.abs(d.x)) / DEG - sn) / (90 - 2 * sn)) * 2 - 1, a = (1 + off * Math.sqrt(Math.abs(off))) * Q90 / 2; /* straight is straight and a diagonal is a diagonal, even if the thumb is a little off */ return { p, a, spin: -Math.sign(d.x) * Math.pow(Math.cos(a), .75) * Math.pow(p, 1.15), flip: -Math.sign(d.y) * Math.pow(Math.sin(a), .75) * Math.pow(p, .7), live: S.t - k.t1 < .05 && k.t0 < lip + A.late, t: k.t1, t0: k.t0 };
   }
   // put the throw into the momentum of the body, or swap what is in there for what the stick has done since
   give(reach) {
@@ -244,6 +244,7 @@ export class Rider {
     const mix = (a, b, c) => { const r = c * h, q = _l.copy(S.Lf).applyAxisAngle(UP, r).multiplyScalar(b); return q.addScaledVector(S.Ls, a).add(rest); }, at = (i, j, k) => { const c = S.fly(mix(Math.exp(i), Math.exp(j), k), tuck, S.tLand, true) + .22 * ((i - i0) ** 2 + (j - j0) ** 2) + .5 * k * k; if (c < best) { best = c; x = i; y = j; z = k; up = FLY.up; } };
     if (!s0 || !f0) for (let i = -26; i <= 26; i++) at(s0 ? i * .026 : 0, f0 ? i * .026 : 0, 0); else for (let i = s0 ? -5 : 0; i <= (s0 ? 5 : 0); i++) for (let j = f0 ? -5 : 0; j <= (f0 ? 5 : 0); j++) for (let k = s0 && f0 ? -2 : 0; k <= (s0 && f0 ? 2 : 0); k++) at(i * .116, j * .116, k * .22);
     for (let d = s0 && f0 ? .058 : .013; d > .006; d /= 2) { const X = x, Y = y, Z = z; for (let i = s0 ? -1 : 0; i <= (s0 ? 1 : 0); i++) for (let j = f0 ? -1 : 0; j <= (f0 ? 1 : 0); j++) for (let k = s0 && f0 ? -1 : 0; k <= (s0 && f0 ? 1 : 0); k++) at(X + i * d, Y + j * d, Z + k * d * 2); }
+    w.fix = Math.exp(s0 && f0 ? (x + y) / 2 : s0 ? x : y); /* how much more, or less, of it would have come round exactly */
     if (f0 && h > .6 && up > .85) { S.L.sub(S.Lf).addScaledVector(S.Lf, .12); S.Lf.multiplyScalar(.12); S.flip0 *= .12; S.short = true; S.emit('noflip', { air: S.tLand }); return S.level(); } // not enough air to get round: nobody sends that, the shoulders stop
     S.L.copy(mix(1 + (Math.exp(x) - 1) * h, 1 + (Math.exp(y) - 1) * h, z)); S.tuck0 = tuck; S.goal = f0 ? undefined : S.spin + S.twist * SHARE + S.L.dot(S.u) * turn(S.tLand, 2.75, 1.36, .27); S.level(); S.held = 1;
     // A flip that has room for a second one: throw a little more than one needs and hold it back with the arms. Balled up tight with the arms thrown along it goes round twice, left alone it goes round once
@@ -545,7 +546,7 @@ export class Rider {
     const soft = 1 + S.ter.surface(p.x, p.z, S.sf).powder * .28, sn = S.snow = snowAt(S.ter, S.sf, S.snow), arm = Math.max(.12, S.leg - .53), push = 2 * (A.legs - 1) * G, in2 = vn * vn * Math.max(.25, 1 - push * sn.give / Math.max(1, vn * vn)), left = Math.sqrt(Math.max(0, in2 - push * arm)), fold = A.fold * (1 + 1.2 * sn.give), small = vn < 2.6 && S.airT < .7 || S.airT < .15 && vn < (A.lvl > 1 ? 4 : 5.2); /* rode into a bank rather than fell onto it */
     const res = {
       tilt, beta, impact: vn, air: S.airT, spin: S.spin / DEG, inv: S.inv, minUp: S.minUp, flip: S.flipA / DEG, roll: S.rollA / DEG, grabs: S.grabbed, height: S.airH,
-      dist: Math.hypot(p.x - S.tkP.x, p.z - S.tkP.z), tkSw: S.tkSw, nose: S.tkNose, speed: sp, fromRail: S.fromRail, late: S.grabAmt > .6, tkV: S.tkV, left, wall: S.wallAir, turn: (S.turnedBy + S.path) / DEG,
+      dist: Math.hypot(p.x - S.tkP.x, p.z - S.tkP.z), tkSw: S.tkSw, nose: S.tkNose, speed: sp, fromRail: S.fromRail, late: S.grabAmt > .6, tkV: S.tkV, left, wall: S.wallAir, turn: (S.turnedBy + S.path) / DEG, thr: S.thr,
     };
     if (sp > 1.5) { const a = wrap(Math.atan2(_a.crossVectors(fT, vt).dot(n), fT.dot(vt)) * 2) / 2 / DEG; res.off = a * (Math.sign(S.spin) || 1); } /* how far the board still had to turn to point down the line: plus is short, minus is past it */
     let bad = null;
