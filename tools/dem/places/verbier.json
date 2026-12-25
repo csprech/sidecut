@@ -1,0 +1,2 @@
+{ "lat": 46.080080, "lon": 7.297144, "bearing": 350, "play": "swiss,cop30", "mid": "swiss,ign2,cop30", "far": "cop30,tiles", "water": null,
+  "snow": { "depth": 2.6, "stick": 54, "bury": 1.6, "wind": 240, "flute": 0 } }
