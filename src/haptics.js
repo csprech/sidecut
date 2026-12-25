@@ -18,6 +18,9 @@ export class Haptics {
     else if (e.type === 'grab') this.play({ s: .06, w: .34, ms: 45, hold: .15 }); // the glove meets the edge: from here the stick bones it
     else if (e.type === 'crack') this.play({ w: clamp(e.v * .3), ms: 40, hold: .1 });
     else if (e.type === 'fold') this.play({ s: clamp(e.v * .14), ms: 90, hold: .2 });
+    else if (e.type === 'whumpf') this.play({ s: .65, w: .12, ms: 220, hold: .35 });
+    else if (e.type === 'slab') this.play({ s: .95, w: .55, ms: 380, hold: .45 });
+    else if (e.type === 'airbag') this.play({ s: .55, w: .75, ms: 200, hold: .25 });
     else if (e.type === 'bail') { this.play({ s: 1, w: .8, ms: 260, hold: .4 }); this.tumble = 1.6; }
   }
   // the surface under the board, one look per frame
@@ -27,6 +30,7 @@ export class Haptics {
     else if (R.mode === 'ground') {
       const pw = R.sf?.powder || 0, ice = R.sf?.ice || 0, hard = clamp(.4 + ice - pw * 1.6), sp = clamp(R.speed / 14), E = smooth(.12, .55, Math.abs(R.edge)), skid = smooth(1.1, 4.5, Math.abs(R.slip)), g = clamp(((R.load || 1) - 1.4) / 1.6);
       w = hard * sp * (E * .20 * grain * (1 - skid) + skid * .12); s = g * E * sp * .16; if (skid > .15 && hard > .25) { const c = skid * hard * sp * (.35 + .4 * ice); if (tick) { fs = c * .55; fw = c * .3; } } /* the edge lets go and bites again, over and over: chatter */ if (Math.abs(R.press) > .4) { const a = clamp(R.over) * .6; if (R.press * R.sw > 0) r = Math.max(r, a); else l = Math.max(l, a); if (!this.trig) fs = Math.max(fs, a * .5); }
+      const fl = T?.slides?.feel; if (fl?.d > .02) { const k = clamp(fl.a * .55 + fl.d * .7); s = Math.max(s, k * .45); w = Math.max(w, k * .25 * grain); }
     } else if (R.mode === 'bail' && body && this.tumble > 0) { this.tumble -= step; const h = body.hit || 0; if (h > 2.2 && this.t > (this.bump || 0)) { this.bump = this.t + .13; this.play({ s: clamp(h / 11), w: clamp(h / 16), ms: 60 + h * 6, hold: .1 }); } }
     if (R.mode !== 'bail' && R.speed > 5 && T?.treesNear) this.trees(R, T, this.t); // a trunk close by: a breath on that side as it goes past
     const A = this.ad, k = 1 - Math.exp(-step / 1.1); A.s += (s - A.s) * k; A.w += (w - A.w) * k; this.mix(Math.max(0, s - A.s * .72) + fs, Math.max(0, w - A.w * .72) + fw, l, r);

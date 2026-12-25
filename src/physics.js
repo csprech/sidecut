@@ -130,7 +130,7 @@ export class Rider {
     if (I.grab || I.alt) this.grip = true; else if (this.grip) { if (Math.hypot(I.rx, I.ry) < .35 || this.mode !== 'air' && this.landT > .25) this.grip = false; else I = { ...I, rx: 0, ry: 0 }; } // a stick that picked a grab is not a pair of shoulders until it has been let go
     const n = Math.max(1, Math.round(dt / DT)); for (let k = 0; k < n; k++) this.sub(I, dt / n); } // whole steps per frame, so motion never judders
   sub(I, dt = DT) {
-    if (!(dt > 1e-6)) return; this.t += dt; if (this.mode === 'bail') return;
+    if (!(dt > 1e-6)) return; this.t += dt; if (this.mode === 'bail') return; this.slides?.tick(dt, this);
     this.railCd -= dt; this.sketch = Math.max(0, this.sketch - dt); this.landT += dt;
     this.legs(I, dt); this.hit = 0;
     if (this.mode === 'ground') this.ground(I, dt); else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt);
@@ -322,7 +322,7 @@ export class Rider {
 
   // ------------------------------------------------------------------ snow
   ground(I, dt) {
-    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow);
+    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow); if (S.slides?.n && S.slides.push(S, dt)) return S.bail(S.slides.why);
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > .35 * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1;
     const slide = I.lt;
