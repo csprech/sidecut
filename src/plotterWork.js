@@ -1,10 +1,12 @@
 // The other side of plotter.js: gets messages, draws. Runs in a worker where the browser can do that.
-import { Globe } from './globe.js'; import { Chart } from './chart.js';
+import { Globe, begin, canvasGL } from './globe.js'; import { Chart } from './chart.js';
 const next = f => typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(() => f(performance.now()), 16);
 export class Work {
   constructor(say) { this.say = say; }
-  take(m) { try { this[m.t]?.(m); } catch (e) { console.error(e); } }
-  start({ canvas, base }) { this.g = new Globe(canvas); this.base = base; this.g.load(base + 'world/').then(() => { this.again(); this.say({ t: 'ready' }); setTimeout(() => this.map, 60); }, e => console.error(e)); }
+  take(m) { if (!this.g && m.t !== 'start') { this.first = m; return; } /* drawn as soon as the table stands */ try { this[m.t]?.(m); } catch (e) { console.error(e); } }
+  async start({ canvas, base }) {
+    try { const gl = canvasGL(canvas); if (gl) await begin(gl, Globe.shaders); this.g = new Globe(canvas, gl); this.base = base; if (this.first) this.take(this.first); await this.g.load(base + 'world/'); this.again(); this.say({ t: 'ready' }); if (!this.m) { await begin(gl, Chart.shaders); this.map; } } catch (e) { console.error(e); }
+  }
   get map() { return this.m ||= new Chart(this.g.gl); } // its shader takes a while to build: after the globe, unless a map is asked for first
   again() { const m = this.now; if (m) this.take(m); }
   clear(m) { const gl = this.g.gl; this.g.size(m.w, m.h); gl.viewport(0, 0, m.w, m.h); gl.clearColor(...m.v.back, 1); gl.clear(gl.COLOR_BUFFER_BIT); }

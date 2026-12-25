@@ -33,6 +33,7 @@ void main(){
 
 const LODS = [1, 2, 4];
 export class Chart {
+  static get shaders() { return [[QUAD, MAP]]; }
   constructor(gl) { this.gl = gl; this.P = new Map(); this.none = gl.createVertexArray(); this.p = program(gl, QUAD, MAP, ['uP', 'uQ', 'uM', 'uFa', 'uRk', 'uC', 'uRot', 'uAt', 'uIv', 'uSea', 'uInk', 'uCell', 'uOwn', 'uSteep', 'uDpr', 'uK', 'uDay', 'uEdge', 'uTop']); }
   tex(w, h, a, rock) {
     const gl = this.gl, t = gl.createTexture(), F = gl.TEXTURE_2D; gl.bindTexture(F, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); if (rock) { gl.texImage2D(F, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, a); gl.generateMipmap(F); } else gl.texImage2D(F, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, a);
