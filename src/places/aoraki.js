@@ -10,7 +10,7 @@ export default place => ({
     { name: 'The castle', sub: 'Through the black walls', pts: [[114, 896], [129, 863], [133, 824], [124, 812], [129, 781], [161, 743], [178, 753], [199, 738], [218, 705], [236, 641], [235, 624], [208, 602], [206, 583], [189, 563], [149, 539], [143, 528], [114, 519], [138, 504], [139, 491], [160, 468], [159, 449], [151, 440], [155, 413], [188, 374], [223, 303], [224, 184], [251, 70], [236, 14], [236, -54], [255, -108], [255, -171], [245, -222], [198, -344], [197, -695], [122, -847]], hits: 5 },
   ],
   spec: {
-    groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .9, ice: .05, trees: { density: 0, line: 0, size: 1 }, spawn: { x: -168, z: 880 }, water: { level: 704, kind: 'lake', ice: .3 },
+    groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .9, ice: .05, trees: { density: 0, line: 0, size: 1 }, spawn: { x: -168, z: 880 }, water: { level: 704, kind: 'lake', ice: .3, tint: [.070, .190, .195] }, far: { bare: 850, land: [.150, .135, .115], hold: .3 },
     env: { hour: 11, dec: 11, cloud: .12, haze: .35, wind: 3, snow: 0, seed: .41 }, layout: place([]),
   },
 });

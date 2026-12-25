@@ -53,6 +53,9 @@ def cover(P, x, z, size, res, n):  # how much of each cell is wooded, in thirds,
         for i in range(n):
             e, no = turn(P['bearing'], x + ((i + .5) / n - .5) * size[0], z + ((j + .5) / n - .5) * size[1]); lo, la = lonlat(P['lat'], P['lon'], e, no); k = land(lo, la, res); T += k == 10
             for q, s in enumerate(((20, 30, 40, 90, 100), (60,), (70,), (80, 0), (50,))): V[q] += np.isin(k, s)
+    w = (V[3] > 0) & (np.maximum(np.abs(x), np.abs(z)) < 16000)
+    if w.any():  # water lies level. What the map calls water on rough ground is a glacier under rubble with its ponds, or shade
+        e, no = turn(P['bearing'], x[w], z[w]); d = np.array([(0, 0), (45, 0), (-45, 0), (0, 45), (0, -45)]); q = np.nan_to_num(grid(['cop30'], P['lat'], P['lon'], e + d[:, :1], no + d[:, 1:], 30)); i = np.flatnonzero(w)[np.ptp(q, 0) > 3]; V[1].ravel()[i] += V[3].ravel()[i]; V[3].ravel()[i] = 0
     t = np.round(T / n / n * 3).astype(np.uint8); k = V.argmax(0).astype(np.uint8)
     for j in range(k.shape[0]): i = np.maximum.accumulate(np.where(t[j] < 3, np.arange(k.shape[1]), 0)); k[j] = k[j][i]  # nobody sees the ground under a closed wood: what lies beside it packs better
     return t, median_filter(k, (1, 3))
