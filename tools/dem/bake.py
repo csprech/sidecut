@@ -1,0 +1,85 @@
+"""Bakes a place into the game: python tools/dem/bake.py <id> [look.png]
+Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, _far.png and assets/dem/<id>.json.
+
+{ "lat": 59.35, "lon": -135.75,   the middle of the playable field (x 0, z 0)
+  "bearing": 215,                 compass direction of the way down (-Z in the game)
+  "play": "arctic", "mid": "arctic,cop30", "far": "cop30,tiles",   sources, see dem.py
+  "water": 0,                     height of the sea or lake, or null
+  "snow": { "depth": 2.6, "stick": 57, "bury": 2.5, "wind": 235 } }
+      depth  metres of settled snow on gentle ground
+      stick  degrees: steeper than this, snow does not stay. About 50 in a dry inland climate, 55 in the Alps, 60 and more in coastal Alaska
+      bury   metres: how wide a boulder may be and still vanish under the snow
+      wind   where the storms come from: snow leaves the ridges on that side and gathers behind them
+
+play: 1024 x 2048 heights, one per metre. Red and green are the height, blue is the depth of snow in steps of 2 cm. 0 is bare rock.
+mid: 1024 x 1024, 8 m. far: 512 x 512, 128 m. All of them hold metres above the sea."""
+import sys, os, json, math, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..'); sys.path.insert(0, HERE)
+from dem import grid
+from scipy.ndimage import gaussian_filter as blur, distance_transform_edt, map_coordinates
+from PIL import Image
+PW, PH, PAD = 1024, 2048, 128
+sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
+def field(w, h, c): x = (np.arange(w) + .5 - w / 2) * c; z = (np.arange(h) + .5 - h / 2) * c; return np.meshgrid(x, z)
+def turn(P, x, z): a = math.radians(P['bearing']); return math.cos(a) * x - math.sin(a) * z, -math.sin(a) * x - math.cos(a) * z  # metres east, north
+def steep(h, c): gz, gx = np.gradient(h, c); return np.degrees(np.arctan(np.hypot(gx, gz)))
+def rough(shape, c, size, seed):  # soft noise, about -1 to 1
+    r = np.random.default_rng(seed); n = blur(r.standard_normal((int(shape[0] * c / size * 2) + 6, int(shape[1] * c / size * 2) + 6)), .8); y, x = np.meshgrid(np.arange(shape[0]) * c / size * 2 + 2, np.arange(shape[1]) * c / size * 2 + 2, indexing='ij'); return map_coordinates(n / n.std() * .5, [y, x], order=3)
+
+def winter(g, c, P):
+    """A winter snowpack on bare ground g. Returns the snow surface and its depth."""
+    o = {'depth': 2.4, 'stick': 55, 'bury': 2.5, 'wind': None, 'seed': 1, **(P.get('snow') or {})}; k = max(.6, o['bury'] / c)
+    s = np.maximum(steep(blur(g, 1.2 / c), c), .6 * steep(g, c)); wide = steep(blur(g, 5 / c), c); n = rough(g.shape, c, 14, o['seed']) * 3 + rough(g.shape, c, 5, o['seed'] + 1) * 2
+    hold = 1 - sm(34, o['stick'], .55 * s + .45 * wide + n * .6); hollow = blur(g, 14 / c) - g; D = o['depth'] * hold * np.clip(1 + .32 * hollow, .25, 2.4)
+    if o['wind'] is not None:  # ground that rises toward the wind loses snow, the lee behind a ridge gains it
+        a = math.radians(o['wind'] - P['bearing']); gz, gx = np.gradient(blur(g, 9 / c), c); lee = gx * -math.sin(a) + gz * math.cos(a); D *= np.clip(1 + 1.1 * lee, .35, 1.9)
+    top = g + D; flat = blur(top, k); keep = sm(o['stick'] - 4, o['stick'] + 6, s + n); top = flat * (1 - keep) + g * keep; D = np.maximum(0, top - g); D[D < .06] = 0; return g + D, D
+
+def sea(h, P, x, z, c, res):  # the ground under water: shallow at the shore, deeper outside
+    if P.get('water') is None: return h, None
+    L = P['water']; e, n = turn(P, x, z); w = h < L + .25
+    if L < 1:
+        q = grid(['cop30'], P['lat'], P['lon'], e[::4, ::4], n[::4, ::4], max(30, res)); q = np.nan_to_num(q); q = np.repeat(np.repeat(np.abs(q) < .02, 4, 0), 4, 1)[:h.shape[0], :h.shape[1]]; w |= q & (h < L + 6)
+    if not w.any(): return h, w
+    return np.where(w, L - np.minimum(9, .07 * distance_transform_edt(w) * c + .3), np.maximum(h, L + .1)), w
+
+def level(P):  # the arctic and antarctic models count from the ellipsoid, not from the sea
+    x, z = field(48, 48, 160); e, n = turn(P, x, z); out = {}
+    for s in ('arctic', 'rema'):
+        if s in P['play'] + P['mid']: d = grid([s], P['lat'], P['lon'], e, n, 160) - grid(['cop30'], P['lat'], P['lon'], e, n, 160); out[s] = float(np.nanmedian(d)); print(s, 'lies', round(out[s], 1), 'm above sea level heights')
+    return out
+
+def heights(P, src, x, z, res, off):
+    e, n = turn(P, x, z); L = src.split(','); h = None
+    if L[0] in off:
+        h = grid(L[:1], P['lat'], P['lon'], e, n, res) - off[L[0]]; bad = ~np.isfinite(h)
+        if bad.any() and L[1:]:
+            f = grid(L[1:], P['lat'], P['lon'], e, n, res)
+            if bad.all(): return f
+            i = distance_transform_edt(bad, return_distances=False, return_indices=True); h = np.where(bad, f + (h - f)[tuple(i)] * np.exp(-distance_transform_edt(bad) * res / 90), h)
+    else: h = grid(L, P['lat'], P['lon'], e, n, res)
+    bad = ~np.isfinite(h)
+    if bad.any(): print('  holes filled:', round(float(bad.mean()) * 100, 2), '%'); h = h[tuple(distance_transform_edt(bad, return_distances=False, return_indices=True))]
+    return h
+
+def save(f, h, step=None, blue=None):
+    lo, hi = float(h.min()), float(h.max()); sc = max((hi - lo) / 65535, step or 0, 1e-6); v = np.clip(np.round((h - lo) / sc), 0, 65535).astype(np.uint32); a = np.zeros(h.shape + (3,), np.uint8); a[..., 0] = v >> 8; a[..., 1] = v & 255
+    if blue is not None: a[..., 2] = np.clip(np.round(blue / .02), 0, 255)
+    Image.fromarray(a).save(f, optimize=True, compress_level=9); print(' ', os.path.basename(f), round(os.path.getsize(f) / 1e6, 2), 'MB, step', round(sc * 100, 1), 'cm'); return {'min': lo, 'scale': sc}
+
+def bake(id, look=None):
+    P = json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8')); P = {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **P}; off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
+    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(heights(P, P['play'], x, z, 1, off), P, x, z, 1, 1); h, D = winter(g, 1, P)
+    if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
+    X, Z = field(1024, 1024, 8); m0 = heights(P, P['mid'], X, Z, 8, off); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
+    # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border
+    q = np.pad(blur(h, 2.6), 0)[4::8, 4::8]; r0, c0 = 512 - (PH + 2 * PAD) // 16, 512 - (PW + 2 * PAD) // 16; dif = np.zeros_like(m); dif[r0:r0 + q.shape[0], c0:c0 + q.shape[1]] = q - m[r0:r0 + q.shape[0], c0:c0 + q.shape[1]]; inn = np.zeros(m.shape, bool); inn[r0 + 2:r0 + q.shape[0] - 2, c0 + 2:c0 + q.shape[1] - 2] = True
+    d, i = distance_transform_edt(~inn, return_indices=True); m = m + dif[tuple(i)] * np.exp(-d * 8 / 110)
+    X, Z = field(512, 512, 128); f0 = heights(P, P['far'], X, Z, 128, off); f, fw = sea(f0, P, X, Z, 128, 128); c = m[:, :].reshape(64, 16, 64, 16).mean((1, 3)); r = slice(256 - 32, 256 + 32); f[r, r] = c
+    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; lat, lon = P['lat'], P['lon']; J = {'lat': lat, 'lon': lon, 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .01, D), 'mid': save(f'{O}/{id}_mid.png', m, .05), 'far': save(f'{O}/{id}_far.png', f, .5)}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
+    s = steep(blur(h, 1), 1); print(f'{id}: {h.max():.0f} to {h.min():.0f} m, steeper than 35: {(s > 35).mean():.0%}, 45: {(s > 45).mean():.0%}, bare rock: {(D == 0).mean():.0%}, deepest snow {D.max():.1f} m')
+    line = [round(float(np.median(h[j, 502:522]))) for j in np.clip(np.arange(1000, -1001, -100) + 1024, 0, 2047)]; print('middle line, z 1000 to -1000:', *line)
+    if look:
+        from view import picture
+        im = np.asarray(picture(h, 1, dirs=1)).copy(); R = D == 0; im[R] = (im[R] * .35 + np.array([70, 40, 30])).astype(np.uint8); Image.fromarray(im).save(look)
+if __name__ == '__main__': bake(*sys.argv[1:3])

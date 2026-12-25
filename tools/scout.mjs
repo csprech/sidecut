@@ -1,0 +1,10 @@
+// Pictures of a place from chosen spots, or after some seconds of riding: node tools/scout.mjs <port> <id> <out prefix> <quality> then "x,z,yawdeg,pitchdeg,height above ground" ...  or "ride:x,z,seconds"
+import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process';
+const [port, id, out, q, ...V] = process.argv.slice(2), srv = spawn(process.execPath, ['serve.mjs'], { env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.once('data', r));
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('console', m => /error|warn/i.test(m.type()) && console.log(m.text().slice(0, 600))); p.on('pageerror', e => console.log(String(e).slice(0, 600)));
+await p.goto(`http://localhost:${port}/?loc=${id}&q=${q}&test=1`); await p.waitForFunction('window.ok', null, { timeout: 120000 }); await p.evaluate(`app.hud.show(false);document.getElementById('load').style.display='none';document.getElementById('ui').style.display='none'`);
+for (const [i, v] of V.entries()) {
+  if (v.startsWith('ride:')) { const [x, z, t] = v.slice(5).split(',').map(Number); await p.evaluate(`(async()=>{const raf=()=>new Promise(r=>requestAnimationFrame(r));g.mode='ride';g.drop({x:${x},z:${z},h:0,v:6});for(let i=0;i<${t}*60;i++){I.lx=.5*Math.sin(i/40);g.frame(1/60,I);if(i%8==7)await raf()}g.e.r.getContext().finish()})()`); }
+  else { const [x, z, y, pt, h] = v.split(',').map(Number); await p.evaluate(`(async()=>{const raf=()=>new Promise(r=>requestAnimationFrame(r)),F=g.free;g.mode='edit';g.hooks.edit=()=>{F.p.set(${x},g.T.height(${x},${z})+${h},${z});F.yaw=${y}*Math.PI/180;F.pitch=${pt}*Math.PI/180;F.apply(60,1);g.focus.copy(F.p)};for(let i=0;i<60;i++){g.frame(1/60,I);if(i%6==5)await raf()}g.e.r.getContext().finish()})()`); }
+  await p.screenshot({ path: `${out}_${i}.png` }); }
+await b.close(); srv.kill(); process.exit(0);

@@ -123,11 +123,15 @@ export const VENUES = place => ({
     ], { rough: 1, powder: .5, ice: .1, trees: { density: .5, line: 1900, size: 1.1 }, env: { hour: 10, cloud: .3, haze: 1.2, wind: 1, snow: 0, valley: .25, seed: .91 } }),
   },
 });
-export const SETS = [[undefined, 'Mountains', 'Our own parks and wild lines on real mountains.'], ['wild', 'Backcountry contests', 'Where Red Bull Supernatural and the Natural Selection Tour were held.'], ['x', 'X Games', null], ['oly', 'Olympic courses', 'Snowboard venues of the last four Winter Games.']];
+export const SETS = [[undefined, 'Mountains', 'Our own parks and wild lines on real mountains.'], ['wild', 'Backcountry contests', 'Where Red Bull Supernatural and the Natural Selection Tour were held.'], ['big', 'Big mountains', 'Real faces around the world, from survey data down to one metre.'], ['x', 'X Games', null], ['oly', 'Olympic courses', 'Snowboard venues of the last four Winter Games.']];
 
 // the events held at a place, with a start and a finish
 export function runsOf(L, pathX) {
   if (L?.lines) return L.lines.flatMap(l => l.runs.map(r => ({ ...r, line: l, start: spawnOf(l, r), done: (x, z) => { const [s, u] = l.local(x, z); return s > r.end && s < l.L + 60 && Math.abs(u) < l.w / 2 + 20; }, along: k => l.at(k * l.L), k: (x, z) => clamp(l.local(x, z)[0] / l.L) })));
+  if (L?.runs?.[0]?.pts) return L.runs.map(r => { // lines down a face: { name, sub, pts: [[x, z], ...] from the top to the finish, h: heading at the start, w: width of the finish, hits }
+    const P = r.pts, n = P.length, A = [0]; for (let i = 1; i < n; i++) A.push(A[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const len = A[n - 1], end = P[n - 1], w = r.w || 120;
+    const near = (x, z) => { let b = 1e9, s = 0; for (let i = 1; i < n; i++) { const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, l = A[i] - A[i - 1], t = clamp(((x - ax) * dx + (z - az) * dz) / (l * l)), d = Math.hypot(ax + dx * t - x, az + dz * t - z); if (d < b) { b = d; s = A[i - 1] + l * t; } } return s; };
+    return { ...r, len, start: { x: P[0][0], z: P[0][1], h: r.h ?? Math.atan2(P[1][0] - P[0][0], P[0][1] - P[1][1]) }, done: (x, z) => z < end[1] && Math.abs(x - end[0]) < w, along: k => { const s = clamp(k) * len; let i = 1; while (i < n - 1 && A[i] < s) i++; const t = clamp((s - A[i - 1]) / (A[i] - A[i - 1])); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; }, k: (x, z) => near(x, z) / len }; });
   if (L?.runs) return L.runs.map(r => { const X = z => !pathX ? 0 : pathX[clamp(z + 1024 | 0, 0, 2047)], a = r.z + 20, b = r.end - 30; return { ...r, start: { x: X(r.z), z: r.z }, done: (x, z) => z < r.end, along: k => { const z = a + (b - a) * k; return [X(z), z]; }, k: (x, z) => clamp((a - z) / (a - b)) }; });
   return [];
 }

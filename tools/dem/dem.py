@@ -17,6 +17,7 @@ import os, io, json, math, hashlib, urllib.request, urllib.parse
 import numpy as np, rasterio
 from rasterio.io import MemoryFile
 from rasterio.warp import transform
+from rasterio.enums import Resampling
 from rasterio.windows import Window
 from scipy.ndimage import map_coordinates, distance_transform_edt
 
@@ -46,8 +47,9 @@ class Patch:  # a piece of a raster in its own projection
         x, y = transform('EPSG:4326', s.crs, lo.ravel(), la.ravel()); c, r = ~s.tf * (np.asarray(x), np.asarray(y)); q = [r - .5, c - .5]; bad = ~np.isfinite(s.a)
         if bad.all(): return np.full(lo.shape, np.nan)
         a = s.a if not bad.any() else s.a[tuple(distance_transform_edt(bad, return_distances=False, return_indices=True))]
-        h = map_coordinates(a, q, order=3 if a.size < 9e7 else 1, mode='nearest', prefilter=a.size < 9e7); m = map_coordinates(bad.astype(np.float32), q, order=1, mode='constant', cval=1.)
-        h[m > .4] = np.nan; return h.reshape(lo.shape)
+        h = map_coordinates(a, q, order=3 if a.size < 9e7 else 1, mode='nearest', prefilter=a.size < 9e7); m = map_coordinates(bad.astype(np.float32), q, order=1, mode='nearest') > .4
+        for i in (0, 1): m |= (q[i] < -.8) | (q[i] > s.a.shape[i] - .2)  # sheets lie edge to edge: half a cell further than the last centre still counts
+        h[m] = np.nan; return h.reshape(lo.shape)
 
 def box(crs, lo, la, pad):
     x, y = transform('EPSG:4326', crs, lo.ravel(), la.ravel()); return min(x) - pad, min(y) - pad, max(x) + pad, max(y) + pad
@@ -58,13 +60,13 @@ def clean(a, nod=None):
     return a
 
 def cog(url, b, crs=None, step=1):  # part of a remote tiled tif. b in the file's own projection
-    key = hashlib.sha1(f'{url}{[round(q) for q in b]}{step}'.encode()).hexdigest()[:20]; f = os.path.join(CACHE, key + '.npz')
+    key = hashlib.sha1(f'{url}{[round(q, 4) for q in b]}{step}a'.encode()).hexdigest()[:20]; f = os.path.join(CACHE, key + '.npz')
     if os.path.exists(f): z = np.load(f, allow_pickle=False); return None if z['a'].size == 0 else Patch(z['a'], rasterio.Affine(*z['tf']), str(z['crs']))
     try:
         with rasterio.open(url) as d:
             c0, r1 = ~d.transform * (b[0], b[1]); c1, r0 = ~d.transform * (b[2], b[3]); r0, r1 = max(0, int(r0)), min(d.height, int(r1) + 1); c0, c1 = max(0, int(c0)), min(d.width, int(c1) + 1)
             if r1 - r0 < 2 or c1 - c0 < 2: a = None
-            else: w = Window(c0, r0, c1 - c0, r1 - r0); sh = (max(1, (r1 - r0) // step), max(1, (c1 - c0) // step)); a = clean(d.read(1, window=w, out_shape=sh), d.nodata); tf = d.window_transform(w) * rasterio.Affine.scale((c1 - c0) / sh[1], (r1 - r0) / sh[0]); crs = d.crs.to_string()
+            else: w = Window(c0, r0, c1 - c0, r1 - r0); sh = (max(1, (r1 - r0) // step), max(1, (c1 - c0) // step)); a = clean(d.read(1, window=w, out_shape=sh, resampling=Resampling.average if step > 1 else Resampling.nearest), d.nodata); tf = d.window_transform(w) * rasterio.Affine.scale((c1 - c0) / sh[1], (r1 - r0) / sh[0]); crs = d.crs.to_string()
     except rasterio.errors.RasterioIOError as e:
         if '404' in str(e) or 'not recognized' in str(e) or 'does not exist' in str(e) or '403' in str(e): a = None
         else: raise
@@ -132,9 +134,9 @@ def usgs(lo, la, res):
     if res < 9:
         j = json.loads(fetch(f'https://tnmaccess.nationalmap.gov/api/v1/products?datasets=Digital%20Elevation%20Model%20(DEM)%201%20meter&bbox={lo.min():.5f},{la.min():.5f},{lo.max():.5f},{la.max():.5f}&max=100') or b'{"items":[]}')
         for i in sorted(j.get('items', []), key=lambda i: i.get('publicationDate', ''), reverse=True):
-            u = i['downloadURL']; z = int(u.split('/')[-1].split('_x')[0].split('_')[-1]) if '_x' in u else None
-            if z: p = cog(u, box(f'EPSG:{26900 + z}', lo, la, 30), step=max(1, int(res)))
-            if z and p: out.append(p)
+            u = i['downloadURL']; z = u.split('/')[-1].split('_x')[0].split('_')[-1]; z = int(z) if z.isdigit() else int((lo.mean() + 180) // 6) + 1
+            p = cog(u, box(f'EPSG:{26900 + z}', lo, la, 30), step=max(1, int(res)))
+            if p: out.append(p)
     for a in range(int(math.floor(la.min())) + 1, int(math.floor(la.max())) + 2):
         for o in range(int(math.floor(-lo.max())) + 1, int(math.floor(-lo.min())) + 2):
             p = cog(f'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n{a:02d}w{o:03d}/USGS_13_n{a:02d}w{o:03d}.tif', (lo.min() - .002, la.min() - .002, lo.max() + .002, la.max() + .002), step=max(1, int(res / 10)))
