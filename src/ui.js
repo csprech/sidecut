@@ -68,7 +68,7 @@ export class UI {
     if (best) this.focus(best);
   }
   update(dt) { // every frame while a screen or dialog is open
-    const inp = this.app.input, N = inp.navv; for (const d of ['up', 'down', 'left', 'right']) if (N[d] && !inp.isTyping(document.activeElement)) { document.body.classList.add('nav-on'); this.move(d); }
+    const inp = this.app.input, N = inp.navv; for (const d of ['up', 'down', 'left', 'right']) if (N[d] && (inp.kind !== 'key' || !inp.isTyping(document.activeElement))) { document.body.classList.add('nav-on'); this.move(d); }
     const a = inp.take('a'), b = inp.take('b'), m = inp.take('menu'); if (a && inp.kind !== 'key') { const e = document.activeElement; if (this.active?.contains(e) && e !== this.active) { if (e.classList.contains('pick')) e.go(1); else e.click(); } else this.ensure(); }
     if (b || m) { if (this.stack.at(-1)?.name === 'home' && !this.modal) return; this.back(); } this.fpsTick?.(dt);
   }
