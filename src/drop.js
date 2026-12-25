@@ -8,7 +8,7 @@ import { Body, at } from './pose.js';
 import { RiderMesh } from './render/riderMesh.js';
 import { squat, kneel, perch } from './crew.js';
 import { G } from './render/shaders.js';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { wayOff } from './cliff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), M4 = new THREE.Matrix4(), ONE = V(1, 1, 1);
 const GUIDE = { outfit: 1, wear: { top: 0, head: 0, hands: 1, pat: 0, pack: 1, mask: 1 }, size: { jw: .26, jl: .20, pw: .28, pl: .22 }, boardGfx: 0, goofy: false, angF: 15, angB: -12 };
 
@@ -95,7 +95,7 @@ export class HeliOps {
   release(push = false) {
     const g = this.g, d = this.drop; if (!d) return;
     if (this.phase === 'drop') {
-      g.morph(); g.on = 'board'; g.rider.reset(d.x, d.z, d.h); if (!push) g.rider.v.set(0, 0, 0); else g.roll();
+      g.morph(); g.on = 'board'; const R = g.rider; R.reset(d.x, d.z, push ? d.h : wayOff(g.T, d.x, d.z, d.h, g.opt.setup.goofy, true)); if (push) g.roll(); else R.camF.set(Math.sin(d.h), 0, -Math.cos(d.h)); /* left alone he stays where the guide let go of him: on his edge, the board across the hill */
       g.body.reset(); g.cam.snap = true; g.glide(); this.phase = 'away'; this.awayT = 0;
     } else if (this.phase === 'hover') {
       const h = this.h, R = g.rider, T = g.T;

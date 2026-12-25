@@ -1,7 +1,7 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
 const HALF_X = 512, HALF_Z = 1024;
@@ -370,6 +370,9 @@ export class Rider {
       if (eng < .6 && pr < .3 && sp > 1.5 && Math.abs(slipA) < 1.35) want -= slipA * S.sw * lerp(2.6, .6, Math.abs(lean)); // a flat board straightens out
       if (trip > .01) { want -= slipA * S.sw * 5 * trip; k = Math.max(k, 10 * trip); }
     }
+    let off = 1; if (S.push && slide < .1 && sp < 5) { // standing sideways and pushing off, the front foot swings to where you look first, and on a steep hill that end drops into the fall line
+      const st = smooth(.97, .88, n.y), l = Math.hypot(n.x, n.z) || 1, d = wrap(Math.atan2(lerp(S.camF.x, n.x / l, st), -lerp(S.camF.z, n.z / l, st)) - Math.atan2(f.x * S.sw, -f.z * S.sw)), w = smooth(.3, .6, Math.abs(d)) * smooth(5, 3, sp) * (1 - Math.min(1, Math.abs(I.lx) * 1.4)); want = lerp(want, -Math.sign(d) * Math.min(3.2, Math.abs(d) * 3), w); k = lerp(k, 13, w); off = lerp(1, clamp(Math.cos(d), .2, 1), w);
+    }
     let trail = 0; if (pr > .3) { // butter: one end is down. A throw from the snow carries the board round and the tip drags it to a stop; turned shoulders steer the tip into a slow spin
       const g = clamp(S.Lspin * .5, -6.4, 6.4), steer = Math.abs(I.rx) > .3 ? -I.rx * 2.1 * clamp(sp / 4) : 0, y = S.yawRate; S.pressed = pr > .6 || S.pressed; k = 0;
       if (g * y >= 0 ? Math.abs(g) > Math.abs(y) : Math.abs(g) > 1.5 && Math.abs(I.rx) > .3) { want = g; k = 13; } else if (steer && steer * y >= 0 && Math.abs(y) < Math.abs(steer)) { want = steer; k = 3.2; } else S.yawRate -= clamp(y, -(1.9 + 1.4 * sf.powder) * dt * (steer * y > 0 ? .6 : 1), (1.9 + 1.4 * sf.powder) * dt * (steer * y > 0 ? .6 : 1));
@@ -410,7 +413,7 @@ export class Rider {
     S.skid = damp(S.skid, Math.abs(vl) > .5 ? Math.min(1, Math.abs(vl) / 7) : 0, 14, dt); S.slip = vl; S.carveG = damp(S.carveG, Math.abs(dv / dt) / G, 10, dt); S.latG = damp(S.latG, clamp(dv / dt / G, -2.5, 2.5), 14, dt); S.sideA = damp(S.sideA, clamp(dv / dt, -30, 30), 26, dt);
     if (lead && Math.abs(vl) > A.catchV && Math.abs(lean) > .55 && slide < .05 && pr < .3 && Math.abs(vl) > Math.abs(vf) * 1.2 && S.landT > .5) { S.catchT += dt; if (S.catchT > .16) return S.bail('Caught an edge'); } else S.catchT = 0;
 
-    if (S.push && sp < 4.6 && slide < .1) v.addScaledVector(f, S.sw * (lerp(4.2, 1.4, sp / 4.6) + 9 * clamp(S.sw * f.y, 0, .3)) * dt); // push off, or hop over a small rise
+    if (S.push && sp < 4.6 && slide < .1) v.addScaledVector(f, S.sw * off * (lerp(4.2, 1.4, sp / 4.6) + 9 * clamp(S.sw * f.y, 0, .3)) * dt); // push off, or hop over a small rise
     if (S.popT > 0) { // legs extend against the snow; the board leaves when the push is finished (or the lip runs out)
       S.popAcc = Math.max(0, S.legV * BODY); S.popT -= dt; S.popped = S.t; if (S.popT <= 0 || S.leg >= .90) { if (n.y < .8 && v.y > 1 && S.stays()) S.popT = S.popAcc = 0; /* standing up in the bend of a wall: that is a pump, not a jump */ else return S.takeoff(I); }
     }
@@ -856,13 +859,13 @@ export function railAt(R, s) {
 // Where to get up after a fall: near where you lie, and somewhere you can ride away from. A stand-in rides off first with nobody at the controls; if they fall within two seconds the spot is no good.
 let ghost = null;
 const NONE = { lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0 }, ROUND = [[0, 0], [2.5, 0], [-2.5, 0], [0, -4], [5, 0], [-5, 0], [6, 7], [-6, 7], [0, 12], [11, 0], [-11, 0], [0, -14], [17, 6], [-17, 6], [0, 20]], ELBOW = 2, NEAR = [];
-export const rollIn = R => { const d = -R.f.y, st = smooth(.82, .68, R.n.y); R.v.copy(R.f).multiplyScalar(d > .02 ? clamp(2.6 + 9 * d, 2.6, 6) * (1 - .7 * st) : 0); };
+export const rollIn = R => { const d = -R.f.y, st = smooth(.82, .68, R.n.y), al = d / Math.max(.05, Math.sqrt(1 - R.n.y * R.n.y)); R.v.copy(R.f).multiplyScalar(d > .02 ? clamp(2.6 + 9 * d, 2.6, 6) * (1 - .7 * st) * smooth(.05, .5, al) * smooth(1, 11, openWay(R.ter, R.p.x, R.p.z, Math.atan2(R.f.x, -R.f.z), 12)) : 0); /* nobody rolls off toward an edge */ if (st > 0 && al < .7) R.camF.set(R.n.x, 0, R.n.z).normalize().multiplyScalar(1.3).add(_c.set(R.f.x, 0, R.f.z).normalize()).normalize(); }; // standing across a steep face you see where it goes down
 // how much room there is beside somebody riding here: the nearest rail, trunk, hut or post, or snow and rock standing up like a wall, m
 const roomAt = (T, p, r) => { let m = ELBOW; for (const q of solids(T, p.x, p.z, ELBOW, NEAR)) { const l = q.vx * q.vx + q.vz * q.vz, t = l ? clamp(((p.x - q.x) * q.vx + (p.z - q.z) * q.vz) / l) : 0; m = Math.min(m, Math.hypot(q.x + q.vx * t - p.x, q.z + q.vz * t - p.z) - Math.max(q.r, q.w)); } for (const d of [-1.6, -.8, .8, 1.6]) if (T.height(p.x + r.x * d, p.z + r.z * d) - p.y - r.y * d > .55 || T.hit?.d.rock) m = Math.min(m, Math.abs(d)); return m; };
 export function safeSpot(T, x, z, assist, secs = 2) {
   ghost ||= new Rider(T); ghost.ter = T; ghost.assist = assist || ASSIST.standard; let best = null, bt = -9, ok = 0; const in1 = Math.sign((T.pathX[clamp(z + HALF_Z | 0, 0, 2047)] || 0) - x) || 1; // back toward the middle of the run first
   for (const [a, b] of ROUND) {
-    const q = T.clearSpot(x + a * in1, z + b, .5, true); if (best && Math.hypot(best.x - q.x, best.z - q.z) < 1) continue; ghost.reset(q.x, q.z); rollIn(ghost); const go = ghost.v.length() > 1; let t = 0, room = ELBOW, k = 0; for (; t < secs && ghost.mode !== 'bail'; t += 1 / 120) { ghost.sub(NONE, 1 / 120); if (k++ % 12 === 0) { ghost.events.length = 0; room = Math.min(room, roomAt(T, ghost.p, ghost.r) + t * .4); } } // what is a little way off can still be steered round
+    const q = T.clearSpot(x + a * in1, z + b, .5, true); if (best && Math.hypot(best.x - q.x, best.z - q.z) < 1) continue; ghost.reset(q.x, q.z, wayOff(T, q.x, q.z)); rollIn(ghost); const go = ghost.v.length() > 1; let t = 0, room = ELBOW, k = 0; for (; t < secs && ghost.mode !== 'bail'; t += 1 / 120) { ghost.sub(NONE, 1 / 120); if (k++ % 12 === 0) { ghost.events.length = 0; room = Math.min(room, roomAt(T, ghost.p, ghost.r) + t * .4); } } // what is a little way off can still be steered round
     const shut = go && ghost.mode !== 'bail' && ghost.speed < .8; if (shut) t *= .9; /* rolled up against something and stood there */ const free = ghost.mode !== 'bail' && !shut; if (free) ok++; t -= .5 * (ELBOW - room); if (t > bt) { best = q; bt = t; } if (free && (room >= ELBOW - .1 || ok > 2)) break;
   }
   return best;
