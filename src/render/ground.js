@@ -23,8 +23,8 @@ const FRAG = /* glsl */`
 varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind;
 ${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}${WIDE_F}
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
-void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD, edge = min(512. - abs(P.x), 1024. - abs(P.z)), away = max(abs(P.x), abs(P.z)); gX = dFdx(P.xz); gY = dFdy(P.xz); vec2 g = vec2(0.); bool play = inPlay(P.xz); Wide wl;
-  if (edge < 26.){ wl = wideAt(P.xz, gX, gY); if (away > 1950.){ gl_FragColor = vec4(applyFog(wideLit(wl, P, V, d, vWood.rgb), P), 1.); return; } g = -wl.N.xz/wl.N.y; } if (edge > 2.) g = mix(g, texture2D(uPlayN, playUV(P.xz)).rg, smoothstep(2., 26., edge));
+void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD, edge = min(512. - abs(P.x), 1024. - abs(P.z)), away = max(abs(P.x), abs(P.z)); vec3 pX = dFdx(P), pY = dFdy(P); gX = pX.xz; gY = pY.xz; vec2 g = vec2(0.); bool play = inPlay(P.xz); Wide wl;
+  if (edge < 26.){ wl = wideAt(P, pX, pY); if (away > 1950.){ gl_FragColor = vec4(applyFog(wideLit(wl, P, V, d, vWood.rgb), P), 1.); return; } g = -wl.N.xz/wl.N.y; } if (edge > 2.) g = mix(g, texture2D(uPlayN, playUV(P.xz)).rg, smoothstep(2., 26., edge));
   float bare = play ? texture2D(uPlayN, playUV(P.xz)).b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
   vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.);
   // rock breaks through where it is too steep to hold snow

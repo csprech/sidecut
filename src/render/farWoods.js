@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { G, use, material, COMMON } from './shaders.js';
 import { COLS, LINES, MAXV, LIGHT_V } from './treeLight.js';
-import { WN, WMID, WFAR } from '../woods.js';
+import { WN, WMID, WFAR } from '../woods.js'; import { uWide } from './wide.js';
 import { clamp, lerp, rng, noise, smooth } from '../util.js';
 import { around, runs } from './runs.js';
 const GC = 8, GR = 4, PX = 128, SMALL = [8, 20], WIDE = [18, 20]; // sheet of groups: half the width and the height of a card in metres, for trees of normal size
@@ -25,11 +25,11 @@ export const uWoods = { uWoodM: { value: none() }, uWoodF: { value: none() }, uW
 
 const GROUP_V = `attribute vec4 iA, iB; varying vec4 vQ; varying vec3 vN; void main(){ float v = floor(iB.x + .5), k = floor(iB.y + .5), a = k/8.*6.2831853; vec2 c = vec2(mod(v, 2.)*8. + k, floor(v*.5 + .01)); vQ = vec4((c + vec2(position.x*.49 + .5, position.y))/vec2(${COLS}., ${LINES}.), position.y*iA.w + iA.y, iB.w); vN = vec3(sin(a), cos(a), iB.w); vec2 p = iA.xy + vec2(position.x*iA.z, position.y*iA.w); gl_Position = vec4(p*2. - 1., iB.z, 1.); }`;
 const GROUP_F = `precision highp float; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; in vec4 vQ; in vec3 vN; uniform sampler2D tA, tN; void main(){ vec4 a = texture(tA, vQ.xy); float al = clamp((a.a - .42)/.3 + .5, 0., 1.); if (al < .1) discard; vec3 n = texture(tN, vQ.xy).rgb*2. - 1.; float y = fract(vQ.z*${GR}.); n = vec3(n.x*vN.y - n.z*vN.x, n.y, n.x*vN.x + n.z*vN.y); o0 = vec4(a.rgb*sqrt(1. - vQ.w*clamp(1. - y*1.55, 0., 1.)), al); o1 = vec4(normalize(n)*.5 + .5, 1.); }`;
-const CARD_V = `attribute vec4 iA, iB; ${COMMON}${LIGHT_V} uniform vec3 uEye2; uniform vec4 uSize; uniform float uThin; varying vec4 vQ, vS, vI; varying vec3 vTr, vAm; varying vec4 vV;
+const CARD_V = `attribute vec4 iA, iB; ${COMMON}${LIGHT_V} uniform vec3 uEye2; uniform vec4 uSize, uClime; uniform float uThin; varying vec4 vQ, vS, vI; varying vec3 vTr, vAm; varying vec4 vV;
   void main(){ vec3 to = uEye2 - iA.xyz; float d = length(to); to.y = 0.; to = normalize(to + vec3(1e-5, 0., 0.)); vec2 r = vec2(to.z, -to.x); float t = floor(iB.x + .5), y = position.y, W = uSize.x*iA.w*(1.3 - .3*uThin), near = smoothstep(70., 130., d);
   if (near <= 0. || fract(iB.w*7.31) > uThin){ gl_Position = vec4(0., 0., 2., 1.); vQ = vS = vI = vV = vec4(0.); vTr = vAm = vec3(0.); return; }
   vec3 P = iA.xyz + vec3(r.x*position.x*W, y*uSize.y*iA.w - .35 + dot(iB.yz, r)*position.x*W*.9, r.y*position.x*W); vQ = vec4((vec2(mod(t, ${GC}.), floor(t/${GC}. + .01)) + vec2(position.x*.49 + .5, y))/vec2(${GC}., ${GR}.), position.x, y); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.);
-  float sv = sunVis(P + vec3(0., 4., 0.)*(1. - y), vec3(0.)); vec4 g = giAt(P); vAm = .86*(uSunCol*max(uSun.y, 0.)/PI*sv + g.rgb)*.72; vec3 I = applyFog(vec3(0.), P); vTr = applyFog(vec3(1.), P) - I; vI = vec4(I, near); vS = vec4(r, sv, mix(.35, 1., g.a)*.88); vV = vec4(normalize(uCam - P), .86 + .28*iB.w); }`;
+  float sv = sunVis(P + vec3(0., 4., 0.)*(1. - y), vec3(0.)); vec4 g = giAt(P); vAm = .86*(uSunCol*max(uSun.y, 0.)/PI*sv + g.rgb)*.72; vec3 I = applyFog(vec3(0.), P); vTr = (applyFog(vec3(1.), P) - I)*mix(vec3(1.), vec3(.30, .37, .30), smoothstep(uClime.x, uClime.x - 520., P.y)); vI = vec4(I, near); vS = vec4(r, sv, mix(.35, 1., g.a)*.88); vV = vec4(normalize(uCam - P), .86 + .28*iB.w); }`;
 const CARD_F = /* glsl */`uniform sampler2D tG, tGN; uniform float uMs; varying vec4 vQ, vS, vI; varying vec3 vTr, vAm; varying vec4 vV; float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }
   void main(){ float g = ign(gl_FragCoord.xy); if (g > vI.w) discard; vec4 a = texture2D(tG, vQ.xy); if (a.a < .05) discard; float lod = log2(max(length(dFdy(vQ.xy))*${(PX * GR).toFixed(1)}, 1e-3)), al = mix(sat((a.a - .45)/.25 + .5), min(1., a.a*1.1), sat(lod*.6)); if (uMs > .5 ? al < .10 : al < mix(.42, g, .55)) discard;
   vec3 q = texture2D(tGN, vQ.xy).rgb*2. - 1., n = normalize(vec3(vS.x*q.x - vS.y*q.z, q.y, vS.y*q.x + vS.x*q.z)), V = normalize(vV.xyz), alb = a.rgb*a.rgb*vV.w; float nl = dot(n, uSun), w = sat((nl + .38)/1.38), t = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl); vec3 am = shAmb(n)*vS.w*(.7 + .3*n.y) + vAm*(.5 - .5*n.y);
@@ -38,7 +38,7 @@ const CARD_F = /* glsl */`uniform sampler2D tG, tGN; uniform float uMs; varying 
 export class FarWoods {
   constructor(forest) { this.f = forest; this.e = forest.e; this.rings = [[], []]; this.thin = { value: 1 }; const px = PX; this.mk = (o = {}) => new THREE.WebGLRenderTarget(px * GC, px * GR, { count: 2, type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o }); this.sheet = this.mk(); uWoods.uWoodT.value = this.sheet.textures[0];
     const tex = n => { const t = new THREE.DataTexture(new Uint8Array(n * n), n, n, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; return t; }; this.mid = tex(WN); this.far = tex(WN); uWoods.uWoodM.value = this.mid; uWoods.uWoodF.value = this.far;
-    this.mats = [SMALL, WIDE].map(([w, h]) => material({ vert: CARD_V, frag: CARD_F, uniforms: { uEye2: forest.eye, uMs: forest.uMs, uThin: this.thin, uSize: { value: new THREE.Vector4(w, h, 0, 0) }, tG: { value: this.sheet.textures[0] }, tGN: { value: this.sheet.textures[1] } }, side: THREE.DoubleSide, alphaToCoverage: true })); }
+    this.mats = [SMALL, WIDE].map(([w, h]) => material({ vert: CARD_V, frag: CARD_F, uniforms: { uClime: uWide.uClime, uEye2: forest.eye, uMs: forest.uMs, uThin: this.thin, uSize: { value: new THREE.Vector4(w, h, 0, 0) }, tG: { value: this.sheet.textures[0] }, tGN: { value: this.sheet.textures[1] } }, side: THREE.DoubleSide, alphaToCoverage: true })); }
   // groups of trees painted side by side. Half of them hold what grows where the grove noise is low, half what grows where it is high
   bake() {
     const f = this.f, r = this.e.r, K = f.kinds, V = f.uVar.value, A = [], B = [], R = rng(77); const pick = g => { const w = K.map(([, p, q]) => p * clamp(1 + q * g * 2.6, .04, 3)); let a = R() * w.reduce((s, v) => s + v, 0); for (let i = 0; i < w.length; i++) if ((a -= w[i]) <= 0) return i; return 0; };
