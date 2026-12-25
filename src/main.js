@@ -1,6 +1,7 @@
 // Entry point: owns the loop, connects input, world, sound and interface.
 import { Game } from './game.js'; import { LOCATIONS, locSpec } from './world.js'; import { Input } from './input.js'; import { Audio } from './audio.js'; import { VIEWS } from './camera.js'; import { SHOTS } from './replay.js';
 import { UI, h, rich, fit } from './ui.js'; import { Hud } from './hud.js'; import { Editor } from './editor.js'; import { Lesson, LESSONS } from './lessons.js'; import { MapView } from './map.js'; import { loadOpt, saveOpt, mountains, work } from './store.js'; import { clamp } from './util.js'; import { coach, unthrown } from './tricks.js';
+import { Scout } from './scout.js';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), TEST = Q.has('test'), canvas = $('gl');
 const TIPS = ['Look where you want to land. The rider levels toward it.', 'A slow wind-up and a fast throw beats a fast wind-up.', 'Tuck to spin faster. Open up to stop.', 'In a halfpipe, point it further down the hill for speed and further across for time.', 'Pop at the very end of the lip, not on the way up.', 'Press the tail and throw your shoulders to butter out of anything.', 'A small press you can hold looks better than a big one you cannot.', 'Come in low at a rail and its edge stops you. Pop earlier, or higher.', 'Where you throw sets the axis. How hard you throw sets how far you turn.', 'From the middle out is a small throw. From edge to edge is a full one.', 'Hold the left stick to one side above a rail and you land across it.', 'Pump a halfpipe wall: crouch over the flat, stand up as it bends.', 'If an edge washes out, ask for less lean, not more.', 'Save a spawn point above a jump and session it.', 'Found a good spot? Step off and shovel a kicker into it.', 'A kicker needs a steep landing more than it needs height.', 'Land across the slope and the board will catch. Finish the spin or stop early.'];
@@ -14,11 +15,12 @@ class App {
     addEventListener('visibilitychange', () => { if (document.hidden && g.mode === 'ride') this.pause(); }); addEventListener('blur', () => { if (g.mode === 'ride' && !TEST) this.pause(); });
     let drag = null; canvas.addEventListener('pointerdown', e => { this.audio.start(); if (g.mode === 'replay' || g.mode === 'ride' && g.on !== 'board') { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); } }); canvas.addEventListener('pointermove', e => { if (!drag) return; if (g.mode === 'ride' && g.on === 'foot') { g.walkCam.turn((e.clientX - drag[0]) * .005, (drag[1] - e.clientY) * .004); drag = [e.clientX, e.clientY]; return; } if (g.mode !== 'replay') return; this.orbit((e.clientX - drag[0]) * .006, (drag[1] - e.clientY) * .005); drag = [e.clientX, e.clientY]; }); canvas.addEventListener('pointerup', () => { drag = null; });
     canvas.addEventListener('wheel', e => { if (g.mode === 'replay') this.zoom(-Math.sign(e.deltaY) * .1); }, { passive: true }); canvas.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('keydown', () => this.audio.start(), { once: true });
+    this.scout = new Scout(this);
   }
   // ---- loading
   loader(name, tip, at = '') { const L = $('load'); fit(L.querySelector('h1'), name); L.querySelector('.at').textContent = at; L.querySelector('.tip').textContent = tip || TIPS[Math.random() * TIPS.length | 0]; L.classList.remove('gone'); this.loading = true; }
   step(t) { $('load').querySelector('.step').textContent = t; }
-  loaded() { $('load').classList.add('gone'); this.loading = false; this.input.flush(); this.last = 0; this.audio.load(); }
+  loaded() { this.scout.survey(); $('load').classList.add('gone'); this.loading = false; this.input.flush(); this.last = 0; this.audio.load(); }
   async boot() {
     this.loader('Sidecut', TIPS[0]); const g = this.game; if (!this.opt.gfx.tuned) this.guess(); await g.init(t => this.step(t)); { const s = locSpec(this.opt.last), w = work.load(s.id); s.run = this.opt.run; if (w) Object.assign(s, w); g.dug = !!w?.sculpt; await g.load(s, t => this.step(t)); } g.cam.view = this.opt.view % VIEWS.length; this.hud.load(g.T, g.run); if (!this.opt.gfx.tuned) await this.tune();
     if (TEST) { window.g = g; window.app = this; window.I = this.input.I; g.mode = 'ride'; if (Q.get('test') === 'ui') { g.mode = 'menu'; this.ui.open('home'); requestAnimationFrame(t => this.loop(t)); } } else { this.ui.open('home'); requestAnimationFrame(t => this.loop(t)); } this.loaded(); window.ok = true;
@@ -41,6 +43,7 @@ class App {
   recap() { const q = this.sum || { v: 0, air: 0, falls: 0 }, b = (this.score || []).reduce((a, t) => !a || t.total > a.total ? t : a, null); return [q.v > 3 && `Top speed ${Math.round(q.v * 3.6)} km/h.`, q.air > .5 && `Longest air ${q.air.toFixed(1)} s.`, b && `Best trick: ${b.name}, ${Math.round(b.total)} points.`, q.v > 3 && (q.falls ? `${q.falls} ${q.falls > 1 ? 'falls' : 'fall'}.` : 'No falls.'), 'You are back at the top.'].filter(Boolean).join(' '); }
   // crossing the finish: the best tricks of the run, averaged over how many hits the course has
   finish() {
+    if (this.scout.finish()) return; // on a big mountain the judges look at the whole line
     const g = this.game, r = g.run, airs = r.hits === 1 || /pipe/i.test(r.name), seen = {}, top = this.score.filter(t => t.air || !airs).sort((a, b) => b.total - a.total).map(t => { const n = seen[t.name] = (seen[t.name] || 0) + 1; return n > 1 ? { ...t, total: t.total * .75 ** (n - 1), again: true } : t; }).sort((a, b) => b.total - a.total).slice(0, r.hits), s = Math.round(top.reduce((a, t) => a + t.total, 0) / r.hits), key = g.spec.base.loc + '/' + r.name, old = this.opt.runs[key]; this.finished = true; const best = g.fromTop && s > (old || 0); if (best) { this.opt.runs[key] = s; saveOpt(this.opt); }
     this.hud.msg(top.length ? `${r.name}: ${s}` : 'Finish', top.length ? `${best && old ? 'Your best here. ' : !best && old ? `Your best here is ${old}. ` : ''}${r.hits > 1 ? `Counts your best ${r.hits} ${airs ? 'airs' : 'tricks'}${top.some(t => t.again) ? ', and a repeated one counts for less' : ''}. ` : ''}Top trick: ${top[0].name}. {y} rides it again.` : 'No tricks landed this time. {y} rides it again.', 9, true);
   }
@@ -90,6 +93,7 @@ class App {
   rideInput(I, dt) {
     const g = this.game, p = this.input, R = g.rider; if (p.take('menu')) { this.pause(); return; } if (p.lost) { p.lost = false; this.pause(); this.ui.toast('Controller disconnected'); return; }
     if (p.take('view')) { this.replay(); return; } if (p.take('b') && this.testing) { this.edit(null); return; } if (p.take('y')) { g.drop(); return; } if (p.take('down')) { if (this.les) g.drop(g.spawn); else this.map.open(); return; } if (p.take('up') && !this.les) this.spawnHere();
+    if (this.scout.riding(p)) return;
     const alt = I.alt && !this.alt0; this.alt0 = I.alt; if (p.take('x')) { this.swap(); return; } if (this.off > 0) { this.off -= dt; if (g.on !== 'board' || R.mode === 'bail') this.off = 0; else { if (R.mode === 'ground') { I.lt = 1; I.lx = I.ly = 0; } if (g.stepOff() === 'ok') { this.off = 0; this.audio.work('pat'); } } } if (g.on === 'foot' && this.foot(p, alt)) return; if (g.on === 'fall') { if (p.take('a')) this.wantUp = true; if (this.wantUp && g.bailT > .7) { this.wantUp = false; g.standUp(); } return; }
     if (g.on === 'board') { this.still = g.rider.speed < .6 && g.rider.mode === 'ground' ? this.still + dt : Math.min(this.still, 0); if (this.still > 3 && !this.les && !this.tipped) { this.tipped = true; this.hud.msg('', '{x} steps off your board, so you can walk around and shovel a jump. {down} opens the mountain map.', 7); } }
     const c = (p.take('right') ? 1 : 0) - (p.take('left') ? 1 : 0); if (c) { g.cam.view = this.opt.view = (g.cam.view + c + VIEWS.length) % VIEWS.length; g.cam.snap = true; g.e.cut = true; saveOpt(this.opt); this.hud.msg('', VIEWS[g.cam.view].name + ' camera', 1.4); }
@@ -122,6 +126,7 @@ class App {
   tick(dt) {
     const g = this.game, I = this.input.poll(dt); if (this.ui.active) this.ui.update(dt); else if (g.mode === 'ride') this.rideInput(I, dt); else if (g.mode === 'replay') this.replayInput(I, dt); else if (g.mode === 'map') this.map.input(I, dt); if (this.loading) return; this.ev.length = 0;
     const active = g.mode === 'ride' && !this.ui.active; g.frame(dt, I); this.ui.late?.(); if (active && g.mode === 'ride') { const tr = g.out.trick, rv = g.out.review; if (tr) this.land(tr); if (rv) { this.hud.review(rv); g.out.review = null; } if (g.run && !this.finished && !this.les && g.on === 'board' && g.rider.mode === 'ground' && g.run.done(g.rider.p.x, g.rider.p.z)) this.finish(); if (g.on === 'board' && this.les?.update(g.rider, dt, this.ev, tr)) this.lessonDone(); if (g.on === 'board') { if (this.sum) this.sum.v = Math.max(this.sum.v, g.rider.speed); } this.hud.update(dt, I); g.out.trick = null; }
+    this.scout.tick(dt, active && g.mode === 'ride');
     this.input.riding = g.mode === 'ride' && g.on === 'board'; this.input.feel(active && this.input.riding ? g.rider : null, dt, g.T, g.rag); this.audio.frame(this, dt);
   }
 }
