@@ -28,22 +28,22 @@ def both(P):  # the pieces and their mirror images, as one net of triangles with
     for i, o in enumerate(P):
         for s in ((1, -1) if o['mir'] else (1,)): v = o['v'] * (s, 1, 1); t = np.array(o['tri']); t = t if s > 0 else t[:, ::-1]; V.append(v); T.append(t + n); W.append((i, s, n, len(v))); n += len(v)
     return np.concatenate(V), np.concatenate(T), W
-def shade(P, rays=96, far=.30):  # how much of the open sky and snow each corner sees: 1 all, 0 none
-    from mathutils.bvhtree import BVHTree; V, T, W = both(P); tree = BVHTree.FromPolygons([tuple(p) for p in V], [tuple(int(i) for i in t) for t in T], all_triangles=True); g = (1 + 5**.5) / 2; H = []
+def shade(P, more=(), rays=64, far=.30):  # how much of the open sky and snow each corner sees (ao: 1 all, 0 none), and how open it is to falling snow
+    from mathutils.bvhtree import BVHTree; V, T, W = both(list(P) + list(more)); tree = BVHTree.FromPolygons([tuple(p) for p in V], [tuple(int(i) for i in t) for t in T], all_triangles=True); g = (1 + 5**.5) / 2; H = []; cast = tree.ray_cast
     for i in range(rays): z = math.sqrt(1 - (i + .5) / rays); a = 2 * math.pi * i / g; r = math.sqrt(1 - z * z); H.append((r * math.cos(a), r * math.sin(a), z))
-    H = np.array(H)
+    H = np.array(H); U = [Vector((math.sin(a) * s, math.cos(math.asin(s)), math.cos(a) * s)) for s in (.15, .5) for a in (.3, 1.87, 3.44, 5.01)]
     for o in P:
-        key = {}; ao = np.ones(len(o['ci']))
+        key = {}; ao = np.ones(len(o['ci'])); sky = np.ones(len(o['ci']))
         for c, (i, n) in enumerate(zip(o['ci'], o['cn'])):
             k = (int(i),) + tuple(np.round(n * 12).astype(int)); q = key.get(k)
             if q is None:
                 x = np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0)); x /= np.linalg.norm(x); y = np.cross(n, x); a = (i * 2.399963) % 6.283; ca, sa = math.cos(a), math.sin(a); d = (H[:, :1] * ca - H[:, 1:2] * sa) * x + (H[:, :1] * sa + H[:, 1:2] * ca) * y + H[:, 2:] * n; p = Vector(o['v'][i] + n * .0022); s = 0.
-                for r in d:
-                    h = tree.ray_cast(p, Vector(r), far)
+                for r in d.tolist():
+                    h = cast(p, r, far)
                     if h[0] is not None: s += 1 - (h[3] / far)**1.5
-                q = key[k] = 1 - s / rays
-            ao[c] = q
-        o['ao'] = ao
+                q = key[k] = (1 - s / rays, sum(cast(p, u, 1.)[0] is None for u in U) / len(U) if o['snow'] else 0.)
+            ao[c], sky[c] = q
+        o['ao'], o['sky'] = ao, sky
     return P
 COL = dict(paint=(.62, .085, .012), white=(.75, .76, .75), plastic=(.022, .023, .025), satin=(.03, .031, .034), alu=(.62, .63, .65), black=(.018, .018, .02), steel=(.55, .55, .56), rubber=(.018, .018, .018), vinyl=(.024, .024, .026), cloth=(.03, .03, .032), lens=(.7, .72, .75), chrome=(.8, .8, .8), lamp=(.9, .9, .9), tail=(.5, .01, .01), gauge=(.01, .01, .012), zinc=(.75, .55, .22), hot=(.3, .25, .2), accent=(.62, .085, .012), slide=(.5, .5, .48), dark=(.008, .008, .009), snow=(.85, .87, .9), grip=(.02, .02, .02), red=(.5, .02, .015), track=(.016, .016, .017), clip=(.5, .5, .52))
 METAL = {'alu': .32, 'black': .38, 'steel': .28, 'chrome': .08, 'zinc': .3, 'hot': .4, 'clip': .35}

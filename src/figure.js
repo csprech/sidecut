@@ -35,6 +35,6 @@ export function sledBoard(P, S) { P.boardF.copy(S.f); P.boardU.copy(S.r); S.worl
 export function sitPose(B, S, dt, t) {
   const P = B.P, { r, u, f } = S, lean = S.lean, st = B.sst = damp(B.sst || 0, S.airT > .12 ? 1 : clamp(S.speed / 26) * .35, 7, dt), up = u.clone().multiplyScalar(.75).addScaledVector(UP, .35).addScaledVector(r, lean * .30).normalize(), l = r.clone().negate(); S.world(lean * .13, .47 + st * .13, .24 - st * .05, P.pelvis);
   const hf = f.clone().addScaledVector(up, -f.dot(up)).normalize(), cf0 = rot(hf.clone(), up, -S.steer * .35), { cu, cf } = trunk(P, up, hf, cf0, .42 + st * .22 + S.thr * .06 + Math.sin(t * 40) * .004 * S.rpm); const look = rot(f.clone(), UP, -S.steer * .8); look.y -= .10; head(P, up, cu, cf, look);
-  for (const [s, k] of [['L', -1], ['R', 1]]) { const h = V(k * .325, .195, .07).applyMatrix4(S.bars.matrix).addScaledVector(f, -.065).addScaledVector(u, .035); arm(P, s, h, r.clone().multiplyScalar(k * .8).addScaledVector(u, -.45).addScaledVector(f, -.35), f); leg(P, s, S.world(k * .31, -.068, -.08), f.clone().addScaledVector(u, .75).addScaledVector(r, k * .32), f, u); }
+  for (const [s, k] of [['L', -1], ['R', 1]]) { const h = S.grip(k).addScaledVector(f, -.065).addScaledVector(u, .035); arm(P, s, h, r.clone().multiplyScalar(k * .8).addScaledVector(u, -.45).addScaledVector(f, -.35), f); leg(P, s, S.world(k * .31, -.068, -.08), f.clone().addScaledVector(u, .75).addScaledVector(r, k * .32), f, u); }
   P.footU.copy(u); sledBoard(P, S); B.flex = [0, 0, 0]; B.grip.L = B.grip.R = .95;
 }
