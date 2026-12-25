@@ -42,12 +42,13 @@ export function windExposure(T, x, z) {
 }
 // Bare rock grinds P-tex and dulls steel edges; thin survey snowpack hides submerged rock tips ("sharks")
 export const rockWear = (sp, load, rock, dt) => rock > .3 && sp > .5 ? clamp(rock) * sp * clamp(load, .3, 3) * .038 * dt : 0;
+// is there a stone under d metres of snow in this square of 1.6 m? They are drawn too (render/tips.js)
+export const hidden = (cx, cz, d) => { if (d <= .04 || d >= .45) return false; const q = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453; return q - Math.floor(q) < smooth(.45, .14, d) * .32; };
 export function sharkAt(T, x, z, sf, sink, load, sp) {
   if (sp < 2.5 || sf.rock || sf.groom > .25 || T.hit || !(T.own || T.depthAt)) return null;
   const i = Math.floor(x + 512), j = Math.floor(z + 1024), d = T.depthAt ? T.depthAt(x, z) : i >= 0 && j >= 0 && i < 1024 && j < 2048 ? T.own.snow[j * 1024 + i] * .02 : 2;
   if (d <= .04 || d >= .45) return null;
-  const cx = Math.floor(x / 1.6), cz = Math.floor(z / 1.6), q = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, h = q - Math.floor(q);
-  if (h >= smooth(.45, .14, d) * .32) return null; // deterministic rock distribution in thin snowpack
+  const cx = Math.floor(x / 1.6), cz = Math.floor(z / 1.6); if (!hidden(cx, cz, d)) return null; // deterministic rock distribution in thin snowpack
   if (d - (.20 + sink + .10 * clamp(load, .5, 2.5)) > .05) return null; // riding light clears deeper tips
   return { key: cx * 4096 + cz, sev: clamp((.42 - d) / .28 + clamp(load - 1) * .25, .25, 1), wear: clamp(.08 + (.42 - d) * .42, .08, .22) };
 }
