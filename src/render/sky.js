@@ -31,16 +31,16 @@ export class Sky {
     this.w = w; this.h = w * 5 / 32; this.mCloud.uniforms.uFine.value = Math.PI * 2 / w; const n = w < 2048 ? 64 : 128; if (this.vol?.width !== n) { this.vol?.dispose(); this.vol = volume(this.r, n); this.mCloud.uniforms.uVol.value = this.vol.texture; }
     this.pic?.forEach(p => p.t.dispose()); this.pic = [0, 1, 2].map(() => ({ t: rt(w, this.h, { wrapS: THREE.RepeatWrapping }), x: 0, z: 0 })); this.i = 0; // two shown, one being drawn
   }
-  // real sun position for the mountain's latitude and compass bearing, on a mid-February day
-  sunFor(lat, bearing, hour) {
-    const dec = -12 * Math.PI / 180, la = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
+  // real sun position for the mountain's latitude and compass bearing, on a mid-February day unless the place says how far north the sun stands (`dec` in degrees: +8 in the middle of April, -23 at Christmas)
+  sunFor(lat, bearing, hour, north = -12) {
+    const dec = north * Math.PI / 180, la = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
     const sinEl = Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H), el = Math.asin(sinEl);
     let az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(la) - Math.tan(dec) * Math.cos(la)) + Math.PI; // from north, clockwise
     const a = az - bearing * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el));
   }
   // sun colour, haze and cover for the weather of this moment
   sun(env, alt) {
-    const s = this.sunFor(env.lat ?? 46, env.bearing ?? 0, env.hour), y = s.y, night = env.night ? 1 : THREE.MathUtils.smoothstep(-y, -.02, .12); this.u.uNight.value = night;
+    const s = this.sunFor(env.lat ?? 46, env.bearing ?? 0, env.hour, env.dec), y = s.y, night = env.night ? 1 : THREE.MathUtils.smoothstep(-y, -.02, .12); this.u.uNight.value = night;
     if (y < .035) { if (night > .5) s.set(-.45, .62, -.5).normalize(); else { s.y = .035; s.normalize(); } } G.uSun.value.copy(s);
     const T = sunThrough(s.y, alt, env.haze ?? 1), S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, cl = env.cloud ?? .3, dim = 1 - S(cl, .45, .82) * .985, deck = S(cl, .62, .82); // a closed deck of cloud swallows the sun itself but glows all over: hardly any shadow, still bright
     { const a = sunThrough(s.y, alt + 700, env.haze ?? 1), b = sunThrough(s.y, Math.max(0, alt - 700), env.haze ?? 1); G.uLow.value.set(...a.map((v, i) => night > .5 ? 0 : Math.log(v / Math.max(b[i], 1e-9)) / 1400)); } G.uIce.value = night > .5 ? 0 : iceIn(env, env.hour ?? 12, alt); if (this.ice) this.ice.mesh.visible = G.uIce.value > .02;
