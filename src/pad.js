@@ -25,3 +25,10 @@ export function dig(T, p) {
   for (const [k, d] of New) { T.play[k] += d; T.base[k] += d; } p.y = T.ground(p.x, p.z);
 }
 export const pads = (T, drops) => drops.map(d => { const q = { ...d, yaw: (d.yaw || 0) * DEG }, p = findPad(T, q); if (p.level) dig(T, p); return { ...d, h: q.yaw, pad: p }; }); // h: the same way in radians, as the rider counts it
+// the way out over the edge, or in from the valley: of all headings within `most` of the one asked for the one where the ground falls away soonest and stays low, looked at as wide as the machine is. `climb`: how steeply the line itself rises
+const FAR = [14, 22, 32, 45, 60, 80, 105, 140, 180, 230, 300, 380, 480, 600];
+export function clearWay(T, x, z, y, want, most = 1.3, climb = 0, from = 0) {
+  let best = null; for (let k = -Math.floor(most * 10); k <= most * 10; k++) { const a = want + k * .1, s = Math.sin(a), c = Math.cos(a); let room = 2.2; for (const r of FAR) { if (r < from) continue; const w = r < 100 ? 7 : 14, u = r * climb; for (const o of [-w, 0, w]) room = Math.min(room, (y + u - T.height(x + s * r + c * o, z - c * r + s * o)) / (3 + r * .1)); } const q = room - Math.abs(k) * .03; if (!best || q > best.q) best = { q, a, room }; } return best;
+}
+// for a machine that leaves the pad of `d`: first off the edge, then the lower side of the valley
+export function wayOut(T, d) { const P = d.pad, a = clearWay(T, P.x, P.z, P.y + 3, d.h, 1.3).a, s = Math.sin(a) * 260, c = Math.cos(a) * 260; return { dir: a, out: clearWay(T, P.x + s, P.z - c, Math.max(P.y - 60, T.height(P.x + s, P.z - c) + 20), a + .4, .8, 0, 100).a, face: a }; }

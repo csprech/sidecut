@@ -27,6 +27,7 @@ const near = ([a, b], [c, d], x, z) => { const u = c - a, v = d - b, t = Math.ma
 export default place => { const L = lines(park); return {
   name: 'Mt. Hood, Timberline', region: 'Oregon, USA', elev: [2227, 1814], level: 1, lat: 45.33, lon: -121.71, lines: L,
   blurb: 'Where snowboarding spends its summers. Wide salted lanes on the Palmer, a park between two gullies, natural halfpipes all the way down, and the old lodge at the bottom.',
+  card: [0, -500, 180, 9, 25],
   drops: [{ id: 'mile', name: 'Magic Mile', x: 226, z: 590, yaw: -4, note: 'Top of the lift' }, { id: 'palmer', name: 'Palmer', x: -28, z: 982, yaw: 0, note: 'By snow cat, above the park' }, { id: 'silcox', name: 'Silcox Hut', x: 92, z: 560, yaw: 0, note: 'Straight into the canyon' }],
   runs: [
     { name: 'Magic Mile', sub: 'The groomed run beside the lift, down to the lodge', pts: [[226, 590], [214, 400], [186, 180], [160, -20], [138, -200], [146, -420], [160, -600], [146, -760], [112, -890]], hits: 3, w: 80 },
