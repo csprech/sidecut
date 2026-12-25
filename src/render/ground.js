@@ -1,7 +1,7 @@
 // Terrain rendering: quadtree LOD displaced on the GPU, height/normal/surface textures, heightfield global illumination and snow tracks.
 import * as THREE from 'three';
 import { G, use, material, fsq, pass, rt, HEIGHT, ROCKS } from './shaders.js';
-import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js';
+import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js'; import { Field } from './gi.js';
 import { PW, PH, MN, FN } from '../terrain.js';
 import { clamp, smooth } from '../util.js';
 
@@ -48,8 +48,8 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz)
     vec3 Lt = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); sn = snowAt(P.xz, mat2(1.), P.xz, q, k, Lt, d);
     vec2 sl = sn.s*fade; Gn = normalize(N + vec3(-sl.x - sn.g.x, 0., -sl.y - sn.g.y)); N = normalize(N + vec3(-sl.x, 0., -sl.y));
     ice *= 1. - .6*sn.pack; tint = mix(vec3(1.), vec3(.925, .952, .975), sat(sn.hard*.85 + sn.pack*.3)); tint *= .985 + .03*n3; }
-  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.74, .805, .85), ice*.85); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
-  vec4 gi = giAt(P); vec3 shM = shAmb(Nm), shN = shAmb(normalize(N*(1.6 + 1.2*uCloud) - Nm*(.6 + 1.2*uCloud))); vec3 rt_ = clamp(shN/max(shM, vec3(1e-4)), vec3(.4), vec3(1.6)); vec3 amb = gi.rgb*mix(rt_*sqrt(rt_), sqrt(rt_), smoothstep(.5, .8, uCloud))*clamp(1. + (N.y - Nm.y)*.55, .6, 1.);
+  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.74, .805, .85), ice*.85); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*turn(Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
+  vec3 amb = snowAmb(P, Nm, N);
   sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.));
   if (rk > .002) c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.35), rk);
   if (fo > .01){ vec2 cp = P.xz*.085 + (ns(P.xz*.011) - .5)*1.4, ci = floor(cp), cf = fract(cp) - .5 - (vec2(hash1(ci), hash1(ci + 7.)) - .5)*.55; float crown = smoothstep(.62, .1, length(cf))*smoothstep(5200., 900., d), tr = ns(P.xz*.035)*.6 + ns(P.xz*.11)*.4; vec3 fN = normalize(Nm + vec3(ns(P.xz*.05) - .5, 0., ns(P.zx*.05) - .5)*2.4 + vec3(cf.x, 0., cf.y)*2.6*smoothstep(5200., 900., d)); vec3 fa = mix(vec3(.022, .036, .028), vec3(.55, .62, .68), smoothstep(.56, .82, tr + uSnowLoad*.10)*.2 + crown*(.05 + uSnowLoad*.22)*hash1(ci + 3.)); fa *= mix(1., .45 + .75*crown, smoothstep(5200., 900., d)); vec3 fc = lit(P, fN, V, fa, .97, vec3(.008), .6, sv, amb*.7, .2); c = mix(c, fc, smoothstep(.12, .62, fo + (n3 - .5)*.5)*.96); }
@@ -75,23 +75,7 @@ export class Ground {
     this.nPlay = rt(PW, PH, mip); this.nMid = rt(MN, MN, mip); this.nFar = rt(FN, FN, mip); G.uPlayN.value = this.nPlay.texture; G.uMidN.value = this.nMid.texture; G.uFarN.value = this.nFar.texture;
     this.nm = fsq(`uniform highp sampler2D h; uniform ivec2 s; uniform float c; float a(ivec2 p){ return texelFetch(h, clamp(p, ivec2(0), s - 1), 0).r; }
       void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec3 w = vec3(1., 4., 1.)/6.; float x = 0., z = 0.; for (int j = -1; j <= 1; j++){ x += w[j + 1]*(a(p + ivec2(1, j)) - a(p + ivec2(-1, j))); z += w[j + 1]*(a(p + ivec2(j, 1)) - a(p + ivec2(j, -1))); } gl_FragColor = vec4(x, z, 0., 1.)/(2.*c); gl_FragColor.a = 1.; }`, { h: { value: null }, s: { value: new THREE.Vector2() }, c: { value: 1 } });
-    this.gi = [0, 1].map(() => rt(512, 1024)); this.sv = rt(512, 1024); G.uGI.value = this.gi[0].texture; G.uSV.value = this.sv.texture;
-    this.comp = new Float32Array(512 * 1024); this.compTex = f32tex(this.comp, 512, 1024);
-    const HF = `uniform highp sampler2D uComp, uMidH; float H(vec2 p){ vec2 a = abs(p); if (a.x < 510. && a.y < 1022.) return textureLod(uComp, vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.), 0.).r; return textureLod(uMidH, p/8192. + .5, 0.).r; }
-      vec3 NN(vec2 p, float e){ return normalize(vec3(H(p - vec2(e, 0.)) - H(p + vec2(e, 0.)), 2.*e, H(p - vec2(0., e)) - H(p + vec2(0., e)))); }\n`;
-    const hu = { uComp: { value: this.compTex }, uMidH: G.uMidH, uSun: G.uSun };
-    this.svPass = fsq(HF + `uniform vec3 uSun; uniform vec4 uArea; void main(){ vec2 p = (vUv - .5)*uArea.xy; vec3 o = vec3(p.x, H(p) + uArea.z, p.y); float a = 1., b = 1., t = uArea.w, sky = 0.;
-      for (int i = 0; i < 72; i++){ vec3 q = o + uSun*t; float k = .5 + (q.y - H(q.xz))/t*55.; a = min(a, k); if (t > 160.) b = min(b, k); t = t*1.065 + uArea.w*.35; if (max(abs(q.x), abs(q.z)) > 4000.) break; }
-      if (uArea.x > 4000.){ for (int k = 0; k < 12; k++){ float an = (float(k) + .5)/12.*6.2832; vec2 d = vec2(cos(an), sin(an)); float hz = 0., s = 12.; for (int i = 0; i < 14; i++){ hz = max(hz, (H(p + d*s) - o.y)/s); s *= 1.45; } sky += 1./(1. + hz*hz); } sky /= 12.; }
-      vec2 r = smoothstep(0., 1., vec2(a, b)); gl_FragColor = uArea.x > 4000. ? vec4(NN(p, 8.).xz/-NN(p, 8.).y, r.x, sky) : vec4(r, 0., 1.); }`, { ...hu, uArea: { value: new THREE.Vector4() } });
-    this.giPass = fsq(`#define PI 3.14159265\n` + HF + `uniform sampler2D uPrev, uSV, uSky; uniform vec3 uSun, uSunCol; uniform float uFrame, uBlend, uCloud; uniform vec3 uCloudO; uniform vec4 uFog, uWx; uniform sampler2D uNoise;
-      float shade(vec3 P){ vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(2900. - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = mix(.67, .30, uCloud) - .32*smoothstep(.72, .95, uCloud); return uCloud < .02 ? 1. : 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }
-      float hs(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); } vec3 sky(vec3 d){ return textureLod(uSky, vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5), 4.).rgb; }
-      void main(){ vec2 p = (vUv - .5)*vec2(1024., 2048.); vec3 n = NN(p, 2.), o = vec3(p.x, H(p), p.y) + n*.3; float cs = shade(o); vec3 t1 = normalize(cross(n, vec3(.3, .1, 1.))), t2 = cross(n, t1); vec3 S = vec3(0.); float open = 0.; const int K = 6;
-      for (int k = 0; k < K; k++){ float u = hs(vec3(gl_FragCoord.xy, uFrame*7. + float(k))), v = hs(vec3(gl_FragCoord.yx + 17., uFrame*13. + float(k)*3. + 5.)); float r = sqrt(u), a = 6.2832*v; vec3 d = t1*r*cos(a) + t2*r*sin(a) + n*sqrt(1. - u); float t = 1.2; bool hit = false; vec2 q;
-        for (int i = 0; i < 18; i++){ vec3 w = o + d*t; q = w.xz; if (w.y < H(q)){ hit = true; break; } t *= 1.36; }
-        if (hit){ vec2 uv = vec2((q.x + 512.)/1024., (q.y + 1024.)/2048.); bool in_ = all(lessThan(abs(uv - .5), vec2(.498))); float sv = in_ ? textureLod(uSV, uv, 0.).r : 1.; vec3 e = in_ ? textureLod(uPrev, uv, 0.).rgb : sky(vec3(0., 1., 0.)); S += .88*(uSunCol*sv*cs*max(dot(NN(q, 3.), uSun), 0.)/PI + e); } else { d.y = max(d.y, .02); S += min(sky(d), vec3(30.)) + uWx.w*uSunCol*max(uSun.y, .05)/PI; open += 1.; } }
-      vec4 pr = textureLod(uPrev, vUv, 0.); gl_FragColor = mix(pr, vec4(S, open)/float(K), uBlend); }`, { ...hu, ...use('uSV', 'uSky', 'uSunCol', 'uCloud', 'uCloudO', 'uFog', 'uNoise', 'uWx'), uPrev: { value: null }, uFrame: { value: 0 }, uBlend: { value: 1 } });
+    this.field = new Field(renderer); this.comp = this.field.comp;
     this.initTracks(1024); this.maps.fine(1024);
   }
   initTracks(n) { this.trN = n; this.stamps.size(0, n); }
@@ -105,22 +89,22 @@ export class Ground {
     this.T = T; for (const k of ['tPlay', 'tMid', 'tFar', 'tSurf', 'tPath']) this[k]?.dispose();
     this.tPlay = f32tex(T.play, PW, PH); this.tMid = f32tex(T.mid, MN, MN); this.tFar = f32tex(T.far, FN, FN); this.tPath = f32tex(T.pathX, PH, 1);
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
-    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.canopy(); this.normals(true); this.composite(); this.stamps.forget(); this.maps.finish();
+    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); this.normals(true); this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling
     this.bounds = new Map();
   }
-  canopy() { const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } this.tSurf.needsUpdate = true; }
+  canopy() { this.field.plant(this.T.trees); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } this.tSurf.needsUpdate = true; }
   normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
   composite(soft) { // terrain plus shaped features on a 2 m grid, used by the light transport
     const T = this.T, c = this.comp, p = T.play; for (let j = 0; j < 1024; j++) for (let i = 0; i < 512; i++) { const k = j * 2 * PW + i * 2; c[j * 512 + i] = (p[k] + p[k + 1] + p[k + PW] + p[k + PW + 1]) * .25; }
     for (const o of T.features) if (o.off) { const x0 = clamp(Math.floor((o.x - o.R + 512) / 2), 0, 511), x1 = clamp(Math.ceil((o.x + o.R + 512) / 2), 0, 511), z0 = clamp(Math.floor((o.z - o.R + 1024) / 2), 0, 1023), z1 = clamp(Math.ceil((o.z + o.R + 1024) / 2), 0, 1023); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = i * 2 + 1 - 512, z = j * 2 + 1 - 1024, dx = x - o.x, dz = z - o.z, h = o.off(dx * o.c + dz * o.s, dx * o.s - dz * o.c); if (h > 0) c[j * 512 + i] = Math.max(c[j * 512 + i], T.ground(x, z) + h); } }
-    this.compTex.needsUpdate = true; this.relight(soft);
+    this.relight(soft);
   }
-  relight(soft) { const a = this.svPass.uniforms.uArea.value; a.set(1024, 2048, .35, 2.2); pass(this.r, this.svPass, this.sv); if (!soft) { a.set(8192, 8192, 4, 10); pass(this.r, this.svPass, this.nMid); } this.frame = soft ? Math.min(this.frame, 4) : 0; }
+  relight(soft) { this.field.relight(soft ? null : this.nMid); this.lit = true; }
   dirty(rect) { // after a brush stroke: push heights and refresh what depends on them
     this.tPlay.needsUpdate = true; this.tSurf.needsUpdate = true; this.normals(false);
   }
-  updateGI(per = 1, max = 90) { if (this.live && this.frame > 21) { this.frame = 22; if (this.lt = ((this.lt || 0) + 1) % (this.rest || 3)) return; } for (let k = 0; k < per && this.frame < max; k++) { const u = this.giPass.uniforms; u.uPrev.value = this.gi[0].texture; u.uFrame.value = this.frame % 512; u.uBlend.value = 1 / (this.frame + 1); pass(this.r, this.giPass, this.gi[1]); this.gi.reverse(); G.uGI.value = this.gi[0].texture; this.frame++; } }
+  updateGI(per = 1) { this.field.update(per, this.live, this.rest || 3, this.rest > 20 ? 40 : 150); }
 
   // choose quadtree nodes for a camera; `margin` inflates culling for shadow casters
   select(eye, frustum, maxDist = 1e9, coarse = 1) {
