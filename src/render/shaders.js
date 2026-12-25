@@ -140,6 +140,7 @@ export const ROCKS = /* glsl */`
 uniform sampler2D uRock, uRockN; uniform vec3 uRockTint, uRockA, uRockB; uniform vec4 uRockP, uRockS, uRockW;
 ${BLOCKS}${DRAWN}
 void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if (k < .004) return; vec3 a = texture2D(uRockN, P.zy*s).rgb*2. - 1., b = texture2D(uRockN, P.xz*s + .37).rgb*2. - 1., c = texture2D(uRockN, P.xy*s + .71).rgb*2. - 1.; g += k*(vec3(0., a.y, a.x)*w.x + vec3(b.x, 0., b.y)*w.y + vec3(c.x, c.y, 0.)*w.z); float t = dot(texture2D(uRock, P.zy*s).rgb*w.x + texture2D(uRock, P.xz*s + .37).rgb*w.y + texture2D(uRock, P.xy*s + .71).rgb*w.z, vec3(.33)); l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
+vec3 rkO = vec3(0.); // what rockLit found last, without the snow that lies on it
 vec4 rkB = vec4(0.); // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, float gully){
   float jK = clamp(1.55/max(uRockP.z, .60), .70, 1.65);
@@ -171,7 +172,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, 
   if (streak > .01 || gIce > .01){ float wet = max(streak, gIce); alb = mix(alb*mix(1., .54, wet), vec3(.50, .64, .74), gIce*.46); rough = mix(rough, .10, wet); f0 = mix(f0, vec3(.052, .068, .086), wet); }
   // snow lies on ledges and on what is flat enough, never in cracks and on wet streaks
   float sn = smoothstep(.0, .12, Ns.y - (cover > -.15 ? .74 : .78) + (n - .5)*.30 + (n3 - .5)*.24 + cover - streak*.32)*smoothstep(.25, .6, c.cav + Ns.y - .5); sn = max(max(sn, led*step(-1., cover)), rime*.42);
-  vec3 o = lit(P, N, V, alb, rough, f0, cav, sv*mix(.40, 1., cav), amb*.92, .02);
+  vec3 o = lit(P, N, V, alb, rough, f0, cav, sv*mix(.40, 1., cav), amb*.92, .02); rkO = o;
   if (sn > .003) o = mix(o, snowLit(P, normalize(mix(N, normalize(Ns + vec3(0., .55*led, 0.)), .75)), Nm, V, d, sv, amb, mix(1., .88, rime)*mix(1., c.cav, .5), .65, mix(vec3(1.), vec3(.93, .97, 1.), rime*.5)), sn); return o; }
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){ return rockLit(P, Nm, V, d, sv, amb, cover, 0.); }
 `;

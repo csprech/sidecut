@@ -6,6 +6,8 @@ import { clamp } from '../util.js'; import { Temporal } from './temporal.js'; im
 import { SoftShadow } from './shadow.js'; import { SSGI, INDIRECT } from './ssgi.js'; import { PRESETS } from './presets.js'; export { PRESETS };
 const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
 
+// what the shaders are built for. Known before the first one is made, none has to be built twice
+export const shape = q => { const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0, SAMPLES: q.msaa }; if (q.glints) d.GLINTS = 1; if (q.soft) d.SOFT = 1; if (q.up) d.MIP = (Math.log2(q.up) - (q.mip ?? 0)).toFixed(2); setDefines(d); };
 export class Engine {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -49,7 +51,7 @@ export class Engine {
   setQuality(q) {
     this.q = { ...q }; const s = q.shadow * 2; this.shadow?.dispose(); const dt = new THREE.DepthTexture(s, s, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter;
     this.shadow = new THREE.WebGLRenderTarget(s, s, { depthTexture: dt, depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); G.uShadow.value = dt; G.uShRes.value = 1 / s; G.uShN.value = q.cascades; this.shInit = 0; if (q.soft) (this.soft ||= new SoftShadow(this.r)).size(dt, s);
-    const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0, SAMPLES: q.msaa }; if (q.glints) d.GLINTS = 1; if (q.soft) d.SOFT = 1; if (q.up) d.MIP = (Math.log2(q.up) - (q.mip ?? 0)).toFixed(2); setDefines(d); if (q.ssgi) this.ssgi.quality(q.slices || 1, q.steps || 6); this.mComp.defines = q.blur && !q.up ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.tm.mOut.defines = { EDGE: q.msaa ? 2 : 1, ...(q.blur && { BLUR: 1 }) }; this.tm.mOut.needsUpdate = true; this.plain = !q.ssgi && !q.rays; this.tm.mRes.defines = this.plain ? { DONE: 1 } : {}; this.tm.mRes.needsUpdate = true; this.dyn = 1; this.resize(true);
+    shape(q); if (q.ssgi) this.ssgi.quality(q.slices || 1, q.steps || 6); this.mComp.defines = q.blur && !q.up ? { BLUR: 1 } : {}; this.mComp.needsUpdate = true; this.tm.mOut.defines = { EDGE: q.msaa ? 2 : 1, ...(q.blur && { BLUR: 1 }) }; this.tm.mOut.needsUpdate = true; this.plain = !q.ssgi && !q.rays; this.tm.mRes.defines = this.plain ? { DONE: 1 } : {}; this.tm.mRes.needsUpdate = true; this.dyn = 1; this.resize(true);
   }
   resize(force) {
     const c = this.r.domElement, k = Math.min(devicePixelRatio, this.q.dpr ?? 1.5) * (this.q.up ? this.q.scale : 1), w = Math.max(320, Math.round(c.clientWidth * k)), h = Math.max(180, Math.round(c.clientHeight * k)); if (!force && w === this.W && h === this.H) return; this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.targets();
@@ -64,13 +66,13 @@ export class Engine {
   uncast(c) { const i = this.casters.indexOf(c); if (i >= 0) { this.casters.splice(i, 1); this.shadowScene.remove(c.m); } }
 
   shadows(focus, ground) {
-    const r = this.r, n = this.q.cascades, S = this.q.shadow, sun = G.uSun.value, up = Math.abs(sun.y) > .98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), fwd = this.cam.getWorldDirection(new THREE.Vector3());
+    const r = this.r, n = this.q.cascades, S = this.q.shadow, sun = G.uSun.value, K = this.shT ||= { up: new THREE.Vector3(), fwd: new THREE.Vector3(), cen: new THREE.Vector3(), p: new THREE.Vector3(), inv: new THREE.Matrix4(), vp: new THREE.Matrix4(), half: new THREE.Matrix4().makeScale(.5, .5, .5), fr: new THREE.Frustum() }, up = Math.abs(sun.y) > .98 ? K.up.set(1, 0, 0) : K.up.set(0, 1, 0), fwd = this.cam.getWorldDirection(K.fwd);
     for (let c = 0; c < n; c++) {
-      if (c && this.shInit >= n && (this.frame + c) % ((this.lazy ? 2 : 1) * (c > 2 ? 4 : c))) continue; const R = RAD[c], cen = c === 0 ? focus.clone().addScaledVector(fwd, 2) : this.cam.position.clone().addScaledVector(fwd, R * .72), L = this.lcam[c], t = 2 * R / S;
+      if (c && this.shInit >= n && (this.frame + c) % ((this.lazy ? 2 : 1) * (c > 2 ? 4 : c))) continue; const R = RAD[c], cen = c === 0 ? K.cen.copy(focus).addScaledVector(fwd, 2) : K.cen.copy(this.cam.position).addScaledVector(fwd, R * .72), L = this.lcam[c], t = 2 * R / S;
       L.left = L.bottom = -R; L.right = L.top = R; L.near = 0; L.far = RANGE[c]; L.position.set(0, 0, 0); L.up.copy(up); L.lookAt(-sun.x, -sun.y, -sun.z); L.updateMatrixWorld(); // snap to texels so shadows do not shimmer
-      const inv = L.matrixWorld.clone().invert(), p = cen.clone().applyMatrix4(inv); p.x = Math.round(p.x / t) * t; p.y = Math.round(p.y / t) * t; p.applyMatrix4(L.matrixWorld); L.position.copy(p).addScaledVector(sun, RANGE[c] * .6); L.updateMatrixWorld(); L.updateProjectionMatrix();
-      const vp = new THREE.Matrix4().multiplyMatrices(L.projectionMatrix, L.matrixWorldInverse); G.uShM.value[c].makeTranslation(.5, .5, .5).multiply(new THREE.Matrix4().makeScale(.5, .5, .5)).multiply(vp); G.uShTexel.value.setComponent(c, t);
-      const fr = new THREE.Frustum().setFromProjectionMatrix(vp); ground.select(this.cam.position, fr, 1e9, c === 0 ? 1 : .8); for (const k of this.casters) k.m.visible = k.mesh.visible && c >= k.minC && c <= k.maxC;
+      const p = K.p.copy(cen).applyMatrix4(K.inv.copy(L.matrixWorld).invert()); p.x = Math.round(p.x / t) * t; p.y = Math.round(p.y / t) * t; p.applyMatrix4(L.matrixWorld); L.position.copy(p).addScaledVector(sun, RANGE[c] * .6); L.updateMatrixWorld(); L.updateProjectionMatrix();
+      const vp = K.vp.multiplyMatrices(L.projectionMatrix, L.matrixWorldInverse); G.uShM.value[c].makeTranslation(.5, .5, .5).multiply(K.half).multiply(vp); G.uShTexel.value.setComponent(c, t);
+      const fr = K.fr.setFromProjectionMatrix(vp); ground.select(this.cam.position, fr, 1e9, c === 0 ? 1 : .8); for (const k of this.casters) k.m.visible = k.mesh.visible && c >= k.minC && c <= k.maxC;
       const T = this.shadow; T.viewport.set((c & 1) * S, (c >> 1) * S, S, S); T.scissor.copy(T.viewport); T.scissorTest = true; r.setRenderTarget(T); r.clear(false, true, false); r.render(this.shadowScene, L); if (this.q.soft) this.soft.update(c, R, RANGE[c]); this.shInit = Math.max(this.shInit, c + 1);
     }
   }

@@ -25,7 +25,7 @@ export class Clods {
       const mesh = new THREE.Mesh(g, mat), mo = new THREE.Mesh(g, mot); for (const q of [mesh, mo]) { q.frustumCulled = false; q.visible = false; } mesh.userData.still = true; e.scene.add(mesh); t.scene.add(mo); if (!many) e.caster(mesh, dep, 1); return { g, a, mesh, mo, n: 0 };
     });
   }
-  clear() { this.n = 0; for (const s of this.sets) s.mesh.visible = s.mo.visible = false; }
+  clear() { this.n = 0; this.was = -1; for (const s of this.sets) s.mesh.visible = s.mo.visible = false; }
   // r: half its size, m (of a handful: the size of a crumb). kind: 0 a clod, 1 a handful of crumbs, 2 a block sawn out of a slab. turn: which way it lies
   add(x, y, z, vx, vy, vz, r, kind = 0, sx = 1, sy = 1, sz = 1, turn = Rn() * 6.283) {
     let i = this.n; if (i >= Math.min(this.cap, this.max)) { let far = -1; i = -1; const c = this.e.cam.position; for (let k = 0; k < 6; k++) { const j = Rn() * this.n | 0, a = j * 3, d = Math.hypot(this.P[a] - c.x, this.P[a + 2] - c.z) / (this.R[j] * 20 + 1) + (this.st[j] && this.K[j] !== 2 ? 6 : 0); if (d > far) { far = d; i = j; } } if (i < 0) return; } else this.n++;
@@ -49,8 +49,8 @@ export class Clods {
       if (st[i]) { V[a] = V[a + 1] = V[a + 2] = 0; continue; } P[a] += V[a] * dt; P[a + 1] += V[a + 1] * dt; P[a + 2] += V[a + 2] * dt; if (K[i] === 1) continue; const k = 1 - Math.exp(-dt * 5); W[a] += (clamp(wx, -14, 14) - W[a]) * k; W[a + 2] += (clamp(wz, -14, 14) - W[a + 2]) * k; W[a + 1] *= 1 - k * .3;
       const h = dt * .5, qx = Q[b], qy = Q[b + 1], qz = Q[b + 2], qw = Q[b + 3], ax = W[a] * h, ay = W[a + 1] * h, az = W[a + 2] * h, X = qx + ax * qw + ay * qz - az * qy, Y = qy + ay * qw + az * qx - ax * qz, Z = qz + az * qw + ax * qy - ay * qx, w = qw - ax * qx - ay * qy - az * qz, l = 1 / Math.hypot(X, Y, Z, w); Q[b] = X * l; Q[b + 1] = Y * l; Q[b + 2] = Z * l; Q[b + 3] = w * l;
     }
-    this.uDt.value = dt; for (const s of this.sets) s.n = 0;
-    for (let i = 0; i < this.n; i++) { const s = this.sets[K[i] === 1 ? 1 : 0], j = s.n++, a = i * 3, b = i * 4, c = j * 3, d = j * 4, [A, B, C, D] = s.a; A.array[d] = P[a]; A.array[d + 1] = P[a + 1]; A.array[d + 2] = P[a + 2]; A.array[d + 3] = R[i]; for (let k = 0; k < 4; k++) B.array[d + k] = Q[b + k]; C.array[d] = V[a]; C.array[d + 1] = V[a + 1]; C.array[d + 2] = V[a + 2]; C.array[d + 3] = K[i] > 1 ? 1 : 0; for (let k = 0; k < 3; k++) D.array[c + k] = this.S[a + k]; }
+    this.uDt.value = dt; let up = false; for (let i = 0; i < this.n && !up; i++) up = !st[i]; if (!up && !this.up && this.n === this.was) return; this.up = up; this.was = this.n; /* they all lie still, as they did in the last picture: the card has them */ for (const s of this.sets) s.n = 0;
+    for (let i = 0; i < this.n; i++) { const s = this.sets[K[i] === 1 ? 1 : 0], j = s.n++, a = i * 3, b = i * 4, c = j * 3, d = j * 4, A = s.a[0], B = s.a[1], C = s.a[2], D = s.a[3]; A.array[d] = P[a]; A.array[d + 1] = P[a + 1]; A.array[d + 2] = P[a + 2]; A.array[d + 3] = R[i]; for (let k = 0; k < 4; k++) B.array[d + k] = Q[b + k]; C.array[d] = V[a]; C.array[d + 1] = V[a + 1]; C.array[d + 2] = V[a + 2]; C.array[d + 3] = K[i] > 1 ? 1 : 0; for (let k = 0; k < 3; k++) D.array[c + k] = this.S[a + k]; }
     for (const s of this.sets) { const n = s.n; s.g.instanceCount = n; s.mesh.visible = s.mo.visible = n > 0; if (n) for (const t of s.a) { t.clearUpdateRanges(); t.addUpdateRange(0, n * t.itemSize); t.needsUpdate = true; } }
   }
   // a handful of crumbs lies flat on the slope

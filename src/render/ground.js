@@ -70,9 +70,9 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, sP, vec3(vec2(dot(Hh, fA), dot(Hh, fB))/max(dot(Hh, fN), .05) - vec2(dot(N, fA), dot(N, fB))/max(dot(N, fN), .2), 1.));
   if (bm > .14 && rk < .98 && bare > -.5 && d < 240.){ // wind and warm rock keep a gap open at the foot of a wall. Above a rock the snow lies right against it
     vec2 u = playUV(P.xz), e = vec2(1.5/1024., 1.5/2048.), r = vec2(textureLod(uPlayN, u + vec2(e.x, 0.), 0.).b - textureLod(uPlayN, u - vec2(e.x, 0.), 0.).b, textureLod(uPlayN, u + vec2(0., e.y), 0.).b - textureLod(uPlayN, u - vec2(0., e.y), 0.).b); c *= mix(vec3(1.), vec3(.46, .54, .66), smoothstep(.14, .44, bm)*(.10 + .62*smoothstep(-.1, .5, dot(r, g)/max(slope, .3)))*(1. - .45*sv)*smoothstep(240., 60., d)); }
-  if (rk > .002){ c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully), rk); }
+  bool sea = uWater.y > 0. && P.y < uWater.x + uWater.y*2.2 + .3 && P.y > uWater.x - 1.; if (rk > .002 || sea){ vec3 k = rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully); if (rk > .002) c = mix(c, k, rk); } /* one call for the hill and the shore: a second one doubles the time the driver needs to build this shader */
   if (uGlacier.x > .01) c = glacier(c, rk, ice, P, Nm, V, d, sv, amb);
-  if (uWater.y > 0. && P.y < uWater.x + uWater.y*2.2 + .3 && P.y > uWater.x - 1.) c = shore(c, rk, bare, P, Nm, V, d, sv, amb);
+  if (sea) c = shore(c, rk, bare, P, Nm, V, d, sv, amb);
   if (fo > .01) c = woodGround(c, fo, P, V, Nm, sv, amb, n2, n3);
   if (uWx.y > .01 && d < 520.){ // snow running along the ground where the wind is strong enough to lift it: thin snakes at first, in a gust a closed sheet. By them you see the gust coming
     vec2 q = WIND*P.xz, go = WIND*uWindO, gq = q/640.; vec4 wm = textureLod(uWindM, P.xz/vec2(1536., 2560.) + .5, 0.); float wx = max(0., (wm.r*2.4 - .2)*(1. - .82*wm.a)*(1. + clamp(-lap*15. + .25*pn.a, -.5, .8))*(1. - .85*smoothstep(.24, .5, -dot(g, vec2(.8, .6)))));
