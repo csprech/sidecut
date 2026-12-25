@@ -40,4 +40,11 @@ const rider = {
   high: {},
   ultra: {},
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k] }]));
+// snowmobile
+const sled = {
+  low: { sledLevels: [2, 2, 2], sledFar: [1, 1], sledBlur: 0 },
+  medium: { sledLevels: [1, 2, 2], sledFar: [9, 24], sledBlur: 1 },
+  high: { sledLevels: [0, 1, 2], sledFar: [7, 28], sledBlur: 1 },
+  ultra: { sledLevels: [0, 1, 2], sledFar: [11, 38], sledBlur: 1 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k] }]));
