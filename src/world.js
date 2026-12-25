@@ -6,7 +6,7 @@ const place = list => T => list.map(([t, z, u, p = {}, turn = 0]) => { const a =
 
 export const LOCATIONS = {
   mammoth: {
-    name: 'Mammoth Mountain', region: 'California, USA', elev: [3149, 2713], level: 1, blurb: 'Sierra sun and a long, sculpted park. The place to learn the sticks: rollers, small tables, then the pro line.',
+    name: 'Mammoth Mountain', own: true, region: 'California, USA', elev: [3149, 2713], level: 1, blurb: 'Sierra sun and a long, sculpted park. The place to learn the sticks: rollers, small tables, then the pro line.',
     lat: 37.64, spec: {
       groom: { width: 58, smooth: 46, x0: 0 }, rough: .9, powder: .45, ice: .1, trees: { density: .32, line: 2960, size: 1.05 }, markers: false, lift: { x: 76 }, spawn: { z: 992 },
       env: { hour: 9.3, cloud: .12, haze: .7, wind: 1.5, snow: 0, seed: .13 },
@@ -15,7 +15,7 @@ export const LOCATIONS = {
         ['kicker', 790, -13, J(1.2, 19, 12, 15, 6)], ['rail', 792, 5, { len: 8, h0: .5, h1: .5 }], ['rainbow', 790, 13, { len: 7, h0: .35, rise: .8, w: .3 }],
         ['kicker', 690, -13, J(1.8, 24, 14, 17, 6)], ['kink', 700, 6, { len: 12, h0: 1.3, h1: .4, w: .3 }], ['cannon', 694, 15, { len: 6, h0: .3, h1: 1.6 }],
         ['sign', 632, 24, { d: 2 }], ['kicker', 560, -10, J(2.4, 23, 27, 22, 7)], ['curve', 580, 13, { len: 12, bend: 21, h0: .5, w: .3 }], ['hip', 470, 14, { h: 2.6, ang: 36, len: 22 }],
-        ['kicker', 400, -10, J(3, 28, 19, 22, 8)], ['stepup', 300, 13, { h: 2.4, ang: 40, gap: 6, top: 3, w: 6 }], ['kicker', 215, -9, J(3.6, 34, 9.5, 23, 8)], ['quarter', 120, 16, { h: 3.4, ang: 74, w: 11 }],
+        ['kicker', 400, -10, J(3, 28, 19, 22, 8)], ['stepup', 300, 13, { h: 2.4, ang: 40, gap: 6, top: 3, w: 6 }], ['kicker', 215, -9, J(2.7, 32, 8, 23, 8)], ['quarter', 120, 16, { h: 3.4, ang: 74, w: 11 }],
         ['roller', 40, 0, { h: 1.3, len: 17, n: 4, w: 22 }], ['spine', -90, -8, { h: 2.2, ang: 52, len: 26 }], ['wallride', -100, 12, { h: 2.6, ang: 58, len: 8 }], ['kicker', -230, -8, J(3.6, 30, 19, 24, 8)], ['table', -230, 12, {}],
         ['log', -330, 10, { len: 10, h0: .4, h1: .7 }], ['kicker', -420, -6, J(2.6, 27, 21, 23, 7)], ['kicker', -540, -6, J(3.6, 35, 13, 23, 8)], ['quarter', -700, 0, { h: 5, ang: 80, w: 20 }],
       ]),
@@ -53,7 +53,7 @@ export const LOCATIONS = {
     },
   },
   thompson: {
-    name: 'Thompson Pass', region: 'Chugach, Alaska', elev: [1583, 692], level: 3, blurb: 'No groomers, no lifts, no signs. A heli drop onto a 900 m Chugach face. Read the terrain.',
+    name: 'Thompson Pass', own: true, region: 'Chugach, Alaska', elev: [1583, 692], level: 3, blurb: 'No groomers, no lifts, no signs. A heli drop onto a 900 m Chugach face. Read the terrain.',
     drops: [{ id: 'summit', name: 'Summit', x: -2.2, z: 1004, yaw: 0, note: 'A dug bench under the top. The whole face lies below.' }, { id: 'knob', name: 'The Knob', x: 223, z: 716, yaw: -34, note: 'A lone knob on the right-hand rib, steep on three sides.' }, { id: 'balcony', name: 'Balcony', x: 112, z: 689, yaw: 11, note: 'A flat shoulder over the steepest wall.' }],
     lat: 61.14, spec: {
       groom: { width: 0, smooth: 40, x0: 0 }, rough: 2.3, powder: .85, ice: .04, trees: { density: 0, line: 300, size: 1 }, spawn: { z: 1004 },
@@ -62,7 +62,7 @@ export const LOCATIONS = {
     },
   },
   jackson: {
-    name: 'Jackson Hole', region: 'Wyoming, USA', elev: [2897, 2074], level: 3, blurb: 'Steep Teton fall line with rock drops, glades and very little room for hesitation.',
+    name: 'Jackson Hole', own: true, region: 'Wyoming, USA', elev: [2897, 2074], level: 3, blurb: 'Steep Teton fall line with rock drops, glades and very little room for hesitation.',
     lat: 43.6, spec: {
       groom: { width: 0, smooth: 44, x0: 0 }, rough: 1.9, powder: .72, ice: .08, trees: { density: .4, line: 2900, size: 1.1 }, spawn: { z: 1004 },
       env: { hour: 14.9, cloud: .2, haze: .8, wind: 2, snow: 0, valley: .35, seed: .21 },

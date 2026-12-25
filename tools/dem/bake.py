@@ -11,7 +11,7 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
       stick  degrees: steeper than this, snow does not stay. About 50 in a dry inland climate, 55 in the Alps, 60 and more in coastal Alaska
       bury   metres: how wide a boulder may be and still vanish under the snow
       wind   where the storms come from: snow leaves the ridges on that side and gathers behind them
-      fill   how much deeper it lies in sheltered spots than elsewhere (.32), most: up to this many times as deep (2.3)
+      fill   how much deeper it lies in sheltered spots than elsewhere (.32), most: up to this many times as deep (2.3), least: what the wind leaves on its bare sides, as a share (.12; about .5 where trees or valleys break it)
       cornice  how far the wind builds roofs over the lee edges, as a share of the usual 2 to 4 m (1)
       flute  0 to 1, how much steep faces grow spines and runnels. Left out it follows from `stick`: none up to 58, all of them from 66. spine: metres from one to the next (15), spineh: their height (4)
       bridge, ice  for glaciers, see glacier.py
