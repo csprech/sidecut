@@ -1,8 +1,8 @@
-// Near cliff geometry (heightfield-conformed fractured strata outcrops, cliff-foot talus) and breakable overhanging snow cornices.
+// Near cliff geometry (cliff-foot talus here, blocks on the walls in crags.js) and breakable overhanging snow cornices.
 import * as THREE from 'three';
 import { G, use, material, ROCKS } from './shaders.js';
 import { plainDepth } from './build.js';
-import { stoneOf } from './stone.js';
+import { stoneOf } from './stone.js'; import { Crags } from './crags.js';
 import { PW, PH } from '../terrain.js';
 import { clamp, lerp, smooth, noise, rng } from '../util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -125,7 +125,7 @@ function sculptRock(bucket, T, cx, cz, rx, rz, R, W, H, seed, beds, dipX, dipZ, 
   }
 }
 
-// Pure terrain scan for 3D cliff strata outcrops and cliff-foot talus boulders. Returns spatial cell geometries.
+// Pure terrain scan for cliff-foot talus boulders. Returns spatial cell geometries.
 export function buildCliffRocks(T, stone, density = 1) {
   if (density <= 0 || !T?.play) return [];
   const hasRock = !!T.rock, surf = T.surf, spawn = T.spec?.spawn || { x: 0, z: 990 }, water = T.water;
@@ -148,7 +148,7 @@ export function buildCliffRocks(T, stone, density = 1) {
   };
   const rnd = rng(1031 + Math.round((T.lat ?? 46) * 17)), step = 13 / Math.sqrt(Math.max(.35, density));
   const dipX = stone.lean[0], dipZ = stone.lean[1];
-  let nOut = 0, nTalus = 0, maxOut = Math.round(320 * density), maxTalus = Math.round(280 * density);
+  let nTalus = 0; const maxTalus = Math.round(280 * density);
   for (let z = -986; z < 986; z += step) {
     for (let x = -484; x < 484; x += step) {
       const px = x + (rnd() - .5) * step * .85, pz = z + (rnd() - .5) * step * .85;
@@ -159,25 +159,8 @@ export function buildCliffRocks(T, stone, density = 1) {
       const gz = (T.ground(px, pz + 2.5) - T.ground(px, pz - 2.5)) * .2;
       const slope = Math.hypot(gx, gz);
       const rk = hasRock ? T.rockAt(px, pz) : 0;
-      // 1. Stratified cliff outcrop clusters anchored seamlessly into steep bare rock faces
-      const isCliff = hasRock ? (rk > .46 && slope > .54) : (slope > .92);
-      if (isCliff && nOut < maxOut && rnd() < .58 * Math.min(1, density)) {
-        const hl = Math.hypot(gx, gz) || 1, rx = -gz / hl, rz = gx / hl; // strike across the face
-        const b = bucketAt(px, pz);
-        const cluster = 1 + (rnd() < .55 ? 1 : 0);
-        for (let k = 0; k < cluster && nOut < maxOut; k++) {
-          const off = k === 0 ? 0 : (rnd() < .5 ? -1 : 1) * (2.6 + rnd() * 2.2);
-          const ox = px + rx * off + (rnd() - .5) * 1.4, oz = pz + rz * off + (rnd() - .5) * 1.4;
-          if (blocked(ox, oz)) continue;
-          const W = (2.4 + rnd() * 2.6) * (1 + stone.beds * .35);
-          const R = 1.6 + rnd() * 1.6;
-          const H = (.75 + rnd() * 1.05) * lerp(.85, 1.30, clamp((slope - .55) / .65));
-          sculptRock(b, T, ox, oz, rx, rz, R, W, H, 100 + nOut * 17, stone.beds, dipX, dipZ, 0, 22, 9);
-          nOut++;
-        }
-        continue;
-      }
-      // 2. Cliff-foot talus / scree boulders clustered on gentler snow aprons below steep rock walls
+      const isCliff = hasRock ? (rk > .46 && slope > .54) : (slope > .92); // the walls themselves are the work of crags.js
+      // Cliff-foot talus / scree boulders clustered on gentler snow aprons below steep rock walls
       if (!isCliff && slope > .12 && slope < .72 && rk < .28 && nTalus < maxTalus && rnd() < .58 * Math.min(1, density)) {
         const hl = Math.hypot(gx, gz) || 1, ux0 = gx / hl, uz0 = gz / hl; // uphill direction
         const upX = px + ux0 * 9, upZ = pz + uz0 * 9;
@@ -464,6 +447,7 @@ export class Cliffs {
     this.dep = plainDepth();
     this.rockMat = material({ ...CLIFF_MAT, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') });
     this.corniceMat = material({ ...CORNICE_MAT, uniforms: {} });
+    this.crags = new Crags(engine); // real blocks on the walls near the camera
     this.rockChunks = [];
     this.cornices = [];
     this.origIndex = null;
@@ -495,6 +479,7 @@ export class Cliffs {
     const d = q?.cliffs ?? 1, co = q?.cornices ?? 1;
     const changed = d !== this.density;
     this.density = d;
+    this.crags.setQuality(d); if (changed && this.T) this.crags.load(this.T);
     this.cornicesOn = co;
     this.corniceMesh.visible = !!(co && this.cornices.length);
     if (changed && this.T) this.rebuildRocks(this.T);
@@ -522,6 +507,7 @@ export class Cliffs {
     this.debrisMesh.count = 0;
     this.debrisMesh.visible = false;
     this.rebuildRocks(T);
+    this.crags.load(T);
     const ridges = detectCornices(T);
     const { geo, pieces } = buildCorniceChunks(ridges, T);
     this.corniceMesh.geometry.dispose();
