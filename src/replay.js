@@ -1,7 +1,7 @@
 // The replay as a film. Where every picture is taken from is worked out once from the recorded ride and written down, so slow motion, scrubbing and single pictures always show the same film, and the camera moves as slowly as the rider does.
 import { Vector3 as V3, Quaternion, PerspectiveCamera } from 'three';
 import { clamp, lerp, smooth, noise } from './util.js'; import { FollowCam, VIEWS } from './camera.js'; import { at } from './pose.js';
-export const SHOTS = ['Tripod', 'Follow', 'Filmer', 'Drone', 'Helmet', 'Orbit'];
+export const SHOTS = ['Tripod', 'Follow', 'Filmer', 'Drone', 'Heli', 'Helmet', 'Orbit'];
 const a = new V3(), b = new V3(), UP = new V3(0, 1, 0);
 // weights of four recorded pictures at tau, tb, tc, td for a moment k of the way from b to c: a smooth curve through all of them, whatever the frame rate they were recorded at. Straight lines between them turn corners you can see in slow motion.
 export function weights(ta, tb, tc, td, k, w) {
@@ -33,6 +33,50 @@ export class Film {
       const r = this.clip.row(i), m = this.mode[i], j = i * 3, dt = i ? T[i] - T[i - 1] : 1 / 60; if (this.cut[i]) C.snap = true; S.c.fromArray(this.c, j); S.v.fromArray(this.v, j); S.camF.fromArray(this.camF, j); at(r, 'neck', neck); at(r, 'crown', S.headP); at(r, 'headF', S.headF); S.headU.copy(S.headP).sub(neck).normalize(); S.headP.lerp(neck, .45);
       Object.assign(S, { mode: m === 'bail' ? 'ground' : m === 'sled' && r[s + 30] > .15 ? 'air' : m, airH: r[s + 30], speed: m === 'bail' ? S.v.length() : r[s + 26], sideK: m === 'sled' ? 0 : o.goofy ? -1 : 1, far: m === 'sled' ? 1.3 : m === 'foot' ? .8 : 1, wall: m === 'air' && !!this.clip.wall?.(i) }); if (i && r[s + 22] < this.clip.row(i - 1)[s + 22] && !this.cut[i]) C.hit(r[s + 23] * 9);
       C.update(S, this.T, dt); L.p.set([cam.position.x, cam.position.y, cam.position.z], j); const q = cam.quaternion; if (q0 && q0.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); q0 = (q0 || new Quaternion()).copy(q); L.q.set([q.x, q.y, q.z, q.w], i * 4); L.f[i] = cam.fov;
+    } return L;
+  }
+  // ---- long-lens camera from a helicopter paralleling the face: heavy, gyro-stabilised, 120 to 160 m out on a telephoto lens
+  aerial() {
+    const K = this.views.Heli; if (K) return K; const n = this.n, T = this.t, L = this.views.Heli = { p: new Float32Array(n * 3), q: new Float32Array(n * 4), f: new Float32Array(n) };
+    const cam = new PerspectiveCamera(12, 16 / 9, .1, 4000), P = new V3(), A = new V3(), D = new V3(), S = new Float32Array(n * 3), W = new Float32Array(n * 3);
+    // heavy low-pass of the rider's path so the machine flies a broad, inertial arc rather than mirroring turns
+    for (let i = 0; i < n; i++) {
+      let sx = 0, sy = 0, sz = 0, sw = 0, dx = 0, dz = 0;
+      for (let j = Math.max(0, i - 70); j <= Math.min(n - 1, i + 70); j++) {
+        if (Math.abs(T[j] - T[i]) > 1.4) continue; const dt0 = (T[j] - T[i]) / .75, w = Math.exp(-dt0 * dt0);
+        sx += this.c[j * 3] * w; sy += this.c[j * 3 + 1] * w; sz += this.c[j * 3 + 2] * w; sw += w;
+        dx += this.camF[j * 3] * w; dz += this.camF[j * 3 + 2] * w;
+      }
+      S[i * 3] = sx / sw; S[i * 3 + 1] = sy / sw; S[i * 3 + 2] = sz / sw;
+      const dl = Math.hypot(dx, dz) || 1; W[i * 3] = dx / dl; W[i * 3 + 2] = dz / dl;
+    }
+    // pick the open, sunlit side across the clip so the mountain wall sits behind the rider
+    let bestSd = 1, bestScore = -1e9; const sun = this.o.sun;
+    for (const sd of [-1, 1]) {
+      let sc = 0; for (let i = 0; i < n; i += Math.max(1, n >> 4)) {
+        const rx = -W[i * 3 + 2] * sd, rz = W[i * 3] * sd, px = S[i * 3] + rx * 125 + W[i * 3] * 38, pz = S[i * 3 + 2] + rz * 125 + W[i * 3 + 2] * 38;
+        const g = this.T.height(px, pz), y = Math.max(g + 26, S[i * 3 + 1] + 42);
+        sc += (y - g) * .04 + (this.clear(P.set(px, y, pz), A.set(this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2])) ? 3 : -4);
+        if (sun) sc -= Math.max(0, -(rx * sun.x + rz * sun.z)) * 1.5;
+      }
+      if (sc > bestScore) { bestScore = sc; bestSd = sd; }
+    }
+    let q0 = null, curP = null, curA = null, curF = 11;
+    for (let i = 0; i < n; i++) {
+      const dt = i ? Math.max(.001, T[i] - T[i - 1]) : 1 / 60, u = n > 1 ? i / (n - 1) : 0, t = T[i];
+      const fx = W[i * 3], fz = W[i * 3 + 2], rx = -fz * bestSd, rz = fx * bestSd;
+      const sweep = lerp(46, -24, u), out = lerp(122, 146, Math.sin(u * Math.PI)), px = S[i * 3] + rx * out + fx * sweep, pz = S[i * 3 + 2] + rz * out + fz * sweep;
+      const g = this.T.height(px, pz), py = Math.max(g + 24, S[i * 3 + 1] + lerp(48, 34, u));
+      P.set(px, py, pz); A.set(lerp(this.c[i * 3], S[i * 3], .18), lerp(this.c[i * 3 + 1], S[i * 3 + 1], .18) + .08, lerp(this.c[i * 3 + 2], S[i * 3 + 2], .18));
+      if (!curP || this.cut[i]) { curP = P.clone(); curA = A.clone(); } else { const kp = 1 - Math.exp(-dt * 1.6), ka = 1 - Math.exp(-dt * 7.5); curP.lerp(P, kp); curA.lerp(A, ka); }
+      curP.y = Math.max(curP.y, this.T.height(curP.x, curP.z) + 18);
+      const dist = Math.max(25, curP.distanceTo(curA)), span = 9.5 + Math.min(8, this.airH[i]) * .55, wantF = clamp(2 * Math.atan(span / (2 * dist)) * 57.3, 6.2, 18);
+      curF = !i || this.cut[i] ? wantF : lerp(curF, wantF, 1 - Math.exp(-dt * 2.2));
+      const dr = dist * .0006 * (this.o.cam?.shake ?? 1);
+      D.set(curA.x + noise(t * .37, 4.1) * dr, curA.y + noise(t * .41, 9.7) * dr, curA.z + noise(t * .33, 15.3) * dr);
+      cam.position.copy(curP); cam.up.copy(UP); cam.lookAt(D);
+      L.p.set([curP.x, curP.y, curP.z], i * 3); const q = cam.quaternion; if (q0 && q0.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); q0 = (q0 || new Quaternion()).copy(q);
+      L.q.set([q.x, q.y, q.z, q.w], i * 4); L.f[i] = curF;
     } return L;
   }
 
@@ -75,6 +119,6 @@ export class Film {
   lens(cam, f, zoom = 1) { f = clamp(2 * Math.atan(Math.tan(f * .00873) / zoom) * 57.3, 4, 118); if (Math.abs(cam.fov - f) > .01) { cam.fov = f; cam.updateProjectionMatrix(); } }
   // set the camera for the moment seek() found. Says whether the picture is cut
   take(name, t, cam, zoom = 1) {
-    let id = name; if (name === 'Tripod') id += this.shots.indexOf(this.tripod(t, cam, zoom, this.o.cam?.shake ?? 1)); else { const L = this.ride(name), m = this.tmp ||= [0, 0, 0, 0]; this.mix(L.p, 3, m); cam.position.set(m[0], m[1], m[2]); this.mix(L.q, 4, m); cam.quaternion.set(m[0], m[1], m[2], m[3]).normalize(); cam.up.copy(UP); this.lens(cam, this.mix(L.f, 1, m)[0], zoom); } const jump = this.live !== id || Math.abs(t - (this.tl ?? t)) > .3; this.live = id; this.tl = t; return jump;
+    let id = name; if (name === 'Tripod') id += this.shots.indexOf(this.tripod(t, cam, zoom, this.o.cam?.shake ?? 1)); else { const L = name === 'Heli' ? this.aerial() : this.ride(name), m = this.tmp ||= [0, 0, 0, 0]; this.mix(L.p, 3, m); cam.position.set(m[0], m[1], m[2]); this.mix(L.q, 4, m); cam.quaternion.set(m[0], m[1], m[2], m[3]).normalize(); cam.up.copy(UP); this.lens(cam, this.mix(L.f, 1, m)[0], zoom); } const jump = this.live !== id || Math.abs(t - (this.tl ?? t)) > .3; this.live = id; this.tl = t; return jump;
   }
 }
