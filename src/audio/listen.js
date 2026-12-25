@@ -45,6 +45,11 @@ export class Ear {
     s.d += (s.to - s.d) * (1 - Math.exp(-dt / .1)); if (s.d < .01) { p[o] = 0; return; } p[o] = s.d; if (s.d < .15 || !(p[i] || p[i + 1] || p[i + 2])) return;
     const D = Math.hypot(p[i], p[i + 1], p[i + 2]), t = this.tmp ||= [0, 0, 0]; this.seen(t, 0, s.x, s.y, s.z); const d = Math.hypot(t[0], t[1], t[2]) || 1, all = k ? [i] : [P.noseX, P.tailX, P.bodyX, P.steelX]; for (const j of all) for (let n = 0; n < 3; n++) p[j + n] = t[n] / d * D;
   }
+  // the wind at the head, m/s: from the wind field of the mountain (src/wind.js), or worked out from the weather: calm behind what stands upwind, and between trees
+  breeze(g, T, x, y, z) {
+    const o = this.wa ||= { x: 0, y: 0, z: 0 }, W = g.fx.wind; if (g.wind?.at) return g.wind.at(x, z, clamp(y - T.ground(clamp(x, -511, 511), clamp(z, -1023, 1023)), .4, 60), o);
+    const k = (1 - .7 * smooth(.12, .5, this.echo.rim(-W.x, -W.z))) * (1 - .6 * clamp(this.tL + this.tR)); o.x = W.x * k; o.y = 0; o.z = W.z * k; return o;
+  }
   // The walls around, and what they send back. Loudness: 5 / metres for a wall that sends back everything, squeezed like the rest of the mix. Snowfall and storm swallow it
   around(g, T, x, y, z, S, p, dt, storm) {
     const Q = this.echo, X = g.wx.now, w = this.woods ||= {}, e = this.e, lead = p[P.lead], wood = clamp((this.tL + this.tR) * .6); w.soft = clamp(.35 * (g.spec.powder ?? .5) + .9 * (T.fresh || 0) + .5 * (X.snow || 0)); w.line = g.spec.trees?.line ?? 0; w.wood = g.spec.trees?.density || 0; Q.look(T, x, y, z, S, w, dt);
@@ -61,7 +66,7 @@ export class Ear {
     // the listener is the camera: how fast it goes through the air, and from which side that air comes
     let vx = (x - this.cx) / dt, vy = (y - this.cy) / dt, vz = (z - this.cz) / dt; const jump = Math.hypot(vx, vy, vz) > 90 || this.mode !== mode; this.cx = x; this.cy = y; this.cz = z; this.mode = mode; if (jump) { this.cut++; this.echo.fresh = true; } else { const k = 1 - Math.exp(-dt / .09); this.vx += (vx / rate - this.vx) * k; this.vy += (vy / rate - this.vy) * k; this.vz += (vz / rate - this.vz) * k; } if (!play) this.vx = this.vy = this.vz = 0;
     const wb = g.fx.wash?.power > .02 ? g.fx.wash.at(x, y, z, this.wb ||= { set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; }, x: 0, y: 0, z: 0 }) : null;
-    const ax = W.x + (wb ? wb.x : 0) - this.vx, ay = (wb ? wb.y : 0) - this.vy, az = W.z + (wb ? wb.z : 0) - this.vz, U = Math.hypot(ax, ay, az), self = g.cam.view === 3 && (mode === 'ride' && g.on === 'board' || rp?.auto); p[P.earU] = U; p[P.earSide] = U > .5 ? (ax * e[0] + ay * e[1] + az * e[2]) / U : 0; p[P.muffle] = (this.head === 0 ? .8 : .45) * (self ? 1 : .6);
+    const wa = this.breeze(g, T, x, y, z), ax = wa.x + (wb ? wb.x : 0) - this.vx, ay = wa.y + (wb ? wb.y : 0) - this.vy, az = wa.z + (wb ? wb.z : 0) - this.vz, U = Math.hypot(ax, ay, az), self = g.cam.view === 3 && (mode === 'ride' && g.on === 'board' || rp?.auto); p[P.earU] = U; p[P.earSide] = U > .5 ? (ax * e[0] + ay * e[1] + az * e[2]) / U : 0; p[P.earFront] = U > .5 ? (ax * e[8] + ay * e[9] + az * e[10]) / U : 0; /* 1: it comes from straight ahead */ p[P.muffle] = (this.head === 0 ? .8 : .45) * (self ? 1 : .6);
     { const s = mode === 'ride' && (g.on === 'fall' || g.rider.mode === 'bail') ? g.rag.x[0] : g.focus, dx = s.x - x, dy = s.y - y, dz = s.z - z, r = dx * e[0] + dy * e[1] + dz * e[2], f = -(dx * e[8] + dy * e[9] + dz * e[10]); p[P.dist] = self ? 1 : Math.hypot(dx, dy, dz); p[P.az] = self ? 0 : Math.atan2(r, Math.hypot(f, dx * e[4] + dy * e[5] + dz * e[6])) * (f < 0 ? -1 : 1) + (f < 0 ? Math.PI * Math.sign(r || 1) : 0); } this.board(g, rp, p);
     p[P.cut] = this.cut; p[P.slow] = rate; p[P.live] = play ? 1 : 0; const yaw = p[P.yaw] = Math.atan2(-e[8], e[10]); p[P.gale] = gale; const storm = p[P.storm] = clamp(.55 * (X.snow || 0) + .7 * smooth(6, 14, gale)), still = clamp(1 - gale / 5) * (1 - storm);
     this.trees(g, T, x, y, z, e, play && !rp, dt); p[P.trees] = this.tL; p[P.treesR] = this.tR;
