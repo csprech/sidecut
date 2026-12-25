@@ -75,4 +75,11 @@ const cliffs = {
   high: { wide: 4096, ring: 1024, cliffs: 1, cornices: 1 },
   ultra: { wide: 4096, ring: 1536, cliffs: 1.4, cornices: 1 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k] }]));
+// wind and falling snow. flakes: how many at most, roof: how fine the picture of what is in their way (0: they fall through roofs and trees), banners: strips of snow off the high crests in a hard wind
+const gusts = {
+  low: { flakes: 12000, roof: 0, banners: 0 },
+  medium: { flakes: 32000, roof: 128, banners: 60 },
+  high: { flakes: 70000, roof: 256, banners: 110 },
+  ultra: { flakes: 110000, roof: 384, banners: 110 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k], ...gusts[k] }]));

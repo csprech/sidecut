@@ -1,5 +1,5 @@
 // The colours and the light of the trees, shared by every level of detail so that they agree.
-import { LIGHT } from './shaders.js';
+import { LIGHT } from './shaders.js'; import { WIND } from '../wind.js';
 import { TILES, ROWS as BROWS } from './boughs.js';
 export const COLS = 16, LINES = 4, MAXV = 8; // the sheet of tree pictures: eight kinds from eight sides
 
@@ -19,10 +19,13 @@ vec3 bark(vec2 uv, float kind, vec3 N, vec3 wd, float seed, out float sn){ float
 // a tree is a cloud of thin things: light wraps round it, shines through the edges and gets lost inside. ao is already in the colour
 vec3 leafLit(vec3 N, vec3 V, vec3 alb, float ao, float sv, vec3 am){ float nl = dot(N, uSun), w = sat((nl + .38)/1.38), t = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl); return alb*(uSunCol*sv*(w + t*.55)*mix(.50, 1., ao)/PI + am); }
 `;
-export const BAND = /* glsl */`uniform vec4 uBand; // the two distances where one level dissolves into the next: from, to, from, to
+export const BAND = WIND + /* glsl */`uniform vec4 uBand; // the two distances where one level dissolves into the next: from, to, from, to
 vec2 bands(float d){ return 1. - vec2(smoothstep(uBand.x, uBand.y, d), smoothstep(uBand.z, uBand.w, d)); }
-vec2 sway(vec3 b, float y, float reach, float ph, float h){ float w = length(uWind), t = uTime; float gust = .55 + .45*sin(t*.37 + dot(b.xz, uWind)*.021/(w + .1)) + .25*sin(t*.91 + b.x*.05); float a = w*w*.00042*gust, f = 2.2 - h*.045; vec2 d = uWind/(w + .01), s = vec2(-d.y, d.x);
-  return (d*(1. + .55*sin(t*f + b.x*.7 + b.z*.9)) + s*.35*sin(t*f*.83 + b.z*.6))*a*y*y + (d*sin(t*5.1 + ph*3. + b.x) + s*sin(t*6.3 + ph*5. + b.z))*reach*min(w*.0045, .05)*(.4 + .6*gust); }
+// b: the foot of the tree, h: its size in metres, y and reach: how far up and how far out on a branch, in tree heights, ph: which branch.
+// A tree is a heavy pole. It leans some time after the gust has come, a little too far, and swings in its own time: 1.3 s at 6 m, 3 s at 18 m (f = .095 + 3.43 DBH/H^2, Moore and Maguire 2004). What it felt a moment ago is the pattern a little further downwind
+vec2 sway(vec3 b, float y, float reach, float ph, float h){ float t = uTime, U = length(uWind), T = .5 + .135*h, run = 1.5*U*T/640.; vec2 d = U > .01 ? uWind/U : vec2(.8, .6), s = vec2(-d.y, d.x), q = vec2(dot(b.xz, vec2(.8, .6)), dot(b.xz, vec2(-.6, .8)))/640.; vec4 m = windMap(b.xz); float k = U*tall(h*.7, m.w);
+  vec3 v = k*(m.x + m.z*vec3(textureLod(uGustT, q - uGust.xy + vec2(run*.2, 0.), 0.).r, textureLod(uGustT, q - uGust.xy + vec2(run*.7, 0.), 0.).r, textureLod(uGustT, q - uGust.xy, 0.).r + .35*textureLod(uGustT, q*3.7 - uGust.zw, 0.).r)), F = v*abs(v)*.00042; float a = F.x + .35*(F.x - F.y), sw = k*k*.0007*m.z*(abs(m.x) + .3), f = 6.2832/T; a += sw*sin(t*f + b.x*.7 + b.z*.9); a /= 1. + 2.5*abs(a);
+  float e = abs(v.z)*(.4 + .6*y); return (d*a + s*(m.y*a + sw*.5*sin(t*f*.83 + b.z*.6)))*y*y + reach*(d*min(e*v.z*.0011, .09) + (d*sin(t*5.1 + ph*3. + b.x) + s*sin(t*6.3 + ph*5. + b.z))*min(e*.0045, .05)); }
 `;
 // the common light model, usable per corner of a card
 export const LIGHT_V = LIGHT.replace(/gl_FragCoord/g, 'vec4(iA.xzxz)').replace(/dFdx|dFdy/g, '0.*');

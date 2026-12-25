@@ -2,7 +2,7 @@
 // `Geo` collects the pieces; `g.pen(K.net)` says what the next pieces are made of. Along with its colour every corner carries `tx`:
 // what it is made of, metres along the piece, metres across it (or height above the snow for things that fold), and the radius of a round bar.
 import * as THREE from 'three';
-import { G, use, material } from './shaders.js';
+import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22 };
@@ -62,11 +62,11 @@ export function signs() {
 // ---------------------------------------------------------------- material
 export const focusU = { value: V(0, -1e4, 0) };
 const own = { uFocus: focusU, uPxl: { value: .001 }, uLive: { value: null }, uLiveE: { value: null }, uBias: { value: 0 }, uMs: { value: 1 } };
-const POSE = /* glsl */`attribute vec4 tx; uniform vec2 uWind; uniform vec3 uFocus; uniform float uPxl;
+const POSE = /* glsl */`attribute vec4 tx; uniform sampler2D uNoise; uniform vec2 uWind; uniform float uBlow; ${WIND}uniform vec3 uFocus; uniform float uPxl;
 // Things that give way (nets, poles, banners, flags) lie down when the rider comes through them; cloth on a pole flies with the wind
 void built(inout vec3 P, inout vec3 N, float t, float over){ float k = floor(tx.x + .5);
-  if (k == 6.){ float u = N.x, stiff = N.z, w = length(uWind), y = N.y; vec2 d = w > .01 ? uWind/w : vec2(1., 0.); float ph = dot(P.xz, vec2(.31, .17)), g = .75 + .35*sin(t*.63 + ph) + .2*sin(t*1.7 + ph*2.3), s = w*g + .9; float yaw = .35*sin(t*.41 + ph*1.7)/(1. + w*.35); d = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw))*d;
-    float lie = mix(smoothstep(.2, 7.5, s), 1., stiff), hx = mix(.18, 1., lie), hy = -sqrt(max(0., 1. - hx*hx)); vec2 q = vec2(-d.y, d.x); float a = (.05 + .10*smoothstep(0., 6., s))*mix(1., .55, stiff), f = t*(2.4 + s*1.15) + ph*7., k1 = 5.2, k2 = 10.7, e = 1. - exp(-u*3.);
+  if (k == 6.){ float u = N.x, stiff = N.z, y = N.y; vec2 d = windAt(P.xz, 4.); float w = length(d), ph = dot(P.xz, vec2(.31, .17)), s = w + .5 + .3*sin(t*.63 + ph); d = w > .01 ? d/w : vec2(1., 0.); float yaw = .35*sin(t*.41 + ph*1.7)/(1. + w*.35); d = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw))*d;
+    float lie = mix(smoothstep(.2, 7.5, s), 1., stiff), hx = mix(.18, 1., lie), hy = -sqrt(max(0., 1. - hx*hx)); vec2 q = vec2(-d.y, d.x); float a = (.05 + .10*smoothstep(0., 6., s))*mix(1., .55, stiff), f = uBlow + ph*7., k1 = 5.2, k2 = 10.7, e = 1. - exp(-u*3.);
     float o = (sin(u*k1 - f + P.y*.9)*a + sin(u*k2 - f*1.9 + P.y*2.3)*a*.35)*u, dv = (cos(u*k1 - f + P.y*.9)*k1*a + cos(u*k2 - f*1.9 + P.y*2.3)*k2*a*.35)*u*e;
     P += vec3(d.x*hx, hy, d.y*hx)*u + vec3(q.x, 0., q.y)*o; N = normalize(vec3(q.x, 0., q.y) - vec3(d.x, 0., d.y)*dv); over = y; }
   if (over > 0.){ vec2 v = P.xz - uFocus.xz; float d = length(v), r = (1. - smoothstep(.5, 2.1, d))*step(abs(P.y - uFocus.y), 4.); if (r > 0.){ vec2 o = v/max(d, .05); P.y -= over*r*.93; P.xz += o*over*r*.6; } } }`;
@@ -116,7 +116,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     vec2 q = vec2(u, v), w = max(fwidth(q), 1e-4), a = abs(fract(q + .5) - .5), l = smoothstep(vec2(.055) + w*.8, max(vec2(.055) - w*.4, 0.), a); float bar = max(l.x, l.y), h = hash1(floor(q)), h2 = hash1(floor(q) + 5.); vec3 G = normalize(N + (T*(h - .5) + B*(h2 - .5))*.05), R = reflect(-V, G); float nv = max(dot(G, V), 0.), f = .07 + .93*pow(1. - nv, 5.); vec3 sky = R.y > .02 ? skyLod(R, 3.) : ambient(vP, R, 1.)*.8; glow = (sky*f + vec3(1., .56, .22)*vC.x*.030*(.5 + .8*h))*(1. - bar); alb = mix(vec3(.016, .017, .018), vec3(vC.y)*(.85 + .3*n), bar); ro = mix(.9, .7, bar); me = 0.; sn = smoothstep(.55, .12, v + (nz(vec2(u*.9, v*.9) + vP.xz) - .5)*1.3)*sat(uSnowLoad*1.2)*.9; }
   else if (k == 22){ ro = .10; wrap = .35; thru = .55; alb = vC*(.9 + .2*n); }
   if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); } }
-  if (k == 13) sn = 1.;
+  if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
   #ifndef MIP
   if (al < .25 && uMs > .5){ if (al*4. <= ignB(gl_FragCoord.xy)) discard; al = .26; } // less than one of the four samples: some of the pixels get one, the rest none
   if (al < .99){ if (uMs < .5 || al < .02){ if (al <= ignB(gl_FragCoord.xy)) discard; al = 1.; } }
@@ -124,8 +124,8 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), 1., sv, am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
   if (sn > .003){ float a = nz(vP.xz*.9), b = nz(vP.xz*2.7 + vP.y); vec3 S = normalize(N + vec3(a - .5, 0., b - .5)*.35); c = mix(c, snowLit(vP, S, N, V, d, sv, am, 1., .6, vec3(1.)), sn); }
   gl_FragColor = vec4(applyFog(c, vP), al); }`;
-export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uSnowLoad'), ...own, uSigns: { value: signs() } } });
-export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
+export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad'), ...own, uSigns: { value: signs() } } });
+export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uNoise', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
  #ifdef USE_INSTANCING
  M = M*instanceMatrix;
  #endif

@@ -5,7 +5,7 @@ import { PCSS } from './shadow.js'; import { BLOCKS, DRAWN } from '../blocks.js'
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
 export const G = {
-  uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) },
+  uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
   uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
   uSurf: { value: null }, uGI: { value: null }, uPath: { value: null },

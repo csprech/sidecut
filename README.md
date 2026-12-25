@@ -128,7 +128,7 @@ The rider weighs 76 kg, and the board only does what that weight makes it do.
 
 ## Weather
 
-Clouds, wind, fog and snowfall change while you ride. New snow piles up, fills in old tracks, slows you a little and softens landings. **Settings > Riding > Weather**, or **Weather** in the pause menu, lets you keep what is typical for the place or hold one kind: clear, broken cloud, windy, overcast, fog, light snow or storm. Lessons keep the weather of the place.
+Clouds, wind, fog and snowfall change while you ride. One wind field (`src/wind.js`) drives everything: faster over ridges and through notches, sheltered in lee sides and forests, weaker near the snow, with gusts that travel across the mountain and sway trees, flags, chairs and clothes in turn. Falling snow is real-sized, stops at roofs, trees and chairs, and settles on flat surfaces; in hard wind, snakes and sheets run along the snow, banners stream off high crests, and gusts shake powder from laden trees. New snow piles up, fills in old tracks, slows you a little and softens landings. **Settings > Riding > Weather**, or **Weather** in the pause menu, lets you keep what is typical for the place or hold one kind: clear, broken cloud, windy, overcast, fog, light snow or storm. Lessons keep the weather of the place.
 
 ## Rider and clothes
 
@@ -193,7 +193,7 @@ Settings > Sound has a choice between headphones and speakers, a volume for ever
 ## Tests
 
 - `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, level and delay between the ears, echoes by distance, the side a forest is on, the notes of rails by length, peaks, clicks and processor time
-- `npm test`: physics, features and full runs on every mountain, how each kind of snow holds, brakes and glides, that nothing in the air changes your spin, how hard you can land, the follow camera and the replay cameras, stick curves and timing, what the vibration tells you with closed eyes, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, that marks in the snow stay where they were made, that loose cloth flutters, floats and drops without going through the body, and sound
+- `npm test`: physics, features and full runs on every mountain, how each kind of snow holds, brakes and glides, that nothing in the air changes your spin, how hard you can land, the follow camera and the replay cameras, stick curves and timing, what the vibration tells you with closed eyes, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, that marks in the snow stay where they were made, that the wind speeds up over ridges, shelters behind them and in woods, travels in gusts and lifts snow off crests and laden trees, that loose cloth flutters, floats and drops without going through the body, and sound
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile, `test/settings.mjs` the control settings, the panel after a try and the replay
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
 - `npm run test:line`: rides every jump at the speed riders naturally reach

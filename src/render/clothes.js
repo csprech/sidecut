@@ -31,23 +31,27 @@ export const FABRIC = `float hh(vec2 p, float n){ p = mod(p, n); return fract(si
 
 // Two shaders come out of this one: SEWN for everything made of cloth, and one for the rest, so that neither has to carry the other.
 // The mesh brings the real folds, for the pose the rider is in. The shader adds what is smaller than those: crumpled shell, weave, seams and the puckers beside them, zips, pockets, wear, stuck snow.
-export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, cl; attribute vec3 L0; uniform mat4 uB[30]; uniform float uSnow[30]; uniform vec3 uArm; uniform vec4 uLeg; uniform float uTime, uFlap, uHem; uniform sampler2D uCloth; varying vec3 vP, vN, vL; varying vec4 vQ, vM; varying mat3 vT;
+export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, cl; attribute vec3 L0; uniform mat4 uB[30], uThigh[2]; uniform float uSnow[30]; uniform vec3 uArm; uniform vec4 uLeg; uniform float uTime, uFlap, uHem; uniform sampler2D uCloth; varying vec3 vP, vN, vL; varying vec4 vQ, vM; varying mat3 vT;
   vec4 net(vec4 c, float m){ return mix(textureLod(uCloth, c.xy, 0.), textureLod(uCloth, c.zw, 0.), m); }
   void main(){ int k = int(ms.x + .5); bool dressed = k < 2 || k == 10 || k == 13; float y = position.y, left = smoothstep(-.03, .03, position.x), t, e;
     if (k == 1){ t = mix(uLeg.y, uLeg.x, left); e = mix(uLeg.w, uLeg.z, left); } else { t = mix(uArm.x, mix(uLeg.y, uLeg.x, left), smoothstep(1.08, .92, y)); e = min(1., mix(uArm.z, uArm.y, left))*(1. - .35*t); } if (!dressed) t = e = 0.; t = min(t, 1.04); // folds for the pose: riding, halfway down, all the way down, arms up or legs straight
     float w2 = max(0., 2.*t - 1.), w1 = min(2.*t, max(0., 2. - 2.*t)), w0 = max(0., 1. - w1 - w2 - e); vec3 q = (d1.xyz*w1 + d2.xyz*w2 + d3.xyz*e)*.33, n = normalize(normal*w0 + n1.xyz*w1 + n2.xyz*w2 + n3.xyz*e); float ao = (ms.z/255.*w0 + d1.w*w1 + d2.w*w2 + d3.w*e)/(w0 + w1 + w2 + e), al = (abs(position.x) - .21)*.703 + (1.428 - y)*.711, back = 0.;
-    if (k == 1){ q -= n*smoothstep(uHem + .03, uHem + .14, y)*.022; back = .05*smoothstep(.18, .44, y); } // held in where the jacket hangs over it
+    if (k == 1){ q -= n*smoothstep(uHem + .03, uHem + .14, y)*.022; back = .035*smoothstep(.18, .44, y); } // held in where the jacket hangs over it
     if (k == 2) { q -= n*smoothstep(.15, .24, y)*.006; back = .03*smoothstep(.14, .19, y); } if (k == 3){ q -= n*smoothstep(.565, .535, al)*.006; back = .025*smoothstep(.572, .555, al); } if (k == 6) back = .02*smoothstep(1.575, 1.55, y); if (k == 10) back = -.012; if (k == 13) back = -.010; // the shaft of a boot is inside the trouser leg, the cuff of a mitt inside the sleeve
     ivec4 b = ivec4(wi + .5); mat4 M = uB[b.x]*ww.x + uB[b.y]*ww.y + uB[b.z]*ww.z + uB[b.w]*ww.w; vec3 ax = normalize(M[0].xyz), az = normalize(cross(ax, M[1].xyz)); mat3 R = mat3(ax, cross(az, ax), az); vec4 w = M*vec4(position, 1.); w.xyz += R*q; n = R*n;
     float g = dressed ? n1.w*.15*(k == 1 ? 1. - .6*t : 1.) : 0.; if (g > .0015){ // where loose cloth is just now, and which way that turns it
       vec4 o = net(cl, n2.w); float r = min(g/(o.w + .004), 1.25); vec3 O = o.xyz*r; float dn = dot(O, n); if (dn < -.85*g) O -= n*(dn + .85*g); w.xyz += O;
 #ifndef CAST
-      vec4 du = vec4(1./16., 0., 1./16., 0.), dv = vec4(0., 1./42., 0., 1./42.); vec3 gu = (net(cl + du, n2.w) - net(cl - du, n2.w)).xyz*r, gv = (net(cl + dv, n2.w) - net(cl - dv, n2.w)).xyz*r;
+      vec4 du = vec4(1./16., 0., 1./16., 0.), dv = vec4(0., 1./52., 0., 1./52.); vec3 gu = (net(cl + du, n2.w) - net(cl - du, n2.w)).xyz*r, gv = (net(cl + dv, n2.w) - net(cl - dv, n2.w)).xyz*r;
       float s = k == 1 ? 0. : n2.w; vec2 l = k == 1 ? vec2(.10, .229) : mix(vec2(.157, .288), vec2(.067, .171), s); vec3 tv = normalize(mix(-R[1], R*vec3(.703*sign(position.x), -.711, 0.), s)), tu = cross(n, tv); float a = uFlap*min(g, .05)*.05, f = uTime*43. + y*88. + position.x*41. + cl.x*9.; // gu: round the limb, gv: along it
       n = normalize(n - tu*dot(gu, n)/l.x - tv*(dot(gv, n)/l.y + a*88.*cos(f))); w.xyz += n*a*sin(f);
 #endif
     }
-    vP = w.xyz; vN = n; vT = R; vL = L0; vQ = vec4(ms.x, ao, y, g); vM = vec4(ms.y, uSnow[b.x]*ww.x + uSnow[b.y]*ww.y + uSnow[b.z]*ww.z + uSnow[b.w]*ww.w, t, e); vec4 v = viewMatrix*w; v.xyz *= 1. + back/length(v.xyz); /* what lies underneath never wins */ gl_Position = projectionMatrix*v; }`,
+    if (k == 0 && y < 1.12) for (int l = 0; l < 2; l++){ // a jacket lies on the thighs and never goes through them: hulls of the trousers, see cloth.js
+      vec3 p = (uThigh[l]*vec4(w.xyz, 1.)).xyz; vec2 c = vec2(p.x + (l == 0 ? -.105 : .105), p.z); float r = max(length(c), 1e-3), v = (.92 - p.y)*8.75, h = textureLod(uCloth, vec2(atan(c.x, c.y)/6.2832, (42.5 + float(l)*5. + clamp(v, 0., 4.))/52.), 0.).r, d = (h + .010 - r)*smoothstep(-.3, .3, v)*smoothstep(4.4, 3.6, v)*step(.05, h);
+      if (d > 0.){ vec3 o = vec3(c.x, 0., c.y)/r*mat3(uThigh[l]); w.xyz += o*d; n = normalize(mix(n, o, .55*smoothstep(0., .03, d))); }
+    }
+    vP = w.xyz; vN = n; vT = R; vL = L0; vQ = vec4(ms.x, ao, y, g); vM = vec4(ms.y, uSnow[b.x]*ww.x + uSnow[b.y]*ww.y + uSnow[b.z]*ww.z + uSnow[b.w]*ww.w, t, e); vec4 v = viewMatrix*w; if (k == 0) back = .07*smoothstep(1.15, 1., y)*smoothstep(.1, -.2, -dot(mat3(viewMatrix)*n, normalize(v.xyz))); /* where we look into a jacket from below, the legs are in front of it */ v.xyz *= 1. + back/length(v.xyz); /* what lies underneath never wins */ gl_Position = projectionMatrix*v; }`,
   frag: `varying vec3 vP, vN, vL; varying vec4 vQ, vM; varying mat3 vT; uniform vec3 uC[11], uC2; uniform vec4 uWear, uFab, uLeg; uniform float uFill, uHem, uCold; uniform sampler2D uWord, uFace, uWeave; uniform highp sampler2D uMidH;
   float px, H; // the size of a pixel on the cloth, and the height of everything that is only drawn, both in metres
   float seen(float w){ return smoothstep(w*.55, w*.22, px); } // whether something this wide can still be made out: threads never at 4 m
@@ -123,7 +127,7 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
 #ifdef GEAR
     if (k == 11){ vec3 b = alb; float n = texture2D(uNoise, L.xy*29.).r; rough = .43 + .16*(n - .5); f0 = .028; H += texture2D(uNoise, L.xy*61.).r*.00022*seen(.004); alb *= vec3(1.03, .97, .94); vec2 ck = abs(L.xy - vec2(.5, .5)); alb *= mix(vec3(1.), vec3(1.12, .80, .78), uCold*.55*smoothstep(.15, .0, abs(ck.x - .13))*smoothstep(.13, .0, abs(L.y - .53))); alb *= mix(vec3(1.), vec3(1.14, .80, .78), uCold*.7*smoothstep(.055, .0, length((L.xy - vec2(.5, .545))*vec2(1., .8)))); }
 #endif
-    alb = mix(alb, inkC, ink); if (back && k < 2){ alb *= k == 1 || hood ? .85 : .55; ao *= k == 1 || hood ? .7 : .5; sheen = 0.; coat = 0.; }
+    alb = mix(alb, inkC, ink); if (back && k < 2){ float in_ = 1.; if (k == 0 && !hood) in_ = max(mix(smoothstep(uHem + .32, uHem + .18, L.y), smoothstep(.40, .47, arm(L).x), onArm(L)), smoothstep(1.46, 1.50, L.y)); /* the lining shows at the hem, the cuffs and the collar. Anywhere else it is a fold that has gone through itself */ alb *= mix(1., k == 1 || hood ? .85 : .55, in_); ao *= mix(.9, k == 1 || hood ? .7 : .5, in_); sheen = 0.; coat = 0.; }
     float snow = vM.y, stuck = 0., wet = sat(-snow*1.7); alb *= 1. - .46*wet; rough = mix(rough, .30, wet*.85); f0 = mix(f0, .035, wet); sheen *= 1. - wet; // soaked cloth is darker and shines
     if (k != 5 && !back && snow > .01){ // stuck snow: loose specks at first, then clumps where it was pressed on; folds and whatever faces up hold it longest
       vec2 q = fab >= 0 || k == 3 ? c : L.xy + L.z*vec2(.73, .41); float n = texture2D(uNoise, q*1.3 + .11).r - .5, g = texture2D(uNoise, q*13.).r + (texture2D(uNoise, q*47. + .23).r - .5)*.55, s = snow*(k == 11 ? .25 : k == 2 ? 1.15 : k == 3 ? 1.1 : k == 7 || k == 4 ? .6 : fuzz > 0. || fab == 3 ? 1.2 : 1.); if (k == 1) s += snow*.45*smoothstep(.42, .10, L.y);
