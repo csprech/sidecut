@@ -1,4 +1,16 @@
 // Where land and water meet, worked out on the heights alone: which hollows hold the lake, the strip that the tide keeps free of snow, and lakes that are frozen over.
+// What a place says about its water, and all it has to say. Everything has a value of its own when it is left out:
+//   water: { level: 0,            metres above the sea. Needed. Land below it is under water (sea, fjord), or only the hollow that holds the lake (lake)
+//            kind: 'sea',         'sea': swell and long waves, 'fjord': short waves, no swell, 'lake': flat, only where the ground is a shallow hollow of at most 10 m (tools/dem/bake.py lays that floor)
+//            ice: 0,              0 to 1. From .12 broken ice drifts on it and icebergs and floes stand in it, more the higher it is (.5: a fjord with a glacier in it). It also ices the stones of the shore
+//            frozen: false,       lakes only: black ice under drifts that a board, boots and the snowmobile ride on. No waves, no icebergs
+//            tint: 'coast',       a name from TINT in render/water.js ('ocean', 'coast', 'fjord', 'lake', 'milk' below a glacier, 'silt'; by kind when left out), or the colour of the deep as [r, g, b]
+//            tide: .9,            metres above the level that stay free of snow (1.1 in a fjord, .1 at a lake)
+//            swell: 1.1,          metres, the height of the long waves (only the sea has them)
+//            at: [x, z] }         a spot that is in the lake for certain, when the lake is small or the ground knows several hollows
+//   glacier: .85 or { amount, dir, elev }   how much bare ice shows blue where the snow is off; dir: which way it flows in radians, elev: only above this height. .6 when the place has crevasses and says nothing
+//   crevasses: [...]             in place of those in places/slots.js, in the same form (see crevasse.js); [] for none. To find spots for a new place: node tools/dem/crevasses.mjs <id>
+// After the build the terrain has: T.water (the level, or null), T.frozen, T.tide, T.pool(x, z) (in the lake or not; null at the sea), T.pond (the box round it), T.bergs, T.floes, T.crevasses. T.deep(x, z, T.bed(x, z)) is the depth of the water there.
 import{clamp,lerp,smooth,noise}from'./util.js';
 import{placeIce}from'./ice.js';
 const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128; // the fields of terrain.js
