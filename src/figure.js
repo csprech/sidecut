@@ -31,10 +31,10 @@ export function walkPose(B, W, T, dt, t) { // returns feet that touched down thi
   if (s && W.stuck > .001) { const k = smooth(0, 1, W.stuck), bf = V(s.f.x * .10, 1, s.f.z * .10).normalize(), bu = s.f.clone().addScaledVector(bf, -s.f.dot(bf)).normalize(); P.board.lerp(V(s.x, T.height(s.x, s.z) + .56, s.z), k); P.board.y += Math.sin(k * Math.PI) * .35; P.boardF.lerp(bf, k).normalize(); P.boardU.lerp(bu, k); P.boardU.addScaledVector(P.boardF, -P.boardU.dot(P.boardF)).normalize(); } B.flex = [0, 0, 0]; B.grip.L = B.grip.R = .9 * K; return down;
 }
 
-export function sledBoard(P, S) { P.boardF.copy(S.f); P.boardU.copy(S.r); S.world(.345, .17, .80, P.board); }
+export function sledBoard(P, S) { P.boardF.copy(S.f).addScaledVector(S.u, -.0515).normalize().negate(); P.boardU.copy(S.r); S.world(.262, .205, .93, P.board); /* in the rack on the tunnel, base towards the seat, nose to the back */ }
 export function sitPose(B, S, dt, t) {
-  const P = B.P, { r, u, f } = S, lean = S.lean, st = B.sst = damp(B.sst || 0, S.airT > .12 ? 1 : clamp(S.speed / 26) * .35, 7, dt), up = u.clone().multiplyScalar(.75).addScaledVector(UP, .35).addScaledVector(r, lean * .30).normalize(), l = r.clone().negate(); S.world(lean * .13, .47 + st * .13, .24 - st * .05, P.pelvis);
+  const P = B.P, { r, u, f } = S, lean = S.lean, st = B.sst = damp(B.sst || 0, S.airT > .12 ? 1 : clamp(S.speed / 26 * .35 + (S.sf.powder || 0) * clamp(S.speed / 6) * .55 + Math.abs(lean) * .25), 7, dt), up = u.clone().multiplyScalar(.75).addScaledVector(UP, .35).addScaledVector(r, lean * .30).normalize(), ft = f.clone().multiplyScalar(.993).addScaledVector(u, -.118), fu = u.clone().multiplyScalar(.993).addScaledVector(f, .118); S.world(lean * .13, .47 + st * .13, .24 - st * .05, P.pelvis);
   const hf = f.clone().addScaledVector(up, -f.dot(up)).normalize(), cf0 = rot(hf.clone(), up, -S.steer * .35), { cu, cf } = trunk(P, up, hf, cf0, .42 + st * .22 + S.thr * .06 + Math.sin(t * 40) * .004 * S.rpm); const look = rot(f.clone(), UP, -S.steer * .8); look.y -= .10; head(P, up, cu, cf, look);
-  for (const [s, k] of [['L', -1], ['R', 1]]) { const h = V(k * .325, .195, .07).applyMatrix4(S.bars.matrix).addScaledVector(f, -.065).addScaledVector(u, .035); arm(P, s, h, r.clone().multiplyScalar(k * .8).addScaledVector(u, -.45).addScaledVector(f, -.35), f); leg(P, s, S.world(k * .31, -.068, -.08), f.clone().addScaledVector(u, .75).addScaledVector(r, k * .32), f, u); }
-  P.footU.copy(u); sledBoard(P, S); B.flex = [0, 0, 0]; B.grip.L = B.grip.R = .95;
+  for (const [s, k] of [['L', -1], ['R', 1]]) { const h = S.grip(k).addScaledVector(f, -.065).addScaledVector(u, .035); arm(P, s, h, r.clone().multiplyScalar(k * .8).addScaledVector(u, -.45).addScaledVector(f, -.35), f); leg(P, s, S.world(k * .31, -.072, -.10), f.clone().addScaledVector(u, .75).addScaledVector(r, k * .32), ft, fu); }
+  P.footU.copy(fu); sledBoard(P, S); B.flex = [0, 0, 0]; B.grip.L = B.grip.R = .95;
 }

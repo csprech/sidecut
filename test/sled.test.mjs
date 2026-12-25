@@ -1,0 +1,94 @@
+// Snowmobile model, rig, suspension, moving track, replay state and rider pose without a browser.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
+import * as THREE from 'three';
+import { slope } from './lib.mjs'; import { PRESETS } from '../src/render/presets.js'; import { Body } from '../src/pose.js'; import { sitPose, sledBoard } from '../src/figure.js';
+
+// Read assets/sled/sled.png directly on disk the same way png16 + loadSled do in the browser.
+function readPacked(path) {
+  const b = fs.readFileSync(path), dv = new DataView(b.buffer, b.byteOffset, b.byteLength); let o = 8, w = 0, h = 0, ch = 4; const parts = [];
+  while (o < b.length) { const n = dv.getUint32(o), t = b.subarray(o + 4, o + 8).toString(); if (t === 'IHDR') { w = dv.getUint32(o + 8); h = dv.getUint32(o + 12); ch = { 0: 1, 2: 3, 4: 2, 6: 4 }[b[o + 17]]; } else if (t === 'IDAT') parts.push(b.subarray(o + 8, o + 8 + n)); o += 12 + n; }
+  const raw = zlib.inflateSync(Buffer.concat(parts)), st = w * ch, a = new Uint8Array(st * h);
+  for (let y = 0; y < h; y++) a.set(raw.subarray(y * (st + 1) + 1, y * (st + 1) + 1 + st), y * st);
+  const n = new DataView(a.buffer).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(a.subarray(4, 4 + n)));
+  hdr.data = a.subarray(4 + n); return hdr;
+}
+
+const H = readPacked('assets/sled/sled.png');
+
+test('packed sled assets exist, stay within size budget and unpack cleanly at every LOD', () => {
+  const meshBytes = fs.statSync('assets/sled/sled.png').size, decalBytes = fs.statSync('assets/sled/decals.webp').size;
+  assert.ok(meshBytes > 200000 && meshBytes < 2_000_000, `sled.png size ${meshBytes}`);
+  assert.ok(decalBytes > 20000 && decalBytes < 500_000, `decals.webp size ${decalBytes}`);
+  assert.equal(H.levels.length, 3); assert.equal(H.tracks.length, 3);
+  assert.ok(H.levels[0].triangles > H.levels[1].triangles && H.levels[1].triangles > H.levels[2].triangles, 'body LODs descend');
+  assert.ok(H.tracks[0].triangles > H.tracks[1].triangles && H.tracks[1].triangles > H.tracks[2].triangles, 'track LODs descend');
+  assert.ok(H.levels[2].triangles < 25000 && H.tracks[2].triangles * (H.belt.count / 2) < 4000, 'LOD 2 stays light for Low');
+  const D = H.data, num = (o, len, i) => { const z = D[o + i] | D[o + len + i] << 8; return z >> 1 ^ -(z & 1); };
+  for (const [name, list] of [['body', H.levels], ['track', H.tracks]]) {
+    for (let lv = 0; lv < list.length; lv++) {
+      const g = list[lv], at = g.at, R = g.pieces, n0 = R.reduce((s, r) => s + r[0], 0), nt = R.reduce((s, r) => s + r[1] * 3, 0);
+      let v0 = 0, i0 = 0, vo = 0, minX = 9, maxX = -9, minY = 9, maxY = -9, minZ = 9, maxZ = -9;
+      for (const [np, tris, a, b, mat, dec, heat, fl] of R) {
+        assert.ok(mat >= 0 && mat < H.mats.length); assert.ok(a >= 0 && a < H.parts.length);
+        for (let c = 0; c < 3; c++) { let x = 0; for (let i = 0; i < np; i++) { x += num(at.p, n0 * 3, c * n0 + v0 + i); const v = x / 32767 * 2; if (c === 0) { minX = Math.min(minX, v); maxX = Math.max(maxX, v); } else if (c === 1) { minY = Math.min(minY, v); maxY = Math.max(maxY, v); } else { minZ = Math.min(minZ, v); maxZ = Math.max(maxZ, v); } } }
+        let top = 0; for (let i = 0; i < tris * 3; i++) { const e = top - (D[at.i + i0 + i] | D[at.i + nt + i0 + i] << 8); assert.ok(e >= 0 && e < np, `${name}${lv} bad index ${e}/${np}`); if (e + 1 > top) top = e + 1; }
+        v0 += np; i0 += tris * 3; vo += np * (fl & 1 ? 2 : 1);
+      }
+      assert.equal(vo, g.points);
+      if (name === 'body') { const len = maxZ - minZ, ht = maxY - minY; assert.ok(len > 3.0 && len < 3.5, `length ${len}`); assert.ok(ht > 1.1 && ht < 1.5, `height ${ht}`); }
+    }
+  }
+});
+
+test('quality presets keep Low fast and define LODs for every tier', () => {
+  for (const k of ['low', 'medium', 'high', 'ultra']) {
+    const p = PRESETS[k]; assert.ok(Array.isArray(p.sledLevels) && p.sledLevels.length === 3, k);
+    assert.ok(Array.isArray(p.sledFar) && p.sledFar.length === 2, k);
+    assert.ok(p.sledBlur === 0 || p.sledBlur === 1, k);
+  }
+  assert.deepEqual(PRESETS.low.sledLevels, [2, 2, 2]);
+  assert.equal(PRESETS.low.sledBlur, 0);
+});
+
+test('SledMesh rig, moving track shader uniforms, Sled replay ring and rider pose stay finite and aligned', async () => {
+  // Stub fetch & TextureLoader for SledMesh in Node
+  const origFetch = globalThis.fetch, origLoad = THREE.TextureLoader.prototype.loadAsync;
+  globalThis.fetch = async url => { const p = String(url).replace(/^\.\//, ''); const b = fs.readFileSync(p); return { arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
+  THREE.TextureLoader.prototype.loadAsync = async () => new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  try {
+    const { Sled } = await import('../src/sled.js');
+    const eng = { scene: { add() {} }, cam: { position: new THREE.Vector3(0, 2, 4) }, caster(m, dep) { return { m, mesh: m, dep }; } };
+    const S = new Sled(eng); await S.mesh.ready; S.mesh.quality(PRESETS.high);
+    const T = slope(10); S.place(T, 0, 20, 0);
+    const B = new Body(), I = { lx: .35, ly: 0, rx: 0, ry: 0, rt: .85, lt: 0 };
+    for (let i = 0; i < 90; i++) {
+      S.step(I, 1 / 60, T); S.keep(i, 120); sitPose(B, S, 1 / 60, i / 60);
+      // Verify no NaN in rig matrices, belt spline, or track blur uniforms at speed
+      const u = S.mesh.u;
+      assert.ok(Number.isFinite(u.uRoll.value.x) && Number.isFinite(u.uLodRoll.value.x) && Number.isFinite(u.uLodRoll.value.y) && Number.isFinite(u.uLodRoll.value.z), `step ${i} track roll finite`);
+      for (let j = 0; j < u.uBelt.value.length; j++) assert.ok(Number.isFinite(u.uBelt.value[j]), `belt[${j}] finite`);
+      for (let j = 0; j < u.uPart.value.length; j++) assert.ok(Number.isFinite(u.uPart.value[j]), `part[${j}] finite`);
+    }
+    assert.ok(S.speed > 8, `sled accelerated to ${S.speed.toFixed(1)} m/s`);
+    assert.ok(S.mesh.fast, 'fast track blur activates at driving speed on High');
+    assert.ok(S.mesh.u.uLodRoll.value.y > 0 && S.mesh.u.uLodRoll.value.y <= .178, `blur span ${S.mesh.u.uLodRoll.value.y}`);
+    // Rider pose alignment: hands near grips, boots on running boards, board in rack
+    for (const [s, k] of [['L', -1], ['R', 1]]) {
+      const g = S.grip(k), wr = B.P['wr' + s], tip = B.P['tip' + s];
+      assert.ok(wr.distanceTo(g) < .16 && tip.distanceTo(g) < .24, `hand ${s} near grip`);
+      const boardPt = S.world(k * .31, -.195, -.10);
+      assert.ok(B.P['an' + s].distanceTo(boardPt) < .16, `ankle ${s} above running board`);
+    }
+    sledBoard(B.P, S); assert.ok(B.P.board.distanceTo(S.world(.262, .205, .93)) < 1e-4);
+    // Replay ring recall interpolates cleanly and restores static pose at dt=0
+    const rs = Object.assign(Object.create(S), { p: S.p.clone(), q: S.q.clone(), v: S.v.clone(), f: S.f.clone(), r: S.r.clone(), u: S.u.clone(), sf: S.sf });
+    rs.recall(20, 21, .5); rs.draw(0);
+    assert.ok(Number.isFinite(rs.look.v) && Number.isFinite(rs.look.flap) && Number.isFinite(rs.look.cake));
+    assert.equal(S.mesh.fast, false, 'paused replay uses crisp unblurred track');
+    // Low quality disables track blur and selects LOD 2
+    S.mesh.quality(PRESETS.low); S.draw(1 / 60);
+    assert.equal(S.mesh.lv, 2); assert.equal(S.mesh.fast, false);
+  } finally {
+    globalThis.fetch = origFetch; THREE.TextureLoader.prototype.loadAsync = origLoad;
+  }
+});

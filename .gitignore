@@ -1,4 +1,4 @@
 shots/
 node_modules/
 *.log
-__pycache__
+__pycache__/
