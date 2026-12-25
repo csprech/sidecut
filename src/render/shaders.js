@@ -131,7 +131,7 @@ const SPIN = { value: new THREE.Vector2() }; export const spin = (f, k = 1) => {
     return step(n*.995, a - .001);
     #endif
   #elif SAMPLES == 0
-    return step(.5, a);
+    return step(.3, a);
   #else
     return a;
   #endif

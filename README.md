@@ -108,7 +108,7 @@ Each jump shows the speed it needs, the speed riders arrive with, and how hard t
 
 The first start measures your computer and picks Low, Medium, High or Ultra. Settings > Graphics has each option on its own, a frame rate limit, and automatic resolution that holds the frame rate.
 
-**Upscaling** draws fewer pixels and rebuilds the full picture from the frames before it: Quality draws 67% of the width and height, Balanced 58%, Performance 50%. Native draws all of them and only calms the edges, and Off shows each frame as it is. **Resolution** is the size of the finished picture, whatever the upscaling. High and Ultra start at Native, Medium at Quality, Low at Performance.
+**Upscaling** draws fewer pixels and rebuilds the full picture from the frames before it: Ultra quality draws 77% of the width and height, Quality 67%, Balanced 58%, Performance 50%. Native draws all of them and only calms the edges, and Off shows each frame as it is. **Resolution** is the size of the finished picture, whatever the upscaling. High and Ultra start at Native, Medium at Ultra quality. Low starts without, at 70% resolution: at that cost it keeps more of the snow's texture.
 
 Pause a replay and hold the view still, and the game takes a photograph: in about four seconds it adds up 256 frames with real lens blur and soft shadows.
 
