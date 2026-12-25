@@ -1,127 +1,145 @@
-// The snow surface up close. Three generated, seamless height tiles (grain, broken chunks, old ski and board tracks), a 1 cm track map that
-// scrolls with the rider on top of the wide one, and the shader code that adds them up into slope, shade and cavity for terrain and jumps alike.
-import * as THREE from 'three';
-import { G, fsq, pass, rt } from './shaders.js';
+// The snow surface in the shader: which kind of snow lies where, its height and slope up close, the light that soaks through it, and its crystals.
+// The height tiles come from snowTiles.js, the marks of boards and bodies from marks.js. Terrain (ground.js) and shaped jumps (objects.js) both use this.
+import { G } from './shaders.js';
+import { TILES, LAYER, bakeTiles, tileMats, warm } from './snowTiles.js';
+import { Marks, FINE } from './marks.js';
+export { FINE };
 
-const TILE = { grain: 2, crumb: 3.2, lines: 26 }, MAXS = 420, CELLS = 16; export const FINE = 20.48;
-const NOISE = /* glsl */`
-uvec2 pcg(uvec2 v){ v = v*1664525u + 1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v >> 16u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v >> 16u; return v; }
-vec2 rnd(ivec2 c, int per, int s){ c = ((c % per) + per) % per; return vec2(pcg(uvec2(c.x + s*977, c.y + s*3313)))/4294967295.; }
-float gr(ivec2 c, vec2 f, int per, int s){ float a = rnd(c, per, s).x*6.2831853; return dot(vec2(cos(a), sin(a)), f); }
-float gn(vec2 p, int per, int s){ p *= float(per); ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i), u = f*f*f*(f*(f*6. - 15.) + 10.); return 1.5*mix(mix(gr(i, f, per, s), gr(i + ivec2(1, 0), f - vec2(1., 0.), per, s), u.x), mix(gr(i + ivec2(0, 1), f - vec2(0., 1.), per, s), gr(i + ivec2(1, 1), f - 1., per, s), u.x), u.y); }
-`;
-// broken pieces: worn blocks of many sizes, tallest wins. y carries how much loose snow it takes before this one shows
-const CHUNK = /* glsl */`
-vec2 chunks(vec2 p, int per, float size, float big, int s){ vec2 q = p*float(per); ivec2 i = ivec2(floor(q)); vec2 f = q - vec2(i), best = vec2(0., 1.); float cell = TS/float(per);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ ivec2 c = i + ivec2(x, y); vec2 r = rnd(c, per, s), r2 = rnd(c, per, s + 7), r3 = rnd(c, per, s + 13); vec2 d = (f - vec2(x, y) - .15 - .7*r)*cell; float R = size*(.35 + .65*r2.x*r2.x);
-    float a = r3.x*6.2832, m = -9., l = length(d*vec2(1. + .5*r3.y, 1.)); for (int k = 0; k < 5; k++){ float b = a + float(k)*1.2566 + (fract(r3.y*float(k + 3)*7.31) - .5)*.8; m = max(m, dot(d, vec2(cos(b), sin(b)))); }
-    float dome = sqrt(max(0., R*R - l*l)), block = min(R*.8, max(0., R*.95 - m)*1.5), h = mix(dome, block, .35 + .5*r2.y); float t = clamp(mix(r2.y, 1., big), 0.02, 1.); if (h > best.x) best = vec2(h, t); }
-  return best; }
-`;
-const HEIGHTS = {
-  // sintered crystals and soft wind-packed lumps
-  grain: `float n = gn(p, 5, 1)*.0075 + gn(p, 11, 2)*.0062 + gn(p, 23, 3)*.0042 + gn(p, 52, 4)*.0026 + gn(p, 118, 5)*.0013 + gn(p, 240, 6)*.0006; vec2 k = p + vec2(gn(p, 17, 8), gn(p, 17, 9))*.012; float r = 1. - abs(gn(k, 9, 10)); n += .005*r*r*r; vec2 c = chunks(p, 70, .011, 0., 21); n += c.x*.45*step(c.y, .62); return vec4(n, 0., 0., 1.);`,
-  crumb: `vec2 b = vec2(0., 1.); vec2 c = chunks(p, 11, .062, .72, 31); if (c.x > b.x) b = c; c = chunks(p, 23, .034, .42, 32); if (c.x > b.x) b = c; c = chunks(p, 47, .019, .14, 33); if (c.x > b.x) b = c; c = chunks(p, 101, .0095, 0., 34); if (c.x > b.x) b = c; float n = gn(p, 40, 41)*.4 + gn(p, 95, 42)*.35 + gn(p, 190, 43)*.25; return vec4(b.x*(1. + n*.22), b.y, 0., 1.);`,
-  // a season of other people: paired skis, carved lines and wide scrapes, the newest cutting the older ones
-  lines: `float h = gn(p, 13, 50)*.006 + gn(p, 37, 51)*.004, deb = .10 + .1*gn(p, 19, 52); float x = p.x*TS, z = p.y;
-    for (int i = 0; i < 54; i++){ vec2 a = rnd(ivec2(i, 1), 997, 60), b = rnd(ivec2(i, 2), 997, 61), c = rnd(ivec2(i, 3), 997, 62), e = rnd(ivec2(i, 4), 997, 63); float m = a.y < .10 ? 1. : a.y < .20 ? -1. : 0., A = .5 + 2.6*b.x*b.x, B = (c.x < .5 ? .7 : .15)*b.y, w = 6.2831853;
-      float xc = a.x*TS + m*z*TS + A*sin(w*z + c.y*w) + B*sin(w*(c.x < .5 ? 3. : 2.)*z + e.x*w), dx = m*TS + A*w*cos(w*z + c.y*w) + B*w*(c.x < .5 ? 3. : 2.)*cos(w*(c.x < .5 ? 3. : 2.)*z + e.x*w); float s = x - xc; s -= TS*floor(s/TS + .5); s /= sqrt(1. + dx*dx/(TS*TS)); if (abs(s) > 1.3) continue;
-      float on = smoothstep(-.35, -.05, gn(vec2(.37 + float(i)*.0137, z), 4, 70 + i) + e.y*.35); if (on <= 0.) continue; float n = gn(p, 60, 53), n2 = gn(p, 150, 54), str = gn(vec2(s*.11 + a.x, z*.02), 128, 55); float kind = e.x;
-      if (kind < .56){ float sep = .09 + .16*b.y*b.y + .05*gn(vec2(a.x, z), 6, 80), lean = (e.y - .5)*2.; for (int k = -1; k <= 1; k += 2){ float u = abs(s - float(k)*sep) + n*.004, dp = (.006 + .009*a.x)*on; float in_ = smoothstep(.046, .032, u); h = mix(h, -dp*(1. - .35*lean*(s - float(k)*sep)/.04) + str*.0016, in_*.92*on); h += .0055*on*smoothstep(.034, .05, u)*smoothstep(.10, .05, u)*(.4 + n + .3); deb = mix(deb, .06, in_*on); deb += .18*on*smoothstep(.04, .06, u)*smoothstep(.2, .06, u); } }
-      else if (kind < .80){ float wd = .035 + .05*b.y, u = s/wd, sg = sign(dx + .001), dp = (.014 + .018*a.x)*on, in_ = smoothstep(1.12, .9, abs(u) + n*.1); h = mix(h, -dp*(.55 + .45*u*sg), in_); float o = s*sg - wd; h += dp*.8*on*smoothstep(0., .015, o)*exp(-max(o, 0.)/.045)*(.6 + 1.2*n); deb = mix(deb, .1, in_); deb += .55*on*step(0., o)*exp(-max(o, 0.)/.11); }
-      else { float wd = .16 + .5*b.y*smoothstep(-.4, .7, gn(vec2(a.x + .2, z), 9, 90 + i)), sg = b.x < .5 ? -1. : 1., in_ = smoothstep(.02, -.03, abs(s) - wd + n*.03)*on; h = mix(h, -.010 + str*.0035 + .0028*sin(z*TS*78. + s*26. + n*5.) + n2*.001, in_*.9); float o = s*sg - wd; h += .021*on*smoothstep(-.01, .03, o)*exp(-max(o, 0.)/.10)*(.55 + 1.5*n); deb = mix(deb, .12 + .1*n, in_); deb += .9*on*step(-.02, o)*exp(-max(o, 0.)/.20); } }
-    return vec4(h, clamp(deb, 0., 1.), 0., 1.);`,
-};
-// how each tile is packed into 8 bits: slope range, height range, height offset
-const PACK = { grain: [1, .05, .5], crumb: [2.4, .07, 0], lines: [.8, .12, .55] };
-
+// what the game asks for when the quality changes
 export class SnowMaps {
-  constructor(r) { this.r = r; this.t = {}; this.ids = new Float64Array(CELLS * CELLS).fill(NaN); this.fN = 0; G.uFineO.value.set(0, 0, FINE, 1); }
-  // the tiles are drawn once by the graphics card, in the size the quality setting allows
-  bake(size) {
-    if (this.size === size) return; this.size = size; const px = { grain: Math.min(1024, size), crumb: Math.min(1024, size), lines: size }, r = this.r, aniso = r.capabilities.getMaxAnisotropy();
-    for (const k of ['grain', 'crumb', 'lines']) {
-      this.t[k]?.dispose(); const n = px[k], def = `#define TS ${TILE[k].toFixed(2)}\n`, a = rt(n, n, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), o = this.t[k] = rt(n, n, { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: k === 'lines' ? aniso : Math.min(8, aniso) }), [S, H, O] = PACK[k];
-      const m1 = fsq(def + NOISE + CHUNK + `vec4 field(vec2 p){ ${HEIGHTS[k]} } void main(){ gl_FragColor = field(vUv); }`, {}), m2 = fsq(`uniform sampler2D t;
-#define A(x, y) texelFetch(t, ((p + ivec2(x, y)) + s) % s, 0)
-        void main(){ ivec2 s = textureSize(t, 0), p = ivec2(gl_FragCoord.xy); vec4 c = A(0, 0); vec2 g = vec2(A(1, 0).r - A(-1, 0).r, A(0, 1).r - A(0, -1).r)*float(s.x)/(2.*${TILE[k].toFixed(2)}); gl_FragColor = vec4(clamp(g/${S.toFixed(2)}, -1., 1.)*.5 + .5, clamp(c.r/${H.toFixed(3)} + ${O.toFixed(3)}, 0., 1.), c.g); }`, { t: { value: a.texture } });
-      pass(r, m1, a); pass(r, m2, o); m1.dispose(); m2.dispose(); a.dispose(); G['u' + k[0].toUpperCase() + k.slice(1)].value = o.texture;
-    }
-    r.setRenderTarget(null);
-  }
-  // ---- the fine track map: a wrapped window, so nothing is copied when it moves; cells that come into range are filled from the wide map
-  fine(n) {
-    if (this.fN === n) return; this.f?.dispose(); this.fN = n; this.f = rt(n, n, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }); G.uFine.value = this.f.texture; G.uFineO.value.w = 1 / n; this.ids.fill(NaN);
-    if (this.fill) return; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.fA = new THREE.InstancedBufferAttribute(new Float32Array(4 * CELLS * CELLS), 4); g.setAttribute('a', this.fA);
-    const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTrack: G.uTrack, uTrackO: G.uTrackO }, vertexShader: `attribute vec4 a; varying vec2 w; void main(){ gl_Position = vec4((a.xy + position.xy)/${CELLS}.*2. - 1., 0., 1.); w = (a.zw + position.xy)*${(FINE / CELLS).toFixed(4)}; }`,
-      fragmentShader: `varying vec2 w; uniform sampler2D uTrack; uniform vec4 uTrackO; void main(){ vec2 t = (w - uTrackO.xy)/uTrackO.z + .5; gl_FragColor = all(lessThan(abs(t - .5), vec2(.497))) ? textureLod(uTrack, t, 0.) : vec4(0.); }` });
-    this.fill = new THREE.Mesh(g, m); this.fill.frustumCulled = false; this.fScene = new THREE.Scene(); this.fScene.add(this.fill); this.fCam = new THREE.Camera();
-  }
-  scroll(focus) {
-    const c = FINE / CELLS, cx = Math.round(focus.x / c), cz = Math.round(focus.z / c), h = CELLS / 2, A = this.fA.array; let n = 0; G.uFineO.value.x = cx * c; G.uFineO.value.y = cz * c;
-    for (let j = cz - h; j < cz + h; j++) for (let i = cx - h; i < cx + h; i++) { const u = ((i % CELLS) + CELLS) % CELLS, v = ((j % CELLS) + CELLS) % CELLS, id = i * 65536 + j, k = v * CELLS + u; if (this.ids[k] !== id) { this.ids[k] = id; A.set([u, v, i, j], n++ * 4); } }
-    if (!n) return; this.fA.needsUpdate = true; this.fill.geometry.instanceCount = n; this.r.setRenderTarget(this.f); this.r.render(this.fScene, this.fCam);
-  }
-  clear() { this.ids.fill(NaN); }
-  // falling snow fills old marks in: k is how much of them is left
-  fade(k, wide) { const m = this.fd ||= fsq('uniform float k; void main(){ gl_FragColor = vec4(k); }', { k: { value: 1 } }, {}, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor }), r = this.r, ac = r.autoClear; r.autoClear = false; m.uniforms.k.value = k; pass(r, m, this.f); pass(r, m, wide); r.autoClear = ac; }
+  constructor(r, marks) { this.r = r; this.marks = marks; }
+  // the first time only the shaders are started: the tiles are drawn when the mountain is there (finish)
+  bake(size) { if (this.size === size) return; this.size = size; if (this.t) this.draw(); else warm(this.r, [...tileMats, ...early.flat], early.lit); }
+  draw() { this.t?.dispose(); this.t = bakeTiles(this.r, this.size); G.uSnowT.value = this.t.texture; }
+  finish() { if (!this.t) this.draw(); }
+  fine(n) { this.marks.size(n, 0); }
 }
+export { Marks };
+export const early = { flat: [], lit: [] }; // big materials that every mountain needs: their shaders are started first
+export const snowMaps = () => ({ uSnowT: G.uSnowT, uFine: G.uFine, uFineO: G.uFineO, uTrack: G.uTrack, uTrackO: G.uTrackO, uTrkF: G.uTrkF });
 
-// ---- marks pressed into the snow. Every stamp is one contact patch: r depth, g thrown-up rim, b loose chunks, a packed floor. Drawn with "keep the larger value"
-export class Stamps {
-  constructor() {
-    const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.at = ['a', 'b', 'c', 'd'].map(k => { const t = new THREE.InstancedBufferAttribute(new Float32Array(4 * MAXS), 4); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, t); return t; }); this.n = 0; this.uO = { value: new THREE.Vector4() };
-    this.m = new THREE.ShaderMaterial({ uniforms: { uO: this.uO, uNoise: G.uNoise }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 a, b, c, d; uniform vec4 uO; varying vec2 q, w; varying vec4 vb, vc, vd; void main(){ vb = b; vc = c; vd = d; float m = .03 + b.w*2.6 + c.z*.42; q = position.xy*(b.yx + m); vec2 f = a.zw, r = vec2(-f.y, f.x); w = a.xy + f*q.y + r*q.x; gl_Position = vec4((w - uO.xy)/uO.z*2., 0., 1.); }`,
-      fragmentShader: `precision highp float; varying vec2 q, w; varying vec4 vb, vc, vd; uniform sampler2D uNoise; uniform vec4 uO; void main(){ float px = uO.w, n1 = textureLod(uNoise, w*.55, 0.).r - .5, n2 = textureLod(uNoise, w*2.3 + .37, 0.).r - .5, n3 = textureLod(uNoise, w*7.1 + .7, 0.).r - .5;
-        float rr = min(vb.y, min(vb.x, .12)); vec2 k = abs(q) - vb.xy*1. ; k = abs(q) - vec2(vb.y, vb.x) + rr; float s = length(max(k, 0.)) + min(max(k.x, k.y), 0.) - rr; s += (n2*.05 + n3*.03)*min(1., vb.z*9.); float soft = max(.012 + vb.z*.35, px*1.1);
-        vec2 dir = vd.xy, pr = vec2(-dir.y, dir.x); float al = dot(w, dir), ac = dot(w, pr), e = clamp((vb.y - sign(vc.x)*q.x)/(2.*vb.y), 0., 1.), prof = mix(1., 1. - .85*e, abs(vc.x));
-        float line = textureLod(uNoise, vec2(ac*2.1, al*.03), 0.).r - .5, dep = vb.z*prof*smoothstep(soft*.35, -soft, s)*mix(1., .62, smoothstep(.55, 1., q.y/vb.x)*step(.2, vb.x)); dep *= 1. + line*.75 + n3*.3 + vd.z*(.30*sin(al*78. + n1*9.) + .3*n2);
-        float o = max(s, 0.), side = clamp(1. + vc.y*sign(q.x)*smoothstep(0., .5, abs(q.x)/vb.y), 0., 2.), wd = .016 + vb.w*.95, lump = clamp(.55 + n2*2.6 + n3*1.7, 0., 1.6); float rim = vb.w*lump*side*smoothstep(-soft*.4, max(.01, px), s)*(1. + o/wd)*exp(-o/wd*1.5);
-        float deb = vc.z*side*exp(-o/(.05 + vc.z*.13))*clamp(.75 + n1*2.2 + n2*1.4, 0., 1.3)*smoothstep(-soft, .0, s); gl_FragColor = vec4(dep, rim, deb, vc.w*smoothstep(.004, -.02, s)); }` });
-    const o = this.mesh = new THREE.Mesh(g, this.m); o.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(o); this.cam = new THREE.Camera(); this.L = [];
-  }
-  // x z, forward; half length, half width, depth, rim; tilt (-1..1, + means the right edge is the deep one), berm (-1..1, which side the snow goes), loose chunks 0..1, packed 0..1; travel direction, skid 0..1
-  add(x, z, fx, fz, len, wid, dep, rim, tilt = 0, berm = 0, deb = 0, pack = 1, dx = fx, dz = fz, skid = 0) { if (this.L.length < MAXS / 2) this.L.push([x, z, fx, fz, len, wid, dep, rim, tilt, berm, deb, pack, dx, dz, skid]); }
-  put(s, ox = 0, oz = 0) { if (this.n >= MAXS) return; const i = this.n++ * 4, [a, b, c, d] = this.at.map(t => t.array); a[i] = s[0] + ox; a[i + 1] = s[1] + oz; a[i + 2] = s[2]; a[i + 3] = s[3]; for (let k = 0; k < 4; k++) { b[i + k] = s[4 + k]; c[i + k] = s[8 + k]; } d[i] = s[12]; d[i + 1] = s[13]; d[i + 2] = s[14]; }
-  draw(r, target, x, z, size) { if (!this.n) return; this.uO.value.set(x, z, size, size / target.width); for (const t of this.at) { t.clearUpdateRanges(); t.addUpdateRange(0, this.n * 4); t.needsUpdate = true; } this.g.instanceCount = this.n; r.setRenderTarget(target); r.render(this.scene, this.cam); this.n = 0; }
-  flush(r, wide, wx, wz, ws, fine) {
-    if (!this.L.length) return; for (const s of this.L) this.put(s); this.draw(r, wide, wx, wz, ws); const h = FINE / 2, o = G.uFineO.value;
-    for (const s of this.L) { if (Math.abs(s[0] - o.x) > h || Math.abs(s[1] - o.y) > h) continue; const x = s[0] - Math.floor(s[0] / FINE) * FINE, z = s[1] - Math.floor(s[1] / FINE) * FINE, R = Math.max(s[4], s[5]) + .5; for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) { const X = x + a * FINE, Z = z + b * FINE; if (X > -R && X < FINE + R && Z > -R && Z < FINE + R) this.put(s, X - s[0], Z - s[1]); } }
-    this.draw(r, fine, h, h, FINE); this.L.length = 0;
-  }
-}
-
-// ---------------------------------------------------------------- shader side
 export const TRACKS = /* glsl */`
-uniform sampler2D uTrack, uFine; uniform vec4 uTrackO, uFineO;
-float fineW(vec2 p){ vec2 a = abs(p - uFineO.xy)/uFineO.z; return smoothstep(.49, .44, max(a.x, a.y)); }
-float wideW(vec2 p){ vec2 a = abs(p - uTrackO.xy)/uTrackO.z; return smoothstep(.495, .46, max(a.x, a.y)); }
-float trkH(vec4 s){ return s.g*(1. - smoothstep(.0, .010, s.r)) - s.r; }
+uniform highp sampler2D uFine; uniform highp sampler2DArray uTrack; uniform vec4 uFineO, uTrackO, uTrkF;
+float inMap(vec2 p, vec4 o){ vec2 a = abs(p - o.xy)/o.z; return smoothstep(.49, .44, max(a.x, a.y)); }
+float trkH(vec4 s){ return s.g*(1. - smoothstep(.0, .012, s.r)) - s.r; }
+// marks at a place, for something fp metres wide
+vec4 trkL(vec2 p, float fp){ float f = inMap(p, uFineO); vec4 c = vec4(0.); if (f > 0.) c = textureLod(uFine, p/uFineO.z, max(0., log2(fp/(uFineO.w*uFineO.z))))*f;
+  if (f < 1.){ float g = inMap(p, uTrackO); if (g > 0.) c += textureLod(uTrack, vec3(p/uTrackO.z, 0.), max(0., log2(fp/(uTrackO.w*uTrackO.z))))*g*(1. - f); if (g < 1.) c += textureLod(uTrack, vec3(p/uTrkF.z, 1.), max(0., log2(fp/(uTrkF.w*uTrkF.z))))*inMap(p, uTrkF)*(1. - g)*(1. - f); } return c; }
 `;
-export const SNOWMAP = TRACKS + /* glsl */`
-uniform sampler2D uGrain, uCrumb, uLines;
-vec4 trk(vec2 p){ float f = fineW(p); vec4 c = vec4(0.); if (f > 0.) c = texture2D(uFine, p/uFineO.z)*f; if (f < 1.) c += textureLod(uTrack, (p - uTrackO.xy)/uTrackO.z + .5, 0.)*wideW(p)*(1. - f); return c; }
-vec4 unG(vec4 t){ return vec4((t.rg*2. - 1.)*${PACK.grain[0].toFixed(1)}, (t.b - ${PACK.grain[2]})*${PACK.grain[1]}, 0.); }
-vec4 unC(vec4 t){ return vec4((t.rg*2. - 1.)*${PACK.crumb[0].toFixed(1)}, t.b*${PACK.crumb[1]}, t.a); }
-vec4 unL(vec4 t){ return vec4((t.rg*2. - 1.)*${PACK.lines[0].toFixed(1)}, (t.b - ${PACK.lines[2]})*${PACK.lines[1]}, t.a); }
-const mat2 RA = mat2(.8253, .5646, -.5646, .8253), RB = mat2(-.9553, .2955, -.2955, -.9553); // turns that hide the repeat
-struct Snow { vec2 s; float ao, sh, pack, dep; };
-vec4 trkL(vec2 p, float l){ float f = fineW(p); vec4 c = vec4(0.); if (f > 0.) c = textureLod(uFine, p/uFineO.z, l)*f; if (f < 1.) c += textureLod(uTrack, (p - uTrackO.xy)/uTrackO.z + .5, max(0., l - 2.))*wideW(p)*(1. - f); return c; }
-// w: position on the map and M: how a step over the surface moves on it. p: metres over the surface, q: the same measured along the piste
-// wl: how skied-out, loose: chunks lying about, soft: unpacked texture (below zero: fresh powder, the same lumps with less grain), L: the sun over the surface (xy) and above it (z)
-Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, float wl, float loose, float soft, vec3 L, float d, vec2 sel){
-  Snow o; float near = smoothstep(36., 12., d), mid = smoothstep(170., 40., d); vec4 T0 = trk(w); { float e = max(uFineO.w*uFineO.z, mix(uTrackO.w*uTrackO.z, 0., fineW(w))); vec4 a = trk(w + vec2(e, 0.)), b = trk(w - vec2(e, 0.)), c = trk(w + vec2(0., e)), f = trk(w - vec2(0., e)); o.s = (vec2(trkH(a) - trkH(b), trkH(c) - trkH(f))/(2.*e))*M; }
-  vec2 qb = RB*q*.79 + 11.3; vec4 la = unL(texture2D(uLines, q/${TILE.lines}.)), lb = unL(texture2D(uLines, qb/${TILE.lines}.)); lb.xy = (lb.xy*RB)*.79; float lk = wl*(1. - T0.a*.85); vec4 l = la*sel.x + lb*sel.y; o.s += l.xy*lk;
-  float deb = clamp(max(l.w*lk*1.05, T0.b)*(1. - T0.a*.75) + loose, 0., 1.), cav = 0., h0 = trkH(T0) + la.z*lk*sel.x;
-  if (mid > 0.){ vec4 g = unG(texture2D(uGrain, RA*p*.093 + .31)); o.s += (g.xy*RA)*(.42 + .75*abs(soft))*(1. - T0.a*.8)*mid; }
-  if (near > 0.){ vec4 g = unG(texture2D(uGrain, p/${TILE.grain}.)); float k = (.50 + .30*soft)*(1. - T0.a*.55)*near; o.s += g.xy*k; h0 += g.z*k; vec4 c = unC(texture2D(uCrumb, RA*p/${TILE.crumb})); float v = smoothstep(c.w - .05, c.w + .05, deb*.92)*near; o.s += (c.xy*RA)*v; h0 += c.z*v; cav = sat((unC(textureLod(uCrumb, RA*p/${TILE.crumb}, 4.5)).z - c.z*v)*60.)*deb*near; }
-  // hollows see less sky: compare each height with the average around it
-  float lh = l.z - unL(textureLod(uLines, q/${TILE.lines}., 5.)).z*sel.x - unL(textureLod(uLines, qb/${TILE.lines}., 5.)).z*sel.y, th = trkH(T0) - trkH(trkL(w, 4.)); o.pack = T0.a; o.dep = T0.r; o.ao = (1. - .5*cav)*(1. - sat(T0.r*3.2)*.30)*clamp(1. + (lh*lk*34. + clamp(th, -.05, .03)*16.)*smoothstep(90., 20., d), .45, 1.12); o.sh = 1.;
+const PK = Object.entries(TILES).map(([k, t]) => `const vec4 T_${k} = vec4(${[...t.pack, t.size].map(x => x.toFixed(4)).join(', ')});\n#define L_${k} ${LAYER[k]}`).join('\n');
+
+export const SNOWMAP = TRACKS + PK + /* glsl */`
+#if SNOW_MARCH > 5
+#define SNOW_STEP 1.8
+#elif SNOW_MARCH > 3
+#define SNOW_STEP 2.1
+#else
+#define SNOW_STEP 3.2
+#endif
+#if SNOW_MARCH > 0
+#define BROAD 4.
+#else
+#define BROAD 14.
+#endif
+uniform highp sampler2DArray uSnowT; vec2 gX, gY; // how the place on the surface changes from one pixel to the next: set these first
+vec4 trk(vec2 p, vec2 gx, vec2 gy){ float f = inMap(p, uFineO); vec4 c = vec4(0.); if (f > 0.) c = textureGrad(uFine, p/uFineO.z, gx/uFineO.z, gy/uFineO.z)*f;
+  if (f < 1.){ float g = inMap(p, uTrackO); if (g > 0.) c += textureGrad(uTrack, vec3(p/uTrackO.z, 0.), gx/uTrackO.z, gy/uTrackO.z)*g*(1. - f); if (g < 1.) c += textureGrad(uTrack, vec3(p/uTrkF.z, 1.), gx/uTrkF.z, gy/uTrkF.z)*inMap(p, uTrkF)*(1. - g)*(1. - f); } return c; }
+vec4 tile(vec2 p, vec2 gx, vec2 gy, vec4 k, float l){ vec4 t = textureGrad(uSnowT, vec3(p/k.w, l), gx/k.w, gy/k.w); return vec4((t.rg*2. - 1.)*k.x, (t.b - k.z)*k.y, t.a); }
+vec2 tileH(vec2 p, float fp, vec4 k, float l){ vec2 t = textureLod(uSnowT, vec3(p/k.w, l), max(0., log2(fp*float(textureSize(uSnowT, 0).x)/k.w))).ba; return vec2((t.x - k.z)*k.y, t.y); }
+const mat2 RA = mat2(.8253, .5646, -.5646, .8253), RB = mat2(-.9553, .2955, -.2955, -.9553), RW = mat2(.8, -.6, .6, .8); // two turns that hide the repeat, and the one that lays x along the usual wind
+// how much there is of each: corduroy, other people's tracks, skidded and scraped, loose pieces, wind-carved, powder, sun crust, bare ice. lane: 1 where a groomer drove in passes. sel: which of two copies of the tracks
+struct Kind { float cord, lane, tracks, skied, loose, wind, pow, crust, ice; vec2 sel; };
+// s: slope of what you can see the shape of. g: slope of single grains. sh: sunlight that gets there. hard: scraped or glazed. grain: brightness of this one grain. glaze: how clear the ice is here
+struct Snow { vec2 s, g; float ao, pack, dep, hard, grain, fluff, dim, glaze; vec3 sh; };
+// a rib is broad and round on top with a narrow groove beside it. Height averaged over nothing: ribS takes the exact mean slope between two points, so ribs never flicker
+const float RIB = .025, PASS = 5.4;
+float ribH(float u){ float t = abs(fract(u/RIB)*2. - 1.); return .0072*(.76 - t*t*t); }
+float ribS(float u, float f){ f = max(f, .0015); return (ribH(u + f*.5) - ribH(u - f*.5))/f; }
+// weights of the layers at this pixel, shared with the walk toward the sun
+float wM, wT, wS, wW, wP, wC, wR, wV, wD; vec2 wSel;
+float hAt(vec2 w, vec2 p, vec2 q, float ru, float fp){ float h = 0.; if (wM > 0.) h += trkH(trkL(w, fp)); if (wT > .02) h += (wSel.x >= wSel.y ? tileH(q, fp, T_tracks, L_tracks).x*wSel.x : tileH(RB*q*1.21 + 5.3, fp, T_tracks, L_tracks).x*wSel.y)*wT;
+  if (wS > .02) h += tileH(q, fp, T_skied, L_skied).x*wS; if (wW > .02) h += tileH(RW*p, fp, T_wind, L_wind).x*wW; if (wC > .02) h += tileH(RW*p, fp, T_crust, L_crust).x*wC; if (wR > .02) h += ribH(ru)*wR;
+  if (wV > .02){ vec2 c = tileH(RA*p, fp, T_crumb, L_crumb); h += c.x*smoothstep(c.y - .05, c.y + .05, wD)*wV; } return h; }
+// how worn a run is at a place measured along the piste, and where the base is bare ice; both kinds of ground ask the same question so that no seam shows
+vec3 wornAt(vec2 q){ float a = texture2D(uNoise, q*.0091 + .17).r, b = texture2D(uNoise, q*.027 + .61).r; return vec3(sat(smoothstep(.40, .56, a*.65 + b*.35 + .05*smoothstep(26., 4., abs(q.x)))*1.1), a, b); }
+float iceAt(vec2 q, float b, float amount){ return amount < .02 ? 0. : smoothstep(0., .07, b*.45 + texture2D(uNoise, q*.083 + .29).r*.55 + (texture2D(uNoise, q*vec2(.93, .31)).r - .5)*.14 - .80 + amount*1.15); }
+// w: position on the map and M: how a step over the surface moves on it. p: metres over the surface, q: the same measured along the piste. L: the sun over the surface (xy) and above it (z)
+Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
+  Snow o; float fp = max(length(gX), length(gY)), near = smoothstep(40., 14., d), h0 = 0., deb = k.loose, lm = 0.; o.s = o.g = vec2(0.); o.hard = 0.; o.dim = o.glaze = 1.;
+  // marks. Most of the mountain has none: one coarse look settles that
+  vec4 T0 = vec4(0.), Tm = trkL(w, .18); wM = Tm.r + Tm.g + Tm.b > 1e-5 ? 1. : 0.;
+  if (wM > 0.){ vec2 a = M*gX, b = M*gY; float e = max(mix(uTrackO.w*uTrackO.z, uFineO.w*uFineO.z, inMap(w, uFineO)), .5*fp); T0 = trk(w, a, b); o.s = (vec2(trkH(trk(w + vec2(e, 0.), a, b)) - trkH(trk(w - vec2(e, 0.), a, b)), trkH(trk(w + vec2(0., e), a, b)) - trkH(trk(w - vec2(0., e), a, b)))/(2.*e))*M; h0 = trkH(T0); lm = h0 - trkH(Tm); deb = max(deb*(1. - T0.a*.75), T0.b*mix(1., .15, smoothstep(.002, .010, T0.r)*smoothstep(.09, .05, T0.r))); } // pieces lie beside a mark, not on the floor that was just scraped
+  float left = 1. - sat(T0.a*.9 + T0.r*22.), lt = 0.; wT = k.tracks*left; wS = k.skied*left; wW = k.wind*left; wP = k.pow*left; wC = k.crust*left; wSel = k.sel; o.fluff = 1. - .7*T0.a;
+  // (the walk toward the sun below follows the stronger of the two copies only)
+  #if SNOW_MARCH == 0
+  k.sel = k.sel.x >= k.sel.y ? vec2(1., 0.) : vec2(0., 1.); // weak machines: one copy at a time
+  #endif
+  if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); }
+  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); o.s += l.xy*wS; lt += l.z*wS; deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS;
+    // broader scrapes and the low swells between them, which is what is left to see from further off
+    if (d > BROAD && SNOW_MARCH > 0){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = wS*smoothstep(BROAD, 26., d); o.s += (l.xy*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
+  if (wW > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW; lt += l.z*wW; o.hard = max(o.hard, wW*.45*smoothstep(.35, .8, l.w));
+    // the same shapes again five times larger, for what you see from further off: wind carves at every size
+    if (d > 9.){ const mat2 R5 = RW*.21; l = tile(R5*p + .37, R5*gX, R5*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW*.55*smoothstep(9., 34., d); } }
+  if (wC > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_crust, L_crust); o.s += (l.xy*RW)*wC; lt += l.z*wC; o.hard = max(o.hard, wC*l.w*.9); }
   #if SNOW_MARCH > 0
-  float hl = length(L.xy); if (d < 26. && hl > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, dk = 0., j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t = .007 + d*.0012, fp = d*.0012, k = (.50 + .30*soft)*(1. - T0.a*.55)*near, lc = max(0., log2(fp/.0031)), lt = max(0., log2(fp/.0100));
-    for (int i = 0; i < SNOW_MARCH; i++){ float r = t*(.75 + .5*j); vec2 e = dv*r; vec4 c = unC(textureLod(uCrumb, RA*(p + e)/${TILE.crumb}, lc)); float h = trkH(trkL(w + M*e, lt)) + unL(textureLod(uLines, (q + e)/${TILE.lines}., lt)).z*lk*sel.x + c.z*smoothstep(c.w - .05, c.w + .05, deb*.92)*near + unG(textureLod(uGrain, (p + e)/${TILE.grain}., lc + .6)).z*k; dk = max(dk, (h - h0 - r*tn)/(.003 + r*.20)); t *= 1.75; }
-    o.sh = 1. - sat(dk)*smoothstep(26., 14., d); }
+  vec2 di = vec2(dFdx(k.ice), dFdy(k.ice)); if (k.ice > .01){ // bare ice: cloudy where a little snow is frozen on, scratched by edges, and lying a finger lower than the snow around it
+    const mat2 R3 = mat2(2.9, .5, -.5, 2.9); vec4 l = tile(R3*q + .21, R3*gX, R3*gY, T_skied, L_skied); o.glaze = smoothstep(.78, .26, l.w + (.5 - k.ice)*.25); o.s += (l.xy*R3)*k.ice*left*.10; float det = gX.x*gY.y - gX.y*gY.x; if (d < 30. && abs(det) > 1e-9){ vec2 e = vec2(gY.y*di.x - gX.y*di.y, gX.x*di.y - gY.x*di.x)/det*.008*smoothstep(26., 9., d); o.s -= e*min(1., .7/max(length(e), 1e-4)); }
+    o.hard = max(o.hard, k.ice*(.35 + .65*o.glaze)); }
+  #else
+  o.hard = max(o.hard, k.ice);
+  #endif
+  if (wP > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder); o.s += (l.xy*RW)*wP*1.5; lm += l.z*wP*.9; }
+  // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
+  float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03; wR = 0.;
+  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.24, .45, n)*(1. - .85*seam);
+    ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a - sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55, k.lane*way*.045*c*smoothstep(8., 30., d)); h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
+    o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
+  h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
+  if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v; h0 += c.z*v; cav = deb*(1. - v)*.5; }
+  // grains, twice: as they are, and as the clumps you see from a few steps away
+  float soft = 1. - .75*o.hard - .35*T0.a; o.grain = .5; if (d < 60.){ vec4 g = d < 16. ? tile(p, gX, gY, T_grain, L_grain) : vec4(0., 0., 0., .5); vec2 g2 = vec2(0.);
+    #if SNOW_MARCH > 0
+    mat2 R = RA*.27; g2 = tile(R*p + .4, R*gX, R*gY, T_grain, L_grain).xy*R*.75;
+    #endif
+    o.g = (g.xy*.8*smoothstep(16., 8., d) + g2)*soft*smoothstep(60., 14., d); o.grain = mix(g.w, .5, 1. - soft); }
+  // hollows see less sky, but the light bounces about in them, so they never go black
+  o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, .5, 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
+  #if SNOW_MARCH > 0
+  // a short walk toward the sun. What counts is how much snow the light has to come through: a thin lip glows, a thick bank throws a shadow
+  float hl = length(L.xy); if (d < 34. && hl > .02 && wM + wT + wS + wW + wC + wR + wV > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, thick = 0., j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t0 = 0., t = .005 + d*.0011;
+    for (int i = 0; i < SNOW_MARCH; i++){ float r = mix(t0, t, .35 + .65*j); vec2 e = dv*r; float h = hAt(w + M*e, p + e, q + e, ru + e.x, max(fp*.8, r*.10)); thick += (t - t0)*sat((h - h0 - r*tn)/(.0015 + .10*r)); t0 = t; t *= SNOW_STEP; }
+    // new snow is mostly air and lets light through three times as far
+    float T = 1./(1. + max(0., thick - .001)/mix(.0075, .024, k.pow*(1. - .7*T0.a))); T = mix(1., T, smoothstep(34., 16., d)); o.sh = T + (1. - T)*mix(vec3(.24, .245, .25), vec3(.15, .18, .215), sat(T0.r*9.)); }
   #endif
   return o; }
+`;
+
+// How snow looks. The sunlight it gives back follows the asymptotic solution of light bouncing through ice grains (Kokhanovsky and Zege 2004, "Scattering optics of snow"):
+// nearly even seen from above, much brighter low toward the sun, a little darker looking away from it. Light travels a centimetre or two inside, so grains
+// hardly shade themselves: they show as specks, and as crystal faces that flash when they happen to mirror the sun.
+export const SNOWLOOK = /* glsl */`
+uvec3 pcg3(uvec3 v){ v = v*1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; v ^= v >> 16u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; return v; }
+vec3 rnd3(ivec2 c, int s){ return vec3(pcg3(uvec3(c.x, c.y, s)))/4294967295.; }
+#ifdef GLINTS
+// Crystal faces as points that stay where they are on the snow. Cells grow with distance, each cell stands for all the faces in it, and a face shines only while the half-way
+// direction h (in the frame of the surface) is inside its own small cone. Drawn about one and a half pixels wide so that smoothing over time keeps them. In the spirit of Zirr and Kaplanyan 2016 and Deliot and Belcour 2023
+float glints(vec2 p, vec3 h, float many){ float det = gX.x*gY.y - gX.y*gY.x, a = max(dot(gX, gX), dot(gY, gY)), c = max(2.4*sqrt(a), .004), lv = log2(c/.004), f0 = floor(lv), fr = lv - f0, sum = 0.; vec2 hs = h.xy/max(h.z, .15); float D = exp(-dot(hs, hs)*1.6); if (D < .01 || abs(det) < 1e-12) return 0.;
+  for (int i = 0; i < 2; i++){ float s = .004*exp2(f0 + float(i)); vec2 cp = p/s; ivec2 id = ivec2(floor(cp)); vec3 r = rnd3(id, int(f0) + i); vec2 off = (vec2(id) + .22 + .56*r.xy)*s - p, px = vec2(gY.y*off.x - gY.x*off.y, gX.x*off.y - gX.y*off.x)/det; float disc = exp(-dot(px, px)*2.2); if (disc < .02) continue;
+    vec2 an = hs/.085 + r.yz*17.; ivec2 ai = ivec2(floor(an)); vec2 af = an - vec2(ai); vec3 u = rnd3(id*7 + ai, 91 + i); float lobe = 16.*af.x*(1. - af.x)*af.y*(1. - af.y), n = many*s*s*D; sum += step(u.x, .06*(1. - exp(-n/.06)))*lobe*disc*(.10 + 2.4*pow(u.y, 7.))*(i == 0 ? 1. - fr : fr)*min(1., .012/s); }
+  return sum; }
+#endif
+// sun: how much of it reaches this hillside. N: the shape of the surface, G: with its grains, Nm: the hill. ice: 0 snow, 1 clear blue ice
+vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3 amb, Snow s, vec3 tint, float ice, vec2 gp, vec3 gh){
+  vec3 sv = sun*s.sh, alb = vec3(.930, .945, .958)*tint; vec3 Nd = normalize(mix(N, G, .30)); float nl = dot(Nd, uSun), nv = max(dot(Nd, V), .06); vec3 m0 = sat((nl + vec3(.10, .115, .14))/vec3(1.10, 1.115, 1.14)); m0 *= smoothstep(-.12, .18, dot(Nm, uSun)); float mu = max(nl, .08);
+  float th = degrees(acos(clamp(dot(uSun, -V), -1., 1.))), ph = 11.1*exp(-.087*th) + 1.1*exp(-.014*th), R0 = min((1.247 + 1.186*(mu + nv) + 5.157*mu*nv + ph)/(4.*(mu + nv)), 2.2), K = (3./7.)*(1. + 2.*mu)*(3./7.)*(1. + 2.*nv); vec3 R = R0*pow(alb, vec3(K/R0*1.7));
+  vec3 H = normalize(V + uSun); float vh = sat(dot(V, H)), fr = .02 + .98*pow(1. - vh, 5.), nh = sat(dot(normalize(mix(N, G, .5)), H)), hd = sat(s.hard + ice), gl = 0.;
+  vec3 c = uSunCol*sv*(R/PI*m0*(1. + (s.grain - .5)*.42*smoothstep(16., 3., d)) + fr*(D_ggx(nh, mix(.42, .16, hd))*mix(.10, .16, hd))*sat(nl*4.));
+  #ifdef GLINTS
+  if (d < 70. && uGlint > 0. && nl > 0. && sv.g > .05){ gl = glints(gp, gh, mix(560., 100., hd)*(.35 + .65*s.fluff)); c += uSunCol*sv*gl*26.*fr/.02*uGlint*smoothstep(70., 30., d)*sat(nl*4.); }
+  #endif
+  // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
+  c += uSunCol*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
+  // skylight. Deep inside a hole the light has come a long way through ice and has lost its red
+  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.12 + .30*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - sat(dot(N, V)), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
 `;
