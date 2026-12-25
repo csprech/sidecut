@@ -32,6 +32,13 @@ export class Geo {
   build() { const g = new THREE.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('rm', this.m, 2); f('tx', this.t, 4); g.setIndex(this.x); return g; }
 }
 
+// several Geos in one set of buffers, a part for each: any run of neighbours can then be drawn in a single call
+export function join(list) {
+  const n = list.reduce((s, g) => s + g.count, 0), m = list.reduce((s, g) => s + g.x.length, 0), all = new THREE.BufferGeometry(), A = [['position', 'p', 3], ['normal', 'n', 3], ['color', 'c', 3], ['rm', 'm', 2], ['tx', 't', 4]].map(([k, f, s]) => { const a = new Float32Array(n * s); let o = 0; for (const g of list) { a.set(g[f], o); o += g[f].length; } return [k, new THREE.BufferAttribute(a, s)]; }), X = new Uint32Array(m), ix = new THREE.BufferAttribute(X, 1);
+  const part = (start = 0, count = 0) => { const g = new THREE.BufferGeometry(); for (const [k, a] of A) g.setAttribute(k, a); g.setIndex(ix); g.setDrawRange(start, count); return g; }; let v = 0, o = 0;
+  return { part, parts: list.map(g => { const c = g.x.length, at = o, B = new THREE.Box3(), q = V(0, 0, 0); for (let i = 0; i < c; i++) X[o + i] = g.x[i] + v; v += g.count; o += c; for (let i = 0; i < g.p.length; i += 3) B.expandByPoint(q.set(g.p[i], g.p[i + 1], g.p[i + 2])); const b = part(at, c); b.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); return { g: b, start: at, count: c }; }) };
+}
+
 // ---------------------------------------------------------------- printed things: one sheet with the game's own name and the few words a venue needs
 const SW = 2048, SH = 1024, cell = (x, y, w, h) => [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (w - 3) / SW, (h - 3) / SH];
 export const SIGN = { black: cell(0, 0, 1024, 160), white: cell(1024, 0, 1024, 160), start: cell(0, 160, 512, 160), finish: cell(512, 160, 512, 160), judges: cell(1024, 160, 512, 160), patrol: cell(1536, 160, 512, 160), vblack: cell(0, 320, 176, 704), vwhite: cell(176, 320, 176, 704), slow: cell(352, 320, 512, 160), park: cell(864, 320, 512, 160), closed: cell(1376, 320, 512, 160),

@@ -8,6 +8,7 @@ import { COLS, LINES, MAXV, LEAF, BAND, LIGHT_V } from './treeLight.js';
 import { FarWoods } from './farWoods.js';
 import { shapeOf, WOODS, ROWS, PATCHES, POINT } from './treeShapes.js';
 import { clamp, noise } from '../util.js';
+import { around, runs, viewOf } from './runs.js';
 
 // near trees read their points from a texture, so that one draw call can mix all kinds of tree
 const PULL = /* glsl */`uniform highp sampler2D tV; uniform int uNV; vec4 vt(int i){ return texelFetch(tV, ivec2(i & 1023, i >> 10), 0); }\n`;
@@ -81,15 +82,16 @@ export class Forest {
     // near lists come from cells of 32 m; the cards lie sorted in tiles of 660 by 1000 m that are left out when they are not in view
     this.cells = new Map(); const tile = new Map(); this.trees = trees;
     for (const t of trees) { t.v = t.f ? Math.min(t.k, this.kinds.length - 1) : this.pick(t); t.c = crowd(t); let k = (Math.floor(t.x / 32) + 128) * 256 + Math.floor(t.z / 32) + 128, c = this.cells.get(k); if (!c) this.cells.set(k, c = { t: [], x: Math.floor(t.x / 32) * 32 + 16, z: Math.floor(t.z / 32) * 32 + 16 }); c.t.push(t); k = Math.floor((t.x + 4950) / 660) * 100 + Math.floor((t.z + 4000) / 1000); if (!(c = tile.get(k))) tile.set(k, c = []); c.push(t); }
-    for (const q of this.tiles) { this.e.scene.remove(q.m); this.e.uncast(q.c); q.m.geometry.dispose(); } this.tiles = []; const data = new Float32Array(Math.max(1, n) * 8), buf = new THREE.InstancedInterleavedBuffer(data, 8); let o = 0;
+    for (const q of this.tiles) { this.e.scene.remove(q.m); this.e.uncast(q.c); q.m.geometry.dispose(); q.c.m.geometry.dispose(); } this.tiles = []; const data = new Float32Array(Math.max(1, n) * 8), buf = new THREE.InstancedInterleavedBuffer(data, 8); let o = 0;
     const quad = new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3), ix = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
-    for (const L of tile.values()) { const at = o, b = new THREE.Box3(), v = new THREE.Vector3(); for (const t of L) { this.put(data, o++ * 8, t); b.expandByPoint(v.set(t.x, t.y, t.z)); b.expandByPoint(v.set(t.x, t.y + t.s, t.z)); }
-      const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', quad); g.setIndex(ix); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, at * 8)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, at * 8 + 4)); g.instanceCount = L.length; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 6; const m = new THREE.Mesh(g, this.farMat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.renderOrder = -6; this.e.scene.add(m); const c = this.e.caster(m, this.farDep, 3, 1); c.m.frustumCulled = true; this.tiles.push({ m, c, g, b, n: L.length }); }
+    const v = new THREE.Vector3(); for (const { L, b } of [...tile.values()].map(L => { const b = new THREE.Box3(); for (const t of L) { b.expandByPoint(v.set(t.x, t.y, t.z)); b.expandByPoint(v.set(t.x, t.y + t.s, t.z)); } return { L, b, a: around(b) }; }).sort((p, q) => p.a - q.a)) { const at = o; for (const t of L) this.put(data, o++ * 8, t);
+      const ball = b.getBoundingSphere(new THREE.Sphere()); ball.radius += 6; const [g, own] = [0, 1].map(() => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', quad); g.setIndex(ix); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, at * 8)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, at * 8 + 4)); g.instanceCount = L.length; g.boundingSphere = ball; return g; }), m = new THREE.Mesh(g, this.farMat); m.frustumCulled = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.renderOrder = -6; this.e.scene.add(m); const c = this.e.caster({ geometry: own, matrixWorld: m.matrixWorld, visible: true }, this.farDep, 3, 1); c.m.frustumCulled = true; this.tiles.push({ m, c, g, b, at, n: L.length, box: b.clone().expandByScalar(6) }); }
     this.back.load(T); this.last.set(1e9, 0, 0);
   }
   put(a, i, t) { a[i] = t.x; a[i + 1] = t.y; a[i + 2] = t.z; a[i + 3] = t.s; a[i + 4] = t.r % 6.2831853; a[i + 5] = t.v; a[i + 6] = (t.r * 7.3) % 1; a[i + 7] = t.c; }
   get shown() { return this.tiles.reduce((s, t) => s + t.n, 0); }
   update(cam) { // choose the trees near the camera again when it has moved far enough
+    { const view = viewOf(cam); runs(this.tiles, view); this.back.update(view); }
     if (this.seen !== this.e.q) { this.seen = this.e.q; this.warm = 3; } if (this.warm > 0) this.last.set(1e9, 0, 0); /* a new quality level: every kind is drawn once now, or the first tree that comes near stops the picture while its shader is built */
     const c = cam.position; this.eye.value.copy(c); this.uMs.value = (this.e.q?.msaa ?? 4) > 0 ? 1 : 0; const d0 = 26 * this.scale, d1 = 75 * this.scale; this.band.value.set(d0 * .72, d0, d1 * .80, d1); if (!this.cells || (this.last.distanceTo(c) < 2.5 && this.sc === this.scale)) return; this.last.copy(c); this.sc = this.scale;
     const near = [[], []], r1 = d1 + 3; for (let i = Math.floor((c.x - r1) / 32); i <= Math.floor((c.x + r1) / 32); i++) for (let j = Math.floor((c.z - r1) / 32); j <= Math.floor((c.z + r1) / 32); j++) { const q = this.cells.get((i + 128) * 256 + j + 128); if (q) for (const t of q.t) { const e = Math.hypot(t.x - c.x, t.y + t.s * .4 - c.y, t.z - c.z); if (e < d0 + 3) near[0].push([e, t]); if (e < r1 && e > d0 * .72 - 3) near[1].push([e, t]); } }

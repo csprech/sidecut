@@ -1,5 +1,6 @@
 // What is drawn on the hill has to agree with what the rider meets: rails and boxes where he slides, no steel across a course, boulders inside the shape he hits, nobody standing in the way.
 import { real } from './lib.mjs'; import { LOCATIONS, locSpec } from '../src/world.js'; import { Geo, K } from '../src/render/build.js'; import { buildProps } from '../src/render/parkBuild.js'; import { Site, contest, wild } from '../src/render/site.js'; import { resort } from '../src/render/resort.js'; import { rocks } from '../src/render/rocks.js';
+import * as THREE from 'three'; import { join } from '../src/render/build.js'; import { runs, viewOf } from '../src/render/runs.js';
 let bad = 0; const ok = (c, s) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + s); }, V = process.argv[2] === 'v', SOFT = new Set([K.net, K.pole, K.flag, K.snow, K.print]);
 let rails = 0, off = 0, worst = 0, domes = 0, over = 0;
 for (const id of Object.keys(LOCATIONS)) {
@@ -15,4 +16,9 @@ for (const id of Object.keys(LOCATIONS)) {
   ok(!steel && !inside && S.people.length > 40, `${id}: the way down is free (${S.people.length} people, ${S.cells.size} squares built on${steel ? ', ' + steel + ' corners of steel in the way' : ''}${inside ? ', ' + inside + ' people in the way' : ''})`);
 }
 ok(!off, `${rails} places along rails, boxes and logs: drawn where they are ridden, at most ${(worst * 100).toFixed(1)} cm off${off ? ', ' + off + ' too far' : ''}`); ok(!over, `${domes} points of boulders and the snow on them: ${over} above the shape the rider hits`);
+{ // few draw calls: whatever is in view lies inside a run that is drawn, and joined pieces keep their corners
+  const cam = new THREE.PerspectiveCamera(62, 16 / 9, .1, 9000), tiles = []; let at = 0, seen = 0, lost = 0, drawn = 0; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28, x = Math.sin(a) * 1500, z = -Math.cos(a) * 1500, n = 100 + i * 37 % 900; tiles.push({ m: { visible: false, geometry: {} }, at, n, box: new THREE.Box3(new THREE.Vector3(x - 150, 0, z - 150), new THREE.Vector3(x + 150, 60, z + 150)) }); at += n; }
+  for (let k = 0; k < 200; k++) { cam.position.set(Math.sin(k) * 400, 40, Math.cos(k * 1.7) * 900); cam.rotation.set(-.1, k * .37, 0); const v = viewOf(cam); runs(tiles, v); const R = tiles.filter(t => t.m.visible).map(t => [t.at, t.at + t.m.geometry.instanceCount]); drawn += R.length; for (const t of tiles) if (v.intersectsBox(t.box)) { seen++; if (!R.some(([a, b]) => a <= t.at && b >= t.at + t.n)) lost++; } }
+  const a = new Geo(), b = new Geo(); a.box(new THREE.Matrix4(), 1, 2, 3, [1, 0, 0]); b.box(new THREE.Matrix4().makeTranslation(9, 0, 0), 1, 1, 1, [0, 1, 0]); const J = join([a, b]).parts[1], P = J.g.attributes.position, X = J.g.index; let wrong = 0; for (let i = 0; i < J.count; i++) for (let c = 0; c < 3; c++) if (Math.abs(P.array[X.array[J.start + i] * 3 + c] - b.p[b.x[i] * 3 + c]) > 1e-6) wrong++;
+  ok(!lost && !wrong && drawn < seen / 3, `${seen} tiles in view, ${lost} missed, ${(drawn / 200).toFixed(1)} calls a frame for ${(seen / 200).toFixed(1)} tiles`); }
 process.exit(bad ? 1 : 0);

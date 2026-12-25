@@ -27,11 +27,11 @@ const snow = {
   ultra: {},
 };
 // trees, rocks, lifts, buildings, people
-const world = { // crowd: how many of the people are there, crowdNear: metres within which they get the fine body
-  low: { crowd: .4, crowdNear: 10 },
-  medium: { crowd: .7, crowdNear: 17 },
-  high: { crowd: 1, crowdNear: 26 },
-  ultra: { crowd: 1, crowdNear: 36 },
+const world = { // cards: share of the groups of trees far away, crowd: how many of the people are there, crowdNear and liftNear: metres within which people and chairs get the fine body, liftFar: metres beyond which chairs are boxes
+  low: { cards: .55, crowd: .4, crowdNear: 10, liftNear: 55, liftFar: 55 },
+  medium: { cards: .8, crowd: .7, crowdNear: 17, liftNear: 60, liftFar: 160 },
+  high: { cards: 1, crowd: 1, crowdNear: 26, liftNear: 95, liftFar: 300 },
+  ultra: { cards: 1, crowd: 1, crowdNear: 36, liftNear: 120, liftFar: 400 },
 };
 // body, clothes, board
 const rider = {

@@ -94,7 +94,7 @@ export class People {
     this.last.set(1e9, 0, 0); for (const L of this.lods) { L.m.visible = false; L.g.instanceCount = 0; }
   }
   update(cam, dt, joy) {
-    this.uCheer.value += (joy - this.uCheer.value) * (1 - Math.exp(-dt * (joy > this.uCheer.value ? 5 : .7))); if (!this.list.length) return; const c = cam.position; if (this.last.distanceTo(c) < 1.5 && this.sh === this.share + this.near) return; this.last.copy(c); this.sh = this.share + this.near;
+    this.uCheer.value += (joy - this.uCheer.value) * (1 - Math.exp(-dt * (joy > this.uCheer.value ? 5 : .7))); if (!this.list.length) return; const c = cam.position; if (this.last.distanceTo(c) < 1.5 && this.sh === this.share + this.near) return; this.last.copy(c); this.sh = this.share + this.near; this.far = this.near < 12 ? 190 : 260;
     const near = [], far = [], R = this.near; for (const p of this.list) { if ((p.o * .618) % 1 > this.share) continue; const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z); if (d < R) near.push([d, p]); else if (d < this.far) far.push([d, p]); }
     near.sort((a, b) => a[0] - b[0]); while (near.length > this.lods[0].max) far.push(near.pop()); if (far.length > this.lods[1].max) { far.sort((a, b) => a[0] - b[0]); far.length = this.lods[1].max; }
     [near, far].forEach((l, k) => { const L = this.lods[k], a = L.buf.array; l.forEach(([, p], i) => a.set(p.a, i * 12)); L.g.instanceCount = l.length; L.m.visible = l.length > 0; L.buf.clearUpdateRanges(); L.buf.addUpdateRange(0, l.length * 12); L.buf.needsUpdate = true; });
