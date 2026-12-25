@@ -99,7 +99,7 @@ export class Engine {
   gather(fresh, dt) {
     const r = this.r, tm = this.tm, a = tm.mAux.uniforms, u = tm.mRes.uniforms, o = tm.mOut.uniforms, W = this.W, H = this.H, w = this.w, h = this.h; a.v.value = this.vel.texture; a.t.value = this.main.texture; a.uRe.value.copy(this.mComp.uniforms.uRe.value); a.px.value.set(1 / w, 1 / h); pass(r, tm.mAux, this.aux[0]);
     u.c.value = this.comp.texture; u.a.value = this.aux[0].texture; u.h.value = this.hist[0].texture; u.w.value = this.aux[1].texture; u.uIn.value.set(w, h, 1 / w, 1 / h); u.uOut.value.set(W, H, 1 / W, 1 / H); u.uJ.value.set(tm.jit.x, tm.jit.y, tm.was.x, tm.was.y); u.uS.value.set(this.q.msaa ? 1 : 3, this.q.msaa ? 4 : 1.5); u.uK.value.set(5, fresh ? 1 : 0, this.auxOk ? 1 : 0, W / w); pass(r, tm.mRes, this.hist[1]); this.hist.reverse();
-    o.t.value = this.hist[0].texture; o.a.value = this.aux[0].texture; o.uOut.value.copy(u.uOut.value); o.uBlur.value = fresh || this.cut || !dt ? 0 : Math.min(1.25, .5 * Math.max(this.wall || dt, 1 / 60) / (this.wall || dt)) * (this.blurK ?? 1); pass(r, tm.mOut, this.out); this.aux.reverse(); this.auxOk = true;
+    o.t.value = this.hist[0].texture; o.a.value = this.aux[0].texture; o.uOut.value.copy(u.uOut.value); o.uBlur.value = fresh || this.cut || !dt ? 0 : Math.min(.5, .2 * Math.max(this.wall || dt, 1 / 60) / (this.wall || dt)) * (this.blurK ?? 1); pass(r, tm.mOut, this.out); this.aux.reverse(); this.auxOk = true;
   }
   // dynamic resolution: hold the target frame rate by trading pixels, slowly enough not to be seen
   govern(ms, target) {

@@ -27,7 +27,7 @@ const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye; varying vec3
   Snow sn = snowAt(P.xz, mat2(T.xz, B.xz), vUv2, vUv2, k, vec3(dot(uSun, T), dot(uSun, B), dot(uSun, Nm)), d); sn.hard = max(sn.hard, max(shave*.45, wall*.35)*(1. - fresh));
   vec2 sl = sn.s*smoothstep(260., 120., d); N = normalize(Nm - T*sl.x - B*sl.y); vec3 Gn = normalize(Nm - T*(sl.x + sn.g.x) - B*(sl.y + sn.g.y)), Hh = normalize(V + uSun);
   float sv = sunVis(P, Nm)*turn(Nm)*sn.dim; vec3 amb = snowAmb(P, Nm, N);
-  vec3 tint = mix(vec3(1.), vec3(.93, .97, 1.), (1. - Nm.y)*.8)*mix(vec3(1.), vec3(.955, .975, .99), sn.hard); vec3 c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, 0., vUv2, vec3(vec2(dot(Hh, T), dot(Hh, B))/max(dot(Hh, Nm), .05) + sl, 1.));
+  vec3 tint = mix(vec3(1.), vec3(.965, .985, 1.), (1. - Nm.y)*.8)*mix(vec3(1.), vec3(.955, .975, .99), sn.hard); vec3 c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, 0., vUv2, vec3(vec2(dot(Hh, T), dot(Hh, B))/max(dot(Hh, Nm), .05) + sl, 1.));
   if (min(abs(vDye.x), abs(vDye.y)) < .6){ // dye out of a garden sprayer: soft at the edge, thicker where the hand slowed down, drops beside the line
     float a = texture2D(uNoise, vUv2*.9).r - .5, b = texture2D(uNoise, vUv2*4.7 + .3).r, e = texture2D(uNoise, vUv2*vec2(.23, .23)).r - .5; vec2 q = abs(vDye.xy) + (a*.10 + e*.12), dv = smoothstep(vec2(.15), vec2(.02), q)*(.62 + .5*b + e*.7) + smoothstep(vec2(.42), vec2(.10), q)*smoothstep(.60, .74, b)*.75; float dk = sat(max(dv.x, dv.y*.8)); c = mix(c, c*vec3(.05, .27, .86), dk*.92); }
   c = mix(c, vec3(1.2, 3.4, 5.), uGhost*(.35 + .35*step(.5, fract((P.x + P.y + P.z)*1.5)))); gl_FragColor = vec4(applyFog(c, P), 1.); }` };
