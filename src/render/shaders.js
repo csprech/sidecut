@@ -112,7 +112,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
 // frames that are added up may each be sharper than one frame could be: textures are read a little finer
-const FINE = '#ifdef MIP\n#undef texture2D\n#define texture2D(s, u) texture(s, u, MIP)\n#endif\n';
+const FINE = '#ifdef MIP\nvec4 fine(sampler2D s, vec2 u){ return texture(s, u, MIP); }\nvec4 fine(sampler2D s, vec2 u, float b){ return texture(s, u, b + (MIP)); }\n#undef texture2D\n#define texture2D fine\n#endif\n';
 export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uGI', 'uSV', 'uMidN', 'uGlint');
 
 export const snowUniforms = () => use('uTrack', 'uTrackO', 'uFine', 'uFineO', 'uGrain', 'uCrumb', 'uLines');
