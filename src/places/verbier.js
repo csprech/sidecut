@@ -1,6 +1,6 @@
 // The north face of the Bec des Rosses above Verbier, Switzerland, where the last contest of the freeride winter is held every March.
 // Seen from below: the east face and its bowl on the left, three ribs of rock with snow between them, the Petit Bec on the right. Cliffs along the foot, then the flat with the finish.
-import { pads } from './pads.js';
+import { pads, fill } from './pads.js';
 const OUT = [[-24, 396], [-100, 240]], TOP = [50, 922];
 export default place => ({
   name: 'Bec des Rosses', region: 'Verbier, Switzerland', elev: [3222, 2650], level: 3, lat: 46.07, lon: 7.3, blurb: 'The last contest of the freeride winter is held here. Six hundred metres at fifty degrees, rock everywhere, and the judges watching from across the valley.',
@@ -17,6 +17,6 @@ export default place => ({
   spec: {
     dress: 'bec', groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .85, ice: .05, trees: { density: 0, line: 2000 }, spawn: { x: 50, z: 922 },
     env: { hour: 10.5, cloud: .12, haze: .6, wind: 2, snow: 0, seed: .31, dec: 0 },
-    layout: T => { pads(T, [[50, 922, 2.4], [136, 937, 2], [118, 921, 2.2], [-37, 889, 2.2], [-130, 824, 2.2]]); return []; },
+    layout: T => { pads(T, [[50, 922, 2.4], [136, 937, 2], [118, 921, 2.2], [-37, 889, 2.2], [-130, 824, 2.2]]); fill(T); return []; },
   },
 });

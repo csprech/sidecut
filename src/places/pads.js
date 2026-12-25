@@ -15,3 +15,11 @@ export function cone(T, a, b, w0 = 5, w1 = 26) {
     const add = e > .8 ? e : (e + .8) ** 2 / 3.2, t = Math.min(1, add / 1.5); H[k] += add; if (K) K[k] *= 1 - t; S[k * 4 + 1] *= 1 - .5 * t;
   }
 }
+// The snow under the lines of a steep place. Sluff and wind fill the runnels between the ribs, and that is why people ride there: at least `deep` metres within w metres of a line, tapering off over the same distance again. The surface stays where the survey and the winter put it, and real rock stays bare.
+export function fill(T, w = 6, deep = .8, ways = T.ways || []) {
+  const { surf: S, rock: K, snow: D } = T, W = 1024, H = 2048, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; if (!D) return;
+  for (const L of ways) for (let n = 1; n < L.length; n++) { const [ax, az] = L[n - 1], [bx, bz] = L[n], dx = bx - ax, dz = bz - az, q = dx * dx + dz * dz || 1;
+    for (let j = Math.max(1, Math.floor(Math.min(az, bz) - 2 * w + H / 2)); j <= Math.min(H - 2, Math.max(az, bz) + 2 * w + H / 2); j++) for (let i = Math.max(1, Math.floor(Math.min(ax, bx) - 2 * w + W / 2)); i <= Math.min(W - 2, Math.max(ax, bx) + 2 * w + W / 2); i++) {
+      const x = i + .5 - W / 2 - ax, z = j + .5 - H / 2 - az, u = Math.max(0, Math.min(1, (x * dx + z * dz) / q)), t = 1 - sm(w, 2 * w, Math.hypot(x - u * dx, z - u * dz)), k = j * W + i; if (t <= 0 || K && K[k] > 128) continue; const want = deep * 50 * t; if (K) K[k] *= 1 - t; if (D[k] >= want) continue;
+      S[k * 4 + 1] = Math.min(255, S[k * 4 + 1] * sm(.05, .9, want * .02) / Math.max(.1, sm(.05, .9, D[k] * .02))); D[k] = want; } }
+}
