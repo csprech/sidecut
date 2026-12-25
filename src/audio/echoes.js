@@ -1,0 +1,43 @@
+// What the mountain answers. From the ear, rays go out over the height map in 24 directions, two of them per picture, and step from 5 m to 1.5 km. Every piece of ground that is seen, that is not hidden by a nearer one, throws back a share of the sound: how much depends on how large it looks, how squarely it is hit, how far it is, and what lies on it.
+// Diffuse reflection after Lambert, as used in room acoustics (Kuttruff, Room Acoustics): share = r cos(i) dO / (pi d^2), d from the source, dO as seen from the ear. Snow swallows: fresh snow 90 to 95 percent over 500 Hz, wind-packed snow half, rock next to nothing.
+// Eight echoes are kept, one for each eighth of the horizon. As the rest of the mix, their loudness is squeezed (dB x .62): otherwise the wind in your ears would hide all of them.
+import { clamp, lerp, smooth, damp } from '../util.js';
+const N = 24, K = 25, STEP = Array.from({ length: K }, (_, k) => 5 * 1.27 ** k), DIR = Array.from({ length: N }, (_, i) => [Math.sin((i + .5) / N * 6.28318531), -Math.cos((i + .5) / N * 6.28318531)]), DA = 6.28318531 / N;
+export const TAPS = 8;
+export class Echoes {
+  constructor() { this.e = Array.from({ length: N }, () => new Float32Array(K)); this.d = Array.from({ length: N }, () => new Float32Array(K)); this.up = Array.from({ length: N }, () => new Float32Array(K)); this.hz = Array.from({ length: N }, () => new Float32Array(K)); this.sky = new Float32Array(N); this.i = 0; this.taps = Array.from({ length: TAPS }, () => ({ k: -1, d: 0, a: 0, x: 0, y: 0, z: 1, hz: 1000, r: 0 })); this.fresh = true; this.q = { px: 0, py: 0, pz: 0, d: 0 }; }
+  // one direction. T the terrain, x y z the ear, S the source, o what the snow is like: o.soft 0-1 how fresh, o.line the height where the trees end, o.wood 0-1 how thick the forest is
+  // What is back within some 20 ms melts into the sound itself, and so does all that the plain slope around throws back. An echo needs something that stands up out of it
+  ray(i, T, x, y, z, S, o) {
+    const [dx, dz] = DIR[i], E = this.e[i], D = this.d[i], U = this.up[i], F = this.hz[i], h = r => r < 75 ? T.height(x + dx * r, z + dz * r) : T.ground(x + dx * r, z + dz * r), sn = (r, v) => (v - y) / Math.hypot(r, v - y), far0 = Math.hypot(x - S.x, y - S.y, z - S.z), plane = Math.sin(Math.atan(this.gx * dx + this.gz * dz)); let r0 = 1.5, h0 = h(r0), top = sn(r0, h0), best = 0, at = -1, b0 = 0, b1 = 0, s0 = 0;
+    // what comes back from a piece of ground at r that rises to v and is seen from the sine of elevation t up to s
+    const back = (r, v, slope, t, s, k) => {
+      const X = x + dx * r, Z = z + dz * r, lo = y + r * t / Math.sqrt(Math.max(1e-4, 1 - t * t)), mid = (lo + v) / 2, el = sn(r, mid), c = clamp((y + S.y) / 2, Math.min(lo, v), v), q = (X - S.x) ** 2 + (Z - S.z) ** 2, u = lo - S.y, w = v - S.y, a2 = q + (u * u + u * w + w * w) / 3, built = r < 75 && (T.height(X, Z), T.hit) ? 1 : 0, bare = built ? 0 : Math.max(smooth(1.05, 1.9, slope), T.rockAt(X, Z)), wood = v < o.line && slope > -.6 && slope < 1.05 ? o.wood * smooth(60, 160, r) : 0, hit = Math.max(.03, Math.sin(Math.atan(slope) - Math.asin(clamp(el, -1, 1)))), give = built ? .55 : lerp(lerp(lerp(.42, .07, o.soft), .10, wood), .9, bare);
+      D[k] = Math.sqrt(q + (c - S.y) ** 2) + Math.hypot(r, c - y); E[k] = smooth(3, 10, D[k] - far0) * smooth(plane + .02, plane + .16, el) * give * hit * (s - t) * DA / (Math.PI * Math.max(9, a2)); U[k] = el; F[k] = built ? 3400 : lerp(lerp(1500, 620, o.soft), 6500, bare);
+    };
+    for (let k = 0; k < K; k++) { const r = STEP[k], v = h(r), s = sn(r, v); if (s > top + 1e-4) { back((r + r0) / 2, v, (v - h0) / (r - r0), top, s, k); if (E[k] > best) { best = E[k]; at = k; b0 = r0; b1 = r; s0 = top; } top = s; } else E[k] = 0; r0 = r; h0 = v; }
+    this.sky[i] = Math.asin(clamp(top, -1, 1)); if (at < 0 || best < 1e-10) return;
+    // where exactly the strongest one stands: halve the step five times, always keeping the half in which it rises more
+    let a = b0, b = b1, ha = h(a), hb = h(b); const s1 = sn(b1, hb), v1 = hb; for (let q = 0; q < 5; q++) { const m = (a + b) / 2, v = h(m); if (sn(m, v) - sn(a, ha) > sn(b, hb) - sn(m, v)) { b = m; hb = v; } else { a = m; ha = v; } } back((a + b) / 2, Math.max(hb, v1), (hb - ha) / (b - a), s0, s1, at); E[at] = Math.max(E[at], best);
+  }
+  // S the source, c the speed of sound. After a cut everything is looked at anew
+  look(T, x, y, z, S, o, dt) {
+    this.gx = clamp((T.ground(x + 14, z) - T.ground(x - 14, z)) / 28, -1.2, 1.2); this.gz = clamp((T.ground(x, z + 14) - T.ground(x, z - 14)) / 28, -1.2, 1.2);
+    if (this.fresh) { for (let i = 0; i < N; i++) this.ray(i, T, x, y, z, S, o); for (const q of this.taps) q.k = -1; for (let k = 0; k < TAPS; k++) this.pick(k, 1); this.fresh = false; return; }
+    for (let n = 0; n < 2; n++) { this.ray(this.i, T, x, y, z, S, o); this.i = (this.i + 7) % N; } this.oct = ((this.oct || 0) + 1) % TAPS; this.pick(this.oct, 1 - Math.exp(-dt * TAPS / .25)); this.pick((this.oct + 4) % TAPS, 1 - Math.exp(-dt * TAPS / .25));
+  }
+  // the strongest wall in one eighth of the horizon. It keeps the one it has until another is clearly stronger
+  pick(k, m) {
+    const q = this.taps[k], n = N / TAPS, i0 = k * n; let best = 0, at = -1; for (let j = 0; j < K; j++) { let s = 0; for (let i = i0; i < i0 + n; i++) s += this.e[i][j] + (j + 1 < K ? this.e[i][j + 1] : 0); if (Math.abs(j - q.k) <= 1 && q.k >= 0) s *= 1.5; if (s > best) { best = s; at = j; } }
+    if (at < 0) { q.a = 0; q.k = -1; return; } let e = 0, m0 = 0, d = 1e9, x = 0, y = 0, z = 0, f = 0; for (let i = i0; i < i0 + n; i++) for (let j = at; j < Math.min(K, at + 2); j++) m0 = Math.max(m0, this.e[i][j]); for (let i = i0; i < i0 + n; i++) for (let j = at; j < Math.min(K, at + 2); j++) { const w = this.e[i][j]; if (!w) continue; e += w; if (w > m0 * .4) d = Math.min(d, this.d[i][j]); /* it begins where the wall is nearest */ const u = this.up[i][j], c = Math.sqrt(1 - u * u); x += w * DIR[i][0] * c; y += w * u; z += w * DIR[i][1] * c; f += w * this.hz[i][j]; }
+    if (!(e > 0)) { q.a = 0; return; } const a = Math.sqrt(e), jump = q.k < 0 || Math.abs(d - q.d) > Math.max(6, q.d * .2), t = jump ? 1 : m; q.k = at; q.d += (d - q.d) * t; q.a += (a - q.a) * (jump ? 1 : m); q.x += (x / e - q.x) * t; q.y += (y / e - q.y) * t; q.z += (z / e - q.z) * t; q.hz += (f / e - q.hz) * t;
+  }
+  // how high the ground stands against the sky on that side, radians, below zero where it falls away. (x, z) any vector
+  rim(x, z) { const a = ((Math.atan2(x, -z) / DA - .5) % N + N) % N, i = Math.floor(a), f = a - i; return this.sky[i] * (1 - f) + this.sky[(i + 1) % N] * f; }
+  // From a to b: how much further it is around the ground between them, metres, 0 for a clear view. q.px, q.py, q.pz: the edge it comes over
+  detour(T, ax, ay, az, bx, by, bz) {
+    const q = this.q, dx = bx - ax, dy = by - ay, dz = bz - az, D = Math.hypot(dx, dz), L = Math.hypot(D, dy), n = Math.min(26, Math.ceil(D / 5)); let w = -9; q.d = 0; if (n < 3) return 0;
+    for (let i = 1; i < n; i++) { const t = i / n, X = ax + dx * t, Z = az + dz * t, h = T.height(X, Z), v = h - (ay + dy * t); if (v < -4) continue; const a = Math.hypot(X - ax, h - ay, Z - az), b = Math.hypot(X - bx, h - by, Z - bz), d = (a + b - L) * (v > 0 ? 1 : -1); if (d > w) { w = d; q.px = X; q.py = h; q.pz = Z; } }
+    return q.d = w > -.15 ? w + .15 : 0;
+  }
+}
