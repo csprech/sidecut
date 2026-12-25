@@ -35,6 +35,7 @@ def land(lo, la, res):  # class of the ground at each point: 10 trees, 20 bushes
             if not m.any(): continue
             n = f"{'N' if a >= 0 else 'S'}{abs(a):02d}{'E' if o >= 0 else 'W'}{abs(o):03d}"; u = f'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{n}_Map.tif'; b = (lo[m].min() - .001, la[m].min() - .001, lo[m].max() + .001, la[m].max() + .001)
             f = os.path.join(CACHE, 'wc' + hashlib.sha1(f'{u}{[round(q, 4) for q in b]}{step}'.encode()).hexdigest()[:18] + '.npz')
+            if os.path.exists(f) and os.path.getsize(f) < 300: os.remove(f)  # left over from a run that was cut off
             if not os.path.exists(f):
                 try:
                     with rasterio.open(u) as d:
