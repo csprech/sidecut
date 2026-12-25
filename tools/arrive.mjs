@@ -1,4 +1,4 @@
-// Where the time goes until you can ride: node tools/load.mjs [places] [quality] [profile] [net]   net: a line like the one to a small server, 30 Mbit/s and 40 ms, with nothing in the cache
+// Where the time goes until you can ride: node tools/arrive.mjs [places] [quality] [profile] [net]   net: a line like the one to a small server, 30 Mbit/s and 40 ms, with nothing in the cache
 // First a browser that has never seen the game, then the same one again, then each further place from inside the game. For each: when every line of the loading screen came up, files and bytes, and with `profile` the slowest functions.
 import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [, , locs = 'mammoth', q = 'high', ...how] = process.argv, prof = how.includes('profile'), net = how.includes('net'), port = 5840 + 1000 * (process.env.LANE || 0), srv = spawn(process.execPath, ['serve.mjs'], { env: { ...process.env, PORT: port } }); await new Promise(r => srv.stdout.once('data', r));
