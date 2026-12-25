@@ -67,7 +67,7 @@ export class Dust {
   }
   // called in the middle of the frame, when it is known how far away everything is
   draw() {
-    const e = this.e, r = this.r, w = Math.ceil(e.w / this.k), h = Math.ceil(e.h / this.k), was = r.getRenderTarget(), c = e.cam; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.p?.forEach(t => t.dispose()); const n = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }; this.p = [rt(w, h, n), rt(w, h, n), rt(w, h, n)]; this.fresh = true; }
+    if (!this.k) return; const e = this.e, r = this.r, w = Math.ceil(e.w / this.k), h = Math.ceil(e.h / this.k), was = r.getRenderTarget(), c = e.cam; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.p?.forEach(t => t.dispose()); const n = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }; this.p = [rt(w, h, n), rt(w, h, n), rt(w, h, n)]; this.fresh = true; }
     const y = this.mRay.uniforms, a = this.mAdd.uniforms, [now, A, B] = this.p; y.uVol.value = this.sky.vol.texture; y.uCamM.value.copy(c.matrixWorld); y.uPI.value.copy(c.projectionMatrixInverse); y.uJ.value = e.frame % 64 * .618034 % 1; { const i = e.frame % 16 + 1, f = (n, b) => { let k = 1, s = 0; for (; n > 0; n = Math.floor(n / b)) { k /= b; s += k * (n % b); } return s - .5; }; y.uOff.value.set(f(i, 2) / w, f(i, 3) / h); } // looks at another spot of the pixel each time, so edges come out soft
     pass(r, this.mRay, now); a.t.value = now.texture; a.h.value = A.texture; a.uDt.value = this.dt; a.uNew.value = this.fresh || e.cut ? 1 : 0; a.uWas.value.copy(this.vp); pass(r, this.mAdd, B); this.p = [now, B, A]; this.mat.uniforms.uSmall.value = B.texture; this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fresh = false; r.setRenderTarget(was);
   }
