@@ -1,0 +1,31 @@
+// A rider with eyes, for tests and tools: four times a second it looks down several ways, works out where each would throw it, and takes the one it likes best.
+// What it likes is its character. It rides with the same stick and triggers as a player, in the real physics, and nothing here is known to the game.
+import { Rider, ASSIST } from '../src/physics.js'; import { clamp, rng } from '../src/util.js'; import { Line } from '../src/freeride.js'; import { TrickLog } from '../src/tricks.js'; import { I0 } from './lib.mjs';
+export const NERVE = { // want: how steep it likes it, hit: how hard a landing it goes for on purpose, max: the hardest it accepts, v: speed, turn: how far each turn goes, in radians
+  timid: { want: 27, hit: 0, max: 3.5, v: 9, turn: .75, rock: 12 }, sound: { want: 36, hit: 0, max: 5, v: 13, turn: .6, rock: 9 }, steep: { want: 48, hit: 0, max: 6, v: 15, turn: .5, rock: 7 },
+  bold: { want: 46, hit: 1, lo: 5, hi: 9, max: 11, v: 17, turn: .42, rock: 5 }, mad: { want: 52, hit: 1, lo: 8, hi: 13, max: 17, v: 24, turn: .1, rock: 3 },
+};
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// where a rider ends up who turns from the way he goes (hd) to direction h and holds it: a point that slides, leaves the snow when it falls away, and lands
+export function probe(T, x, y, z, v, h, vt, hd = h, len = 3.8) {
+  const dt = .06, to = wrap(h - hd); let sx = Math.sin(hd), sz = -Math.cos(hd); let vy = 0, air = false, t = 0, out = { vn: 0, wood: 0, clear: 0, rock: 0, tree: 0, flat: 0, steep: 0, slow: 0, at: 9, d: 0 }, n = 0, y0 = T.ground(x, z); for (; t < len; t += dt) {
+    if (!air && t < 1.4) { const a = hd + clamp(to, -(.1 + t) * 1.25, (.1 + t) * 1.25); sx = Math.sin(a); sz = -Math.cos(a); } const nx = x + sx * v * dt, nz = z + sz * v * dt, g = T.ground(nx, nz); out.d += v * dt; if (!air) { const s = (g - y0) / Math.max(.05, v * dt), fall = y0 + vy * dt - 4.9 * dt * dt; if (fall > g + .12 && v > 4) { air = true; vy -= 9.81 * dt; y = fall; } else { vy = clamp(s * v, -40, 40); const a = -9.81 * s / Math.hypot(1, s); v = clamp(v + (a * .8 + (v > vt ? -5 : 0) - .004 * v * v) * dt, .5, 45); y = g; const q = Math.atan(Math.hypot(T.ground(nx + 3, nz) - T.ground(nx - 3, nz), T.ground(nx, nz + 3) - T.ground(nx, nz - 3)) / 6) * 57.3; out.steep += q; n++; if (q < 12) out.flat += dt; if (v < 3) out.slow += dt; if (T.rockAt(nx, nz) > .45) out.rock += dt; } }
+    else { vy -= 9.81 * dt; y += vy * dt; out.clear = Math.max(out.clear, y - g); if (y <= g) { const ax = (T.ground(nx + 1, nz) - T.ground(nx - 1, nz)) / 2, az = (T.ground(nx, nz + 1) - T.ground(nx, nz - 1)) / 2, l = Math.hypot(ax, 1, az), vn = -(-ax * sx * v + vy - az * sz * v) / l; if (vn > out.vn) { out.vn = vn; out.at = t; } if (T.rockAt(nx, nz) > .45) out.rock += .6; air = false; v = Math.max(1, v * .97); vy = (g - y0) / Math.max(.05, v * dt) * v; } }
+    T.treesNear(nx, nz, o => { const d = (o.x - nx) ** 2 + (o.z - nz) ** 2; if (d < 40) out.wood += .1; if (d < 3.2) out.tree += 1 - t / len * .6; }); y0 = g; x = nx; z = nz; if (Math.abs(x) > 480) { out.tree += 2; break; }
+  } out.steep = n ? out.steep / n : 40; out.air = air; out.x = x; out.z = z; return out;
+}
+export class Freerider {
+  constructor(T, o = {}) { const c = typeof o.nerve === 'string' ? NERVE[o.nerve] : o.nerve || NERVE.sound; Object.assign(this, { T, ...c, ...o, side: o.side || 1, sideT: 0, look: 0, h: null, lx: 0, r: rng(o.seed || 1), no: 0, brake: 0 }); }
+  ctl(I, R, dt) {
+    const T = this.T, v = R.speed, hd = v > 1.5 ? Math.atan2(R.v.x, -R.v.z) : Math.atan2(R.f.x * R.sw, -R.f.z * R.sw); this.look -= dt; this.sideT += dt; if (R.mode === 'air') { this.hold = .25; return; }
+    if (this.look <= 0) { this.look = .2 + .06 * this.r(); const gx = T.ground(R.p.x + 4, R.p.z) - T.ground(R.p.x - 4, R.p.z), gz = T.ground(R.p.x, R.p.z + 4) - T.ground(R.p.x, R.p.z - 4), down = Math.atan2(-gx, gz); const fall = Math.hypot(gx, gz) > .5 ? clamp(wrap(down), -1.3, 1.3) : 0, aim = fall * .7 + (this.goal ? clamp(Math.atan2(this.goal[0] - R.p.x, R.p.z - this.goal[1]), -1, 1) * .3 : 0); let best = 1e9; this.sees = null;
+      for (let k = -7; k <= 7; k++) { const h = clamp(aim + k * .2, -1.45, 1.45), q = probe(T, R.p.x, R.p.y, R.p.z, Math.max(v, 3), h, this.v, hd), want = aim + this.side * this.turn; let c = 1.1 * (h - want) ** 2 + .25 * wrap(h - hd) ** 2 + Math.abs(q.steep - this.want) * .035 + this.rock * q.rock + 6 * q.tree + 1.2 * q.flat + 2 * q.slow; if (q.vn > this.max) c += 4 + (q.vn - this.max) * 1.2; else if (this.hit && q.vn > this.lo) c -= 1.6 * Math.min(1, (q.vn - this.lo) / 2) * (q.vn < this.hi ? 1 : .5); else if (q.vn > 3) c += (q.vn - 3) * .12; if (q.air && q.vn < this.max) c += q.clear > 3 ? 5 : .5; if (c < best) { best = c; this.h = h; this.sees = q; } } this.wood = this.sees.wood; if (best > 5) this.scared = .6; }
+    const q = this.sees, e = wrap(this.h - hd); if (Math.abs(e) < .16 && this.sideT > .8 || this.sideT > 2.6) { this.side = -this.side; this.sideT = 0; this.look = 0; }
+    this.no += -this.no * .03 + (this.r() - .5) * .04; this.hold = Math.max(0, (this.hold || 0) - dt); this.scared = Math.max(0, (this.scared || 0) - dt); const send = q && q.vn > 4 && q.at < .5 && q.vn < this.max; this.lx += clamp(clamp((send || this.hold ? .5 : 1) * e * 2.2 + this.no * .2, -1, 1) - this.lx, -.12, .12); I.lx = this.lx; if (v < 3) I.ly = 1;
+    const vt = this.scared ? Math.min(6, this.v) : this.wood > 2 ? Math.min(9, this.v) : this.v; if (v > vt && !send && !this.hold) I.lt = clamp((v - vt) * (this.scared ? .5 : .22), 0, 1);
+  }
+}
+export function ride(T, at, o = {}) {
+  const R = new Rider(T), log = new TrickLog(), out = {}, B = new Freerider(T, o); R.assist = ASSIST[o.assist || 'standard']; R.reset(at.x, at.z, at.h || 0); R.v.copy(R.f).multiplyScalar(4); const L = new Line(T, R), I = I0(); let t = 0; const lands = [];
+  for (; t < (o.time || 300); t += 1 / 60) { Object.assign(I, I0()); B.ctl(I, R, 1 / 60); o.ctl?.(I, R, t, B); R.step(I, 1 / 60); log.update(R, 1 / 60, out); L.update(R, 1 / 60, R.events); for (const e of R.events) { if (e.type === 'land' && e.air > .4) lands.push(e); o.event?.(e, R, t); } R.events.length = 0; o.each?.(R, L, t); if (L.over || o.done?.(R)) break; } return { L, R, t, lands };
+}
