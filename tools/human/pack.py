@@ -30,7 +30,7 @@ def calm(V, F, w, over, it=60):  # evens out where a hem bunched up; its edge is
         if i % 6 == 5:
             for j in m:
                 q, nn, _, d = t.find_nearest(Vector(V[j])); s = (Vector(V[j]) - q).dot(nn)
-                if s < .005: V[j] += np.array(nn) * min(.03, .005 - s)
+                if s < .007: V[j] += np.array(nn) * min(.03, .007 - s)
     return V
 def outward(V, F):  # garments have to face outwards: tested on the flat pattern, from the axis of each limb
     a = np.array([J[b] for b in BONES]); near = a[np.argmin(((V[:, None] - a[None]) ** 2).sum(2), 1)]; o = (np.einsum('ij,ij->i', normals(V, F), V - near) > 0).mean(); return F if o > .5 else [f[::-1] for f in F]
@@ -69,16 +69,16 @@ P['head'] = dict(V=np.array(V, 'f8'), F=F, W=four(np.array(W, 'f8')), uv=np.arra
 # ---------------------------------------------------------------- shading in the corners: how much sky each point sees, for garments in every pose they were draped in
 kF = [tuple(int(i) for i in f)[::-1] for f in gz['kF']]; kV = wld(gz['kV'] - [0, UP, 0]); kW = np.zeros((len(kV), len(BONES))); kW[:, BI['footL']] = 1; bnd = both(kV, kF, kW); rng = np.random.default_rng(1); dirs = rng.normal(size=(32, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]; dirs[:, 2] += .15; dirs /= np.linalg.norm(dirs, axis=1)[:, None]
 at = lambda q, k: P[q]['T'][k] if k in P[q].get('T', {}) else skin(P[q]['V'], P[q]['W'], MB[k])
-def sky(name, k, V=None, F=None, far=.42):
+def sky(name, k, V=None, F=None, far=.42, flip=1):
     alt = {'gaiterup': 'gaiterdown', 'gaiterdown': 'gaiterup', 'strap': 'strapcap beanie', 'strapcap': 'strap helmet', 'beanie': 'helmet strap', 'head': 'gaiterup'}.get(name, '').split(); base = ['jacket', 'pants', 'boots', 'head', 'helmet', 'lens', 'frame', 'strap', 'gaiterup'] + (['bag'] if name in ('bag', 'straps') else []); base = [q for q in base if q not in alt] + ([name] if name in P and name not in base else []); vs, fs = [], []; n0 = 0
     for V_, F_ in [(at(q, k), P[q]['F']) for q in base] + [(skin(bnd[0], bnd[2], MB[k]), bnd[1])]: vs += [Vector(v) for v in V_]; fs += [tuple(i + n0 for i in f) for f in F_]; n0 += len(V_)
-    t = BVHTree.FromPolygons(vs, fs); X = at(name, k) if V is None else V; N = normals(X, P[name]['F'] if F is None else F); ao = np.zeros(len(N)); D_ = dirs @ N.T
+    t = BVHTree.FromPolygons(vs, fs); X = at(name, k) if V is None else V; N = normals(X, P[name]['F'] if F is None else F) * flip; ao = np.zeros(len(N)); D_ = dirs @ N.T
     for i in range(len(N)):
         s = 0; o = Vector(X[i] + N[i] * .0025); c = D_[:, i]
         for a, x in zip(dirs, c): h = t.ray_cast(o, Vector(a if x > 0 else -a), far)[3]; s += abs(x) * (1 if h is None else (h / far) ** .6)
         ao[i] = s / max(np.abs(c).sum(), 1e-6)
     return ao
-for k, p in P.items(): p['ao'] = np.stack([sky(k, q) for q in GP.get(k, ('ride',))], 1); k == 'hood' and p.update(ao=np.concatenate([p['ao'], sky(k, 'ride', skin(p['S']['up'], p['W'], MB['ride']))[:, None]], 1)); print(k, len(p['V']), 'ao', p['ao'].mean(0).round(2), flush=True)
+for k, p in P.items(): p['ao'] = np.stack([sky(k, q) for q in GP.get(k, ('ride',))], 1); k == 'hood' and p.update(ao=np.stack([np.maximum(.22, np.maximum(sky(k, 'ride', q), sky(k, 'ride', q, flip=-1))) for q in (skin(p[a]['up'] if a == 'S' else p[a], p['W'], MB['ride']) for a in 'VS')], 1)); print(k, len(p['V']), 'ao', p['ao'].mean(0).round(2), flush=True)
 aob = sky('boots', 'ride', skin(bnd[0], bnd[2], MB['ride']), bnd[1])[:len(kV)]
 skinV = [Vector(v) for v in B['V']]; body = BVHTree.FromPolygons(skinV + [Vector(v) for v in Vb], list(B['F']) + [tuple(i + len(skinV) for i in f) for f in Fb])  # room between cloth and body, up to 15 cm
 for k in ('jacket', 'pants', 'hood'): P[k]['gap'] = np.array([body.find_nearest(v)[3] for v in P[k]['V']])
