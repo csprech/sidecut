@@ -1,7 +1,7 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
 const HALF_X = 512, HALF_Z = 1024;
@@ -100,7 +100,7 @@ export class Rider {
       lean: 0, leanV: 0, fore: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. swung: how much of a swing is used up. clear: how long the legs may be to get over an edge
       ly: 0, lyv: 0, bv: 0, lx: 0, lxv: 0, psh: 0, pfx: 0, swung: 0, clear: 1, turnG: 0,
-      fell: null, why: '', arch: 0, look: 0, hx: 0, hz: 0, held: 0, heldT: -9, shy: 0, shyA: 0, shyX: 0, shyS: 1, shyT: 0,
+      wet: null, soaked: -99, fell: null, why: '', arch: 0, look: 0, hx: 0, hz: 0, held: 0, heldT: -9, shy: 0, shyA: 0, shyX: 0, shyS: 1, shyT: 0,
     });
     this.co.set(0, 0, 0); this.camF.copy(this.f); this.events.length = 0; this.com();
   }
@@ -322,7 +322,7 @@ export class Rider {
 
   // ------------------------------------------------------------------ snow
   ground(I, dt) {
-    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow);
+    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow); if ((sf.water > .02 || S.wet) && wade(S, I, dt)) return;
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > .35 * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1;
     const slide = I.lt;
@@ -558,6 +558,7 @@ export class Rider {
       if (dip > lerp(-4, 7, clamp(A.lvl)) - Math.max(0, vn - 5) * 1.3 - Math.max(0, sp - 11) * .45) bad = 'Caught an edge';
     }
     else if (res.late && A.lvl < .5 && !small) bad = 'Held the grab too long';
+    if (!bad && S.sf.water > .3 && (sp < 4.5 || vn > 6.5)) bad = 'Into the water';
     if (/wall|bank/.test(bad) && S.airT < .3 && !S.ter.hit?.d.rock) { /* brushed the side of something steep on the way past: it shoves you off and costs speed */ const hz = _c.set(n.x, 0, n.z).normalize(), into = -v.dot(hz); if (into > 0 && into < 5.5) { p.addScaledVector(v, -DT * 1.5); S.c.addScaledVector(v, -DT * 1.5); v.addScaledVector(hz, into * 1.3); v.multiplyScalar(1 - clamp(into * .7 / Math.max(1, sp), 0, .5)); S.sketch = Math.max(S.sketch, .3 + into * .1); S.emit('slap', { v: 1 + into, end: 0 }); return; } }
     p.y = h; if (bad) { if (bad === 'Too much impact' && sp > 2) { const dx = vt.x / sp, dz = vt.z / sp, at = d => S.ter.ground(p.x + dx * d, p.z + dz * d); res.flat = Math.atan2(at(0) - at(3), 3) / DEG; res.next = Math.atan2(at(4) - at(12), 8) / DEG; } return S.bail(bad, res); }
     res.clean = clamp(1 - Math.max(smooth(10, A.sketchTilt * 1.15, tilt), smooth(14, 58, beta) * .95, smooth(0, fold, left) * .9, res.late ? .5 : 0)); res.sketchy = res.clean < .42;

@@ -40,11 +40,11 @@ const rider = {
   high: {},
   ultra: {},
 };
-// sea and lakes. waves: size of a wave picture, waveN: waves in each, mirror: steps to look for the mountains behind the water
+// sea and lakes. waves: size of a wave picture, waveN: waves in each, mirror: steps to look for the mountains behind the water, tank: cells across the 22 metres of water round a rider that make rings
 const water = {
-  low: { waves: 128, waveN: 20, mirror: 8 },
-  medium: { waves: 256, waveN: 32, mirror: 12 },
-  high: { waves: 256, waveN: 48, mirror: 20 },
-  ultra: { waves: 512, waveN: 64, mirror: 28 },
+  low: { waves: 128, waveN: 20, mirror: 8, tank: 160 },
+  medium: { waves: 256, waveN: 32, mirror: 12, tank: 256 },
+  high: { waves: 256, waveN: 48, mirror: 20, tank: 448 },
+  ultra: { waves: 512, waveN: 64, mirror: 28, tank: 512 },
 };
 export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...water[k] }]));
