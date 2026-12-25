@@ -52,8 +52,8 @@ vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); if (d < 1
 `;
 
 // the shadow of the very clouds you see: look up along the sun to where the cloud layer is
-export const COVER = /* glsl */`float coverFrom(){ return mix(.73, .30, uCloud) - .05*smoothstep(.0, .35, uCloud) + .05*smoothstep(.5, .7, uCloud) - .32*smoothstep(.72, .95, uCloud); }\n`; // cloud noise above this is cloud
-export const CLOUDSHADE = COVER + /* glsl */`float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(mix(2150., 1380., smoothstep(.62, .82, uCloud)) - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = textureLod(uNoise, q*.37, 0.).r*.5 + textureLod(uNoise, q*.83 + 3., 0.).r*.4 + .05, th = coverFrom(); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }`;
+export const COVER = /* glsl */`float coverFrom(){ return mix(.73, .30, uCloud) - .05*smoothstep(.0, .35, uCloud) + .05*smoothstep(.5, .7, uCloud) - .32*smoothstep(.72, .95, uCloud); }\nfloat coverAt(vec2 p){ return textureLod(uNoise, p*.37, 2.5).r*.5 + textureLod(uNoise, p*.83 + 3., 3.3).r*.4; }\n`; // cloud noise above this is cloud. Taken from smoothed noise: nothing smaller than a few hundred metres makes a cloud of its own
+export const CLOUDSHADE = COVER + /* glsl */`float cloudShade(vec3 P){ if (uCloud < .02) return 1.; vec2 q = (P.xz + uSun.xz/max(uSun.y, .12)*(mix(2150., 1380., smoothstep(.62, .82, uCloud)) - P.y + uFog.z) - uCloudO.xy)*.000052 + uCloudO.z; float n = coverAt(q) + .05, th = coverFrom(); return 1. - mix(.88, .62, uCloud)*smoothstep(th + .03, th + .16, n); }`;
 export const LIGHT = /* glsl */`
 uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; uniform vec4 uShTexel; uniform float uShRes, uJit;
 uniform sampler2D uGI, uMidN; uniform float uGlint;
