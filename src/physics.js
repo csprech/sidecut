@@ -376,7 +376,7 @@ export class Rider {
       if (eng < .6 && pr < .3 && sp > 1.5 && Math.abs(slipA) < 1.35) want -= slipA * S.sw * lerp(2.6, .6, Math.abs(lean)); // a flat board straightens out
       if (trip > .01) { want -= slipA * S.sw * 5 * trip; k = Math.max(k, 10 * trip); } if (back) { want = lerp(want, clamp(-off * S.sw * 7, -5.5, 5.5), back); k = Math.max(k, 18 * back); }
     }
-    let pf = 1; if (S.push && slide < .1 && sp < 5) { // standing sideways and pushing off, the front foot swings to where you look first, and on a steep hill that end drops into the fall line
+    let pf = 1; if (S.push && slide < .1 && sp < 5 && S.shy <= 0) { // standing sideways and pushing off, the front foot swings to where you look first, and on a steep hill that end drops into the fall line
       const st = smooth(.97, .88, n.y), l = Math.hypot(n.x, n.z) || 1, d = wrap(Math.atan2(lerp(S.camF.x, n.x / l, st), -lerp(S.camF.z, n.z / l, st)) - Math.atan2(f.x * S.sw, -f.z * S.sw)), w = smooth(.3, .6, Math.abs(d)) * smooth(5, 3, sp) * (1 - Math.min(1, Math.abs(I.lx) * 1.4)); want = lerp(want, -Math.sign(d) * Math.min(3.2, Math.abs(d) * 3), w); k = lerp(k, 13, w); pf = lerp(1, clamp(Math.cos(d), .2, 1), w);
     }
     let trail = 0; if (pr > .3) { // butter: one end is down. A throw from the snow carries the board round and the tip drags it to a stop; turned shoulders steer the tip into a slow spin
@@ -817,7 +817,7 @@ export class Rider {
   // pushing along with one foot out and up against something: turn the board along it, to the side it already points to, and get past
   along(nx, nz, side) {
     const S = this, w = S.sw, gx = S.f.x * w, gz = S.f.z * w, k = gz * nx - gx * nz, q = Math.hypot(nx, nz), lx = Math.abs(S.shyX) > .3 ? S.shyX : 0; if (!S.push || S.speed > 2.5 || q < .45 || gx * nx + gz * nz > .1 * q) return;
-    if (S.shy <= 0 || S.t - S.shyT > 1.5) { S.shyT = S.t; S.shyS = lx && Math.abs(k) < .4 ? -Math.sign(lx) : Math.abs(k) > .12 ? Math.sign(k) : Math.sign(side) || 1; } /* one way round for a moment, then look again */ const s = S.shyS; S.shyA = Math.atan2((-nz * s + nx * .25) * w, -(nx * s + nz * .25) * w); S.shy = .8;
+    if (S.shy <= 0 || S.t - S.shyT > 4) { S.shyT = S.t; S.shyS = lx && Math.abs(k) < .4 ? -Math.sign(lx) : Math.abs(k) > .12 ? Math.sign(k) : Math.sign(side) || 1; } /* one way round for a moment, then look again */ const s = S.shyS, o = .25 + .6 * Math.min(1.5, S.t - S.shyT); /* still up against it after a moment: further away from it, or it goes round and round a post */ S.shyA = Math.atan2((-nz * s + nx * o) * w, -(nx * s + nz * o) * w); S.shy = .8;
   }
   // Solid things and the rider's own body: board, shins, thighs, trunk, head and arms, each a rod with a thickness. A knock pushes that part away and turns the rest round it; too hard a knock and you are down.
   // What the base of the board does on steel is not decided here but in meet and checkRail.
