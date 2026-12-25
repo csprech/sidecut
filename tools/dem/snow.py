@@ -8,7 +8,7 @@ What happens in each storm, and where it comes from:
 After the last storm: spines and runnels on steep faces of wet coasts, scoops in front of rocks and a gap along the foot of walls, cornices on the lee side of the ridges."""
 import math, time, numpy as np
 from scipy.ndimage import gaussian_filter as blur, zoom, label, maximum_filter
-import fast
+import fast, glacier
 tan = lambda d: math.tan(math.radians(d))
 def sm(a, b, x): t = np.clip((np.asarray(x, np.float32) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def slope(h, c): s = np.empty_like(h); fast.slopes(h, c, s); return s
@@ -25,7 +25,7 @@ def winter(g, c, P, storms=30, say=False):
         a = math.radians(o['wind'] - P['bearing']); ux, uz = math.sin(a), -math.cos(a)  # toward the side the storms come from
         far = fast.shelter(blur(g, 6 / c), c, ux, uz, 220., max(5., c)); far = blur(far, 5 / c); near = fast.shelter(g2, c, ux, uz, 28., max(1., c)); F = 1.05 * np.tanh(1.5 * far - .25) + .55 * np.tanh(1.2 * near); F = np.clip(1 + np.where(F > 0, F * o.get('fill', .32) / .32, F), .12, o.get('most', 2.3)).astype(np.float32); lee = far
         if c <= 2: wall = np.maximum(fast.shelter(g2, c, -ux, -uz, 9., 1.), .6 * near); scoop = sm(.8, 1.9, blur(wall, .8 / c)); F *= 1 - .6 * scoop
-    stick = np.clip(tan(o['stick']) * (1 + .07 * N(7.) + .05 * N(2.)), .7, 4).astype(np.float32); hold = (depth * 1.5 * np.clip(F, .35, 1.8)).astype(np.float32)
+    stick = np.clip(tan(o['stick']) * (1 + .07 * N(7.) + .05 * N(2.)), .7, 4).astype(np.float32); ice = glacier.ice(g, c, P) if c <= 2 else None; stick = stick if ice is None else stick * (1 + .5 * ice); hold = (depth * 1.5 * np.clip(F, .35, 1.8)).astype(np.float32)
     D = np.zeros_like(g); rel = np.zeros_like(g); Q = np.zeros_like(g); E = np.zeros_like(g); S = np.zeros_like(g); sl = np.zeros_like(g); ke = .02 * (1 + wet)
     for k in range(storms):
         D += depth / storms * F * (1 + .12 * N(3.)); D = np.maximum(0, D + .3 * (blur(g + D, o['bury'] * .5 / c) - g - D)); h = blur(g + D, 1.3 / c); fast.slopes(h, c, sl)
@@ -36,6 +36,7 @@ def winter(g, c, P, storms=30, say=False):
     if say: print('  spines %.0f s' % (time.time() - t0))
     lips = []
     if o['wind'] is not None and c <= 2 and o.get('cornice', 1) > 0: D, lips = cornices(g, D, c, ux, uz, far, o, N)
+    if ice is not None: D = np.maximum(D, .55 * ice)
     D[D < .05] = 0; return g + D, D, lips
 
 def cornices(g, D, c, ux, uz, far, o, N):

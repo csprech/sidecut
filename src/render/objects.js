@@ -8,7 +8,7 @@ import { People } from './people.js';
 import { Site, contest, wild } from './site.js';
 import { rockGeo, rocks, ROCK } from './rocks.js';
 import { resort, poles } from './resort.js';
-import { DRESS } from './hood.js';
+import { DRESS } from './hood.js'; import { ALPS } from './alps.js'; Object.assign(DRESS, ALPS);
 import { viewOf } from './runs.js';
 import { Lift } from './lift.js'; import { pillow } from './pillows.js';
 export { Forest } from './forest.js';
