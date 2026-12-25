@@ -376,7 +376,7 @@ export class Rider {
     f.applyAxisAngle(n, S.yawRate * dt + trail); S.turned += S.yawRate * dt + trail; S.basis(); vf = v.dot(f);
 
     // --- drag, base friction
-    const cda = lerp(.66, .38, clamp(S.crouch * 1.1)), T = S.ter; _a.copy(v); _a.x -= (T.wind || 0) * .6; _a.z -= (T.windZ || 0) * .6; /* near the snow the wind is weaker */
+    const cda = lerp(.66, .38, clamp(S.crouch * 1.1)), T = S.ter; _a.copy(v); _a.x -= T.air?.x ?? (T.wind || 0) * .6; _a.z -= T.air?.z ?? (T.windZ || 0) * .6; /* T.air: the gusts of wind.js, as they reach the rider */ /* near the snow the wind is weaker */
     _b.set(0, -G, 0).addScaledVector(_a, -.5 * cda * _a.length() / MASS);
     const mu = lerp(.075, .031, su.wax) * sn.glide * (1 + sn.wet * .01 * Math.max(0, sp - 6)) + pr * .012; let drag = mu * G * clamp(S.load, 0, 5); /* pressed into a bend at three times your weight, the snow holds you back three times as hard */
     // Loose snow: slow, the board sinks and ploughs. With speed it planes near the top. Weight over the tail lifts the nose out, weight over the nose drives it under
@@ -519,7 +519,7 @@ export class Rider {
     // --- flight
     v.y -= G * dt; {
       // Air: side on to it a rider is about .56 m2 of drag, chest on .84, balled up .28 (Hoerner; McNeil, Hubbard and Swedberg). Higher up the wind is stronger
-      const T = S.ter, up = lerp(.6, 1, smooth(0, 6, S.airH)), r = _a.copy(v); r.x -= (T.wind || 0) * up; r.z -= (T.windZ || 0) * up; const s = r.length(), k = s > .1 ? (r.dot(S.r) / s) ** 2 : 0, e = s > .1 ? (r.dot(u) / s) ** 2 : 0; v.addScaledVector(r, -.5 * lerp(lerp(lerp(.56, .84, k), .40, e), .28, tuck) * s / MASS * dt); }
+      const T = S.ter, up = lerp(.6, 1, smooth(0, 6, S.airH)), r = _a.copy(v); r.x -= T.air?.x ?? (T.wind || 0) * up; r.z -= T.air?.z ?? (T.windZ || 0) * up; const s = r.length(), k = s > .1 ? (r.dot(S.r) / s) ** 2 : 0, e = s > .1 ? (r.dot(u) / s) ** 2 : 0; v.addScaledVector(r, -.5 * lerp(lerp(lerp(.56, .84, k), .40, e), .28, tuck) * s / MASS * dt); }
     S.c.addScaledVector(v, dt);
     { const o = lerp(.88, .50, tuck), to = Math.min(S.clear, S.tLand < .34 ? lerp(o, .93, smooth(.5, .15, S.grabAmt) * (I.rt < .5 ? 1 : .8 * A.save)) : o); /* the legs reach for the snow, unless a hand is still on the board */ S.legV += ((to - S.leg) * 150 - S.legV * 19) * dt; S.leg += S.legV * dt; if (S.leg > TALL || S.leg < LOW) { S.leg = clamp(S.leg, LOW, TALL); S.legV = 0; } }  S.p.copy(S.c).addScaledVector(u, -S.leg);
     const hT = S.ter.height(S.p.x, S.p.z); S.airH = Math.max(S.airH, S.lipH ? S.p.y - S.ter.ground(S.p.x, S.p.z) - S.lipH : S.p.y - hT); S.checkRail(I); if (S.mode !== 'air') return;

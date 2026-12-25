@@ -30,7 +30,7 @@ export class Weather {
   get moving() { return this.mode !== 'place' || this.k < 1; }
   step(dt) {
     if (!this.moving) { this.gust = 1; return this.now; } this.t += dt; if (this.k < 1) this.k = Math.min(1, this.k + dt / TURN); else if (this.mode === 'live' && (this.wait -= dt) <= 0) this.turn(this.next()); const E = this.mix(), t = this.t;
-    this.gust = 1 + smooth(2, 7, E.wind) * (.26 * Math.sin(t * .47) + .18 * Math.sin(t * 1.13 + 2) + .10 * Math.sin(t * 2.7 + 1)); this.fresh = clamp(this.fresh + (E.snow > .04 ? E.snow * 9e-4 : -6e-5) * dt, 0, .32); return E;
+    this.gust = 1 + smooth(2, 7, E.wind) * (.07 * Math.sin(t * .061) + .05 * Math.sin(t * .137 + 2)); /* it swells and drops over minutes. The gusts themselves travel: wind.js */ this.fresh = clamp(this.fresh + (E.snow > .04 ? E.snow * 9e-4 : -6e-5) * dt, 0, .32); return E;
   }
   // 0-1: how far new snow has covered what was there
   get cover() { return smooth(0, .2, this.fresh); }

@@ -12,7 +12,7 @@ import { around, runs, viewOf } from './runs.js';
 
 // near trees read their points from a texture, so that one draw call can mix all kinds of tree
 const PULL = /* glsl */`uniform highp sampler2D tV; uniform int uNV; vec4 vt(int i){ return texelFetch(tV, ivec2(i & 1023, i >> 10), 0); }\n`;
-const NEAR_V = shadow => `attribute vec4 iA, iB; uniform float uTime, uSnowLoad; uniform vec2 uWind; uniform vec3 uEye2; ${BAND}${PULL}
+const NEAR_V = shadow => `attribute vec4 iA, iB; uniform sampler2D uNoise; uniform float uTime, uSnowLoad; uniform vec2 uWind; uniform vec3 uEye2; ${BAND}${PULL}
   varying vec3 vN; varying vec4 vT; ${shadow ? '' : 'varying vec3 vP, vS; varying vec2 vF;'}
   void main(){ int k = (int(iB.y + .5)*uNV + int(position.x + .5))*3; vec4 a = vt(k), b = vt(k + 1), c = vt(k + 2); vec2 f = bands(distance(iA.xyz + vec3(0., iA.w*.4, 0.), uEye2)); float lo = LOD == 0 ? 0. : f.x, hi = LOD == 0 ? f.x : f.y;
   if (hi - lo < ${shadow ? '.5' : '.004'}){ gl_Position = vec4(0., 0., 2., 1.); vN = vec3(0.); vT = vec4(0.); ${shadow ? '' : 'vP = vS = vec3(0.); vF = vec2(0.);'} return; }
@@ -36,7 +36,7 @@ const BAKE_F = `precision highp float; layout(location = 0) out vec4 o0; layout(
   ${LEAF} void main(){ if (abs(vL.x) > .985 || vL.y < .002 || vL.y > .998) discard; vec3 N = normalize(vN), alb; float ao = vT.w, al = 1., sn; if (vT.z > 7.5) alb = bark(vT.xy, vT.z, N, vec3(-normalize(uWind + 1e-4), 0.).xzy, .5, sn); else { vec2 sl; bool top = gl_FrontFacing; vec4 l = leaf(vT.xy, vT.z, vT.w, .5, top, sat(N.y*1.5), sl, sn); al = thin(vT.z) ? sat((l.a - .09)*2.6) : sat((l.a - .45)/.3 + .5); if (al < .1) discard; alb = l.rgb; if (!top){ N.y *= abs(vT.z - 3.) < .5 ? .2 : -.3; N = normalize(N); ao *= .78; } } o0 = vec4(sqrt(alb*ao), al); o1 = vec4(N*.5 + .5, 1.); }`;
 
 // cards: light and haze are worked out at the corners, the picture and its normals per pixel
-const FAR_V = shadow => `attribute vec4 iA, iB; ${shadow ? 'uniform vec3 uSun; uniform float uTime;' : COMMON + LIGHT_V} uniform vec3 uEye2; uniform vec2 uWind; uniform vec4 uVar[${MAXV}]; ${BAND} varying vec4 vQ; varying vec3 vK; ${shadow ? '' : 'varying vec4 vS, vI; varying vec3 vTr, vAm; varying vec4 vV;'}
+const FAR_V = shadow => `attribute vec4 iA, iB; ${shadow ? 'uniform vec3 uSun; uniform float uTime; uniform sampler2D uNoise;' : COMMON + LIGHT_V} uniform vec3 uEye2; uniform vec2 uWind; uniform vec4 uVar[${MAXV}]; ${BAND} varying vec4 vQ; varying vec3 vK; ${shadow ? '' : 'varying vec4 vS, vI; varying vec3 vTr, vAm; varying vec4 vV;'}
   void main(){ float f = bands(distance(iA.xyz + vec3(0., iA.w*.4, 0.), uEye2)).y; if (f > ${shadow ? '.5' : '.996'}){ gl_Position = vec4(0., 0., 2., 1.); vQ = vec4(0.); vK = vec3(0.); ${shadow ? '' : 'vS = vI = vV = vec4(0.); vTr = vAm = vec3(0.);'} return; }
   int v = int(iB.y + .5); vec4 S = uVar[v]; vec3 to = ${shadow ? 'uSun' : 'uEye2 - iA.xyz'}; to.y = 0.; to = normalize(to + vec3(1e-5, 0., 0.)); vec3 r = vec3(to.z, 0., -to.x); float az = fract((atan(to.x, to.z) + iB.x)/6.2831853)*8., wd = .82 + .36*fract(iB.z*7.31), y = position.y; vec2 q = vec2(position.x*mix(1., S.y, y), y);
   vec3 p = r*q.x*S.x*wd + vec3(0., y*1.06 - .03, 0.); p.xz += sway(iA.xyz, max(p.y, 0.), 0., 0., iA.w); vec3 P = iA.xyz + p*iA.w; vec2 c0 = vec2(float(v & 1)*8., float(v >> 1)); float k0 = floor(az), k1 = mod(k0 + 1., 8.); vQ = vec4(q.x*.5 + .5, y, c0); vK = vec3(k0, k1, fract(az)); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.);
@@ -50,7 +50,7 @@ const FAR_F = /* glsl */`uniform sampler2D tA, tN; uniform float uMs; varying ve
 export class Forest {
   constructor(engine) {
     this.e = engine; this.scale = 1; this.last = new THREE.Vector3(1e9, 0, 0); this.max = [600, 3200]; this.band = { value: new THREE.Vector4() }; this.eye = { value: new THREE.Vector3() }; this.uVar = { value: Array.from({ length: MAXV }, () => new THREE.Vector4(.2, .5, 1, 0)) }; this.uMs = { value: 1 };
-    this.boughs = drawBoughs(engine.r, 512); const [tB, tS] = this.boughs.textures, own = { uBand: this.band, uEye2: this.eye, uMs: this.uMs, ...use('uWind', 'uSnowLoad', 'uTime') }; this.lods = []; this.sets = []; this.tiles = [];
+    this.boughs = drawBoughs(engine.r, 512); const [tB, tS] = this.boughs.textures, own = { uBand: this.band, uEye2: this.eye, uMs: this.uMs, ...use('uWind', 'uWindM', 'uGust', 'uNoise', 'uSnowLoad', 'uTime') }; this.lods = []; this.sets = []; this.tiles = [];
     for (const lod of [0, 1]) {
       const g = new THREE.InstancedBufferGeometry(), nP = PATCHES[lod], per = ROWS[lod] * 3, n = nP * per, X = []; g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)); for (let q = 0; q < nP; q++) for (let j = 0; j < ROWS[lod] - 1; j++) for (let i = 0; i < 2; i++) { const a = q * per + j * 3 + i; X.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } g.setIndex(X); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
       const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max[lod] * 8), 8); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = 0;

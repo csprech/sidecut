@@ -2,7 +2,7 @@
 // `Geo` collects the pieces; `g.pen(K.net)` says what the next pieces are made of. Along with its colour every corner carries `tx`:
 // what it is made of, metres along the piece, metres across it (or height above the snow for things that fold), and the radius of a round bar.
 import * as THREE from 'three';
-import { G, use, material } from './shaders.js';
+import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16 };
@@ -62,11 +62,11 @@ export function signs() {
 // ---------------------------------------------------------------- material
 export const focusU = { value: V(0, -1e4, 0) };
 const own = { uFocus: focusU, uPxl: { value: .001 }, uLive: { value: null }, uLiveE: { value: null }, uBias: { value: 0 }, uMs: { value: 1 } };
-const POSE = /* glsl */`attribute vec4 tx; uniform vec2 uWind; uniform vec3 uFocus; uniform float uPxl;
+const POSE = /* glsl */`attribute vec4 tx; uniform sampler2D uNoise; uniform vec2 uWind; uniform float uBlow; ${WIND}uniform vec3 uFocus; uniform float uPxl;
 // Things that give way (nets, poles, banners, flags) lie down when the rider comes through them; cloth on a pole flies with the wind
 void built(inout vec3 P, inout vec3 N, float t, float over){ float k = floor(tx.x + .5);
-  if (k == 6.){ float u = N.x, stiff = N.z, w = length(uWind), y = N.y; vec2 d = w > .01 ? uWind/w : vec2(1., 0.); float ph = dot(P.xz, vec2(.31, .17)), g = .75 + .35*sin(t*.63 + ph) + .2*sin(t*1.7 + ph*2.3), s = w*g + .9; float yaw = .35*sin(t*.41 + ph*1.7)/(1. + w*.35); d = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw))*d;
-    float lie = mix(smoothstep(.2, 7.5, s), 1., stiff), hx = mix(.18, 1., lie), hy = -sqrt(max(0., 1. - hx*hx)); vec2 q = vec2(-d.y, d.x); float a = (.05 + .10*smoothstep(0., 6., s))*mix(1., .55, stiff), f = t*(2.4 + s*1.15) + ph*7., k1 = 5.2, k2 = 10.7, e = 1. - exp(-u*3.);
+  if (k == 6.){ float u = N.x, stiff = N.z, y = N.y; vec2 d = windAt(P.xz, 4.); float w = length(d), ph = dot(P.xz, vec2(.31, .17)), s = w + .5 + .3*sin(t*.63 + ph); d = w > .01 ? d/w : vec2(1., 0.); float yaw = .35*sin(t*.41 + ph*1.7)/(1. + w*.35); d = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw))*d;
+    float lie = mix(smoothstep(.2, 7.5, s), 1., stiff), hx = mix(.18, 1., lie), hy = -sqrt(max(0., 1. - hx*hx)); vec2 q = vec2(-d.y, d.x); float a = (.05 + .10*smoothstep(0., 6., s))*mix(1., .55, stiff), f = uBlow + ph*7., k1 = 5.2, k2 = 10.7, e = 1. - exp(-u*3.);
     float o = (sin(u*k1 - f + P.y*.9)*a + sin(u*k2 - f*1.9 + P.y*2.3)*a*.35)*u, dv = (cos(u*k1 - f + P.y*.9)*k1*a + cos(u*k2 - f*1.9 + P.y*2.3)*k2*a*.35)*u*e;
     P += vec3(d.x*hx, hy, d.y*hx)*u + vec3(q.x, 0., q.y)*o; N = normalize(vec3(q.x, 0., q.y) - vec3(d.x, 0., d.y)*dv); over = y; }
   if (over > 0.){ vec2 v = P.xz - uFocus.xz; float d = length(v), r = (1. - smoothstep(.5, 2.1, d))*step(abs(P.y - uFocus.y), 4.); if (r > 0.){ vec2 o = v/max(d, .05); P.y -= over*r*.93; P.xz += o*over*r*.6; } } }`;
@@ -112,8 +112,8 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), 1., sv, am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
   if (sn > .003){ float a = nz(vP.xz*.9), b = nz(vP.xz*2.7 + vP.y); vec3 S = normalize(N + vec3(a - .5, 0., b - .5)*.35); c = mix(c, snowLit(vP, S, N, V, d, sv, am, 1., .6, vec3(1.)), sn); }
   gl_FragColor = vec4(applyFog(c, vP), al); }`;
-export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uSnowLoad'), ...own, uSigns: { value: signs() } } });
-export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
+export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uBlow', 'uSnowLoad'), ...own, uSigns: { value: signs() } } });
+export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uBlow', 'uNoise', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
  #ifdef USE_INSTANCING
  M = M*instanceMatrix;
  #endif
