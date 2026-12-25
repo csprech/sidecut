@@ -1,7 +1,7 @@
 import {clamp,lerp,smooth,noise,fbm,ridged,bspline,rng,b64enc,b64dec} from './util.js';
 import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
-import {Woods} from './woods.js';
+import {Woods} from './woods.js';import {pads} from './pad.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128;
 export class Terrain{
  constructor(){this.play=new Float32Array(PW*PH);this.base=new Float32Array(PW*PH);this.surf=new Uint8Array(PW*PH*4);this.pathX=new Float32Array(PH);this.features=[];this.cells=new Map();this.trees=[];this.treeCells=new Map()}
@@ -37,7 +37,7 @@ export class Terrain{
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=groomed?1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2):0;const s=k*4;
     this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){const q=own.snow[k]*.02;/* metres of snow */this.rock[k]=255*(1-smooth(.04,.3,q))*(1-g);this.surf[s+1]*=smooth(.05,.9,q)}}}
-  this.grade();this.play.set(nat);this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
+  this.grade();this.play.set(nat);this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
   if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);
   this.setFeatures(spec.features||=[]);this.plant(spec)}
