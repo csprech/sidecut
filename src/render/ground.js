@@ -1,6 +1,6 @@
 // Terrain rendering: quadtree LOD displaced on the GPU, height/normal/surface textures, heightfield global illumination and snow tracks.
 import * as THREE from 'three';
-import { G, use, material, fsq, pass, rt, ROCKS } from './shaders.js'; import { Wide, uWide, GROUND_H, WIDE_F, EDGE } from './wide.js';
+import { G, use, material, fsq, pass, rt, ROCKS } from './shaders.js'; import { Wide, uWide, GROUND_H, WIDE_F, EDGE } from './wide.js'; import { FLUTES } from './flutes.js';
 import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js'; import { Field } from './gi.js';
 import { WOODS_V, WOODS_F, uWoods } from './farWoods.js'; import { SHORE } from './water.js'; import { GLACIER } from './icefield.js';
 import { PW, PH, MN, FN } from '../terrain.js';
@@ -24,22 +24,32 @@ const FRAG = /* glsl */`
 varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind; uniform vec4 uWater;
 ${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}${WIDE_F}
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
-${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_FragColor = vec4(0., 0., 0., 1.); return; } vec3 P = vP, V = normalize(uCam - P); float d = vD, edge = min(512. - abs(P.x), 1024. - abs(P.z)), away = max(abs(P.x), abs(P.z)); vec3 pX = dFdx(P), pY = dFdy(P); gX = pX.xz; gY = pY.xz; vec2 g = vec2(0.); bool play = inPlay(P.xz); Wide wl;
-  if (edge < 26.){ wl = wideAt(P, pX, pY); if (away > 1950.){ gl_FragColor = vec4(applyFog(wideLit(wl, P, V, d, vWood.rgb), P), 1.); return; } g = -wl.N.xz/wl.N.y; } if (edge > 2.) g = mix(g, texture2D(uPlayN, playUV(P.xz)).rg, smoothstep(2., 26., edge));
-  float bare = play ? texture2D(uPlayN, playUV(P.xz)).b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
-  vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.);
+// The surface is laid out flat to draw on it. Seen from above, snow on a steep face would be drawn out down the slope, so there it is laid out in the plane of the face: one of sixteen round the mountain, 50 degrees steep.
+// fA runs across the slope, fB up it, fN out of it, sP is the place on that plane in metres. Where the mountain bends from one plane to the next every pixel takes one of the two, by the noise that frames adding up turn into a soft change (after I. Quilez, Biplanar Mapping, 2020, and stochastic tiling)
+vec3 fA = vec3(1., 0., 0.), fB = vec3(0., 0., 1.), fN = vec3(0., 1., 0.); vec2 sP; float steep = 0.;
+void layOut(vec3 P, vec3 pX, vec3 pY, vec2 g, float groomed){ float t = length(g);
+  #ifdef MIP
+  float j = ign();
+  #else
+  float j = .5;
+  #endif
+  sP = P.xz; if (smoothstep(.30, .50, t)*(1. - smoothstep(.05, .4, groomed)) > j){ float a = atan(g.y, g.x)*2.54647909, f = fract(a); a = (floor(a) + step(fract(j*4. + .3), smoothstep(.34, .66, f)))*.39269908; vec2 u = vec2(cos(a), sin(a)); fA = vec3(-u.y, 0., u.x); fB = vec3(u.x*.643, .766, u.y*.643); fN = vec3(-u.x*.766, .643, -u.y*.766);
+    sP = vec2(dot(P, fA), dot(P, fB)) + a*7.3; vec2 w = normalize(vec2(dot(vec3(.8, 0., .6), fA), dot(vec3(.8, 0., .6), fB))); RW = mat2(w.x, -w.y, w.y, w.x); steep = 1.; }
+  gX = vec2(dot(pX, fA), dot(pX, fB)); gY = vec2(dot(pY, fA), dot(pY, fB)); }
+${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_FragColor = vec4(0., 0., 0., 1.); return; } vec3 P = vP, V = normalize(uCam - P); float d = vD, edge = min(512. - abs(P.x), 1024. - abs(P.z)), away = max(abs(P.x), abs(P.z)); vec3 pX = dFdx(P), pY = dFdy(P); vec2 g = vec2(0.), gb; vec4 pb = vec4(0.); bool play = inPlay(P.xz); Wide wl;
+  if (edge < 26.){ wl = wideAt(P, pX, pY); if (away > 1950.){ gl_FragColor = vec4(applyFog(wideLit(wl, P, V, d, vWood.rgb), P), 1.); return; } g = -wl.N.xz/wl.N.y; } gb = g; vec4 pn = vec4(0., 0., -1., 0.); if (edge > 2.){ float e = smoothstep(2., 26., edge); pn = texture2D(uPlayN, playUV(P.xz)); pb = textureLod(uPlayN, playUV(P.xz), 3.); g = mix(g, pn.rg, e); gb = mix(gb, pb.rg, e); }
+  float bare = play ? pn.b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
+  vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.); layOut(P, pX, pY, gb, sf.r);
   // rock breaks through where it is too steep to hold snow
-  float n1 = ns(P.xz*.0031), n2 = ns(P.xz*.021 + .3), n3 = ns(P.xz*.13); float rk = 0.; vec3 alb = vec3(0.); float far = smoothstep(40., 260., d);
+  float n1 = ns(P.xz*.0031), n2 = ns(P.xz*.021 + .3), n3 = textureGrad(uNoise, sP*.13, gX*.13, gY*.13).r; float rk = 0.; vec3 alb = vec3(0.); float far = smoothstep(40., 260., d);
   if (!play || edge < 60.){ float wild = play ? smoothstep(60., 10., edge) : 1.; vec2 dg = vec2(ns(P.xz*.0072) - ns(P.xz*.0072 + vec2(.004, 0.)), ns(P.xz*.0072 + .5) - ns(P.xz*.0072 + vec2(.5, .504)))*3.2; N = normalize(Nm + vec3(dg.x, 0., dg.y)*wild*(.25 + slope*.6)); }
-  float st = slope + (n1 - .5)*.5 + (n2 - .5)*.45 + (n3 - .5)*.2; float eSp = mix(.07, .12, far), bEdge = (fract((P.y + dot(P.xz, uRockS.zw) + (n2 - .5)*5.)*uRockP.y) - .5)*uRockP.x*.18; rk = smoothstep(play ? .98 : .72, play ? 1.18 : .90, st - (play ? .5*smoothstep(75., 22., abs(P.x - vPath)) : 0.))*(1. - sf.r); if (bare > -.5) rk = mix(rk, smoothstep(.50 - eSp, .50 + eSp, bare + (n3 - .5)*.34 + (n2 - .5)*.20 - bEdge)*(1. - sf.r), smoothstep(6., 40., edge)); if (!play) rk = smoothstep(.40, .60, wl.rock + (n2 - .5)*.30 + (n3 - .5)*.25);
+  float st = slope + (n1 - .5)*.5 + (n2 - .5)*.45 + (n3 - .5)*.2; float eSp = mix(.07, .12, far), bm = bare; if (bare > -.5 && bare + pb.b > .01){ float ex = length(pX), ey = length(pY); bm = bkBare(bare, pb.b, bkAt(P, ns(P.xz*.031 + P.y*.017), ns(P.xz*.083 - P.y*.047 + .19)), n2, ns(P.xz*.083 - P.y*.047 + .19), .4*(max(ex, ey) + sqrt(ex*ey))); } rk = smoothstep(play ? .98 : .72, play ? 1.18 : .90, st - (play ? .5*smoothstep(75., 22., abs(P.x - vPath)) : 0.))*(1. - sf.r); if (bare > -.5) rk = mix(rk, smoothstep(.50 - eSp, .50 + eSp, bm)*(1. - sf.r), smoothstep(6., 40., edge)); if (!play) rk = smoothstep(.40, .60, wl.rock + (n2 - .5)*.30 + (n3 - .5)*.25);
   // forest carpet beyond the instanced trees
   float fo = play ? 0. : sat(wl.wood*1.1 + (n1*.25 + n2*.40 + n3*.35 - .5)*2.6*wl.wood*(1.15 - wl.wood))*(1. - rk*.8);
   float path = play ? vPath : 0., ice = 0., gully = 0.; Snow sn; sn.s = sn.g = vec2(0.); sn.ao = sn.fluff = sn.dim = sn.glaze = 1.; sn.pack = sn.dep = sn.hard = 0.; sn.grain = .5; sn.sh = vec3(1.);
   float fresh = uWx.x, groom = sf.r*smoothstep(.95, .6, slope), wild = 1. - sf.r;
-  if (d < 900.){ // long low drifts, 10 to 30 m, lying across the wind, plus alpine flutes/spines down steep faces
-    vec2 wp = RW*P.xz*vec2(.046, .017) + 2.; float h0 = ns(wp); vec2 dr = vec2(ns(wp + vec2(.014, 0.)) - h0, ns(wp + vec2(0., .014)) - h0)/.014*vec2(.046, .017); N = normalize(N - vec3(dr*RW, 0.).xzy*(.30 - .22*sf.r)*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d)));
-    float spk = wild*smoothstep(.58, .92, slope)*(1. - rk*.85)*smoothstep(540., 90., d);
-    if (spk > .01){ vec2 fd = normalize(g + 1e-4), ac = vec2(-fd.y, fd.x); float fL = (ns((P.xz + ac*1.2 + fd*1.8)*.042 + .27) + ns((P.xz + ac*1.2 - fd*1.8)*.042 + .27))*.5, fR = (ns((P.xz - ac*1.2 + fd*1.8)*.042 + .27) + ns((P.xz - ac*1.2 - fd*1.8)*.042 + .27))*.5; N = normalize(N + vec3(ac.x, 0., ac.y)*((fL - fR)*1.75*spk)); } }
+  if (d < 900. && slope < 1.05){ // long low drifts, 10 to 30 m, lying across the wind. Flutings down steep faces are in the normal map already (flutes.js)
+    vec2 wp = WIND*P.xz*vec2(.046, .017) + 2.; float h0 = ns(wp); vec2 dr = vec2(ns(wp + vec2(.014, 0.)) - h0, ns(wp + vec2(0., .014)) - h0)/.014*vec2(.046, .017); N = normalize(N - vec3(dr*WIND, 0.).xzy*(.30 - .22*sf.r)*smoothstep(1.05, .55, slope)*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))); }
   vec3 Gn = N, tint = vec3(1.); if (d < 420. && rk < .99){ // the surface itself. On the run: what the groomer left, worn away where people ride. Beside it: what wind and sun made of the last snowfall
     vec2 q = vec2(P.x - path, P.z); vec3 wr = wornAt(q); float worn = wr.x, z1 = wr.y, z2 = wr.z, old = 1. - fresh, lap = 0., fade = smoothstep(420., 200., d);
     #if SNOW_MARCH > 0
@@ -47,16 +57,18 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
     #endif
     // bent outward and facing the wind, the ground is blown hard; in the hollows the snow collects; steep concave gullies collect water ice
     float hollow = smoothstep(.0, .02, lap), deep = smoothstep(.42, .80, sf.g + .15*hollow), expo = sat(smoothstep(.002, .022, -lap) + .5*smoothstep(.12, .45, dot(g, vec2(.8, .6))) - .6*hollow), sunny = smoothstep(.55, .85, dot(Nm, uSun));
-    gully = smoothstep(.003, .024, lap)*smoothstep(.48, .85, slope)*wild;
+    gully = smoothstep(.003, .024, lap)*smoothstep(.48, .85, slope)*wild*(bare > -.5 ? smoothstep(.03, .28, pb.b) : .7*smoothstep(.80, 1.1, length(gb))); /* water runs and freezes only where there is rock */
     ice = sat(iceAt(q, z2, sf.b*(1. - .5*wild))*old*(1. - .6*deep) + gully*(1. - sunny*.55)*.55*old); Kind k; k.lane = 1.; k.ice = ice; k.cord = groom*(1. - worn*.94)*(1. - fresh*.85)*(1. - ice*.9); k.wind = wild*old*(1. - ice)*(1. - .75*uForest*smoothstep(uTreeLine + 60., uTreeLine - 160., P.y))*sat(expo*1.4*(1. - .35*deep) + (1. - deep)*smoothstep(.46, .62, z1)*.8); k.crust = wild*old*(1. - k.wind)*(1. - deep)*sunny*smoothstep(.56, .44, z2); k.pow = max(wild*(1. - max(k.wind, k.crust)), fresh*.8);
     k.tracks = (groom*mix(.22, .85, worn) + wild*(1. - .92*deep)*smoothstep(.52, .66, z1)*.5)*old*fade; k.skied = groom*worn*(.25 + 1.15*smoothstep(.28, .60, z2 + .15*sf.b))*old*fade; k.loose = (groom*worn*.05 + wild*.02*(1. - deep))*(1. - ice) + sf.a*.75*smoothstep(.38, .62, n3) + smoothstep(.55, .85, slope)*.22*smoothstep(.4, .65, n3)*mix(1., .4, max(deep, fresh)); k.sel = vec2(smoothstep(.35, .65, z2), smoothstep(.65, .35, z2)); k.sel /= max(max(k.sel.x, k.sel.y), .5);
-    vec3 Lt = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); sn = snowAt(P.xz, mat2(1.), P.xz, q, k, Lt, d);
-    vec2 sl = sn.s*fade; Gn = normalize(N + vec3(-sl.x - sn.g.x, 0., -sl.y - sn.g.y)); N = normalize(N + vec3(-sl.x, 0., -sl.y));
+    k.wind *= (1. + .4*pn.a)*mix(1., .30 + .70*smoothstep(.40, .60, z2*.5 + n1*.5), smoothstep(.55, .9, slope)); k.loose += max(-pn.a, 0.)*.20*wild*smoothstep(.35, .62, n3); k.sluff = wild*(1. - rk)*smoothstep(.62, .95, slope)*sat(smoothstep(.3, .52, z1*.6 + n1*.4) - pn.a*.35)*(1. - .6*k.wind)*(1. - ice)*(1. - .5*fresh)*fade; vec3 Lt = steep > .5 ? vec3(dot(uSun, fA), dot(uSun, fB), dot(uSun, Nm)) : vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); sn = snowAt(P.xz, mat2(fA.xz, fB.xz), sP, steep > .5 ? sP : q, k, Lt, d);
+    vec2 sl = sn.s*fade; Gn = normalize(N - fA*(sl.x + sn.g.x) - fB*(sl.y + sn.g.y)); N = normalize(N - fA*sl.x - fB*sl.y);
     ice *= 1. - .6*sn.pack; tint = mix(vec3(1.), vec3(.925, .952, .975), sat(sn.hard*.85 + sn.pack*.3)); tint *= .985 + .03*n3; }
-  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.80, .85, .885), ice*.85); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*turn(Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
+  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.80, .85, .885), ice*.85); float ao = sn.ao*(1. - sf.a*.45)*(1. + .13*pn.a*(1. - .5*sf.r)), sv = sunVis(P, Nm)*turn(Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
   vec3 amb = snowAmb(P, Nm, N);
-  sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.));
-  if (rk > .002){ float seam = rk*(1. - rk)*smoothstep(240., 28., d), moat = seam*(.42 + .58*gully); c *= mix(vec3(1.), vec3(.54, .60, .68), moat*.82); c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully), rk); }
+  sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, sP, vec3(vec2(dot(Hh, fA), dot(Hh, fB))/max(dot(Hh, fN), .05) - vec2(dot(N, fA), dot(N, fB))/max(dot(N, fN), .2), 1.));
+  if (bm > .14 && rk < .98 && bare > -.5 && d < 240.){ // wind and warm rock keep a gap open at the foot of a wall. Above a rock the snow lies right against it
+    vec2 u = playUV(P.xz), e = vec2(1.5/1024., 1.5/2048.), r = vec2(textureLod(uPlayN, u + vec2(e.x, 0.), 0.).b - textureLod(uPlayN, u - vec2(e.x, 0.), 0.).b, textureLod(uPlayN, u + vec2(0., e.y), 0.).b - textureLod(uPlayN, u - vec2(0., e.y), 0.).b); c *= mix(vec3(1.), vec3(.46, .54, .66), smoothstep(.14, .44, bm)*(.10 + .62*smoothstep(-.1, .5, dot(r, g)/max(slope, .3)))*(1. - .45*sv)*smoothstep(240., 60., d)); }
+  if (rk > .002){ c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully), rk); }
   if (uGlacier.x > .01) c = glacier(c, rk, ice, P, Nm, V, d, sv, amb);
   if (uWater.y > 0. && P.y < uWater.x + uWater.y*2.2 + .3 && P.y > uWater.x - 1.) c = shore(c, rk, bare, P, Nm, V, d, sv, amb);
   if (fo > .01) c = woodGround(c, fo, P, V, Nm, sv, amb, n2, n3);
@@ -81,8 +93,8 @@ export class Ground {
     // derived textures
     const mip = { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8 };
     this.nPlay = rt(PW, PH, mip); this.nMid = rt(MN, MN, mip); this.nFar = rt(FN, FN, mip); G.uPlayN.value = this.nPlay.texture; G.uMidN.value = this.nMid.texture; G.uFarN.value = this.nFar.texture;
-    this.nm = fsq(`uniform highp sampler2D h; uniform sampler2D rk; uniform ivec2 s; uniform float c, on; float a(ivec2 p){ return texelFetch(h, clamp(p, ivec2(0), s - 1), 0).r; }
-      void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec3 w = vec3(1., 4., 1.)/6.; float x = 0., z = 0.; for (int j = -1; j <= 1; j++){ x += w[j + 1]*(a(p + ivec2(1, j)) - a(p + ivec2(-1, j))); z += w[j + 1]*(a(p + ivec2(j, 1)) - a(p + ivec2(j, -1))); } gl_FragColor = vec4(x, z, 0., 1.)/(2.*c); gl_FragColor.b = on > .5 ? texelFetch(rk, p, 0).r : -1.; /* bare rock, or -1 where only the steepness tells */ gl_FragColor.a = 1.; }`, { rk: { value: null }, on: { value: 0 }, h: { value: null }, s: { value: new THREE.Vector2() }, c: { value: 1 } });
+    this.fl = rt(PW, PH, { type: THREE.UnsignedByteType }); this.mFl = fsq(FLUTES, { h: { value: null }, rk: { value: null }, uNoise: G.uNoise, on: { value: 0 } }); this.nm = fsq(`uniform highp sampler2D h; uniform sampler2D rk, fl; uniform float fo; uniform ivec2 s; uniform float c, on; float a(ivec2 p){ return texelFetch(h, clamp(p, ivec2(0), s - 1), 0).r; }
+      void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec3 w = vec3(1., 4., 1.)/6.; float x = 0., z = 0.; for (int j = -1; j <= 1; j++){ x += w[j + 1]*(a(p + ivec2(1, j)) - a(p + ivec2(-1, j))); z += w[j + 1]*(a(p + ivec2(j, 1)) - a(p + ivec2(j, -1))); } gl_FragColor = vec4(x, z, 0., 1.)/(2.*c); gl_FragColor.b = on > .5 ? texelFetch(rk, p, 0).r : -1.; /* bare rock, or -1 where only the steepness tells */ gl_FragColor.a = 0.; if (fo > .5){ vec4 f = texelFetch(fl, p, 0); gl_FragColor.rg += (f.rg*255. - 128.)/127.; gl_FragColor.a = (f.b*255. - 128.)/127.; } /* 1 on the crest of a fluting, -1 in the runnel beside it */ }`, { rk: { value: null }, fl: { value: this.fl.texture }, fo: { value: 0 }, on: { value: 0 }, h: { value: null }, s: { value: new THREE.Vector2() }, c: { value: 1 } });
     this.field = new Field(renderer); this.comp = this.field.comp;
     this.initTracks(1024); this.maps.fine(1024); this.wide = new Wide(renderer, scene, uWoods.uWoodT); // mountains around
   }
@@ -97,12 +109,12 @@ export class Ground {
     this.T = T; for (const k of ['tPlay', 'tMid', 'tFar', 'tSurf', 'tPath', 'tRock']) this[k]?.dispose(); this.tRock = new THREE.DataTexture(T.rock || new Uint8Array(1), T.rock ? PW : 1, T.rock ? PH : 1, THREE.RedFormat); this.tRock.unpackAlignment = 1; this.tRock.needsUpdate = true;
     this.tPlay = f32tex(T.play, PW, PH); this.tMid = f32tex(T.mid, MN, MN); this.tFar = f32tex(T.far, FN, FN); this.tPath = f32tex(T.pathF || T.pathX, PH, T.pathF ? T.pathF.length / PH : 1); /* one middle line for the whole width, or one for every strip where several groomed runs lie side by side */
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
-    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); this.normals(true); this.wide.load(T); this.composite(); this.stamps.forget(); this.maps.finish();
+    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); { const u = this.mFl.uniforms; u.h.value = this.tPlay; u.rk.value = this.tRock; u.on.value = T.rock ? 1 : 0; pass(this.r, this.mFl, this.fl); } this.normals(true); this.wide.load(T); this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling
     this.bounds = new Map();
   }
   canopy() { this.field.plant(this.T.trees); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } this.tSurf.needsUpdate = true; }
-  normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
+  normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.fo.value = t === this.nPlay ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
   composite(soft) { // terrain plus shaped features on a 2 m grid, used by the light transport
     const T = this.T, c = this.comp, p = T.play; for (let j = 0; j < 1024; j++) for (let i = 0; i < 512; i++) { const k = j * 2 * PW + i * 2; c[j * 512 + i] = (p[k] + p[k + 1] + p[k + PW] + p[k + PW + 1]) * .25; }
     for (const o of T.features) if (o.off) { const x0 = clamp(Math.floor((o.x - o.R + 512) / 2), 0, 511), x1 = clamp(Math.ceil((o.x + o.R + 512) / 2), 0, 511), z0 = clamp(Math.floor((o.z - o.R + 1024) / 2), 0, 1023), z1 = clamp(Math.ceil((o.z + o.R + 1024) / 2), 0, 1023); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = i * 2 + 1 - 512, z = j * 2 + 1 - 1024, dx = x - o.x, dz = z - o.z, h = o.off(dx * o.c + dz * o.s, dx * o.s - dz * o.c); if (h > 0) c[j * 512 + i] = Math.max(c[j * 512 + i], T.ground(x, z) + h); } }
@@ -117,7 +129,7 @@ export class Ground {
   // choose quadtree nodes for a camera; `margin` inflates culling for shadow casters
   select(eye, frustum, maxDist = 1e9, coarse = 1) {
     const T = this.T, out = this.nodes.array, K = this.lodK * coarse, leaf = this.leaf, near = this.near, F = this.foc; let n = 0; const box = new THREE.Box3(), hy = T.ground(eye.x, eye.z); this.uLod.value.y = hy; this.uEye.value.copy(eye); this.uFoc.value.set(F.x, F.z);
-    const bound = (x, z, s) => { const k = x + ',' + z + ',' + s; let b = this.bounds.get(k); if (!b) { let lo = 1e9, hi = -1e9; const st = s > 2048 ? 12 : 4; for (let i = 0; i <= st; i++) for (let j = 0; j <= st; j++) { const h = T.wide(x + s * i / st, z + s * j / st); lo = Math.min(lo, h); hi = Math.max(hi, h); } const pad = Math.min(s * .3, 260) + (this.pad || 14); this.bounds.set(k, b = [lo - pad, hi + pad]); } return b; };
+    const bound = (x, z, s) => { const k = x + ',' + z + ',' + s; let b = this.bounds.get(k); if (!b) { let lo = 1e9, hi = -1e9; const st = s > 2048 ? 12 : 4, x0 = Math.max(x, -EDGE), z0 = Math.max(z, -EDGE), dx = (Math.min(x + s, EDGE) - x0) / st, dz = (Math.min(z + s, EDGE) - z0) / st; /* only what is drawn here: looked at every 3 km, a big square misses the summit and is thrown away */ for (let i = 0; i <= st; i++) for (let j = 0; j <= st; j++) { const h = T.wide(x0 + dx * i, z0 + dz * j); lo = Math.min(lo, h); hi = Math.max(hi, h); } const pad = Math.min(s * .3, 260) + (this.pad || 14); this.bounds.set(k, b = [lo - pad, hi + pad]); } return b; };
     const walk = (x, z, s, b) => { if (x >= EDGE || z >= EDGE || x + s <= -EDGE || z + s <= -EDGE) return;
       b = s < 16 ? b : bound(x, z, s); box.min.set(x, b[0], z); box.max.set(x + s, b[1], z + s); const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), d = Math.min(Math.hypot(dx, dz, eye.y - hy), Math.hypot(Math.max(x - F.x, 0, F.x - x - s), Math.max(z - F.z, 0, F.z - z - s))); if (d > maxDist || (frustum && !frustum.intersectsBox(box))) return;
       if (s > EDGE || (s > leaf || s > near && d < 34) && d < s * K * .5) { const h = s / 2; walk(x, z, h, b); walk(x + h, z, h, b); walk(x, z + h, h, b); walk(x + h, z + h, h, b); return; }

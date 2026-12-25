@@ -3,6 +3,8 @@
 // Eight echoes are kept, one for each eighth of the horizon. As the rest of the mix, their loudness is squeezed (dB x .62): otherwise the wind in your ears would hide all of them.
 import { clamp, lerp, smooth, damp } from '../util.js'; import { housesOf } from '../houses.js';
 const N = 24, K = 25, STEP = Array.from({ length: K }, (_, k) => 5 * 1.27 ** k), DIR = Array.from({ length: N }, (_, i) => [Math.sin((i + .5) / N * 6.28318531), -Math.cos((i + .5) / N * 6.28318531)]), DA = 6.28318531 / N;
+// the slope of the plain hill from its two halves: a wall that stands on one side only does not tilt it (the limiter of van Leer, 1977)
+const lean = (a, b) => a * b <= 0 ? 0 : Math.sign(a) * Math.min(1.2, 2 * Math.abs(a), 2 * Math.abs(b), Math.abs(a + b) / 2);
 export const TAPS = 8;
 export class Echoes {
   constructor() { this.e = Array.from({ length: N }, () => new Float32Array(K)); this.d = Array.from({ length: N }, () => new Float32Array(K)); this.up = Array.from({ length: N }, () => new Float32Array(K)); this.hz = Array.from({ length: N }, () => new Float32Array(K)); this.sky = new Float32Array(N); this.near = new Float32Array(N).fill(1e9); this.sea = { e: 0, x: 0, z: 0 }; this.i = 0; this.taps = Array.from({ length: TAPS }, () => ({ k: -1, d: 0, a: 0, x: 0, y: 0, z: 1, hz: 1000, r: 0 })); this.fresh = true; this.q = { px: 0, py: 0, pz: 0, d: 0 }; this.town = []; this.all = []; this.of = null; this.wall = false; }
@@ -27,7 +29,7 @@ export class Echoes {
   // S the source, c the speed of sound. After a cut everything is looked at anew
   look(T, x, y, z, S, o, dt) {
     this.inside = this.houses(T, x, y, z);
-    this.gx = clamp((T.ground(x + 14, z) - T.ground(x - 14, z)) / 28, -1.2, 1.2); this.gz = clamp((T.ground(x, z + 14) - T.ground(x, z - 14)) / 28, -1.2, 1.2);
+    { const h = T.ground(x, z); this.gx = lean((T.ground(x + 14, z) - h) / 14, (h - T.ground(x - 14, z)) / 14); this.gz = lean((T.ground(x, z + 14) - h) / 14, (h - T.ground(x, z - 14)) / 14); }
     if (this.fresh) { for (let i = 0; i < N; i++) this.ray(i, T, x, y, z, S, o); for (const q of this.taps) q.k = -1; for (let k = 0; k < TAPS; k++) this.pick(k, 1); this.shore(); this.fresh = false; return; }
     for (let n = 0; n < 2; n++) { this.ray(this.i, T, x, y, z, S, o); this.i = (this.i + 7) % N; } this.shore(); this.oct = ((this.oct || 0) + 1) % TAPS; this.pick(this.oct, 1 - Math.exp(-dt * TAPS / .25)); this.pick((this.oct + 4) % TAPS, 1 - Math.exp(-dt * TAPS / .25));
   }

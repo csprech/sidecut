@@ -1,0 +1,12 @@
+// Flutings: on faces too steep for snow to rest, what slides down all winter cuts runnels, and between them thin crests stay standing. Worked out once per place on the net of the field (1 m), and added to its normal map.
+// Waves across the slope whose crests run down it, bend with it and join where the runnels do. Sums of short waves after C. John, Eroded Terrain Noise (2018); every cell has its own spacing and strength, or they line up in rows.
+// Out: the slope they add (east, south) and where in a wave the spot lies: 1 crest, -1 runnel
+export const FLUTES = /* glsl */`uniform highp sampler2D h; uniform sampler2D rk, uNoise; uniform float on;
+float a(vec2 p){ return texelFetch(h, ivec2(clamp(p, vec2(0.), vec2(1023., 2047.))), 0).r; }
+vec2 gr(vec2 p, float e){ return vec2(a(p + vec2(e, 0.)) - a(p - vec2(e, 0.)), a(p + vec2(0., e)) - a(p - vec2(0., e)))/(2.*e); }
+vec2 h22(vec2 p){ vec3 q = fract(p.xyx*vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz)*q.zy); }
+float rill(vec2 q, vec2 d){ vec2 i = floor(q), f = q - i, z = vec2(0.); for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++){ vec2 o = vec2(x, y), k = h22(i + o), r = f - o - (k - .5)*.95; float w = max(0., 1. - dot(r, r)*.42), t = dot(r, d)*(4.4 + 3.8*fract(k.x*7.3 + k.y*3.1)); z += w*w*(.35 + 1.3*fract(k.x*3.7 + k.y*9.1))*vec2(cos(t), sin(t)); } return atan(z.y, z.x); }
+void main(){ vec2 p = gl_FragCoord.xy, g = (gr(p, 5.)*2. + gr(p, 9.) + gr(p, 14.))*.25; float s = length(g), edge = min(min(p.x, 1024. - p.x), min(p.y, 2048. - p.y)), m = smoothstep(.72, 1.15, s)*smoothstep(4., 40., edge);
+  if (on > .5){ float r = 0.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) r += texelFetch(rk, ivec2(clamp(p + vec2(i, j)*3., vec2(0.), vec2(1023., 2047.))), 0).r/9.; m *= 1. - smoothstep(.10, .45, r); } else m *= smoothstep(1.35, 1.0, s);
+  vec2 sum = vec2(0.); float sig = 0., ws = 1e-3; if (m > .01){ float n = textureLod(uNoise, p*.0041, 0.).r, big = smoothstep(.9, 1.7, s); vec2 q = g; for (int i = 0; i < 2; i++){ float l = i == 0 ? 11. : 5.2, w = i == 0 ? 1. : .7; vec2 d = vec2(-q.y, q.x)/max(length(q), .1); float t = rill(p/(l*1.7) + float(i)*17.3, d*1.7), c = 1. - abs(t)/3.14159265, am = l*m*mix(.013, .042, big)*(.25 + 1.5*smoothstep(.30, .68, n))*w; vec2 e = d*am*(-8.*c*sign(t))/l; sum += e; q += e; sig += w*(2.*c - 1.)*m; ws += w; } sig /= ws; }
+  gl_FragColor = vec4(clamp(vec3(sum, sig), -1., 1.)*127./255. + 128./255., 1.); }`;

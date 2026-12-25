@@ -183,6 +183,23 @@ def tents(z, t):
 
 @njit(**J)
 def _at(h, u, v): i, j = min(max(int(math.floor(u)), 0), h.shape[1] - 2), min(max(int(math.floor(v)), 0), h.shape[0] - 2); fx, fy = min(max(u - i, 0.), 1.), min(max(v - j, 0.), 1.); return (h[j, i] * (1 - fx) + h[j, i + 1] * fx) * (1 - fy) + (h[j + 1, i] * (1 - fx) + h[j + 1, i + 1] * fx) * fy
+@njit(**J)
+def brim(h):
+    """How high water would stand in every hollow: the ground itself where it runs off. Planchon and Darboux 2001."""
+    H, W = h.shape; w = np.full_like(h, 1e9); w[0] = h[0]; w[-1] = h[-1]; w[:, 0] = h[:, 0]; w[:, -1] = h[:, -1]; again = True
+    while again:
+        again = False
+        for s in range(4):
+            for a in range(1, H - 1):
+                y = a if s < 2 else H - 1 - a
+                for b in range(1, W - 1):
+                    x = b if s & 1 else W - 1 - b
+                    if w[y, x] <= h[y, x]: continue
+                    for n in range(8):
+                        v = w[y + NB[n, 0], x + NB[n, 1]] + .001
+                        if h[y, x] >= v: w[y, x] = h[y, x]; again = True; break
+                        if w[y, x] > v + 1e-6: w[y, x] = v; again = True
+    return w
 @njit(parallel=True, **J)
 def edges(b, far, c, ux, uz):
     """Where a cornice can grow: ground that is flat or climbs with the wind and then falls away steeply. (ux, uz) points to where the wind comes from. Gives 0 to 1 on the line along the top, 0 elsewhere, and the slope with which the wind leaves it."""
