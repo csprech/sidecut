@@ -22,12 +22,12 @@ void main(){ vec2 g = position.xy*${SIZE}.; float e = position.z*${SIZE}., R = a
   vec3 T1 = normalize(vec3(n1.g, 0., -n1.r) + 1e-5), T2 = cross(vN, T1); vec2 j1 = bkA(), j2 = j1*.56 + vec2(-j1.y, j1.x)*.83; mat3 M = mat3(vec3(j1.x, uRockS.z, j2.x), vec3(.18, 1., -.12), vec3(j1.y, uRockS.w, j2.y)); vec3 d1 = M*T1*e, d2 = M*T2*e; hi *= rk;
   vF = normalize(vN - (T1*(rise(q + d1, S, fine) - rise(q - d1, S, fine)) + T2*(rise(q + d2, S, fine) - rise(q - d2, S, fine)))/(2.*e)*hi);
   vK = vec4(rk, smoothstep(.006, .034, (textureLod(uPlayN, c + vec2(w.x, 0.), 1.).r - textureLod(uPlayN, c - vec2(w.x, 0.), 1.).r + textureLod(uPlayN, c + vec2(0., w.y), 1.).g - textureLod(uPlayN, c - vec2(0., w.y), 1.).g)/18.)*smoothstep(.6, 1., slope), g);
-  vB = B; vP = B + vN*mix(-.6, .10 + rise(q, S, fine)*hi, rk); gl_Position = hit > .5 ? projectionMatrix*viewMatrix*vec4(vP, 1.) : vec4(uReach*0./(uReach*0.)); }`;
-// where a wall jumps back behind an edge, the skin would be drawn across the gap. Such triangles are far longer than the square they belong to, and are left out
+  vB = B - uCam; vP = B + vN*mix(-.6, .10 + rise(q, S, fine)*hi, smoothstep(.3, .7, rk)); vec4 e4 = viewMatrix*vec4(vP, 1.); e4.xyz *= 1. + ax*.06/max(length(e4.xyz), .5); gl_Position = hit > .5 ? projectionMatrix*e4 : vec4(uReach*0./(uReach*0.)); }`; // at corners squares of both kinds cover the same wall: one kind lies a hand's width behind, or they would flicker through each other
+// where a wall jumps back behind an edge, the skin would be drawn across the gap. Such triangles are far longer than the square they belong to, and are left out. b is measured from the camera, or the steps of the numbers high above the sea show
 const GAP = /* glsl */`bool gap(vec3 b, vec2 g){ vec3 x = dFdx(b), y = dFdy(b); vec2 u = dFdx(g), v = dFdy(g); float D = abs(u.x*v.y - u.y*v.x); return length(cross(x, y)) > 2.6*max(D, 1e-9); }`;
 const LOOK = /* glsl */`varying vec3 vP, vB, vN, vF; varying vec4 vK;
 ${ROCKS}${GAP}
-void main(){ if (gap(vB, vK.zw)) discard; vec3 P = vP, V = normalize(uCam - P), F = normalize(cross(dFdx(P), dFdy(P))), Nb = normalize(vN); if (dot(F, V) < 0.) F = -F; F = normalize(mix(normalize(vF), F, .30)); float d = distance(uCam, P), sv = sunVis(P, F); rkB = vec4(vB, 1.);
+void main(){ if (gap(vB, vK.zw)) discard; vec3 P = vP, V = normalize(uCam - P), F = normalize(cross(dFdx(P), dFdy(P))), Nb = normalize(vN); if (dot(F, V) < 0.) F = -F; F = normalize(mix(normalize(vF), F, .30)); float d = distance(uCam, P), sv = sunVis(P, F); rkB = vec4(vB + uCam, 1.);
   vec3 c = rockLit(P, F, V, d, sv, snowAmb(P, Nb, F), (1. - vK.x)*.28, vK.y); gl_FragColor = vec4(applyFog(c, P), 1.); }`;
 
 const grid = n => { const P = [], X = [], w = n + 1; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) P.push(i / n, j / n, 1 / n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; (i + j) & 1 ? X.push(a, b, c, b, d, c) : X.push(a, b, d, a, d, c); } return [new THREE.Float32BufferAttribute(P, 3), new THREE.Uint16BufferAttribute(X, 1)]; };

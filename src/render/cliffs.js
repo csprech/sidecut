@@ -1,8 +1,8 @@
 // Near cliff geometry (cliff-foot talus here, blocks on the walls in crags.js) and breakable overhanging snow cornices.
 import * as THREE from 'three';
 import { G, use, material, ROCKS } from './shaders.js';
-import { plainDepth } from './build.js';
-import { stoneOf } from './stone.js'; import { Crags } from './crags.js';
+import { plainDepth } from './build.js'; import { SNOWMAP, SNOWLOOK, snowMaps } from './snow.js';
+import { stoneOf } from './stone.js'; import { Crags } from './crags.js'; import { findCornices, buildCornices, onPiece } from './cornice.js';
 import { PW, PH } from '../terrain.js';
 import { clamp, lerp, smooth, noise, rng } from '../util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -24,26 +24,19 @@ void main(){ vec3 V = normalize(uCam - vP), N = normalize(vN); if (N.y < -.15) N
 
 const CORNICE_MAT = {
   side: THREE.DoubleSide,
-  vert: /* glsl */`attribute vec3 aInfo; varying vec3 vP, vN, vInfo;
-void main(){
-  vec4 wp = vec4(position, 1.); vec3 wn = normal;
-  #ifdef USE_INSTANCING
-  wp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn;
-  #endif
-  vP = wp.xyz; vN = normalize(wn); vInfo = aInfo;
-  gl_Position = projectionMatrix*viewMatrix*wp; }`,
+  vert: /* glsl */`attribute vec3 aInfo; varying vec3 vP, vN, vInfo; void main(){ vec4 p = modelMatrix*vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix)*normal; vInfo = aInfo; gl_Position = projectionMatrix*viewMatrix*p; }`,
+  // aInfo: how open to the sky, how thin, metres under the top. On top it is the snow of the ridge behind it, carved by the wind. Every storm left a layer of its own hardness: wind and sun eat the soft ones back, so they show as bands in the hollow and in a fresh break
   frag: /* glsl */`varying vec3 vP, vN, vInfo;
-void main(){ vec3 P = vP, V = normalize(uCam - P), Nm = normalize(gl_FrontFacing ? vN : -vN); float d = distance(uCam, P);
-  float n1 = texture2D(uNoise, P.xz*.041 + P.y*.023).r - .5, n2 = texture2D(uNoise, P.xz*.19 - P.y*.11).r - .5;
-  vec3 N = normalize(Nm + vec3(n1*.20 + n2*.12, n2*.07, (texture2D(uNoise, P.xz*.047 + .41).r - .5)*.20 + n2*.12)*smoothstep(220., 18., d));
-  float sv = sunVis(P, Nm), ao = vInfo.x, thin = vInfo.y;
-  vec3 amb = snowAmb(P, Nm, N)*mix(.56, 1.0, ao);
-  vec3 tint = mix(vec3(.78, .88, .98), vec3(1., 1., 1.), smoothstep(.30, .86, ao));
-  vec3 c = snowLit(P, N, Nm, V, d, sv, amb, ao, .85, tint);
-  // thin overhanging cornice lip glows with subsurface transmission when backlit by the sun
-  float back = pow(sat(dot(-V, uSun)), 3.)*thin*(.35 + .65*sv)*sat(uSun.y*3. + .2);
-  c += uSunCol*gRed*vec3(.55, .74, .88)*back*.30;
-  gl_FragColor = vec4(applyFog(c, P), 1.); }`,
+${SNOWMAP}${SNOWLOOK}
+void main(){ vec3 P = vP, V = normalize(uCam - P), Nm = normalize(gl_FrontFacing ? vN : -vN); float d = distance(uCam, P), px = fwidth(vInfo.z) + 1e-4, up = smoothstep(.12, .5, Nm.y), side = 1. - up; const vec3 ALONG = vec3(-.6, 0., .8);
+  vec2 q = vec2(dot(P, ALONG), P.y); vec2 tx = dFdx(P.xz), ty = dFdy(P.xz), sx = dFdx(q), sy = dFdy(q); vec3 A, B; if (up > .5){ q = P.xz; gX = tx; gY = ty; A = normalize(vec3(Nm.y, -Nm.x, 0.)); B = normalize(vec3(0., -Nm.z, Nm.y)); } else { gX = sx; gY = sy; A = normalize(ALONG - Nm*dot(ALONG, Nm)); B = normalize(vec3(0., 1., 0.) - Nm*Nm.y + 1e-4); }
+  mat2 W = up > .5 ? WIND : mat2(1.); vec2 r = W*q; vec4 w = tile(r, W*gX, W*gY, T_wind, L_wind), g = tile(q, gX, gY, T_grain, L_grain), c4 = tile(RA*q, RA*gX, RA*gY, T_crumb, L_crumb); float n1 = texture2D(uNoise, P.xz*.041 + P.y*.023).r - .5, h = vInfo.z + n1*.10, al = q.x*.013;
+  float layer = ((texture2D(uNoise, vec2(h*.31, al)).r - .5)*.45*smoothstep(.5, .1, px*3.) + .4*(texture2D(uNoise, vec2(h*1.3 + .37, al*3.)).r - .5)*smoothstep(.5, .1, px*12.))*side, near = smoothstep(220., 40., d), old = 1. - .8*uWx.x;
+  Snow k; k.s = (w.xy*W*mix(.22, .85, up)*old + (c4.xy*RA)*side*.10)*near; k.g = g.xy*.8*smoothstep(16., 8., d); k.pack = k.dep = 0.; k.fluff = k.dim = k.glaze = 1.; k.sh = vec3(1.); k.hard = .35*w.w*old; k.grain = mix(.5, g.w, smoothstep(16., 8., d)); k.ao = vInfo.x*(1. + layer*.5)*mix(1., 1. + clamp(w.z, -.05, .04)*4., up);
+  vec3 N = normalize(Nm - A*k.s.x - B*(k.s.y - layer*.7)), G = normalize(N - A*k.g.x - B*k.g.y), H = normalize(V + uSun); float sv = sunVis(P, Nm)*turn(Nm);
+  vec3 c = snowShade(P, N, G, Nm, V, d, sv, snowAmb(P, Nm, N)*mix(.85, 1., vInfo.x), k, mix(vec3(.80, .90, 1.), mix(vec3(1.), vec3(.955, .975, .99), k.hard), smoothstep(.35, .92, vInfo.x)), 0., q, vec3(vec2(dot(H, A), dot(H, B))/max(dot(H, Nm), .05) - vec2(dot(N, A), dot(N, B))/max(dot(N, Nm), .2), 1.));
+  // the thin lip lets the light of a sun behind it through
+  c += uSunCol*gRed*vec3(.55, .74, .88)*pow(sat(dot(-V, uSun)), 3.)*vInfo.y*(.35 + .65*sv)*sat(uSun.y*3. + .2)*.30; gl_FragColor = vec4(applyFog(c, P), 1.); }`,
 };
 
 // Sculpt one heightfield-conformed fractured rock outcrop or talus boulder directly onto ter.ground(wx, wz).
@@ -196,278 +189,22 @@ export function buildCliffRocks(T, stone, density = 1) {
   return out;
 }
 
-// Detect leeward ridge cornices automatically when a place does not ship pre-baked T.cornices (e.g. legacy places or pre-merge).
-// Output schema matches w2-ground's assets/dem/<id>.json: [{ pts: [[x, y, z], ...], out: [ox, oz], size: [s0, ...] }]
-export function detectCornices(T, opt = {}) {
-  if (Array.isArray(T?.cornices) && T.cornices.length) return T.cornices;
-  if (!T?.play) return [];
-  const step = opt.step || 5, W = Math.floor((PW - 40) / step), H = Math.floor((PH - 40) / step);
-  const surf = T.surf, hasRock = !!T.rock, spawn = T.spec?.spawn || { x: 0, z: 990 }, water = T.water;
-  const lineY = (T.spec?.trees?.line ?? 1800) - 340;
-  const wA = opt.windAngle ?? .6435, wx = Math.cos(wA), wz = Math.sin(wA);
-  const DIRS = Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
-  const strength = new Float32Array(W * H), outX = new Float32Array(W * H), outZ = new Float32Array(W * H);
-  for (let j = 3; j < H - 3; j++) {
-    const z = -PH / 2 + 20 + j * step;
-    for (let i = 3; i < W - 3; i++) {
-      const x = -PW / 2 + 20 + i * step;
-      const pi = clamp(Math.floor(x + PW / 2), 0, PW - 1), pj = clamp(Math.floor(z + PH / 2), 0, PH - 1);
-      if (surf[(pj * PW + pi) * 4] > 16) continue; // never on groomed piste
-      if (T.lines?.length && T.lineEdge(x, z) < 22) continue;
-      if (Math.hypot(x - (spawn.x ?? 0), z - (spawn.z ?? 990)) < 26) continue;
-      const h = T.ground(x, z);
-      if (water !== null && h < water + 20) continue;
-      if (h < lineY && (T.spec?.trees?.density ?? 0) > .35) continue;
-      if (hasRock && T.rockAt(x, z) > .65) continue;
-      // Search 8 compass azimuths so flat-topped ridge crests (local slope ~0) are found cleanly
-      let best = 0, bdx = 0, bdz = 0;
-      for (const [dx, dz] of DIRS) {
-        const hFwd = T.ground(x + dx * 10, z + dz * 10), hBack = T.ground(x - dx * 10, z - dz * 10);
-        const dropFwd = (h - hFwd) * .1, riseBack = (hBack - h) * .1;
-        const convex = dropFwd - riseBack; // positive on a ridge lip / convex rollover
-        if (dropFwd < .44 || convex < .16 || riseBack > .36) continue;
-        const lee = .60 + .40 * clamp((dx * wx + dz * wz) * .75 + .5);
-        const sc = (convex - .13) * 5.2 * lee * smooth(.38, .75, dropFwd);
-        if (sc > best) { best = sc; bdx = dx; bdz = dz; }
-      }
-      if (best > .75) {
-        const sz = clamp(best * (.85 + .35 * noise(x * .035, z * .035)), .85, 3.2);
-        const k = j * W + i; strength[k] = sz; outX[k] = bdx; outZ[k] = bdz;
-      }
-    }
-  }
-  const used = new Uint8Array(W * H), ridges = [], seeds = [];
-  for (let k = 0; k < W * H; k++) if (strength[k] > 1.05) seeds.push(k);
-  seeds.sort((a, b) => strength[b] - strength[a]);
-  const trace = (k0, dir) => {
-    const pts = []; let k = k0, prevTx = -outZ[k] * dir, prevTz = outX[k] * dir;
-    for (let s = 0; s < 32; s++) {
-      let best = -1, bestScore = 0;
-      const ci = k % W, cj = (k / W) | 0;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        if (!di && !dj) continue;
-        const ni = ci + di, nj = cj + dj;
-        if (ni < 2 || ni >= W - 2 || nj < 2 || nj >= H - 2) continue;
-        const nk = nj * W + ni;
-        if (used[nk] || strength[nk] < .80) continue;
-        const dl = Math.hypot(di, dj), dot = (di / dl) * prevTx + (dj / dl) * prevTz;
-        if (dot < .42) continue;
-        const sc = strength[nk] * (.4 + .6 * dot);
-        if (sc > bestScore) { bestScore = sc; best = nk; }
-      }
-      if (best < 0) break;
-      const ni = best % W, nj = (best / W) | 0;
-      const di = ni - ci, dj = nj - cj, dl = Math.hypot(di, dj);
-      prevTx = lerp(prevTx, di / dl, .5); prevTz = lerp(prevTz, dj / dl, .5);
-      const pl = Math.hypot(prevTx, prevTz) || 1; prevTx /= pl; prevTz /= pl;
-      used[best] = 1; k = best; pts.push(best);
-    }
-    return pts;
-  };
-  for (const k0 of seeds) {
-    if (used[k0] || ridges.length >= 24) continue;
-    used[k0] = 1;
-    const fwd = trace(k0, 1), bwd = trace(k0, -1).reverse();
-    const chain = [...bwd, k0, ...fwd];
-    if (chain.length < 4) continue;
-    for (const k of chain) {
-      const ci = k % W, cj = (k / W) | 0;
-      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
-        const ni = ci + di, nj = cj + dj;
-        if (ni >= 0 && ni < W && nj >= 0 && nj < H) used[nj * W + ni] = 1;
-      }
-    }
-    let ox = 0, oz = 0;
-    const raw = chain.map(k => {
-      ox += outX[k]; oz += outZ[k];
-      const x = -PW / 2 + 20 + (k % W) * step, z = -PH / 2 + 20 + ((k / W) | 0) * step;
-      return [x, T.ground(x, z), z, strength[k]];
-    });
-    const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
-    const pts = [], size = [];
-    for (let i = 0; i < raw.length; i++) {
-      const a = raw[Math.max(0, i - 1)], b = raw[i], c = raw[Math.min(raw.length - 1, i + 1)];
-      const px = (a[0] + 2 * b[0] + c[0]) * .25, pz = (a[2] + 2 * b[2] + c[2]) * .25;
-      const taper = smooth(0, 1.8, i) * smooth(0, 1.8, raw.length - 1 - i);
-      pts.push([+px.toFixed(1), +T.ground(px, pz).toFixed(1), +pz.toFixed(1)]);
-      size.push(+(Math.max(.45, b[3] * (.35 + .65 * taper))).toFixed(2));
-    }
-    ridges.push({ pts, out: [+ox.toFixed(3), +oz.toFixed(3)], size });
-  }
-  return ridges;
-}
-
-// Build overhanging snow cornice mesh segmented into breakable chunks.
-// Returns { geo, pieces } where each piece holds its index range [idxStart, idxCount] for O(1) breaking.
-export function buildCorniceChunks(ridges, T) {
-  const P = [], N = [], I = [], X = [], pieces = [];
-  if (!ridges?.length) return { geo: new THREE.BufferGeometry(), pieces };
-  // Cross-section profile: [reachMul, yMul, ao, thin]
-  // Anchored into windward snow (0), sweeps up into overhanging curling lip (1-5), hollows underneath (6-7), anchors into lee face (8).
-  const PROF = [
-    [-1.40, -.16, 1.00, .00],
-    [-.65, .14, 1.00, .06],
-    [.05, .38, 1.00, .24],
-    [.68, .42, 1.00, .62],
-    [1.04, .24, .95, 1.00],
-    [.98, .02, .68, .82],
-    [.50, -.26, .36, .32],
-    [.12, -.66, .28, .05],
-    [-.32, -1.20, .56, .00],
-  ];
-  const K = PROF.length;
-  const gAt = (x, z, fallback) => T?.ground ? T.ground(x, z) : fallback;
-  let nextId = 0;
-
-  ridges.forEach((ridge, ridgeId) => {
-    const pts = ridge.pts, sz = ridge.size, out = ridge.out || [1, 0];
-    if (!pts || pts.length < 3) return;
-    const ol = Math.hypot(out[0], out[1]) || 1, ox = out[0] / ol, oz = out[1] / ol;
-    const chunkLen = 3;
-    for (let s0 = 0, cIdx = 0; s0 < pts.length - 1; s0 += chunkLen, cIdx++) {
-      const s1 = Math.min(pts.length - 1, s0 + chunkLen);
-      if (s1 - s0 < 1) break;
-      const subPts = [];
-      for (let m = s0; m <= s1; m++) {
-        subPts.push([pts[m][0], pts[m][1], pts[m][2], sz?.[m] ?? 1.8]);
-        if (m < s1) {
-          const a = pts[m], b = pts[m + 1], sa = sz?.[m] ?? 1.8, sb = sz?.[m + 1] ?? 1.8;
-          const mx = (a[0] + b[0]) * .5, mz = (a[2] + b[2]) * .5;
-          subPts.push([mx, gAt(mx, mz, (a[1] + b[1]) * .5), mz, (sa + sb) * .5]);
-        }
-      }
-      const baseV = P.length / 3, idxStart = X.length, nS = subPts.length;
-      let cx = 0, cy = 0, cz = 0, avgS = 0, arcLen = 0;
-      for (let s = 0; s < nS; s++) {
-        const [x, yRaw, z, reach0] = subPts[s];
-        const y0 = gAt(x, z, yRaw);
-        cx += x; cy += y0; cz += z; avgS += reach0;
-        if (s > 0) arcLen += Math.hypot(x - subPts[s - 1][0], z - subPts[s - 1][2]);
-        const endPinch = (s === 0 && s0 > 0 || s === nS - 1 && s1 < pts.length - 1) ? .95 : 1;
-        const wave = (1 + .16 * noise(x * .14 + 3, z * .14 + 7)) * endPinch;
-        const r = reach0 * wave;
-        for (let k = 0; k < K; k++) {
-          const [rm, ym, ao, thin] = PROF[k];
-          const px = x + ox * (rm * r), pz = z + oz * (rm * r);
-          let py = y0 + ym * r;
-          if (k === 0) py = gAt(px, pz, y0) - .20;
-          else if (k === 1) py = Math.max(py, gAt(px, pz, y0) + .03);
-          else if (k === K - 1) py = Math.min(py, gAt(px, pz, y0) - .18);
-          P.push(px, py, pz); N.push(0, 1, 0); I.push(ao, thin, s / Math.max(1, nS - 1));
-        }
-      }
-      const flip = ((subPts[nS - 1][0] - subPts[0][0]) * (-oz) + (subPts[nS - 1][2] - subPts[0][2]) * ox) < 0;
-      for (let s = 0; s < nS - 1; s++) {
-        for (let k = 0; k < K - 1; k++) {
-          const a = baseV + s * K + k, b = a + 1, c = a + K, d = c + 1;
-          if (flip) X.push(a, c, b, b, c, d); else X.push(a, b, c, b, d, c);
-        }
-      }
-      // Solid end caps with split vertices so fracture crown walls catch crisp light when a neighbor chunk drops
-      const cap = (s, rev) => {
-        const capBase = P.length / 3;
-        let mx = 0, my = 0, mz = 0;
-        for (let k = 0; k < K; k++) { const v = (baseV + s * K + k) * 3; mx += P[v]; my += P[v + 1]; mz += P[v + 2]; }
-        mx /= K; my /= K; mz /= K;
-        const cV = capBase; P.push(mx, my, mz); N.push(0, 0, 0); I.push(.84, .18, .5);
-        for (let k = 0; k < K; k++) {
-          const v = (baseV + s * K + k) * 3;
-          P.push(P[v], P[v + 1], P[v + 2]); N.push(0, 0, 0); I.push(.84, .18, .5);
-        }
-        for (let k = 0; k < K; k++) {
-          const a = capBase + 1 + k, b = capBase + 1 + ((k + 1) % K);
-          if (rev) X.push(cV, b, a); else X.push(cV, a, b);
-        }
-      };
-      cap(0, !flip); cap(nS - 1, flip);
-      const e1 = V(), e2 = V(), fn = V();
-      for (let i = baseV; i < P.length / 3; i++) { N[i * 3] = 0; N[i * 3 + 1] = 0; N[i * 3 + 2] = 0; }
-      for (let t = idxStart; t < X.length; t += 3) {
-        const a = X[t], b = X[t + 1], c = X[t + 2];
-        e1.set(P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]);
-        e2.set(P[c * 3] - P[a * 3], P[c * 3 + 1] - P[a * 3 + 1], P[c * 3 + 2] - P[a * 3 + 2]);
-        fn.crossVectors(e1, e2);
-        for (const v of [a, b, c]) { N[v * 3] += fn.x; N[v * 3 + 1] += fn.y; N[v * 3 + 2] += fn.z; }
-      }
-      for (let i = baseV; i < P.length / 3; i++) {
-        const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1;
-        N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l;
-      }
-      avgS /= nS;
-      const center = V(cx / nS + ox * avgS * .45, cy / nS + avgS * .2, cz / nS + oz * avgS * .45);
-      const radius = Math.max(2.5, arcLen * .55 + avgS);
-      const mass = Math.round(Math.max(400, arcLen * avgS * avgS * 380));
-      pieces.push({ id: nextId++, ridgeId, idx: cIdx, center, radius, out: [ox, oz], size: +avgS.toFixed(2), len: +arcLen.toFixed(1), mass, broken: false, idxStart, idxCount: X.length - idxStart, pts: subPts.map(q => [q[0], q[1], q[2]]) });
-    }
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  geo.setAttribute('aInfo', new THREE.Float32BufferAttribute(I, 3));
-  geo.setIndex(X);
-  geo.computeBoundingSphere();
-  return { geo, pieces };
-}
-
-// Faceted snow block mesh for tumbling debris when a cornice breaks
-function makeDebrisGeo() {
-  const rnd = rng(313), planes = [];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * 6.2832 + (rnd() - .5) * .4, el = (rnd() - .5) * 2.2;
-    planes.push([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el), .58 + rnd() * .32]);
-  }
-  const nU = 10, nV = 6, raw = [], ix = [];
-  for (let j = 0; j <= nV; j++) for (let i = 0; i <= nU; i++) {
-    const ph = j / nV * Math.PI, th = i / nU * 6.2832;
-    const dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
-    let r = 1.4;
-    for (const [px, py, pz, pd] of planes) { const d = dx * px + dy * py + dz * pz; if (d > .05) r = Math.min(r, pd / d); }
-    raw.push(dx * r, dy * r, dz * r);
-  }
-  const W = nU + 1;
-  for (let j = 0; j < nV; j++) for (let i = 0; i < nU; i++) {
-    const a = j * W + i, b = a + W;
-    if (j > 0) ix.push(a, b, a + 1);
-    if (j < nV - 1) ix.push(a + 1, b, b + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(raw, 3));
-  g.setIndex(ix); g.computeVertexNormals();
-  const n = raw.length / 3, info = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { info[i * 3] = .82; info[i * 3 + 1] = .25; info[i * 3 + 2] = .5; }
-  g.setAttribute('aInfo', new THREE.BufferAttribute(info, 3));
-  return g;
-}
-
-const MAX_DEBRIS = 96;
-
 export class Cliffs {
   constructor(engine) {
     this.e = engine;
     this.dep = plainDepth();
     this.rockMat = material({ ...CLIFF_MAT, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') });
-    this.corniceMat = material({ ...CORNICE_MAT, uniforms: {} });
+    this.corniceMat = material({ ...CORNICE_MAT, uniforms: snowMaps() });
     this.crags = new Crags(engine); // real blocks on the walls near the camera
     this.rockChunks = [];
     this.cornices = [];
-    this.origIndex = null;
     this.onCorniceBreak = null; // optional hook for lane `slides`: (piece, impactPos) => void
     this.density = 1;
     this.cornicesOn = 1;
 
-    this.corniceMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.corniceMat);
-    this.corniceMesh.frustumCulled = false;
-    this.corniceMesh.visible = false;
-    engine.scene.add(this.corniceMesh);
-    this.corniceCast = engine.caster(this.corniceMesh, this.dep, 2);
-
-    this.debris = [];
-    this.debrisMesh = new THREE.InstancedMesh(makeDebrisGeo(), this.corniceMat, MAX_DEBRIS);
-    this.debrisMesh.count = 0;
-    this.debrisMesh.frustumCulled = false;
-    this.debrisMesh.visible = false;
-    engine.scene.add(this.debrisMesh);
-    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._v = V(); this._s = V(); this._e = new THREE.Euler();
+    this.edges = []; // one mesh for each line of cornices: { m, cast, whole: its triangles before anything broke }
+    this.falls = Array.from({ length: 3 }, () => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['aInfo', 3]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n), n)); const m = new THREE.Mesh(g, this.corniceMat); m.frustumCulled = m.matrixAutoUpdate = m.matrixWorldAutoUpdate = m.visible = false; engine.scene.add(m); return { m, p: V(), v: V(), a: 0, w: 0, t: 0, piece: null }; }); // pieces on their way down, still whole
+    this._v = V(); this._s = V();
   }
 
   clearRocks() {
@@ -481,7 +218,7 @@ export class Cliffs {
     this.density = d;
     this.crags.setQuality(d); if (changed && this.T) this.crags.load(this.T);
     this.cornicesOn = co;
-    this.corniceMesh.visible = !!(co && this.cornices.length);
+    for (const c of this.edges) c.m.visible = co > 0;
     if (changed && this.T) this.rebuildRocks(this.T);
     else for (const c of this.rockChunks) c.m.visible = d > 0;
   }
@@ -503,19 +240,11 @@ export class Cliffs {
 
   load(T) {
     this.T = T;
-    this.debris.length = 0;
-    this.debrisMesh.count = 0;
-    this.debrisMesh.visible = false;
     this.rebuildRocks(T);
     this.crags.load(T);
-    const ridges = detectCornices(T);
-    const { geo, pieces } = buildCorniceChunks(ridges, T);
-    this.corniceMesh.geometry.dispose();
-    this.corniceMesh.geometry = geo;
-    this.corniceCast.m.geometry = geo;
-    this.origIndex = geo.index ? geo.index.array.slice() : null;
-    this.cornices = pieces;
-    this.corniceMesh.visible = !!(this.cornicesOn && pieces.length);
+    for (const c of this.edges) { this.e.scene.remove(c.m); this.e.uncast(c.cast); c.m.geometry.dispose(); } this.still();
+    const { parts, pieces } = buildCornices(findCornices(T), T); this.cornices = pieces;
+    this.edges = parts.map(g => { const m = new THREE.Mesh(g, this.corniceMat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; m.visible = this.cornicesOn > 0; this.e.scene.add(m); return { m, cast: this.e.caster(m, this.dep, 2), whole: g.index.array.slice() }; });
   }
 
   // Query nearest unbroken cornice piece within radius (for rider weight / ski cut / slides trigger)
@@ -529,86 +258,32 @@ export class Cliffs {
     return best;
   }
 
-  // Detach one cornice piece cleanly, reveal the solid snow crown face, and tumble snow blocks down the lee slope
-  breakCornice(pieceOrId, impulse = 1) {
-    const p = typeof pieceOrId === 'number' ? this.cornices[pieceOrId] : pieceOrId;
-    if (!p || p.broken) return false;
-    p.broken = true;
-    const ix = this.corniceMesh.geometry.index;
-    if (ix) {
-      const a = ix.array;
-      for (let i = p.idxStart; i < p.idxStart + p.idxCount; i++) a[i] = 0;
-      ix.needsUpdate = true;
-    }
-    const rnd = rng(701 + p.id * 37), n = Math.min(8, Math.max(4, Math.round(p.len * .65)));
-    for (let i = 0; i < n; i++) {
-      if (this.debris.length >= MAX_DEBRIS) this.debris.shift();
-      const pt = p.pts[Math.floor((i + .5) / n * p.pts.length)] || [p.center.x, p.center.y, p.center.z];
-      const sc = (.35 + rnd() * .55) * clamp(p.size * .45, .45, 1.3);
-      this.debris.push({
-        piece: p, notified: i > 0,
-        p: V(pt[0] + p.out[0] * p.size * (.45 + rnd() * .4), pt[1] + .15, pt[2] + p.out[1] * p.size * (.45 + rnd() * .4)),
-        v: V(p.out[0] * (1.2 + rnd() * 2.2) * impulse, .3 + rnd() * .8, p.out[1] * (1.2 + rnd() * 2.2) * impulse),
-        r: V(rnd() * 6, rnd() * 6, rnd() * 6),
-        w: V((rnd() - .5) * 4, (rnd() - .5) * 3, (rnd() - .5) * 4),
-        s: V(sc * (1.1 + rnd() * .5), sc * (.65 + rnd() * .4), sc * (.9 + rnd() * .5)),
-        life: 9 + rnd() * 4, hits: 0,
-      });
-    }
-    this.debrisMesh.visible = this.debris.length > 0;
-    this.onCorniceBreak?.(p, null);
-    return true;
+  // A piece breaks off along its root, tips outward and falls as a whole. Where it strikes the slope it goes to blocks, which tumble on with the snow that slides, and may set more of it going
+  breakCornice(pieceOrId) {
+    const p = typeof pieceOrId === 'number' ? this.cornices[pieceOrId] : pieceOrId; if (!p || p.broken) return false; p.broken = true; const E = this.edges[p.part], ix = E.m.geometry.index, S = this.T?.slides;
+    ix.array.fill(0, p.idxStart, p.idxStart + p.idxCount); ix.addUpdateRange(p.idxStart, p.idxCount); ix.needsUpdate = true; let f = this.falls.find(f => !f.piece); if (!f) { f = this.falls.reduce((a, b) => a.t > b.t ? a : b); this.crumble(f, null); }
+    const o = E.m.geometry.attributes, I = E.whole.slice(p.idxStart, p.idxStart + p.idxCount), lo = I.reduce((a, b) => Math.min(a, b)), hi = I.reduce((a, b) => Math.max(a, b)) + 1, g = f.m.geometry; for (const k of ['position', 'normal', 'aInfo']) g.setAttribute(k, new THREE.BufferAttribute(o[k].array.slice(lo * 3, hi * 3), 3)); g.setIndex(new THREE.BufferAttribute(I.map(i => i - lo), 1));
+    f.piece = p; f.p.set(p.center.x, p.center.y - p.size * .25, p.center.z); f.o = f.p.clone(); f.v.set(p.out[0] * .4, -.2, p.out[1] * .4); f.a = 0; f.w = .35; f.t = 0; this.pose(f); f.m.visible = this.cornicesOn > 0;
+    if (S) { S.events.push({ type: 'cornice', x: p.center.x, z: p.center.z, mass: p.mass }); for (const q of p.line) if (Math.hypot(q[0] - p.center.x, q[2] - p.center.z) < p.len * .5 - .3) S.scars.push({ x: q[0] - q[4] * .3, z: q[2] - q[5] * .3, dx: q[4], dz: q[5], r: .7, dep: .06, rim: 0, deb: .5, pack: .5, skid: .3 }); } this.onCorniceBreak?.(p, null); return true;
   }
+  pose(f) { const u = f.piece.out, M = f.m.matrixWorld.makeRotationAxis(this._s.set(u[1], 0, -u[0]), f.a), c = this._v.copy(f.o).applyMatrix4(M); M.setPosition(f.p.x - c.x, f.p.y - c.y, f.p.z - c.z); }
+  crumble(f, T) {
+    const p = f.piece, rnd = rng(701 + p.id * 37), n = Math.min(46, Math.max(8, Math.round(p.len * p.size * 2.4))), [ox, oz] = p.out, S = T?.slides; f.piece = null; f.m.visible = false; if (!S) return; this.onCorniceBreak?.(p, f.p.clone());
+    for (let i = 0; i < n; i++) { const u = (rnd() - .5) * p.len, r = (rnd() - .4) * p.size * 1.1, x = f.p.x - oz * u + ox * r, z = f.p.z + ox * u + oz * r, k = (.05 + .30 * rnd() ** 3) * clamp(p.size * .6, .6, 1.3); S.blocks.push({ x, y: Math.max(f.p.y + (rnd() - .4) * p.size * .5, T.height(x, z) + k * .7), z, vx: f.v.x + ox * rnd() * 2 + (rnd() - .5) * 1.6, vy: f.v.y * (.2 + .5 * rnd()), vz: f.v.z + oz * rnd() * 2 + (rnd() - .5) * 1.6, r: k, sx: 1 + .6 * rnd(), sy: .55 + .4 * rnd(), sz: .8 + .5 * rnd(), yaw: rnd() * 6.283 }); }
+    if (S.mode === 'off') return; const v = clamp(-f.v.y * .5, 1, 5), k = Math.max(3, Math.round(p.len)), one = Math.min(.45, p.mass / 200 / (k * 3)); // it lands as loose snow, 200 kg/m3, over three metres of slope
+    for (let i = 0; i < k; i++) for (let r = 0; r < 3; r++) { const u = ((i + .5) / k - .5) * p.len; S.add(f.p.x - oz * u + ox * r, f.p.z + ox * u + oz * r, one, ox * v, oz * v, false); } if (S.mode === 'real') S.triggerSlab(f.p.x + ox * 3, f.p.z + oz * 3);
+  }
+  // Whoever stands on the overhang, or runs into it from below, brings it down
+  weigh(R) { const p = R.p; for (const c of this.cornices) { if (c.broken || Math.abs(p.x - c.center.x) > c.radius + 2 || Math.abs(p.z - c.center.z) > c.radius + 2) continue; const s = onPiece(c, p.x, p.z); if (s && s[0] > -.12 && s[0] < 1.05 && p.y < s[1] + .1 && p.y > s[1] - 2.2 - s[2]) this.breakCornice(c); } }
 
   resetCornices() {
-    if (!this.origIndex || !this.corniceMesh.geometry.index) return;
-    this.corniceMesh.geometry.index.array.set(this.origIndex);
-    this.corniceMesh.geometry.index.needsUpdate = true;
-    for (const p of this.cornices) p.broken = false;
-    this.debris.length = 0;
-    this.debrisMesh.count = 0;
-    this.debrisMesh.visible = false;
+    for (const c of this.edges) { const ix = c.m.geometry.index; ix.array.set(c.whole); ix.clearUpdateRanges(); ix.needsUpdate = true; } for (const p of this.cornices) p.broken = false; this.still();
   }
+  still() { for (const f of this.falls) { f.piece = null; f.m.visible = false; } }
 
-  update(dt, T, fx) {
-    if (!this.debris.length) return;
-    const M = this._m, Q = this._q, E = this._e;
-    let alive = 0;
-    for (let i = 0; i < this.debris.length; i++) {
-      const b = this.debris[i];
-      b.life -= dt;
-      if (b.life <= 0) continue;
-      b.v.y -= 9.81 * dt;
-      b.p.addScaledVector(b.v, dt);
-      b.r.addScaledVector(b.w, dt);
-      const gy = T.height(b.p.x, b.p.z), rad = b.s.y * .55;
-      if (b.p.y - rad < gy) {
-        b.p.y = gy + rad;
-        const gx = (T.ground(b.p.x + 1, b.p.z) - T.ground(b.p.x - 1, b.p.z)) * .5;
-        const gz = (T.ground(b.p.x, b.p.z + 1) - T.ground(b.p.x, b.p.z - 1)) * .5;
-        const nl = Math.hypot(gx, 1, gz), nx = -gx / nl, ny = 1 / nl, nz = -gz / nl;
-        const vn = b.v.x * nx + b.v.y * ny + b.v.z * nz;
-        if (vn < -1.2) {
-          b.hits++;
-          if (fx && b.hits <= 4) fx.burst(b.p, this._v.set(nx, ny, nz), b.v, clamp(-vn / 14, .25, 1), .85);
-          if (!b.notified) { b.notified = true; this.onCorniceBreak?.(b.piece, b.p.clone()); }
-        }
-        if (vn < 0) {
-          b.v.x -= (1.18 * vn) * nx; b.v.y -= (1.18 * vn) * ny; b.v.z -= (1.18 * vn) * nz;
-          b.v.multiplyScalar(.82);
-          b.w.multiplyScalar(.88);
-          b.w.x += nz * .8 * dt; b.w.z -= nx * .8 * dt;
-        }
-      }
-      const fade = smooth(0, 1.8, b.life);
-      E.set(b.r.x, b.r.y, b.r.z); Q.setFromEuler(E);
-      M.compose(b.p, Q, this._s.copy(b.s).multiplyScalar(fade));
-      this.debrisMesh.setMatrixAt(alive, M);
-      this.debris[alive++] = b;
-    }
-    this.debris.length = alive;
-    this.debrisMesh.count = alive;
-    this.debrisMesh.visible = alive > 0;
-    if (alive) this.debrisMesh.instanceMatrix.needsUpdate = true;
+  // R: the rider, while somebody rides
+  update(dt, T, fx, R) {
+    if (R && this.cornicesOn && this.cornices.length) this.weigh(R);
+    for (const f of this.falls) { if (!f.piece || !dt) continue; f.t += dt; f.v.y -= 9.81 * dt; f.p.addScaledVector(f.v, dt); f.w += dt * 2.2; f.a += f.w * dt; this.pose(f); const s = f.piece.size, h = Math.max(T.height(f.p.x, f.p.z), T.height(f.p.x + f.piece.out[0] * s * .4, f.p.z + f.piece.out[1] * s * .4)); if (f.p.y + s * .1 < h || f.t > 5) { fx?.burst(f.p, this._v.set(f.piece.out[0] * .5, 1, f.piece.out[1] * .5).normalize(), f.v, .4, .8); this.crumble(f, T); } }
   }
 }
