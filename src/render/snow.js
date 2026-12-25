@@ -96,7 +96,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
     ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a - sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55, k.lane*way*.045*c*smoothstep(8., 30., d)); h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
     o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
-  if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v; h0 += c.z*v; cav = deb*(1. - v)*.5; }
+  if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
   // grains, twice: as they are, and as the clumps you see from a few steps away
   float soft = 1. - .75*o.hard - .35*T0.a; o.grain = .5; if (d < 60.){ vec4 g = d < 16. ? tile(p, gX, gY, T_grain, L_grain) : vec4(0., 0., 0., .5); vec2 g2 = vec2(0.);
     #if SNOW_MARCH > 0
@@ -104,7 +104,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
     #endif
     o.g = (g.xy*.8*smoothstep(16., 8., d) + g2)*soft*smoothstep(60., 14., d); o.grain = mix(g.w, .5, 1. - soft); }
   // hollows see less sky, but the light bounces about in them, so they never go black
-  o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, .5, 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
+  o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, mix(.5, .72, smoothstep(.5, .8, uCloud)), 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
   #if SNOW_MARCH > 0
   // a short walk toward the sun. What counts is how much snow the light has to come through: a thin lip glows, a thick bank throws a shadow
   float hl = length(L.xy); if (d < 34. && hl > .02 && wM + wT + wS + wW + wC + wR + wV > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, thick = 0., j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t0 = 0., t = .005 + d*.0011;
@@ -141,5 +141,5 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
   c += sunC*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
   // skylight. Deep inside a hole the light has come a long way through ice and has lost its red
-  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.12 + .30*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - sat(dot(N, V)), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
+  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.12 + .30*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
 `;

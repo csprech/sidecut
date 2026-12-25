@@ -15,7 +15,7 @@ export class Terrain{
  bed(x,z){const e=Math.min(PW/2-Math.abs(x),PH/2-Math.abs(z));if(e<2)return this.wide(x,z);const h=bspline(this.play,PW,PH,x+PW/2,z+PH/2);if(e>26)return h;return lerp(this.wide(x,z),h,smooth(2,26,e))}
  wide(x,z){const m=Math.max(Math.abs(x),Math.abs(z));if(m>4000)return this.farAt(x,z);const h=this.midAt(x,z);return m<3400?h:lerp(h,this.farAt(x,z),smooth(3400,4000,m))}
  near(x,z){return this.cells.get(((x+4096)>>5)*4096+((z+4096)>>5))}
- height(x,z){let h=this.ground(x,z);const L=this.near(x,z);this.hit=null;if(L){let b=0;for(let i=0;i<L.length;i++){const o=L[i];if(!o.off)continue;const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz>o.R*o.R)continue;const v=o.off(dx*o.c+dz*o.s,dx*o.s-dz*o.c);if(v>b){b=v;this.hit=o}}h+=b}return h}
+ height(x,z){let h=this.ground(x,z);const L=this.near(x,z);this.hit=null;if(L){let b=0;for(let i=0;i<L.length;i++){const o=L[i];if(!o.off)continue;const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz>o.R*o.R)continue;const v=o.off(dx*o.c+dz*o.s,dx*o.s-dz*o.c),q=o.d.round&&v>0&&this.hit?.d.round?.5-Math.abs(v-b):0;if(v>b){b=v;this.hit=o}if(q>0)b+=q*q*.5/* pillows lying against each other run together */}h+=b}return h}
  // metres of water over the ground here, 0 on dry land
  deep(x,z,h=this.wide(x,z)){const w=this.water;return w===null||w===undefined||h>=w||this.pool&&!this.pool(x,z)?0:w-h}
  // how bare the rock is here, 0 to 1, and how many metres of snow lie here, straight down (0 on rock and on boulders, a jump counts as snow)

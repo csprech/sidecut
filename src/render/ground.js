@@ -53,7 +53,7 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
     vec3 Lt = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); sn = snowAt(P.xz, mat2(1.), P.xz, q, k, Lt, d);
     vec2 sl = sn.s*fade; Gn = normalize(N + vec3(-sl.x - sn.g.x, 0., -sl.y - sn.g.y)); N = normalize(N + vec3(-sl.x, 0., -sl.y));
     ice *= 1. - .6*sn.pack; tint = mix(vec3(1.), vec3(.925, .952, .975), sat(sn.hard*.85 + sn.pack*.3)); tint *= .985 + .03*n3; }
-  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.74, .805, .85), ice*.85); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*turn(Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
+  ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.80, .85, .885), ice*.85); float ao = sn.ao*(1. - sf.a*.45), sv = sunVis(P, Nm)*turn(Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
   vec3 amb = snowAmb(P, Nm, N);
   sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.));
   if (rk > .002){ float seam = rk*(1. - rk)*smoothstep(240., 28., d), moat = seam*(.42 + .58*gully); c *= mix(vec3(1.), vec3(.54, .60, .68), moat*.82); c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully), rk); }

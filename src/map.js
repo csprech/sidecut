@@ -20,7 +20,7 @@ export class MapView {
   plan(path, done) { if (matchMedia('(prefers-reduced-motion: reduce)').matches) path = [path.at(-1)]; this.path = path; this.done = done; this.seq = { i: 0, t: 0 }; this.a = this.from; this.whoosh(0); }
   whoosh(i) { const a = this.app.audio; if (a.on) { a.puff(900 + i * 350, .5, .42, .28); a.thump(70, 38, .16, .35); } }
   close() { // leave to wherever the rider now is
-    const g = this.g; this.on = false; this.seq = null; this.el?.remove(); this.el = null; G.uFog.value.copy(this.fog); g.fx.snow = this.snow; g.mode = 'ride'; g.cam.snap = true; g.walkCam.snap = true; g.e.cut = true; this.app.input.flush(); this.app.hud.show(true); this.app.last = 0;
+    if (!this.on) return; const g = this.g; this.on = false; this.seq = null; this.el?.remove(); this.el = null; G.uFog.value.copy(this.fog); g.fx.snow = this.snow; g.mode = 'ride'; g.cam.snap = true; g.walkCam.snap = true; g.e.cut = true; this.app.input.flush(); this.app.hud.show(true); this.app.last = 0;
   }
   dive(x, z, done) { this.el.classList.add('off'); const c = this.g.e.cam; this.from = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov }; const st = STEPS.filter(d => d < this.d * .8).reverse(); this.plan([{ d: Math.max(this.d * .8, STEPS[0]), x, z }, ...st.map(d => ({ d, x, z }))], () => { this.close(); done?.(); }); }
   back() { this.dive(this.you.x, this.you.z); }
