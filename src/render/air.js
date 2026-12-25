@@ -30,7 +30,7 @@ vec3 toSun(float h, float mu){ float c = Re/(Re + h), k = -sqrt(max(0., 1. - c*c
 
 export class Air {
   constructor(r, uSun, uHaze, uDust = { value: 0 }) {
-    this.r = r; const o = { type: THREE.HalfFloatType }; this.tr = rt(256, 64, o); this.ms = rt(32, 32, o); this.map = rt(512, 192, { wrapS: THREE.RepeatWrapping }); const u = this.u = { uSun, uHaze, uDust, uAlt: { value: 2200 }, uNight: { value: 0 }, uTr: { value: this.tr.texture }, uMs: { value: this.ms.texture }, uDirs: { value: 64 } };
+    this.r = r; const o = { type: THREE.HalfFloatType }; this.tr = rt(256, 64, o); this.ms = rt(32, 32, o); this.map = rt(512, 192, { wrapS: THREE.RepeatWrapping }); const u = this.u = { uSun, uHaze, uDust, uAlt: { value: 2200 }, uNight: { value: 0 }, uGain: { value: 1 }, uTr: { value: this.tr.texture }, uMs: { value: this.ms.texture }, uDirs: { value: 64 } };
     this.mTr = fsq(BASE + `void main(){ vec2 q = (vUv*vec2(256., 64.) - .5)/vec2(255., 63.); float H = sqrt((Ra - Re)*(Ra + Re)), p = H*q.y, r = sqrt(p*p + Re*Re), h = p*p/(r + Re), a = Ra - r, d = a + q.x*(p + H - a), mu = d < 1. ? 1. : clamp((H*H - p*p - d*d)/(2.*r*d), -1., 1.); vec3 s = vec3(0.); float t = 0.; for (int i = 0; i < 40; i++){ float t1 = d*pow((float(i) + 1.)/40., 1.6), m = (t + t1)*.5; s += dens(max(0., h + (m*m + 2.*r*mu*m)/(sqrt(r*r + m*m + 2.*r*mu*m) + r)))*(t1 - t); t = t1; } gl_FragColor = vec4(exp(-ext(s)), 1.); }`, u);
     // light that has scattered more than once, assumed to come evenly from all sides. The ground is half snow, half forest; under dust it is desert
     this.mMs = fsq(BASE + LOOK + `uniform int uDirs; void main(){ vec2 q = (vUv*32. - .5)/31.; float ms = q.x*2. - 1., h = max(q.y*(Ra - Re), 5.), r = Re + h; vec3 S = vec3(0., sqrt(1. - ms*ms), ms), L2 = vec3(0.), f = vec3(0.);
@@ -38,9 +38,9 @@ export class Air {
         for (int i = 0; i < 20; i++){ float t = (float(i) + .3)*s; vec3 P = vec3(0., 0., r) + d*t; float R = length(P), H = max(0., R - Re); vec3 k = dens(H), e = ext(k), sc = bR*k.x + bS*k.y, st = exp(-e*s), w = T*(1. - st)/max(e, 1e-12); L2 += w*sc*toSun(H, dot(P/R, S))/12.566371; f += w*sc; T *= st; }
         if (g > 0.){ vec3 P = normalize(vec3(0., 0., r) + d*D); L2 += T*toSun(0., dot(P, S))*max(dot(P, S), 0.)*mix(vec3(.45), vec3(.42, .32, .21), uDust)/3.14159265; } }
       gl_FragColor = vec4(L2/64./(1. - min(f/64., vec3(.98))), 1.); }`, u);
-    this.mMap = fsq(BASE + LOOK + UP + `uniform vec3 uSun; uniform float uAlt, uNight; void main(){ vec3 d = upDir(vUv); float r = Re + uAlt, L = far(r, d.y), mu = dot(d, uSun), g = .8 - .12*uDust, pR = .0596831*(1. + mu*mu), pM = .1193662*((1. - g*g)*(1. + mu*mu))/((2. + g*g)*pow(1. + g*g - 2.*g*mu, 1.5)), t = 0.; vec3 S = vec3(0.), T = vec3(1.);
+    this.mMap = fsq(BASE + LOOK + UP + `uniform vec3 uSun; uniform float uAlt, uNight, uGain; void main(){ vec3 d = upDir(vUv); float r = Re + uAlt, L = far(r, d.y), mu = dot(d, uSun), g = .8 - .12*uDust, pR = .0596831*(1. + mu*mu), pM = .1193662*((1. - g*g)*(1. + mu*mu))/((2. + g*g)*pow(1. + g*g - 2.*g*mu, 1.5)), t = 0.; vec3 S = vec3(0.), T = vec3(1.);
       for (int i = 0; i < 32; i++){ float t1 = L*pow((float(i) + 1.)/32., 1.8), s = t1 - t; vec3 P = vec3(0., r, 0.) + d*(t + s*.4); t = t1; float R = length(P), h = max(0., R - Re), ms = dot(P/R, uSun); vec3 k = dens(h), e = ext(k), st = exp(-e*s), a = bR*k.x, m = toSun(h, ms)*(a*pR + bS*k.y*pM) + textureLod(uMs, (vec2(ms*.5 + .5, h/(Ra - Re))*31. + .5)/32., 0.).rgb*(a + bS*k.y); S += T*m*(1. - st)/max(e, vec3(1e-12)); T *= st; }
-      gl_FragColor = vec4(S*${SUN}. + uNight*vec3(.012, .02, .042)*(.5 + .5*(1. - d.y)), 1.); }`, u);
+      gl_FragColor = vec4(S*${SUN}.*uGain*mix(vec3(1.), vec3(.50, .92, 1.16), smoothstep(0., .08, -uSun.y)) + uNight*vec3(.012, .02, .042)*(.5 + .5*(1. - d.y)), 1.); }`, u);
   }
   draw() { pass(this.r, this.mTr, this.tr); pass(this.r, this.mMs, this.ms); pass(this.r, this.mMap, this.map); }
 }
