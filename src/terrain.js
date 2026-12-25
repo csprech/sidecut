@@ -1,7 +1,7 @@
 import {clamp,lerp,smooth,noise,fbm,ridged,bspline,rng,b64enc,b64dec} from './util.js';
 import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
-import {Woods} from './woods.js';import {pads} from './pad.js';
+import {Woods,standAt} from './woods.js';import {pads} from './pad.js';
 import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
@@ -63,9 +63,9 @@ export class Terrain{
    let h=1900+run;h+=(ridged(x*.0006+sd,z*.0006,6,.5)-.35)*(60+900*v*smooth(300,3800,r)+240*R*v);h+=fbm(x*.004+sd,z*.004,4)*26*(B.bumps??.4)*(.35+v);h+=v*v*70*(B.bowl??.5);return h};
   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++)M[j*MN+i]=H((i-MN/2+.5)*MC,(j-MN/2+.5)*MC);
   for(let j=0;j<FN;j++)for(let i=0;i<FN;i++){const x=(i-FN/2+.5)*FC,z=(j-FN/2+.5)*FC,r=Math.hypot(x,z);F[j*FN+i]=lerp(H(x,z),700+ridged(x*.00011+sd,z*.00011,7,.5)*1900,smooth(4200,9000,r))}}
- plant(spec){const T=spec.trees||{},line=T.line??1e9,den=T.density??0;this.trees=[];const r=rng((spec.base.seed||7)*31+5);const P=this.paintTrees,W=this.woods=new Woods(this,spec);
+ plant(spec){const T=spec.trees||{},line=T.line??1e9,den=T.density??0;this.trees=[];const r=rng((spec.base.seed||7)*31+5);const P=this.paintTrees,W=this.woods=new Woods(this,spec),S=spec.base.type==='real'&&this.own?.stand;
   if(den>0||P){const st=5.2;for(let z=-1500;z<1500;z+=st)for(let x=-900;x<900;x+=st){const a=r(),b=r(),c=r(),d=r(),px=x+a*st*1.3,pz=z+b*st*1.3;const inside=Math.abs(px)<PW/2-2&&Math.abs(pz)<PH/2-2;
-    const h=this.ground(px,pz);let cl=fbm(px*.007+40,pz*.007,3)*.9+.32-smooth(line-140,line+40,h)*1.5;let q=den*clamp(cl*1.5);
+    const h=this.ground(px,pz);let cl=fbm(px*.007+40,pz*.007,3)*.9+.32-smooth(line-140,line+40,h)*1.5;let q=S&&inside?standAt(S,px,pz)*clamp(.35+den*.6):den*clamp(cl*1.5);
     if(inside){const j=Math.floor(pz+PH/2),dd=Math.abs(px-this.pathX[j]),w=(spec.groom?.width??34)*.5;q*=this.glade?smooth(7,34,dd):spec.groom?.width===0?smooth(5,16,dd):smooth(w+5,w+26,dd)}
     q*=(1-smooth(760,930,Math.abs(px)+noise(pz*.01,3)*60))*(1-smooth(1360,1530,Math.abs(pz)+noise(px*.01,7)*60));if(this.lines.length)q*=smooth(5,22,this.lineEdge(px,pz));if(this.pistes)q*=smooth(3,15,offPiste(this,px,pz));if(inside)q=room(this,spec,px,pz,q);
     if(P&&inside){const v=P[(Math.floor(pz+PH/2)>>2)*(PW>>2)+(Math.floor(px+PW/2)>>2)];if(v)q=v===1?0:Math.max(q,(v-1)/254)}
