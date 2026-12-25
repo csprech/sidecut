@@ -7,7 +7,7 @@ const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0)
 export const G = {
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
-  uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
+  uPlayH: { value: null }, uMidH: { value: null }, uSkirt: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
   uSurf: { value: null }, uGI: { value: null }, uPath: { value: null },
   uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 }, uBlk: { value: null }, uShK: { value: V4() }, uShG: { value: V4() }, uJit: { value: 0 }, uIce: { value: 0 }, uUp: { value: V3() }, uLow: { value: V3() },
   uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },

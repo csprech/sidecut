@@ -59,10 +59,10 @@ export class HeliOps {
   // start a pickup ride back up at the bottom of the mountain
   startPickup(onDone) {
     const g = this.g, T = g.T, h = this.h; this.load();
-    const H = g.here, spot = g.clearSpot(clamp(H.x, -440, 440), clamp(H.z, -985, -920), 2), ht = (x, z) => T.height(x, z);
+    const H = g.here, spot = g.clearSpot(H.x, H.z, 2), ht = (x, z) => T.height(x, z);
     let best = null;
     for (const [ox, oz, yw] of [[-4.5, 1.5, Math.PI / 2], [4.5, 1.5, -Math.PI / 2], [-5.5, 3.5, Math.PI / 2], [5.5, 3.5, -Math.PI / 2], [0, 5.5, Math.PI / 2]]) {
-      const px = clamp(spot.x + ox, -460, 460), pz = clamp(spot.z + oz, -985, -900), q = survey(ht, px, pz, yw);
+      const px = spot.x + ox, pz = spot.z + oz, q = survey(ht, px, pz, yw);
       const cost = Math.abs(q.roll) * .15 + Math.abs(q.pitch) * .18 + q.bumps * 3 + Math.max(0, .6 - q.tail) * 3 + Math.max(0, 1.4 - q.disc) * 2;
       if (!best || cost < best.cost) best = { px, pz, yaw: yw, ...q, cost };
     }

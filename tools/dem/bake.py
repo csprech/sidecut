@@ -115,15 +115,22 @@ def load(id, k='play'):
     if m.get('code') != 2: return m['min'] + (a[..., 0] * 256. + a[..., 1]) * m['scale'], a[..., 2] * .02
     b = a.reshape(3, H, W).astype(np.int64); up = lambda v: np.cumsum(np.cumsum((v >> 1) ^ -(v & 1), 0), 1); return m['at'] + up(b[0] + 256 * b[1]) * m['scale'], .15 * np.expm1((up(b[2]) & 255) / DEEP)
 
-def bake(id, look=None):
-    P = json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8')); P = {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **P}; off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
-    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1)
+def near(P, off, pad):
+    """Ground, water, snow and cornices at one metre for the playable field and `pad` metres round it."""
+    x, z = field(PW + 2 * pad, PH + 2 * pad, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1)
     beds = []; g = couloirs(g, P, x, z, beds)
     if P.get('rock') is not False and (P['play'].split(',')[0] in ('cop30', 'tiles') or P.get('rock')): g0 = rock.refine(g, P); g = np.where(w, g, g0) if w is not None else g0
     for f, q in beds: g = g + (f + .7 * np.tanh((g - f) * .4) - g) * q
     g = glacier.bridge(g, 1, P); h, D, lips = snow.winter(g, 1, P)
     for _, q in beds: d = np.maximum(D, 1.3 * q); h = h + d - D; D = d  # a couloir keeps its snow where the open face beside it is bare: what comes down from the walls lies in it
     if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
+    return x, z, h, D, lips
+
+def place(id): return {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8'))}
+
+def bake(id, look=None):
+    P = place(id); off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
+    x, z, h, D, lips = near(P, off, PAD)
     X, Z = field(1024, 1024, 8); m0 = shore(heights(P, P['mid'], X, Z, 8, off), P, X, Z, 8); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
     # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border
     q = blur(h, 2.6); q = (q[3::8, 3::8] + q[3::8, 4::8] + q[4::8, 3::8] + q[4::8, 4::8]) / 4; r0, c0 = 512 - (PH + 2 * PAD) // 16, 512 - (PW + 2 * PAD) // 16; dif = np.zeros_like(m); dif[r0:r0 + q.shape[0], c0:c0 + q.shape[1]] = q - m[r0:r0 + q.shape[0], c0:c0 + q.shape[1]]; inn = np.zeros(m.shape, bool); inn[r0 + 2:r0 + q.shape[0] - 2, c0 + 2:c0 + q.shape[1] - 2] = True
@@ -140,4 +147,4 @@ def bake(id, look=None):
     if look:
         from view import picture
         im = np.asarray(picture(h, 1, dirs=1)).copy(); R = D < .17; im[R] = (im[R] * .35 + np.array([70, 40, 30])).astype(np.uint8); Image.fromarray(im).save(look)
-if __name__ == '__main__': bake(*sys.argv[1:3])
+if __name__ == '__main__': bake(*sys.argv[1:3]); import skirt; skirt.skirt(sys.argv[1])

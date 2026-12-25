@@ -67,7 +67,7 @@ export const VENUES = place => ({
       layout: place(scatter(36, [[862, 520, 22, [C, G, P, K, B], 30], [500, 60, 21, [C, K, P, P, G, B], 30], [40, -620, 26, [C, C, G, K, S, B], 26]])) },
   },
   montana: {
-    name: 'Revelstoke, Natural Selection', own: true, set: 'wild', region: 'British Columbia, Canada', elev: [2321, 1766], level: 3, lat: 50.95,
+    name: 'Revelstoke, Natural Selection', own: true, set: 'wild', region: 'British Columbia, Canada', elev: [2290, 1761], level: 3, lat: 50.95,
     blurb: 'Montana Bowl, above the resort in the Selkirks. Almost nothing is built here: spines, rocks, wind lips and very deep snow.',
     runs: [{ name: 'Ridge to valley', sub: 'Natural terrain with a few shaped takeoffs', z: 880, end: -900, hits: 6 }],
     spec: { groom: { width: 0, smooth: 40, x0: -75 }, rough: 2.1, powder: .95, ice: 0, trees: { density: .34, line: 2090, size: 1.05 }, spawn: { z: 880 }, env: { hour: 14.3, cloud: .24, haze: .7, wind: 2.4, snow: 0, valley: .3, seed: .68 },
