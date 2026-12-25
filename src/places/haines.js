@@ -1,7 +1,7 @@
 // Haines, Alaska: the ribbed west wall of a 2,190 m peak in the Takhinsha Mountains, above the Takhin Glacier. The names of the lines only describe the ground, no real ones are known for this wall.
 export default place => ({
   name: 'Haines', region: 'Takhinsha Mountains, Alaska', elev: [2130, 1175], level: 3, lat: 59.22, lon: -136.12, blurb: 'Coastal snow that sticks to anything. Ribs and gullies side by side, nine hundred metres down to the Takhin Glacier.',
-  drops: [{ id: 'shoulder', name: 'Shoulder', x: -60, z: 768, yaw: 0, note: 'Flat snow under the summit' }, { id: 'ridge', name: 'Low ridge', x: 250, z: 682, yaw: 0, note: 'One skid on the crest' }, { id: 'bench', name: 'Bench', x: 360, z: 306, yaw: -35, note: 'Halfway, for a short lap' }],
+  drops: [{ id: 'shoulder', name: 'Shoulder', x: -60, z: 768, yaw: 0, note: 'Flat snow under the summit' }, { id: 'ridge', name: 'Low ridge', x: 174, z: 694, yaw: 35, note: 'A dug step on the crest' }, { id: 'bench', name: 'Bench', x: 360, z: 306, yaw: -35, note: 'Halfway, for a short lap' }],
   runs: [
     { name: 'South bowl', sub: 'Round the ribs, never steeper than it has to be', pts: [[-78, 752], [-60, 694], [-62, 634], [-77, 576], [-112, 551], [-158, 514], [-208, 501], [-261, 471], [-308, 434], [-332, 381], [-342, 322], [-347, 262], [-350, 202], [-317, 151], [-283, 101], [-245, 53], [-202, 10], [-162, -36], [-123, -82], [-128, -142], [-130, -202], [-120, -260]], hits: 4 },
     { name: 'Low ridge', sub: 'An open slab, a bench, then the exit gully', pts: [[250, 672], [262, 614], [266, 554], [257, 494], [251, 434], [239, 374], [249, 314], [248, 254], [260, 196], [241, 138], [230, 78], [211, 20], [191, -38], [172, -96], [147, -152], [122, -208], [100, -260]], hits: 4 },
