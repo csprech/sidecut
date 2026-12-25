@@ -15,6 +15,7 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
       cornice  how far the wind builds roofs over the lee edges, as a share of the usual 2 to 4 m (1)
       flute  0 to 1, how much steep faces grow spines and runnels. Left out it follows from `stick`: none up to 58, all of them from 66. spine: metres from one to the next (15), spineh: their height (4)
       The snow itself is made in snow.py.
+  "stand": true   trees stand where the 10 m land cover map has them (stand.py), not where a noise puts them
 
 play: 1024 x 2048 heights, one per metre, and the depth of the snow. mid: 1024 x 1024, 8 m. far: 512 x 512, 128 m. All of them hold metres above the sea.
 How they are packed: see save() and field() in src/world.js. In Python read them with load(id), in Node with place(id) of test/lib.mjs."""
@@ -116,7 +117,9 @@ def bake(id, look=None):
     dry = 1 if mw is None or not mw.any() else sm(2, 9, distance_transform_edt(~mw)); m = m + np.clip(spline_filter(m, order=3, mode='nearest') - m, -5, 5) * dry
     X, Z = field(512, 512, 128); f0 = heights(P, P['far'], X, Z, 128, off); f, fw = sea(f0, P, X, Z, 128, 128); r = slice(256 - 32, 256 + 32); f[r, r] = means; f = f if fw is not None else np.maximum(f, -5)  # the tiles hold the sea bed too
     e = np.minimum(PW / 2 - np.abs(x), PH / 2 - np.abs(z)); k = (e < 70) & (e > -1); s = map_coordinates(m, [z[k] / 8 + 511.5, x[k] / 8 + 511.5], order=3, prefilter=False); h[k] = s + (h[k] - s) * sm(0, 70, e[k])  # and the fine shapes fade out toward the border
-    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; J = {'lat': P['lat'], 'lon': P['lon'], 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .0025, D), 'mid': save(f'{O}/{id}_mid.png', m, .02), 'far': save(f'{O}/{id}_far.png', f, .5), 'cornices': [q for q in lips if all(abs(a) < 506 and abs(b) < 1018 for a, _, b in q['pts'])]}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
+    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; J = {'lat': P['lat'], 'lon': P['lon'], 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .0025, D), 'mid': save(f'{O}/{id}_mid.png', m, .02), 'far': save(f'{O}/{id}_far.png', f, .5), 'cornices': [q for q in lips if all(abs(a) < 506 and abs(b) < 1018 for a, _, b in q['pts'])]}
+    if P.get('stand'): from stand import stand; J['stand'] = stand(P)
+    json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
     s = steep(blur(h, 1), 1); print(f'{id}: {h.max():.0f} to {h.min():.0f} m, steeper than 35: {(s > 35).mean():.0%}, 45: {(s > 45).mean():.0%}, bare rock: {(D < .17).mean():.0%}, deepest snow {D.max():.1f} m, cornices: {len(J["cornices"])}')
     line = [round(float(np.median(h[j, 502:522]))) for j in np.clip(np.arange(1000, -1001, -100) + 1024, 0, 2047)]; print('middle line, z 1000 to -1000:', *line)
     if look:

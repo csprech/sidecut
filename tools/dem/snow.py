@@ -46,6 +46,7 @@ def cornices(g, D, c, ux, uz, far, o, N):
     ys, xs = np.nonzero(L > .7); k = lab[ys, xs]; x, z = (xs + .5 - W / 2) * c, (ys + .5 - H / 2) * c; t = np.round((x * -uz + z * ux) / 2.5).astype(int); o_ = np.lexsort((t, k)); keep = np.zeros(n + 1, bool)
     for q in np.split(o_, np.nonzero(np.diff(k[o_]))[0] + 1):
         P = []
+        if not len(q): continue
         for s in np.split(q, np.nonzero(np.diff(t[q]))[0] + 1): i = s[np.argmax(L[ys[s], xs[s]])]; P.append((x[i], z[i], L[ys[i], xs[i]]))
         if len(P) < 6: continue
         P = np.array(P); keep[k[q[0]]] = True; w = np.pad(P, ((2, 2), (0, 0)), 'edge'); P = (w[:-4] + 2 * w[1:-3] + 3 * w[2:-2] + 2 * w[3:-1] + w[4:]) / 9; a, e = P[:, 0] - ux * P[:, 2], P[:, 1] - uz * P[:, 2]; i, j = np.clip((a / c + W / 2).astype(int), 0, W - 1), np.clip((e / c + H / 2).astype(int), 0, H - 1)

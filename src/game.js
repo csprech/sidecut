@@ -27,7 +27,7 @@ export class Game {
   }
   light(keep) {
     const s = this.spec, E = s.env, alt = this.alt = this.T.ground(0, 700); if (!keep) this.wx.begin(E, this.wxMode()); this.geoE = { lat: this.geo?.lat ?? 46, bearing: this.geo?.bearing ?? 150, ...E }; this.sky.update({ ...this.geoE, ...this.wx.now }, alt);
-    G.uTreeLine.value = s.trees?.line ?? 2000; G.uForest.value = clamp((s.trees?.density ?? .4) * 1.25 + .05); this.load0 = clamp(.14 + (s.powder ?? .5) * .45 + (E.snow || 0) * .3); G.uSnowLoad.value = this.load0; if (Math.abs((this.forest.baked ?? -1) - G.uSnowLoad.value) > .01) this.forest.bakeAtlas(); this.air(0); this.ground.live = false; this.ground.relight(); this.e.cut = true;
+    G.uTreeLine.value = s.trees?.line ?? 2000; G.uForest.value = clamp((s.trees?.density ?? .4) * 1.25 + .05); this.load0 = s.trees?.load ?? clamp(.14 + (s.powder ?? .5) * .45 + (E.snow || 0) * .3); /* load: rime and storms can leave more on the trees than the snow on the ground tells */ G.uSnowLoad.value = this.load0; if (Math.abs((this.forest.baked ?? -1) - G.uSnowLoad.value) > .01) this.forest.bakeAtlas(); this.air(0); this.ground.live = false; this.ground.relight(); this.e.cut = true;
   }
   // lessons keep the weather the place was set up with, unless you choose one yourself
   wxMode() { const m = this.opt.weather || 'place'; return this.mode === 'edit' || m === 'live' && this.calm ? 'place' : m; }
