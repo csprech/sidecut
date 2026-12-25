@@ -38,3 +38,4 @@ export function sitPose(B, S, dt, t) {
   for (const [s, k] of [['L', -1], ['R', 1]]) { const h = V(k * .325, .195, .07).applyMatrix4(S.bars.matrix).addScaledVector(f, -.065).addScaledVector(u, .035); arm(P, s, h, r.clone().multiplyScalar(k * .8).addScaledVector(u, -.45).addScaledVector(f, -.35), f); leg(P, s, S.world(k * .31, -.068, -.08), f.clone().addScaledVector(u, .75).addScaledVector(r, k * .32), f, u); }
   P.footU.copy(u); sledBoard(P, S); B.flex = [0, 0, 0]; B.grip.L = B.grip.R = .95;
 }
+export { trunk, head, arm, leg };

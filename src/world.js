@@ -54,7 +54,7 @@ export const LOCATIONS = {
   },
   thompson: {
     name: 'Thompson Pass', region: 'Chugach, Alaska', elev: [1583, 692], level: 3, blurb: 'No groomers, no lifts, no signs. A heli drop onto a 900 m Chugach face. Read the terrain.',
-    drops: [{ id: 'summit', name: 'Summit', x: -2.2, z: 1004, yaw: 0, note: 'A dug bench under the top. The whole face lies below.' }, { id: 'knob', name: 'The Knob', x: 223, z: 716, yaw: -.6, note: 'A lone knob on the right-hand rib, steep on three sides.' }, { id: 'balcony', name: 'Balcony', x: 112, z: 689, yaw: .2, note: 'A flat shoulder over the steepest wall.' }],
+    drops: [{ id: 'summit', name: 'Summit', x: -2.2, z: 1004, yaw: 0, note: 'A dug bench under the top. The whole face lies below.' }, { id: 'knob', name: 'The Knob', x: 223, z: 716, yaw: -34, note: 'A lone knob on the right-hand rib, steep on three sides.' }, { id: 'balcony', name: 'Balcony', x: 112, z: 689, yaw: 11, note: 'A flat shoulder over the steepest wall.' }],
     lat: 61.14, spec: {
       groom: { width: 0, smooth: 40, x0: 0 }, rough: 2.3, powder: .85, ice: .04, trees: { density: 0, line: 300, size: 1 }, spawn: { z: 1004 },
       env: { hour: 13.4, cloud: .1, haze: .55, wind: 4.6, snow: 0, seed: .64 },

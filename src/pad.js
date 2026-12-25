@@ -1,4 +1,4 @@
-// Where the helicopter sets down. A place says where the rider starts and which way he looks (`drops`), this finds the ground for two skids beside him:
+// Where the helicopter sets down. A place says where the rider starts and which way he looks (`drops`: x, z and yaw in degrees, 0 is straight down the mountain, plus is to the right), this finds the ground for two skids beside him:
 // the machine stands across the slope on the uphill side with its door to the valley, the tail clear of the hill and the disc clear of it all round. Where the slope asks for it the guides have
 // dug and trodden a bench of six by four metres. Where that would be a hole deeper than a man's chest, nobody lands: the machine hovers and the rider jumps.
 import { clamp, lerp, smooth, noise, DEG } from './util.js';
@@ -24,4 +24,4 @@ export function dig(T, p) {
     const g = Math.min(PW / 2 - Math.abs(x), PH / 2 - Math.abs(z)), w = smooth(2, 26, g); if (w < .12) continue; const want = p.y + Math.tan(roll) * u, now = T.ground(x, z), next = lerp(now, want, t); New.push([k, (next - now) / w]); const a = k * 4, S = T.surf, pack = t * (.86 + noise(x * .9, z * .9) * .14); S[a] = Math.max(S[a], pack * 120); S[a + 1] *= 1 - pack * .82; S[a + 2] *= 1 - pack * .5; if (T.rock && t > .5) T.rock[k] = 0; }
   for (const [k, d] of New) { T.play[k] += d; T.base[k] += d; } p.y = T.ground(p.x, p.z);
 }
-export const pads = (T, drops) => drops.map(d => { const p = findPad(T, d); if (p.level) dig(T, p); return { ...d, pad: p }; });
+export const pads = (T, drops) => drops.map(d => { const q = { ...d, yaw: (d.yaw || 0) * DEG }, p = findPad(T, q); if (p.level) dig(T, p); return { ...d, h: q.yaw, pad: p }; }); // h: the same way in radians, as the rider counts it

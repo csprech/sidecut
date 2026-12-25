@@ -33,7 +33,7 @@ class App {
 
   // ---- flow
   async go(spec, run = 0) { spec.run = run; if (this.svT) this.saveWork(); this.ui.clear(); this.endLesson(); this.testing = false; if (spec.base.type === 'real' && !spec.custom) { this.opt.last = spec.base.loc; this.opt.run = run; saveOpt(this.opt); } await this.load(spec); this.ride(); }
-  ride(at) { const g = this.game; this.ui.clear(); g.mode = 'ride'; g.mesh.visible = true; this.input.capture = true; this.input.flush(); g.drop(at || g.spawn); this.hud.show(true); this.hud.replay(false); if (!this.les) this.hud.msg('', 'Lean {ls} to steer, push it forward to get going. {menu} pauses.', 5); this.still = -6; }
+  ride(at) { const g = this.game; this.ui.clear(); g.mode = 'ride'; g.mesh.visible = true; this.input.capture = true; this.input.flush(); const hd = !at && !this.les && !TEST && g.T.pads?.length; if (hd) g.heli.startDrop(g.activeDrop || g.T.pads[0]); else g.drop(at || g.spawn); this.hud.show(true); this.hud.replay(false); if (hd) this.hud.msg('', g.heli.phase === 'hover' ? '{a} jumps out' : '{a} drops in', 3.5); else if (!this.les) this.hud.msg('', 'Lean {ls} to steer, push it forward to get going. {menu} pauses.', 5); this.still = -6; }
   setRun(i) { const g = this.game; g.setRun(i); this.opt.run = g.runI; saveOpt(this.opt); this.hud.load(g.T, g.run); }
   switchTo(i) { this.setRun(i); this.game.activate(null); this.ride(this.game.spawn); }
   best(loc, r) { return this.opt.runs[loc + '/' + r.name]; }
@@ -69,7 +69,7 @@ class App {
   // to the trick before or after this moment, with a little of the run-in
   jump(d) { const r = this.game.rp, L = r.marks.map(m => Math.max(0, m.a - 1.6)), i = d < 0 ? L.findLastIndex(t => t < r.t - .8) : L.findIndex(t => t > r.t + .05); if (i >= 0) this.seek(L[i], r.play); else if (d < 0) this.seek(0, r.play); }
   fork(spec) { const g = this.game, live = spec === g.spec && g.dug ? { sculpt: g.T.encodeDelta(), paint: g.T.encodePaint() } : {}; return { ...spec, ...live, spawns: structuredClone(spec.spawns || []), id: undefined, custom: true, name: spec.custom ? spec.name : spec.name + ' remix', features: spec.features ? structuredClone(spec.features) : spec.features, env: { ...spec.env }, trees: { ...spec.trees }, groom: { ...spec.groom }, base: { ...spec.base } }; }
-  async edit(spec) { if (this.svT) this.saveWork(); this.game.park(); if (this.game.sled) this.game.sled.visible = false; this.audio.engine(0, 0); this.ui.clear(); this.endLesson(); this.hud.show(false); if (spec) await this.load(spec); this.testing = false; this.editor.open(!!spec); }
+  async edit(spec) { if (this.svT) this.saveWork(); this.game.heli.reset(); this.game.park(); if (this.game.sled) this.game.sled.visible = false; this.audio.engine(0, 0); this.ui.clear(); this.endLesson(); this.hud.show(false); if (spec) await this.load(spec); this.testing = false; this.editor.open(!!spec); }
   test(at) { this.testing = true; this.editor.close(); this.ride(at); this.hud.msg('', 'Test ride. {b} takes you back to the editor.', 4); }
 
   // ---- things that happen on the snow
@@ -89,13 +89,14 @@ class App {
   // ---- per frame
   rideInput(I, dt) {
     const g = this.game, p = this.input, R = g.rider; if (p.take('menu')) { this.pause(); return; } if (p.lost) { p.lost = false; this.pause(); this.ui.toast('Controller disconnected'); return; }
+    if (g.on === 'heli') { if (p.take('down')) { g.heli.cancel(); this.map.open(); return; } if (p.take('a')) g.heli.skip(true); return; }
     if (p.take('view')) { this.replay(); return; } if (p.take('b') && this.testing) { this.edit(null); return; } if (p.take('y')) { g.drop(); return; } if (p.take('down')) { if (this.les) g.drop(g.spawn); else this.map.open(); return; } if (p.take('up') && !this.les) this.spawnHere();
     const alt = I.alt && !this.alt0; this.alt0 = I.alt; if (p.take('x')) { this.swap(); return; } if (this.off > 0) { this.off -= dt; if (g.on !== 'board' || R.mode === 'bail') this.off = 0; else { if (R.mode === 'ground') { I.lt = 1; I.lx = I.ly = 0; } if (g.stepOff() === 'ok') { this.off = 0; this.audio.work('pat'); } } } if (g.on === 'foot' && this.foot(p, alt)) return; if (g.on === 'fall') { if (p.take('a')) this.wantUp = true; if (this.wantUp && g.bailT > .7) { this.wantUp = false; g.standUp(); } return; }
     if (g.on === 'board') { this.still = g.rider.speed < .6 && g.rider.mode === 'ground' ? this.still + dt : Math.min(this.still, 0); if (this.still > 3 && !this.les && !this.tipped) { this.tipped = true; this.hud.msg('', '{x} steps off your board, so you can walk around and shovel a jump. {down} opens the mountain map.', 7); } }
     const c = (p.take('right') ? 1 : 0) - (p.take('left') ? 1 : 0); if (c) { g.cam.view = this.opt.view = (g.cam.view + c + VIEWS.length) % VIEWS.length; g.cam.snap = true; g.e.cut = true; saveOpt(this.opt); this.hud.msg('', VIEWS[g.cam.view].name + ' camera', 1.4); }
     const a = p.take('a'); if (a && this.les?.done) { const i = this.les.i + 1; if (i < LESSONS.length) this.lesson(i); else { this.endLesson(); this.hud.clearMsg(); } return; } if (R.mode !== 'bail') this.wantUp = false; else { if (a) this.wantUp = true; /* pressed too early still counts: you get up as soon as you can */ if (this.wantUp && g.bailT > .7) { this.wantUp = false; g.recover(); return; } }
     { const far = Math.abs(g.here.x); if (far < 440) this.rim = false; else if (far > 474 && !this.rim && R.mode !== 'bail') { this.rim = true; this.hud.msg('', 'This is as far as the mountain goes. Turn back toward the runs, or press {y} to go back to where you started.', 5); } }
-    if (g.here.z < (g.on === 'board' ? -1003 : -1002) && !this.fell && g.on !== 'foot') { this.fell = true; const say = this.recap(); this.fade(() => { g.drop(g.spawn); this.hud.msg('Bottom of the run', say, 6, true); }); }
+    if (g.here.z < (g.on === 'board' ? -1003 : -1002) && !this.fell && g.on !== 'foot') { this.fell = true; const say = this.recap(); if (g.T.pads?.length && !this.les) { this.hud.msg('Helicopter inbound', '{a} skips to the top', 4); g.heli.startPickup(() => this.fade(() => { g.heli.startDrop(g.activeDrop || g.T.pads[0]); this.hud.msg('Back at the top', say, 6, true); })); } else this.fade(() => { g.drop(g.spawn); this.hud.msg('Bottom of the run', say, 6, true); }); }
   }
   spawnHere() { const s = this.game.setMarker(); if (!s) return; this.hud.msg('', `Spawn point ${s.n} saved. {y} brings you back here, {down} shows them all.`, 3); if (this.audio.on) this.audio.ring(880, .25, .06); this.saveSoon(); }
   swap() { // step off, strap in, or get off the snowmobile
