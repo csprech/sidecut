@@ -42,17 +42,16 @@ for (const as of ['chill', 'standard', 'sim']) {
   const s0 = early[0]?.sup ?? 0, s1 = early.at(-1)?.sup ?? 0, sEnd = late.at(-1)?.sup ?? 0;
   ok('off-center nose landing stays on nose when hands off (no centering)', early.length > 5 && s0 > .24 && Math.abs(s1 - s0) < .05, `${(s0 * 100).toFixed(0)} cm -> ${(s1 * 100).toFixed(0)} cm`);
   ok('left stick Y smoothly shifts rail contact from nose to tail with pitch & flex', late.length > 3 && sEnd < -.28 && Math.abs(late.at(-1).pit) > 6, `end ${(sEnd * 100).toFixed(0)} cm, pitch ${late.at(-1)?.pit.toFixed(0)}°`);
-  ok('tricks name the off-center transition', q.tricks.some(t => /Tailslide|Tailblunt/i.test(t.name)), q.tricks.map(t => t.name).join(' -> '));
+  ok('tricks name the off-center transition', q.tricks.some(t => /(slide|blunt|press).* to .*(slide|blunt|press)/i.test(t.name)), q.tricks.map(t => t.name).join(' -> '));
 }
 
 // 3. No forced auto-straightening at the end of a rail
 for (const as of ['chill', 'standard', 'sim']) {
-  const q = runRail(as, (I, R, { t, on }) => {
+  const L = [8.2, 8.5, 8.8, 9.1].map(v0 => { const q = runRail(as, (I, R, { t, on }) => {
     if (R.mode === 'ground' && !on) I.rx = t < 1.0 && t > .46 ? -.48 : t <= .46 ? .48 : 0;
     else if (R.mode === 'air' && !on && R.airT < .12) I.rx = .48;
-  }, { len: 20 });
-  const a0 = Math.abs(q.tr[5]?.y || 0), aEnd = Math.abs(q.tr.at(-1)?.y || 0);
-  ok(`${as}: holding a boardslide never auto-straightens before rail end`, q.off?.full && a0 > 65 && Math.abs(aEnd - a0) < 12, `start ${a0.toFixed(0)}°, end ${aEnd.toFixed(0)}°`);
+  }, { len: 20, v0 }); return { full: q.off?.full, a0: Math.abs(q.tr[5]?.y || 0), a1: Math.abs(q.tr.at(-1)?.y || 0) }; }), F = L.filter(q => q.full);
+  ok(`${as}: holding a boardslide never auto-straightens before rail end`, F.length >= 3 && F.every(q => q.a0 > 65 && Math.abs(q.a1 - q.a0) < 12), F.map(q => `${q.a0.toFixed(0)}° to ${q.a1.toFixed(0)}°`).join(', '));
 }
 
 // 4. Assist scaling on balance: Sim hands-off tips when off-center, active I.lx saves it

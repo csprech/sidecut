@@ -1,6 +1,6 @@
 // Snowmobile: a rigid body on six sprung contacts (two skis that steer, a driven track). The machine you see is in render/sledMesh.js; `look` is what moves on it.
 import * as THREE from 'three';
-import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js';
+import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js'; import { drown } from './wade.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), G = 9.81, M = 380, I3 = [250, 300, 105], REST = .50; // pitch, yaw, roll
 const PTS = [[-.47, -1.08, 0], [.47, -1.08, 0], [-.17, .05, 1], [.17, .05, 1], [-.17, .95, 1], [.17, .95, 1]].map(([x, z, t]) => ({ r: V(x, -REST, z), t, c: 0 })), HULL = [V(-.37, .56, -.40), V(.37, .56, -.40), V(0, .38, .8), V(0, .2, -1.2)];
 const a = V(), b = V(), F = V(), Q1 = new THREE.Quaternion();
@@ -19,7 +19,7 @@ export class Sled {
   }
   world(x, y, z, o = V()) { return o.copy(this.p).addScaledVector(this.r, x).addScaledVector(this.u, y).addScaledVector(this.f, -z); }
   step(I, dt, T) { const n = Math.max(1, Math.round(Math.min(dt, .1) * 240)), h = Math.min(dt, .1) / n; this.crash = null; for (let k = 0; k < n && !this.crash; k++) this.sub(I, h, T); this.brk = damp(this.brk, I.lt, 12, dt); this.sight(dt, T); this.draw(dt); }
-  sub(I, dt, T) {
+  sub(I, dt, T) { T = drown(this, T, dt);
     const { p, v, w, q, u, f, r, n } = this; this.basis(); const vf = v.dot(f), sp = v.length(); this.speed = sp; T.height(p.x, p.z); const sf = T.surface(p.x, p.z, this.sf), pw = sf.powder, ice = sf.ice; this.norm(T, p.x, p.z); this.sink = damp(this.sink, .022 + pw * (.12 - .06 * clamp(sp / 12) + .05 * clamp((this.look.v - vf) / 14)), 3, dt); const sink = this.sink;
     { const s = vf < 0 ? -1.35 : 1.35, e = T.height(p.x + f.x * s, p.z + f.z * s) - (p.y + sink + f.y * s - REST * u.y), into = Math.abs(vf), d = T.hit?.d; if (e > .5 && into > .4) { /* the skis meet something upright: it stops the sled, it does not throw it up in the air */ if (into > (d?.soft ? 13 : 8.5)) this.crash = d?.rock ? 'Hit a rock' : 'Hit a wall'; const l = Math.hypot(f.x, f.z) || 1; a.set(f.x / l * s / 1.35, 0, f.z / l * s / 1.35); v.addScaledVector(a, -Math.max(0, v.dot(a)) * 1.25); if (v.y > 2) v.y = 2; p.addScaledVector(a, -.03); w.multiplyScalar(.8); } }
     this.steer = damp(this.steer, I.lx * 34 * DEG / (1 + Math.max(0, sp - 3) / 11), 7, dt); this.thr = damp(this.thr, I.rt, 6, dt); this.lean = damp(this.lean, I.lx * clamp(sp / 9), 5, dt); const tq = V(), cs = Math.cos(this.steer), sn = Math.sin(this.steer); F.set(0, -G * M, 0).addScaledVector(v, -.42 * sp); let load = 0, hit = 0;
@@ -39,6 +39,7 @@ export class Sled {
     if (load > 0 && sp < .55 && I.rt < .05 && I.lt < .05 && n.y > .8 && u.y > .7) { v.multiplyScalar(Math.exp(-22 * dt)); w.multiplyScalar(Math.exp(-14 * dt)); }
     p.addScaledVector(v, dt); const wl = w.length(); if (wl > 1e-5) q.premultiply(Q1.setFromAxisAngle(a.copy(w).divideScalar(wl), wl * dt)).normalize();
     T.treesNear(p.x, p.z, t => { for (const k of [.95, -.5]) { const x = p.x + f.x * k, z = p.z + f.z * k, R = .16 + t.s * .012 + .42, dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4 && p.y - t.y < t.s) { const nx = dx / d, nz = dz / d, vn = v.x * nx + v.z * nz; p.x += nx * (R - d); p.z += nz * (R - d); if (vn < 0) { if (vn < -7.5) this.crash = 'Hit a tree'; v.x -= nx * vn * 1.2; v.z -= nz * vn * 1.2; } } } });
+    if (T.bergs?.length) for (const b of T.bergs) { const R = b.r * .78 + .65, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4 && p.y < T.water + b.h + .5) { const nx = dx / d, nz = dz / d, vn = v.x * nx + v.z * nz; p.x += nx * (R - d); p.z += nz * (R - d); if (vn < 0) { if (vn < -6.5) this.crash = 'Hit an iceberg'; v.x -= nx * vn * 1.2; v.z -= nz * vn * 1.2; } } }
     if (Math.abs(p.x) > 500) { p.x = clamp(p.x, -500, 500); v.x *= .5; } if (p.z > 1012 || p.z < -1004) { p.z = clamp(p.z, -1004, 1012); v.z *= .5; }
     const g = T.height(p.x, p.z); if (p.y < g + .12) { p.y = g + .12; if (v.y < 0) v.y = 0; } this.over = u.y < .35 && sp < 3 ? this.over + dt : 0; if (this.over > 1.1) { const yaw = Math.atan2(f.x, -f.z); this.place(T, p.x, p.z, yaw); }
     this.rpm = damp(this.rpm, clamp(.12 + this.thr * .45 + clamp(Math.abs(vf) / 40) * .55 + (load === 0 ? this.thr * .3 : 0)), 7, dt); if (!isFinite(p.x + p.y + p.z + v.x + q.x)) this.place(T, 0, 900, Math.PI);

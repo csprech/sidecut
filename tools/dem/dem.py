@@ -143,12 +143,13 @@ def usgs(lo, la, res):
             if p: out.append(p)
     return out
 
-def nz(lo, la, res):  # sheets of 24 x 36 km, cut in 5 x 5
-    b = box('EPSG:2193', lo, la, 30); L = [r for r in 'ABCDEFGHJKLMNPQRSTUVWXYZ']; rows = [a + c for a in 'ABC' for c in L]; k0 = rows.index('AS'); out = []; W, H = 4800, 7200
-    for ty in range(int((6234000 - b[3]) // H), int((6234000 - b[1]) // H) + 1):
-        for tx in range(int((b[0] - 988000) // W), int((b[2] - 988000) // W) + 1):
-            s = f'{rows[k0 + ty // 5]}{tx // 5:02d}_10000_{ty % 5 + 1:02d}{tx % 5 + 1:02d}'; p = cog(f'https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/{s}.tiff', b, step=max(1, int(res)))
+def nz(lo, la, res):  # sheets of 24 x 36 km, one file each. The 1 m model was cut in 5 x 5 pieces before, under other names
+    b = box('EPSG:2193', lo, la, 30); L = [r for r in 'ABCDEFGHJKLMNPQRSTUVWXYZ']; rows = [a + c for a in 'ABC' for c in L]; k0 = rows.index('AS'); out = []
+    for ty in range(int((6234000 - b[3]) // 36000), int((6234000 - b[1]) // 36000) + 1):
+        for tx in range(int((b[0] - 988000) // 24000), int((b[2] - 988000) // 24000) + 1):
+            p = cog(f'https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/{rows[k0 + ty]}{tx:02d}.tiff', b, step=max(1, int(res)))
             if p: out.append(p)
+    if not out: print('nz: no 1 m survey here, only the 8 m model made from contour lines')
     for ty in range(int((6234000 - b[3]) // 36000), int((6234000 - b[1]) // 36000) + 1):
         for tx in range(int((b[0] - 988000) // 24000), int((b[2] - 988000) // 24000) + 1):
             p = cog(f'https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand-contour/dem_8m/2193/{rows[k0 + ty]}{tx:02d}.tiff', b, step=max(1, int(res / 8)))
