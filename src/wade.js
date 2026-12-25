@@ -12,10 +12,10 @@ export const litres = d => d <= 0 ? 0 : 6 * clamp(d / .1) + 30 * Math.min(d, .85
 
 // The same mountain for those who stand on the floor instead of on top of the water
 export function under(T) {
-  if (T.water === null || T.water === undefined) return T; if (T.below && T.below.of === T.spec) return T.below; const U = Object.create(T); U.of = T.spec; U.sink = 1e9;
+  if (T.frozen || T.water === null || T.water === undefined) return T; if (T.below && T.below.of === T.spec) return T.below; const U = Object.create(T); U.of = T.spec; U.sink = 1e9;
   U.height = (x, z) => { const h = T.height(x, z); return h === T.water ? Math.max(T.bed(x, z), h - U.sink) : h; }; return T.below = U;
 }
-export const wet = (T, x, z) => T.water === null || T.water === undefined ? 0 : T.deep(x, z, T.bed(x, z));
+export const wet = (T, x, z) => T.frozen || T.water === null || T.water === undefined ? 0 : T.deep(x, z, T.bed(x, z));
 
 // One step of a rider in water. Returns false on dry land. S.wet: t: seconds in the water, s: how deep the tail of the board is, w: how fast it goes down, tau: how far the front points up, up: share of the weight the water carries
 export function wade(S, I, dt) {
@@ -44,16 +44,16 @@ function ashore(S, W) { const V = S.v.length(); S.wet = null; S.soaked = S.t; S.
 // Arms, legs, trunk and board of a falling rider in water. A jacket full of air holds the chest up. X, V, W: places, speeds and turning of the parts. Returns how hard the water was hit in this step
 const FLOAT = [1.10, 1.42, 1.02, 1.12, 1.06, 1.12, 1.06, 1.05, .99, 1.05, .99, 1.12], SIZE = [.15, .16, .12, .06, .06, .06, .06, .09, .07, .09, .07, .04], DRAG = [2.2, 2.0, 2.6, 5, 5, 5, 5, 3.4, 4.6, 3.4, 4.6, 7];
 export function float(T, X, V, W, nb, h, Q) {
-  if (T.water === null || T.water === undefined || X[1] > T.water + 2.5) return 0; const L = T.water; if (!(T.deep(X[0], X[2], T.bed(X[0], X[2])) > 0)) return 0; let hard = 0;
+  if (T.frozen || T.water === null || T.water === undefined || X[1] > T.water + 2.5) return 0; const L = T.water; if (!(T.deep(X[0], X[2], T.bed(X[0], X[2])) > 0)) return 0; let hard = 0;
   for (let i = 0; i < nb; i++) { const k = i * 3, in1 = clamp((L - X[k + 1]) / (2 * SIZE[i]) + .5); if (in1 <= 0) continue; const s = Math.hypot(V[k], V[k + 1], V[k + 2]), d = 1 / (1 + (DRAG[i] * s + .9) * in1 * h), a = 1 / (1 + (1.6 * Math.hypot(W[k], W[k + 1], W[k + 2]) + 1.5) * in1 * h); if (in1 < .9 && V[k + 1] < -1.5) hard = Math.max(hard, -V[k + 1]); V[k + 1] += G * FLOAT[i] * in1 * h; V[k] *= d; V[k + 1] *= d; V[k + 2] *= d; W[k] *= a; W[k + 1] *= a; W[k + 2] *= a;
     if (i < 2) { /* nobody lies in the water on his face: he turns on his back, chest and head up */ const q = i * 4, x = Q[q], y = Q[q + 1], z = Q[q + 2], w = Q[q + 3], fx = 2 * (x * z + w * y), fy = 2 * (y * z - w * x), fz = 1 - 2 * (x * x + y * y), ux = 2 * (x * y - w * z), uy = 1 - 2 * (x * x + z * z), uz = 2 * (y * z + w * x), t = (i ? 26 : 13) * in1 * h; W[k] += (-fz - uz * .8) * t; W[k + 2] += (fx + ux * .8) * t; if (fy < -.5) W[k + 1] += .6 * t; } } return hard;
 }
 
 // Somebody on foot: water slows the legs, and nobody goes in deeper than the belt. Returns the ground they stand on
 export function onFoot(W, T, dt) {
-  if (T.water === null || T.water === undefined) return T; const d = W.deep = wet(T, W.p.x, W.p.z); if (d > 1.0 && W.dry) { W.p.x = W.dry[0]; W.p.z = W.dry[1]; W.v.multiplyScalar(0); } else if (d < .95) { (W.dry ||= [0, 0])[0] = W.p.x; W.dry[1] = W.p.z; } if (d > 0) W.v.multiplyScalar(Math.exp(-22 * d * dt)); return under(T);
+  if (T.frozen || T.water === null || T.water === undefined) return T; const d = W.deep = wet(T, W.p.x, W.p.z); if (d > 1.0 && W.dry) { W.p.x = W.dry[0]; W.p.z = W.dry[1]; W.v.multiplyScalar(0); } else if (d < .95) { (W.dry ||= [0, 0])[0] = W.p.x; W.dry[1] = W.p.z; } if (d > 0) W.v.multiplyScalar(Math.exp(-22 * d * dt)); return under(T);
 }
 // A snowmobile runs over water for as long as it is fast. Below about 45 km/h the track goes under, the engine drowns and the rider is off
 export function drown(S, T, dt) {
-  if (T.water === null || T.water === undefined) return T; const d = wet(T, S.p.x, S.p.z); if (d <= 0) { S.under = 0; return S.under0 ? under(T) : T; } const v = S.v.length(), s = S.under = clamp((S.under || 0) + (v > 12.5 ? -.6 : lerp(1.5, .2, clamp(v / 12.5))) * dt, 0, 1.6), U = under(T); U.sink = s; S.v.multiplyScalar(Math.exp(-(.10 + .0035 * v + 2.6 * s) * dt)); if (s > .55 && d > .5) S.crash = 'The snowmobile drowned'; return U;
+  if (T.frozen || T.water === null || T.water === undefined) return T; const d = wet(T, S.p.x, S.p.z); if (d <= 0) { S.under = 0; return S.under0 ? under(T) : T; } const v = S.v.length(), s = S.under = clamp((S.under || 0) + (v > 12.5 ? -.6 : lerp(1.5, .2, clamp(v / 12.5))) * dt, 0, 1.6), U = under(T); U.sink = s; S.v.multiplyScalar(Math.exp(-(.10 + .0035 * v + 2.6 * s) * dt)); if (s > .55 && d > .5) S.crash = 'The snowmobile drowned'; return U;
 }

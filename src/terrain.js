@@ -3,6 +3,7 @@ import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
 import {Woods} from './woods.js';
 import {coast} from './coast.js';
+import {frozenSnow} from './ice.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128;
 export class Terrain{
  constructor(){this.play=new Float32Array(PW*PH);this.base=new Float32Array(PW*PH);this.surf=new Uint8Array(PW*PH*4);this.pathX=new Float32Array(PH);this.features=[];this.cells=new Map();this.trees=[];this.treeCells=new Map()}
@@ -18,7 +19,7 @@ export class Terrain{
  deep(x,z,h=this.wide(x,z)){const w=this.water;return w===null||w===undefined||h>=w||this.pool&&!this.pool(x,z)?0:w-h}
  // how bare the rock is here, 0 to 1. Places with a real survey know it, elsewhere only placed rocks count
  rockAt(x,z){const i=Math.floor(x+PW/2),j=Math.floor(z+PH/2);return this.rock&&i>=0&&j>=0&&i<PW&&j<PH?this.rock[j*PW+i]/255:0}
- surface(x,z,out){const y=this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=!!this.rock&&this.rock[j*PW+i]>140}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}out.water=y===this.water?y-this.bed(x,z):0;if(out.water>0){out.groom=out.ice=0;out.powder=1;out.rock=false}return out}
+ surface(x,z,out){const y=this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=!!this.rock&&this.rock[j*PW+i]>140}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}const inW=y===this.water&&this.deep(x,z,this.bed(x,z))>0;if(this.frozen&&inW){const sn=frozenSnow(x,z,this.spec?.env?.seed||0);out.water=0;out.groom=0;out.rock=false;out.powder=sn*.52;out.ice=lerp(.96,.18,sn)}else{out.water=inW?y-this.bed(x,z):0;if(out.water>0){out.groom=out.ice=0;out.powder=1;out.rock=false}}return out}
  setFeatures(list){this.defs=list;this.features=list.map(f=>compile(f,this));this.index()}
  index(){this.cells.clear();for(const o of this.features){const a=(o.x-o.R+4096)>>5,b=(o.x+o.R+4096)>>5,c=(o.z-o.R+4096)>>5,d=(o.z+o.R+4096)>>5;for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const k=i*4096+j;let L=this.cells.get(k);if(!L)this.cells.set(k,L=[]);L.push(o)}}}
  // -------- generation
@@ -75,7 +76,7 @@ export class Terrain{
  railNear(x,z){let m=9;for(const o of this.near(x,z)||[])for(const R of o.rails)for(let i=1;i<R.pts.length;i++){const a=R.pts[i-1],b=R.pts[i],dx=b[0]-a[0],dz=b[2]-a[2],t=clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1));m=Math.min(m,Math.hypot(a[0]+dx*t-x,a[2]+dz*t-z)-R.r)}return m}
  // a place to stand, or with ride on a place to start riding from: the way straight down from it has to be free too, for `far` metres
  clearSpot(x,z,r=1,ride=false){
-  const ok=(a,b,far,lax)=>{if(Math.abs(a)>500||b<-1000||b>1010||this.water!==null&&this.height(a,b)===this.water)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;
+  const ok=(a,b,far,lax)=>{if(Math.abs(a)>500||b<-1000||b>1010||this.water!==null&&!this.frozen&&this.height(a,b)===this.water)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;
    if(Math.hypot(this.height(a+1,b)-this.height(a-1,b),this.height(a,b+1)-this.height(a,b-1))>=(ride?2:2.6))return false;if(!ride)return true;
    let px=a,pz=b,h=this.height(a,b),lo=h,vx=0,vz=-1,s0=null;for(let i=0;i<far;i++){const gx=this.height(px+.8,pz)-this.height(px-.8,pz),gz=this.height(px,pz+.8)-this.height(px,pz-.8),l=Math.hypot(gx,gz),k=i?.4:.9;if(l>.02){vx=vx*(1-k)-gx/l*k;vz=vz*(1-k)-gz/l*k}const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;px+=vx;pz+=vz;const q=this.height(px,pz),d=h-q;if(this.hit?.d.rock||q>lo+.3||d>(lax?3:1.15)||!lax&&s0!==null&&(d-s0>.55||s0-d>.7))return false;s0=d;if((!lax||i<9)&&this.railNear(px,pz)<.75)return false;let t=false;if(!lax||i<6)this.treesNear(px,pz,e=>{if(Math.hypot(e.x-px,e.z-pz)<.8)t=true});if(t)return false;lo=Math.min(lo,q);h=q}return true};
   for(const[far,n,lax]of ride?[[22,120,0],[15,170,0],[14,260,1]]:[[0,90,1]])for(let i=0;i<n;i++){const d=i*(ride?.12:.22),q=i*2.4,a=x+Math.cos(q)*d,b=z+Math.sin(q)*d;if(ok(a,b,far,lax))return{x:a,z:b}}return ride?this.clearSpot(x,z,r):{x:clamp(x,-500,500),z:clamp(z,-1000,1010)}}

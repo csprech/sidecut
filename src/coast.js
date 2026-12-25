@@ -1,5 +1,6 @@
 // Where land and water meet, worked out on the heights alone: which hollows hold the lake, the strip that the tide keeps free of snow, and lakes that are frozen over.
 import{clamp,lerp,smooth,noise}from'./util.js';
+import{placeIce}from'./ice.js';
 const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128; // the fields of terrain.js
 export const TIDE={sea:.9,fjord:1.1,lake:.1}; // metres above the level where the snow ends
 // Cells below the level that hang together and have the shallow floor that tools/dem/bake.py lays under a lake (9 m at most). The valley below the lake lies lower than that and stays dry. at: a cell that is in the lake for certain. Returns one byte per cell, one cell wider than the water, and the edges of what it found, or null
@@ -15,11 +16,13 @@ function ledge(H,n,m,L,s,up,wide,inn){const E=new Uint8Array(n*m).fill(255);let 
  for(let j=1;j<m;j++)for(let i=1;i<n-1;i++){const k=j*n+i,a=Math.min(E[k-1]+5,E[k-n]+5,E[k-n-1]+7,E[k-n+1]+7);if(a<E[k])E[k]=a}for(let j=m-2;j>=0;j--)for(let i=n-2;i>0;i--){const k=j*n+i,a=Math.min(E[k+1]+5,E[k+n]+5,E[k+n+1]+7,E[k+n-1]+7);if(a<E[k])E[k]=a}
  for(let k=0;k<n*m;k++){const d=(E[k]-2.5)*s/5;if(d<=0||d>=wide*1.8)continue;const top=L+.06+up*d;if(H[k]>top)H[k]=lerp(top,H[k],smooth(wide,wide*1.8,d))}}
 // called while the terrain is built, before features and trees are put on it. T.pool(x,z): is this spot part of the lake (null: everything below the level is water). T.pond: middle and half size of the box around it. T.tide: height of the strip without snow
-export function coast(T,spec){const W=spec.water;T.pool=T.pond=T.pools=null;T.tide=0;T.frozen=false;if(!W||T.water===null)return;const L=T.water,kind=W.kind||'sea',N=T.base,S=T.surf,R=T.rock,own=R&&T.own;if(T.shored!==T.mid){T.shored=T.mid;round(T.mid,MN,L,MC);round(T.far,FN,L,FC);if(kind!=='lake')ledge(T.mid,MN,MN,L,MC,.42,14)}T.tide=W.tide??TIDE[kind]??.9;
- if(kind==='lake'){const cell=(n,c)=>W.at?clamp(Math.floor(W.at[1]/c+n/2),0,n-1)*n+clamp(Math.floor(W.at[0]/c+n/2),0,n-1):-1,m=pools(T.mid,MN,L,40,cell(MN,MC)),f=pools(T.far,FN,L,4,-1);if(!m&&!f){T.water=null;T.tide=0;return}
+export function coast(T,spec){const W=spec.water;T.pool=T.pond=T.pools=null;T.tide=0;T.frozen=false;T.bergs=[];T.floes=[];if(!W||T.water===null)return;const L=T.water,kind=W.kind||'sea',N=T.base,S=T.surf,R=T.rock,own=R&&T.own;if(own){own.all||=own.snow.slice();own.snow.set(own.all)}if(T.shored!==T.mid){T.shored=T.mid;round(T.mid,MN,L,MC);round(T.far,FN,L,FC);if(kind!=='lake')ledge(T.mid,MN,MN,L,MC,.42,14)}T.frozen=kind==='lake'&&(!!W.frozen||(W.ice||0)>=.9);T.tide=T.frozen?0:W.tide??TIDE[kind]??.9;
+ if(kind==='lake'){const cell=(n,c)=>W.at?clamp(Math.floor(W.at[1]/c+n/2),0,n-1)*n+clamp(Math.floor(W.at[0]/c+n/2),0,n-1):-1,m=pools(T.mid,MN,L,40,cell(MN,MC)),f=pools(T.far,FN,L,4,-1);if(!m&&!f){T.water=null;T.tide=0;T.frozen=false;return}
   T.pools={mid:m?.mask||null,far:f?.mask||null};T.pool=(x,z)=>{const q=Math.max(Math.abs(x),Math.abs(z))<4000,M=q?T.pools.mid:T.pools.far,n=q?MN:FN,c=q?MC:FC,i=Math.floor(x/c+n/2),j=Math.floor(z/c+n/2);return!!M&&i>=0&&j>=0&&i<n&&j<n&&M[j*n+i]>0};
   let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const[q,n,s]of[[m,MN,MC],[f,FN,FC]])if(q){a=Math.min(a,(q.box[0]-n/2)*s);b=Math.min(b,(q.box[1]-n/2)*s);c=Math.max(c,(q.box[2]-n/2)*s);d=Math.max(d,(q.box[3]-n/2)*s)}T.pond=[(a+c)/2,(b+d)/2,(c-a)/2+40,(d-b)/2+40]}
+ if(T.frozen){placeIce(T,spec);return}
  ledge(N,PW,PH,L,1,.55,3.2,T.pool&&(k=>T.pool(k%PW+.5-PW/2,(k/PW|0)+.5-PH/2)));const tide=T.tide,top=L+tide*1.5+.2;
  for(let j=0;j<PH;j++)for(let i=0;i<PW;i++){const k=j*PW+i,h=N[k];if(h>top)continue;const x=i+.5-PW/2,z=j+.5-PH/2;if(T.pool&&!T.pool(x,z))continue;
   const end=L+tide*(.72+.5*noise(x*.045,z*.045+5)+.22*noise(x*.19+3,z*.19)),t=1-smooth(end-.12,end,h);if(t<=0)continue;
-  const gx=N[k+(i<PW-1?1:0)]-N[k-(i?1:0)],gz=N[k+(j<PH-1?PW:0)]-N[k-(j?PW:0)],steep=smooth(.55,.85,Math.hypot(gx,gz)/2);/* on a bank steeper than that the strip is narrower than one cell, and the picture draws it by its height */if(h>L){const q=own?Math.min(.8,own.snow[k]*.02):.3;N[k]=lerp(h,Math.max(h-q,Math.min(h,L+.04)),t)}if(R)R[k]=Math.max(R[k],255*t*(1-steep));S[k*4+1]*=1-t;S[k*4]*=1-t}}
+  const gx=N[k+(i<PW-1?1:0)]-N[k-(i?1:0)],gz=N[k+(j<PH-1?PW:0)]-N[k-(j?PW:0)],steep=smooth(.55,.85,Math.hypot(gx,gz)/2);/* on a bank steeper than that the strip is narrower than one cell, and the picture draws it by its height */if(h>L){const q=own?Math.min(.8,own.snow[k]*.02):.3;N[k]=lerp(h,Math.max(h-q,Math.min(h,L+.04)),t)}if(R)R[k]=Math.max(R[k],255*t*(1-steep));S[k*4+1]*=1-t;S[k*4]*=1-t}
+ placeIce(T,spec)}
