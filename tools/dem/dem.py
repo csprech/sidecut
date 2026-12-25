@@ -17,6 +17,7 @@ import os, io, json, math, hashlib, urllib.request, urllib.parse
 import numpy as np, rasterio
 from rasterio.io import MemoryFile
 from rasterio.warp import transform
+from rasterio.enums import Resampling
 from rasterio.windows import Window
 from scipy.ndimage import map_coordinates, distance_transform_edt
 
@@ -59,13 +60,13 @@ def clean(a, nod=None):
     return a
 
 def cog(url, b, crs=None, step=1):  # part of a remote tiled tif. b in the file's own projection
-    key = hashlib.sha1(f'{url}{[round(q) for q in b]}{step}'.encode()).hexdigest()[:20]; f = os.path.join(CACHE, key + '.npz')
+    key = hashlib.sha1(f'{url}{[round(q, 4) for q in b]}{step}a'.encode()).hexdigest()[:20]; f = os.path.join(CACHE, key + '.npz')
     if os.path.exists(f): z = np.load(f, allow_pickle=False); return None if z['a'].size == 0 else Patch(z['a'], rasterio.Affine(*z['tf']), str(z['crs']))
     try:
         with rasterio.open(url) as d:
             c0, r1 = ~d.transform * (b[0], b[1]); c1, r0 = ~d.transform * (b[2], b[3]); r0, r1 = max(0, int(r0)), min(d.height, int(r1) + 1); c0, c1 = max(0, int(c0)), min(d.width, int(c1) + 1)
             if r1 - r0 < 2 or c1 - c0 < 2: a = None
-            else: w = Window(c0, r0, c1 - c0, r1 - r0); sh = (max(1, (r1 - r0) // step), max(1, (c1 - c0) // step)); a = clean(d.read(1, window=w, out_shape=sh), d.nodata); tf = d.window_transform(w) * rasterio.Affine.scale((c1 - c0) / sh[1], (r1 - r0) / sh[0]); crs = d.crs.to_string()
+            else: w = Window(c0, r0, c1 - c0, r1 - r0); sh = (max(1, (r1 - r0) // step), max(1, (c1 - c0) // step)); a = clean(d.read(1, window=w, out_shape=sh, resampling=Resampling.average if step > 1 else Resampling.nearest), d.nodata); tf = d.window_transform(w) * rasterio.Affine.scale((c1 - c0) / sh[1], (r1 - r0) / sh[0]); crs = d.crs.to_string()
     except rasterio.errors.RasterioIOError as e:
         if '404' in str(e) or 'not recognized' in str(e) or 'does not exist' in str(e) or '403' in str(e): a = None
         else: raise

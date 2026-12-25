@@ -1,0 +1,20 @@
+// Big mountain places, one file each. A file exports place => ({ name, region, elev, ... , spec }), the same shape as in src/world.js, or null while it is being built.
+import haines from './haines.js';
+import corbets from './corbets.js';
+import palisades from './palisades.js';
+import timberline from './timberline.js';
+import meadows from './meadows.js';
+import portillo from './portillo.js';
+import verbier from './verbier.js';
+import chamonix from './chamonix.js';
+import lofoten from './lofoten.js';
+import iceland from './iceland.js';
+import greenland from './greenland.js';
+import toubkal from './toubkal.js';
+import kamchatka from './kamchatka.js';
+import annapurna from './annapurna.js';
+import rishiri from './rishiri.js';
+import aoraki from './aoraki.js';
+import antarctica from './antarctica.js';
+const ALL = { haines, corbets, palisades, timberline, meadows, portillo, verbier, chamonix, lofoten, iceland, greenland, toubkal, kamchatka, annapurna, rishiri, aoraki, antarctica };
+export const PLACES = place => Object.fromEntries(Object.entries(ALL).map(([id, f]) => [id, f(place)]).filter(q => q[1]).map(([id, L]) => [id, { set: 'big', own: true, ...L }]));

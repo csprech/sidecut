@@ -12,11 +12,13 @@ export class Terrain{
  wide(x,z){const m=Math.max(Math.abs(x),Math.abs(z));if(m>4000)return this.farAt(x,z);const h=this.midAt(x,z);return m<3400?h:lerp(h,this.farAt(x,z),smooth(3400,4000,m))}
  near(x,z){return this.cells.get(((x+4096)>>5)*4096+((z+4096)>>5))}
  height(x,z){let h=this.ground(x,z);const L=this.near(x,z);this.hit=null;if(L){let b=0;for(let i=0;i<L.length;i++){const o=L[i];if(!o.off)continue;const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz>o.R*o.R)continue;const v=o.off(dx*o.c+dz*o.s,dx*o.s-dz*o.c);if(v>b){b=v;this.hit=o}}h+=b}return h}
- surface(x,z,out){this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=false}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}return out}
+ // how bare the rock is here, 0 to 1. Places with a real survey know it, elsewhere only placed rocks count
+ rockAt(x,z){const i=Math.floor(x+PW/2),j=Math.floor(z+PH/2);return this.rock&&i>=0&&j>=0&&i<PW&&j<PH?this.rock[j*PW+i]/255:0}
+ surface(x,z,out){this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=!!this.rock&&this.rock[j*PW+i]>140}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}return out}
  setFeatures(list){this.defs=list;this.features=list.map(f=>compile(f,this));this.index()}
  index(){this.cells.clear();for(const o of this.features){const a=(o.x-o.R+4096)>>5,b=(o.x+o.R+4096)>>5,c=(o.z-o.R+4096)>>5,d=(o.z+o.R+4096)>>5;for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const k=i*4096+j;let L=this.cells.get(k);if(!L)this.cells.set(k,L=[]);L.push(o)}}}
  // -------- generation
- build(spec){const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{};this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
+ build(spec){const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.rock=own?new Uint8Array(PW*PH):null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
   if(B.type==='gen')this.generate(B);
   const w=spec.groom?.width??34;
   this.path(spec);const nat=this.base,N=noise;
@@ -27,14 +29,14 @@ export class Terrain{
   const cut=new Float32Array(PH),lay=new Float32Array(PH).fill(1);if(this.glade){const{z,end}=this.glade,raw=new Float32Array(PH);for(let j=PH-1,p=1e9;j>=0;j--){const q=j+.5-PH/2,n=this.midAt(this.pathX[j],q);if(q<z+4&&q>end-30){p=Math.min(n,p-.15);cut[j]=Math.max(p,n-14)-n}raw[j]=n+cut[j]}this.blur(cut,12);this.blur(raw,12);for(let j=8;j<PH-8;j++)lay[j]=(raw[j+8]-raw[j-8])/16} // benches that would stop a rider dead lose a few metres
   this.prof=prof;const rough=(spec.rough??1),pw=spec.powder??.6,groomed=w>0;
   for(let j=0;j<PH;j++){const z=j+.5-PH/2,cx=this.pathX[j],fall=lay[j],calm=this.glade?lerp(.12,1,smooth(.08,.4,fall)):1,pack=this.glade?1-lerp(.42,1,smooth(.2,.36,fall)):0;for(let i=0;i<PW;i++){const x=i+.5-PW/2,k=j*PW+i;let h=this.midAt(x,z);
-    const e=Math.min(PW/2-Math.abs(x),PH/2-Math.abs(z)),ed=smooth(8,70,e),d=Math.abs(x-cx);
+    const e=Math.min(PW/2-Math.abs(x),PH/2-Math.abs(z)),ed=smooth(8,70,e),d=Math.abs(x-cx);if(own)h=lerp(h,own.h[k],smooth(2,40,e));
     const wild=groomed?smooth(w*.5,w*.5+30,d):1;
     // wind-shaped detail the survey cannot see
     const dr=ridged(x*.021+3,z*.013,2,.45)-.45,ro=N(x*.055,z*.05+9)*.5+N(x*.12+4,z*.11)*.16;
-    const nat1=h+cut[j]*ed*(1-smooth(14,90,d))+ed*wild*rough*(calm<1?lerp(calm,1,smooth(20,60,d)):1)*(dr*1.5+ro*.75);
+    const nat1=h+cut[j]*ed*(1-smooth(14,90,d))+ed*wild*rough*(own?.12*Math.min(1,own.snow[k]*.02):1)*(calm<1?lerp(calm,1,smooth(20,60,d)):1)*(dr*1.5+ro*.75);
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=groomed?1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2):0;const s=k*4;
-    this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255}}
+    this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){const q=own.snow[k]*.02;/* metres of snow */this.rock[k]=255*(1-smooth(.04,.3,q))*(1-g);this.surf[s+1]*=smooth(.05,.9,q)}}}
   this.grade();this.play.set(nat);this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
   if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);
@@ -58,7 +60,7 @@ export class Terrain{
     q*=(1-smooth(760,930,Math.abs(px)+noise(pz*.01,3)*60))*(1-smooth(1360,1530,Math.abs(pz)+noise(px*.01,7)*60));if(this.lines.length)q*=smooth(5,22,this.lineEdge(px,pz));
     if(P&&inside){const v=P[(Math.floor(pz+PH/2)>>2)*(PW>>2)+(Math.floor(px+PW/2)>>2)];if(v)q=v===1?0:Math.max(q,(v-1)/254)}
     if(!inside&&!W.none)q=Math.max(q,W.at(px,pz)*smooth(-20,240,Math.max(Math.abs(px)-PW/2,Math.abs(pz)-PH/2)+noise(px*.008,pz*.008)*110))*(1-smooth(800,900,Math.abs(px)))*(1-smooth(1390,1500,Math.abs(pz))); // beyond the slopes nobody can ride into a tree, and the real wood is closed there
-    if(c>q)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
+    if(c>q||this.rock&&this.rockAt(px,pz)>.2||this.water!==null&&h<this.water+1.5)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
     const near=this.near(px,pz);if(near&&near.some(o=>(px-o.x)**2+(pz-o.z)**2<(o.d.rail||o.d.off?o.R+3:2)**2&&this.inFeature(o,px,pz)))continue;
     const s=(5+d*d*13)*(T.size??1)*lerp(1,.45,smooth(line-220,line,h));this.trees.push({x:px,z:pz,y:h,s,r:a*6.28,k:Math.floor(b*4)})}}
   for(const o of this.features)if(o.f.t==='tree')this.trees.push({x:o.x,z:o.z,y:this.ground(o.x,o.z),s:o.p.s,r:o.id,k:o.id&3,f:o});
