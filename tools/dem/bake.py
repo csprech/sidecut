@@ -12,6 +12,7 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
       bury   metres: how wide a boulder may be and still vanish under the snow
       wind   where the storms come from: snow leaves the ridges on that side and gathers behind them
       fill   how much deeper it lies in sheltered spots than elsewhere (.32), most: up to this many times as deep (2.3)
+      cornice  how far the wind builds roofs over the lee edges, as a share of the usual 2 to 4 m (1)
       flute  0 to 1, how much steep faces grow spines and runnels. Left out it follows from `stick`: none up to 58, all of them from 66. spine: metres from one to the next (15), spineh: their height (4)
       The snow itself is made in snow.py.
 
@@ -103,15 +104,15 @@ def load(id, k='play'):
 
 def bake(id, look=None):
     P = json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8')); P = {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **P}; off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
-    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1); h, D, _ = snow.winter(g, 1, P)
+    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1); h, D, lips = snow.winter(g, 1, P)
     if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
     X, Z = field(1024, 1024, 8); m0 = shore(heights(P, P['mid'], X, Z, 8, off), P, X, Z, 8); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
     # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border
     q = np.pad(blur(h, 2.6), 0)[4::8, 4::8]; r0, c0 = 512 - (PH + 2 * PAD) // 16, 512 - (PW + 2 * PAD) // 16; dif = np.zeros_like(m); dif[r0:r0 + q.shape[0], c0:c0 + q.shape[1]] = q - m[r0:r0 + q.shape[0], c0:c0 + q.shape[1]]; inn = np.zeros(m.shape, bool); inn[r0 + 2:r0 + q.shape[0] - 2, c0 + 2:c0 + q.shape[1] - 2] = True
     d, i = distance_transform_edt(~inn, return_indices=True); m = m + dif[tuple(i)] * np.exp(-d * 8 / 110)
     X, Z = field(512, 512, 128); f0 = heights(P, P['far'], X, Z, 128, off); f, fw = sea(f0, P, X, Z, 128, 128); c = m[:, :].reshape(64, 16, 64, 16).mean((1, 3)); r = slice(256 - 32, 256 + 32); f[r, r] = c
-    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; J = {'lat': P['lat'], 'lon': P['lon'], 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .0025, D), 'mid': save(f'{O}/{id}_mid.png', m, .05), 'far': save(f'{O}/{id}_far.png', f, .5)}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
-    s = steep(blur(h, 1), 1); print(f'{id}: {h.max():.0f} to {h.min():.0f} m, steeper than 35: {(s > 35).mean():.0%}, 45: {(s > 45).mean():.0%}, bare rock: {(D < .17).mean():.0%}, deepest snow {D.max():.1f} m')
+    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; J = {'lat': P['lat'], 'lon': P['lon'], 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .0025, D), 'mid': save(f'{O}/{id}_mid.png', m, .05), 'far': save(f'{O}/{id}_far.png', f, .5), 'cornices': [q for q in lips if all(abs(a) < 506 and abs(b) < 1018 for a, _, b in q['pts'])]}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
+    s = steep(blur(h, 1), 1); print(f'{id}: {h.max():.0f} to {h.min():.0f} m, steeper than 35: {(s > 35).mean():.0%}, 45: {(s > 45).mean():.0%}, bare rock: {(D < .17).mean():.0%}, deepest snow {D.max():.1f} m, cornices: {len(J["cornices"])}')
     line = [round(float(np.median(h[j, 502:522]))) for j in np.clip(np.arange(1000, -1001, -100) + 1024, 0, 2047)]; print('middle line, z 1000 to -1000:', *line)
     if look:
         from view import picture

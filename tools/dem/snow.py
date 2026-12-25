@@ -1,4 +1,4 @@
-"""A winter of snow on bare ground, laid down storm by storm. winter(ground, cell, P) returns the surface of the snow and its depth.
+"""A winter of snow on bare ground, laid down storm by storm. winter(ground, cell, P) returns the surface of the snow, its depth and the list of cornices.
 
 What happens in each storm, and where it comes from:
   wind      ground that stands in the wind keeps little, what lies behind a ridge gets much (upwind slope, Winstral et al. 2002)
@@ -7,7 +7,7 @@ What happens in each storm, and where it comes from:
   settling  hollows fill, edges round off: boulders turn into pillows, small rocks vanish, big ones stand out
 After the last storm: spines and runnels on steep faces of wet coasts, scoops in front of rocks and a gap along the foot of walls, cornices on the lee side of the ridges."""
 import math, time, numpy as np
-from scipy.ndimage import gaussian_filter as blur, zoom, minimum_filter
+from scipy.ndimage import gaussian_filter as blur, zoom, label, maximum_filter
 import fast
 tan = lambda d: math.tan(math.radians(d))
 def sm(a, b, x): t = np.clip((np.asarray(x, np.float32) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -34,7 +34,24 @@ def winter(g, c, P, storms=30, say=False):
     deep = sm(.6, 2.2, D); h = g + D; h = h * (1 - deep) + blur(h, 1.6 / c) * deep; D = np.maximum(0, h - g)
     if wet > 0 and c <= 2: D = spines(g, D, c, wet, o, N, S)
     if say: print('  spines %.0f s' % (time.time() - t0))
-    D[D < .05] = 0; return g + D, D, S
+    lips = []
+    if o['wind'] is not None and c <= 2 and o.get('cornice', 1) > 0: D, lips = cornices(g, D, c, ux, uz, far, o, N)
+    D[D < .05] = 0; return g + D, D, lips
+
+def cornices(g, D, c, ux, uz, far, o, N):
+    """Roofs of snow over the lee edge of ridges and plateaus. A height field can only carry the roof and the step below it; what hangs over is drawn along the list that comes back: pts, the lip from one end to the other in metres of the game, out, the way it hangs, size, how far the snow reaches over the edge at every point."""
+    h = g + D; b = blur(h, 3 / c); E, R = fast.edges(b, far, c, ux, uz); gz, gx = np.gradient(blur(b, 6 / c), c); E *= 1 - .8 * sm(tan(28), tan(44), np.abs(gz * ux - gx * uz))  # small ones on ribs that plunge down a face
+    most = min(5., o.get('cornice', 1) * (1.2 + .75 * o['depth'])); on = E > 0; w = np.maximum(blur(on.astype(np.float32), 6 / c), 1e-3); E = blur(E, 6 / c) / w * on; R = (blur(R * on, 6 / c) / w).astype(np.float32); L = (np.clip(E * 1.6 - .15, 0, 1) * most * np.clip(1 + .3 * N(9.), .4, 1.5) * (D > .25)).astype(np.float32)
+    H, W = g.shape; lab, n = label(maximum_filter((L > .7).astype(np.uint8), size=3), np.ones((3, 3))); r = fast.roof(h, L, R, c, ux, uz, most * 1.5); out = []
+    ys, xs = np.nonzero(L > .7); k = lab[ys, xs]; x, z = (xs + .5 - W / 2) * c, (ys + .5 - H / 2) * c; t = np.round((x * -uz + z * ux) / 2.5).astype(int); o_ = np.lexsort((t, k)); keep = np.zeros(n + 1, bool)
+    for q in np.split(o_, np.nonzero(np.diff(k[o_]))[0] + 1):
+        P = []
+        for s in np.split(q, np.nonzero(np.diff(t[q]))[0] + 1): i = s[np.argmax(L[ys[s], xs[s]])]; P.append((x[i], z[i], L[ys[i], xs[i]]))
+        if len(P) < 6: continue
+        P = np.array(P); keep[k[q[0]]] = True; w = np.pad(P, ((2, 2), (0, 0)), 'edge'); P = (w[:-4] + 2 * w[1:-3] + 3 * w[2:-2] + 2 * w[3:-1] + w[4:]) / 9; a, e = P[:, 0] - ux * P[:, 2], P[:, 1] - uz * P[:, 2]; i, j = np.clip((a / c + W / 2).astype(int), 0, W - 1), np.clip((e / c + H / 2).astype(int), 0, H - 1)
+        for run in np.split(np.arange(len(P)), np.nonzero(np.hypot(np.diff(a), np.diff(e)) > 9)[0] + 1):
+            if len(run) > 5: out.append({'pts': [[round(float(a[m]), 1), round(float(r[max(0, j[m] - 1):j[m] + 2, max(0, i[m] - 1):i[m] + 2].max()), 1), round(float(e[m]), 1)] for m in run], 'out': [round(-ux, 3), round(-uz, 3)], 'size': [round(float(P[m, 2]), 1) for m in run]})
+    return np.where(maximum_filter(keep[lab], size=int(2 * most * 1.5 / c) | 1), np.maximum(D, r - g), D), out
 
 def stripes(vx, vz, c, gap, N, carry):
     """Even stripes about `gap` metres apart along a field of directions, -1 in the runnels to 1 on the backs. Where the directions fan out new ones start in between. Noise is filtered again and again to one width and combed along the field until it holds still, the way sand ripples and other even patterns grow (Swift and Hohenberg 1977). carry: ribs of the ground, the backs settle on them."""
