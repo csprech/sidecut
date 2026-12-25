@@ -3,10 +3,10 @@
 // Simulated on the CPU, drawn as sun-lit billboards.
 import * as THREE from 'three';
 import { G, material, use } from './shaders.js';
-import { Snowfall } from './snowfall.js';
+import { Snowfall } from './snowfall.js'; import { Drift } from './drift.js';
 import { clamp, lerp, smooth } from '../util.js';
 const MAX = 7000, Rn = Math.random, V = () => new THREE.Vector3(), HOLD = r => Math.min(8, .00075 / Math.max(r, 5e-5)); // drag per metre for a ball of snow of this radius: 3/8 of air over snow density times 0.6 over r
-// kinds: 0 mist, 1 a piece in the air, 2 snow gun, 3 snow running along the ground, 4 a piece on the ground, 5 a handful of loose grains thrown together (one card with many grains on it that spread as they fly)
+// kinds: 0 mist, 1 a piece in the air, 2 snow gun, 3 snow running along the ground, 4 a piece on the ground, 5 a handful of loose grains thrown together (one card with many grains on it that spread as they fly), 6 powder sifting down from a tree
 const BLEND = { side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 const SOFT = `uniform highp sampler2D uDepth; uniform vec2 uNF, uRes; float sceneZ(){ float z = textureLod(uDepth, gl_FragCoord.xy/uRes, 0.).r; return uNF.x*uNF.y/(uNF.y - z*(uNF.y - uNF.x)); }\n`;
 
@@ -24,7 +24,7 @@ export class Fx {
       float dz = sceneZ() - vZ; a *= vB.w > .45 ? smoothstep(-.008, .002, dz)*smoothstep(.25, .9, vZ) : smoothstep(0., .35, dz)*smoothstep(1., 4.5, vZ); if (a < .004) discard; vec3 V = normalize(vP - uCam); float mu = max(dot(V, uSun), 0.); float sv = sunVis(vP, uSun); vec4 gi = giAt(vP);
       vec3 c = uSunCol*sv*(.20 + .10*(1. - r) + .55*pow(mu, 5.) + .9*pow(mu, 40.)*(1. - a)) + gi.rgb*.62 + shAmb(vec3(0., 1., 0.))*.22; if (vB.w > .45 && vB.w < .9) c = vec3(.90, .92, .95)*(uSunCol*sv/PI*(.80 + .9*pow(mu, 4.)) + gi.rgb*.75 + shAmb(vec3(0., 1., 0.))*.45); else if (vB.w > .5) c = vec3(.90, .92, .95)*(uSunCol*sv/PI*(sat(dot(n, uSun)*.65 + .35) + .35*pow(mu, 4.)) + shAmb(n)*.6 + gi.rgb*.55); c = applyFog(c, vP); gl_FragColor = vec4(c*a, a); }` });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; engine.fxScene.add(this.mesh);
-    this.fall = new Snowfall(engine, engine.uDepth, engine.uNF); this.snow = 0; this.wind = V(); this.lift = 0; this.acc = {}; this.soft = 0; this.tmp = [V(), V(), V()];
+    this.fall = new Snowfall(engine, engine.uDepth, engine.uNF); this.drift = new Drift(this); this.snow = 0; this.wind = V(); this.acc = {}; this.soft = 0; this.tmp = [V(), V(), V()];
   }
   add(x, y, z, vx, vy, vz, life, size, alpha, kind) {
     let i = this.n; if (i >= MAX * Math.min(1, this.k + .15)) { i = Rn() * this.n | 0; } else this.n++;
@@ -57,11 +57,7 @@ export class Fx {
     if (R.landT < dt * 1.5 && R.landImpact > .12) this.burst(P, n, v, clamp(R.landImpact * 1.3), sf.powder);
   }
   ambient(T, spec, focus, dt) {
-    const env = spec.env, wx = this.wind.x, wz = this.wind.z, w = Math.hypot(wx, wz);
     for (const o of T.features) if (o.gun?.on && focus.distanceToSquared(o.gun.p) < 200 * 200) { const n = this.rate('gun' + o.id, 80, dt), { p, f } = o.gun; for (let i = 0; i < n; i++) { const s = 13 + Rn() * 6; this.add(p.x, p.y, p.z, f.x * s + (Rn() - .5) * 2.6, f.y * s + (Rn() - .5) * 2.4, f.z * s + (Rn() - .5) * 2.6, 2.5 + Rn() * 2.6, .28 + Rn() * .3, .16, 2); } }
-    // snow running before the wind keeps to the ground until the ground falls away: then it carries on as a banner off the ridge. Three places are looked at for each wisp and the sharpest edge wins
-    if (w > 3.2) { const n = this.rate('drift', (w - 3) * 14, dt), ux = wx / w, uz = wz / w; for (let i = 0; i < n; i++) { let best = -9, X = 0, Y = 0, Z = 0; for (let k = 0; k < 3; k++) { const a = Rn() * 6.28, d = 3 + Rn() * (k ? 44 : 24), x = focus.x + Math.cos(a) * d, z = focus.z + Math.sin(a) * d; if (Math.abs(x) > 500 || Math.abs(z) > 1010) continue; const h = T.height(x, z), c = h - .5 * (T.height(x - ux * 4, z - uz * 4) + T.height(x + ux * 4, z + uz * 4)); if (c > best) { best = c; X = x; Y = h; Z = z; } } if (best < -8) continue;
-      const lip = clamp(best * 1.6); this.add(X, Y + .04 + Rn() * .16, Z, wx * .8, .1, wz * .8, .9 + Rn() * (1.4 + lip * 1.8), .14 + Rn() * .40 + lip * .5, .08 + Rn() * .07 + lip * .12, 3); } }
   }
   update(T, dt, cam) {
     const { P, V: Ve, D } = this, wx = this.wind.x, wz = this.wind.z, ws = this.wash?.power > .02 ? this.wash : null, wb = this.tmp[2]; this.T = T; const A = this.a.array, B = this.b.array, C = this.c.array; this.tick = (this.tick || 0) + 1; let n = this.n;
@@ -70,20 +66,20 @@ export class Fx {
       if (!dead && k === 4) { // on the ground: rolls down the slope, or rubs along until it lies still
         const v = Math.hypot(Ve[a], Ve[a + 2]); if (v > 0) { const e = .3, h = T.height(P[a], P[a + 2]), gx = (T.height(P[a] + e, P[a + 2]) - h) / e, gz = (T.height(P[a], P[a + 2] + e) - h) / e; Ve[a] -= 9.81 * gx * dt; Ve[a + 2] -= 9.81 * gz * dt; const s = Math.hypot(Ve[a], Ve[a + 2]), f = 5.2 * dt, m = s > f ? (s - f) / s : 0; Ve[a] *= m; Ve[a + 2] *= m; P[a] += Ve[a] * dt; P[a + 2] += Ve[a + 2] * dt; P[a + 1] = h + D[d + 2] * .5; Ve[a + 1] = 0; if (s * m < .12) Ve[a] = Ve[a + 2] = 0; }
       } else if (!dead) {
-        let bx = wx, by = 0, bz = wz; if (ws && (P[a] - ws.c.x) ** 2 + (P[a + 2] - ws.c.z) ** 2 < 1156) { ws.at(P[a], P[a + 1], P[a + 2], wb); bx += wb.x; by += wb.y; bz += wb.z; }
-        const piece = k === 1, rx = bx - Ve[a], ry = by - Ve[a + 1], rz = bz - Ve[a + 2], dr = 1 - Math.exp(-(piece ? HOLD(D[d + 2]) * Math.sqrt(rx * rx + ry * ry + rz * rz) : k === 2 ? .9 : k === 3 ? .5 : k === 5 ? 1.1 : 3.1) * dt), g = piece || k === 5 ? 9.81 : k === 2 ? 1.6 : k === 3 ? .7 : 1.5; Ve[a] += rx * dr; Ve[a + 1] += -g * dt + ry * dr; Ve[a + 2] += rz * dr; P[a] += Ve[a] * dt; P[a + 1] += Ve[a + 1] * dt; P[a + 2] += Ve[a + 2] * dt;
+        let bx = wx, by = 0, bz = wz, step = dt; if ((k === 3 || k === 6) && this.field) { if ((i + this.tick) & 3) step = 0; else { const o = this.field.at(P[a], P[a + 2], 2.5, this.fo ||= { x: 0, y: 0, z: 0 }); bx = o.x; by = k === 3 ? o.y : 0; bz = o.z; step = dt * 4; } } /* running snow feels the wind where it is, looked up every fourth picture */ if (ws && (P[a] - ws.c.x) ** 2 + (P[a + 2] - ws.c.z) ** 2 < 1156) { ws.at(P[a], P[a + 1], P[a + 2], wb); bx += wb.x; by += wb.y; bz += wb.z; }
+        const piece = k === 1, rx = bx - Ve[a], ry = by - Ve[a + 1], rz = bz - Ve[a + 2], dr = 1 - Math.exp(-(piece ? HOLD(D[d + 2]) * Math.sqrt(rx * rx + ry * ry + rz * rz) : k === 2 ? .9 : k === 3 || k === 6 ? .9 : k === 5 ? 1.1 : 3.1) * step), g = piece || k === 5 ? 9.81 : k === 2 ? 1.6 : k === 3 ? .7 : k === 6 ? 1 : 1.5; Ve[a] += rx * dr; Ve[a + 1] += -g * dt + ry * dr; Ve[a + 2] += rz * dr; P[a] += Ve[a] * dt; P[a + 1] += Ve[a + 1] * dt; P[a + 2] += Ve[a + 2] * dt;
         if ((i + this.tick) % 3 === 0) { const h = T.height(P[a], P[a + 2]); if (P[a + 1] < h) {
           if (k === 5) dead = true; else if (!piece) { P[a + 1] = h + (k === 3 ? .05 : .02); Ve[a + 1] = Math.abs(Ve[a + 1]) * .1; if (k !== 3) { Ve[a] *= .7; Ve[a + 2] *= .7; } }
           else if (D[d + 2] < .006) dead = true; else if (this.soft > .4) { dead = true; if (D[d + 2] > .009) this.land?.(P[a], P[a + 2], D[d + 2]); } // it drops into soft snow and leaves a dimple
           else { D[d + 4] = 4; D[d + 1] = D[d] + 1.5 + Rn() * 4; P[a + 1] = h + D[d + 2] * .5; Ve[a] *= .55; Ve[a + 1] = 0; Ve[a + 2] *= .55; } } }
       }
       if (dead) { n--; if (i < n) { for (let q = 0; q < 3; q++) { P[a + q] = P[n * 3 + q]; Ve[a + q] = Ve[n * 3 + q]; } for (let q = 0; q < 6; q++) D[d + q] = D[n * 6 + q]; } i--; continue; }
-      const t = D[d] / D[d + 1], j = i * 4, kind = D[d + 4], grain = kind === 1 || kind === 4; A[j] = P[a]; A[j + 1] = P[a + 1]; A[j + 2] = P[a + 2]; A[j + 3] = D[d + 2] * (kind === 4 ? 1 - Math.max(0, t - .8) * 5 : grain ? 1 : 1 + t * (k === 2 ? 4.5 : k === 5 ? 1.8 : 2.6)); B[j] = D[d + 3] * (grain ? 1 : kind === 5 ? 1 - t * t : (1 - t) * (1 - t) * Math.min(1, D[d] * (k === 3 ? 3 : 22))); B[j + 1] = D[d + 5]; B[j + 2] = D[d]; B[j + 3] = grain ? 1 : kind === 5 ? .5 + t * .28 : t * .4; C[j] = Ve[a]; C[j + 1] = Ve[a + 1]; C[j + 2] = Ve[a + 2]; C[j + 3] = grain ? .011 : kind === 3 ? .09 : kind === 5 ? .03 : 0;
+      const t = D[d] / D[d + 1], j = i * 4, kind = D[d + 4], grain = kind === 1 || kind === 4; A[j] = P[a]; A[j + 1] = P[a + 1]; A[j + 2] = P[a + 2]; A[j + 3] = D[d + 2] * (kind === 4 ? 1 - Math.max(0, t - .8) * 5 : grain ? 1 : 1 + t * (k === 2 ? 4.5 : k === 5 ? 1.8 : 2.6)); B[j] = D[d + 3] * (grain ? 1 : kind === 5 ? 1 - t * t : (1 - t) * (1 - t) * Math.min(1, D[d] * (k === 3 || k === 6 ? 3 * smooth(3, 15, Math.hypot(P[a] - cam.position.x, P[a + 2] - cam.position.z)) : 22))); /* banners off a ridge are something to look at, not a fog to ride in */ B[j + 1] = D[d + 5]; B[j + 2] = D[d]; B[j + 3] = grain ? 1 : kind === 5 ? .5 + t * .28 : t * .4; C[j] = Ve[a]; C[j + 1] = Ve[a + 1]; C[j + 2] = Ve[a + 2]; C[j + 3] = grain ? .011 : kind === 3 ? .09 : kind === 6 ? .16 : kind === 5 ? .03 : 0;
     }
     this.n = n; this.geo.instanceCount = n; this.mesh.visible = n > 0; for (const b of [this.a, this.b, this.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * 4); b.needsUpdate = true; }
     this.du.uRes.value.set(this.e.w, this.e.h); if (this.warm > 0) { /* drawn once behind the loading screen, or the first spray stops the picture for a tenth of a second */ this.warm--; this.mesh.visible = true; if (!n) this.geo.instanceCount = 1; }
   }
   // falling snow, seen from where the lens is
-  flakes(game, dt, cam) { const a = this.lens ||= { x: 0, y: 0, z: 0 }; game.wind.at(cam.position.x, cam.position.z, Math.max(1.5, Math.min(30, cam.position.y - game.T.ground(cam.position.x, cam.position.z))), a); this.fall.update(game, dt, cam, a, this.snow, this.e.wall || dt, this.warm > 0); }
+  flakes(game, dt, cam) { const a = this.lens ||= { x: 0, y: 0, z: 0 }; this.field = game.wind; game.wind.at(cam.position.x, cam.position.z, Math.max(1.5, Math.min(30, cam.position.y - game.T.ground(cam.position.x, cam.position.z))), a); this.fall.update(game, dt, cam, a, this.snow, this.e.wall || dt, this.warm > 0); }
   clear() { this.n = 0; this.fall.clear(); }
 }
