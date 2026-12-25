@@ -23,8 +23,8 @@ export class Refresh {
 // The order in which things are left out for one bottleneck at one quality level: least missed for the time it frees comes first. `left` is the share of the cost that remains after each notch.
 // L: the list from savings.js, base: { fix, pix } ms at full size, floor: smallest scale of the resolution, step: how much of it goes at a time
 export function ladder(L, who, level, base, floor = .5) {
-  const N = []; let whole = base.fix + base.pix; for (const x of L) { const ms = x[who]?.[level] || 0; if (ms > whole * .012) N.push({ id: x.id, ms, seen: x.seen }); }
-  if (base.pix) for (let s = 1; s > floor + .001; s -= .05) { const to = Math.max(floor, s - .05); N.push({ s: Math.round(to * 100) / 100, ms: base.pix * (s * s - to * to), seen: .45 + 9 * (1 - to) ** 2 }); } // the first few per cent of the pixels are not missed, the last ones are
+  const N = []; let whole = base.fix + base.pix; for (const x of L) { const ms = x.free ? 0 : x[who]?.[level] || 0; if (ms > whole * .012) N.push({ id: x.id, ms, seen: x.seen }); }
+  if (base.pix) for (let s = 1; s > floor + .001; s -= .05) { const to = Math.max(floor, s - .05); N.push({ s: Math.round(to * 100) / 100, ms: base.pix * (s * s - to * to), seen: .22 + .9 * (1 - to) ** 2 }); } // each twentieth of the width is missed about as much as the one before, and frees less
   N.sort((a, b) => a.seen / a.ms - b.seen / b.ms || (b.s || 0) - (a.s || 0)); let ms = whole; const left = [1]; for (const n of N) { ms -= n.ms; left.push(Math.max(.02, ms / whole)); } return { N, left };
 }
 
