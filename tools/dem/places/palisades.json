@@ -1,0 +1,2 @@
+{ "lat": 39.1893, "lon": -120.2419, "bearing": 18, "play": "usgs", "mid": "usgs", "far": "cop30,tiles", "water": null,
+  "snow": { "depth": 2.1, "stick": 51, "bury": 1.6, "wind": 235, "fill": 0.36, "most": 2.3, "shed": [48, 56], "cornice": 1.1, "flute": 0, "seed": 22 } }
