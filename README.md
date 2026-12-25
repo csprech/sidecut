@@ -69,9 +69,32 @@ Press X to step off. If you are moving, the rider brakes first. Press X again to
 
 **Snowmobile.** RT drives, LT brakes and reverses, LS steers and tips the nose in the air. Trees and heavy landings throw you off.
 
+## The mountains
+
+**Choose a mountain** opens a globe with every place on it, or an index you can sort by drop, steepness or level. Each place has a page with a contour map, its lines with length, drop and steepness, and its helicopter landings. Pick a line and you start at its top. Pick a landing and the helicopter puts you down there.
+
+| Big mountain | What it is |
+|---|---|
+| Mt. Hood, Timberline, Oregon | The easy one: groomed runs under the Palmer and the Magic Mile, a park between two gullies, a superpipe, natural halfpipes down to the lodge |
+| Haines, Takhinsha Mountains, Alaska | Ribs and gullies side by side, 900 m down to the glacier |
+| Bec des Rosses, Verbier, Switzerland | The face of the freeride finals: 570 m at up to 60 degrees |
+| Maniitsoq, West Greenland | 1,200 m from the gneiss towers to a fjord with ice in it |
+| Aoraki, Liebig Range, New Zealand | Couloirs and flutes above a glacier lake |
+| Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
+
+The ground of the five new places comes from national surveys at one height per metre, and the mountains round them from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
+
+**Helicopter.** It stands beside you with the rotor turning. Push the left stick forward or press A to drop in, or wait and watch it leave over the edge. Where no machine can stand it hovers, and you jump. At the bottom of a place without lifts it picks you up again. A skips the flight.
+
+**Cliffs and steeps.** Look before you jump: the landing decides. Steep powder takes a lot out of a long fall, a flat landing takes nothing. On steep snow you slide on after a fall until something stops you. Hold LT to dig in.
+
+**Snow slides.** Loose snow runs down beside your turns on steep faces, and it can take you along. In Simulation a wind slab can break as well: ride off to the side. RB opens the airbag. **Settings > Riding > Snow slides** turns this off or up.
+
+**Freeride.** The line with this name is any way down you like, on every big mountain. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
+
 ## Contest courses
 
-**Choose a mountain** has eight contest venues next to the six parks. Pick one, then pick an event.
+Eight of the places are contest venues. Pick one, then pick an event.
 
 | Place | Events |
 |---|---|
@@ -121,7 +144,7 @@ Settings > Riding has three assist levels. Chill forgives bad angles, hard landi
 
 ## Building
 
-**Build a mountain** starts from a blank slope, a template or one of the fourteen real places. You can:
+**Build a mountain** starts from a blank slope, a template or one of the real places. You can:
 
 - place jumps, hips, rollers, pipes, spines, rails, boxes, logs, rocks and trees, and change their dimensions
 - raise, lower, smooth, flatten and roughen the snow, and paint powder, ice and groomed runs
@@ -188,4 +211,4 @@ The game loads `assets/rider/rider.png`, a data file stored as a picture: bones,
 
 ## Credits
 
-Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
