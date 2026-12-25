@@ -62,6 +62,6 @@ export class Ear {
   }
   // each chair that runs over the wheels of the nearest lift tower rattles, in time with the picture
   lifts(g, p, x, y, z, yaw) {
-    const L = g.props.lift; if (!L || g.mode !== 'ride') { this.ph = null; return; } const n = 20, i = clamp(Math.round((940 - z) / 95), 0, n), s = i / n, a = L.at(s, 1), d = Math.hypot(a.x - x, a.y - y, a.z - z); p[P.liftAz] = Math.atan2(a.x - x, -(a.z - z)) - yaw; const t = G.uTime.value, h = L.n / 2, up = ((t * .0011 - (1 - s)) * h % 1 + 1) % 1, dn = ((t * .0011 - s) * h % 1 + 1) % 1, q = this.ph; if (q && q.i === i && d < 170 && (up < q.up - .5 || dn < q.dn - .5)) this.au.hit('tower', d); this.ph = { i, up, dn };
+    const L = g.props.lift; if (!L || !L.on || !L.P || g.mode !== 'ride') { this.ph = null; return; } let i = 1, best = 1e9; for (let j = 1; j < L.P.length - 1; j++) { const e = Math.abs(L.P[j].z - z); if (e < best) { best = e; i = j; } } const a = L.P[i], d = Math.hypot(a.x - x, a.y - y, a.z - z); p[P.liftAz] = Math.atan2(a.x - x, -(a.z - z)) - yaw; const t = G.uTime.value, ds = L.L[i], Lm = L.L.at(-1), up = (((t * 2.2 - (Lm - ds)) / L.all * L.n) % 1 + 1) % 1, dn = (((t * 2.2 - (Lm + Math.PI * 2.9 + ds)) / L.all * L.n) % 1 + 1) % 1, q = this.ph; if (q && q.i === i && d < 170 && (up < q.up - .5 || dn < q.dn - .5)) this.au.hit('tower', d); this.ph = { i, up, dn };
   }
 }
