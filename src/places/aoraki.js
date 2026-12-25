@@ -1,6 +1,7 @@
 // The Armchair, 2,068 m, in the Liebig Range: heli ski ground above the Tasman Lake, straight across the glacier from Aoraki / Mount Cook. Heights from the 1 m laser survey of New Zealand.
 export default place => ({
   name: 'Aoraki', region: 'Liebig Range, New Zealand', elev: [2065, 815], level: 3, lat: -43.677, lon: 170.215, blurb: 'Heli country above the Tasman Lake. Eleven hundred metres of couloirs and long flutes, with the highest peak of New Zealand across the glacier.',
+  card: [0, 700, 0, -10, 40],
   drops: [{ id: 'seat', name: 'The seat', x: -170, z: 880, yaw: 0, note: 'Wide snowfield under the summit' }],
   runs: [
     { name: 'West arm', sub: 'Round the side', pts: [[-443, 378], [-440, 326], [-405, 307], [-377, 248], [-379, 220], [-407, 180], [-397, 143], [-403, 118], [-385, 96], [-343, 77], [-330, 64], [-334, 36], [-352, 23], [-351, 13], [-330, -22], [-288, -55], [-267, -107], [-257, -188], [-137, -429], [-136, -502], [-127, -529], [-127, -633], [-198, -777]], hits: 3 },
