@@ -32,3 +32,8 @@ test('the lessons for steep ground can be done as they say, and not by doing not
   assert.ok(lesson('sideslip', (t, R, S) => ({ lt: S.k < 1 ? .4 : 1 }), 35).done); assert.ok(!lesson('sideslip', () => ({}), 10).done); assert.ok(!lesson('sideslip', () => ({ lt: 1 }), 10).done); assert.ok(lesson('cliff', () => ({}), 20).done); assert.ok(!lesson('jumpturn', t => ({ lt: t % 2 < 1 ? 1 : 0, lx: Math.sin(t) }), 20).done);
   let sd = -1, c = 0, was = 'ground'; assert.ok(lesson('jumpturn', (t, R) => { if (R.mode !== was) { if (was === 'air') { sd = -sd; c = 0; } was = R.mode; } c += 1 / 60; return R.mode === 'air' ? { rx: R.airT < .25 ? sd * .65 : 0, lx: sd * .3 } : c < 1.1 ? { lt: 1, lx: -sd * .3 } : c < 1.5 ? { lx: -sd * .3 } : c < 2.1 ? { rt: 1, rx: -sd * .6, lx: -sd * .3 } : { rx: sd * .65 }; }, 30).done);
 });
+
+test('a run kept for riding along is the run that was ridden', async () => {
+  const { squeeze, frame } = await import('../src/ghost.js'), { PN } = await import('../src/pose.js'), n = 40, P = new Float32Array(n * PN); for (let f = 0; f < n; f++) for (let i = 0; i < PN; i++) P[f * PN + i] = i < 63 ? [300, 1500, -700][i % 3] + f * .5 + Math.sin(i) : i < PN - 5 && i > 62 ? Math.sin(i + f) : 0;
+  const S = squeeze(P, n), o = new Float32Array(PN); for (const f of [0, 17, 39]) { frame(S, f, o); for (let i = 0; i < PN; i++) assert.ok(Math.abs(o[i] - P[f * PN + i]) < .002, `${f} ${i}`); } assert.ok(S.d.byteLength + S.at.byteLength < P.byteLength * .56);
+});
