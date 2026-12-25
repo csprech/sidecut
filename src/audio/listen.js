@@ -52,7 +52,7 @@ export class Ear {
   }
   // The walls around, and what they send back. Loudness: 5 / metres for a wall that sends back everything, squeezed like the rest of the mix. Snowfall and storm swallow it
   around(g, T, x, y, z, S, p, dt, storm) {
-    const Q = this.echo, X = g.wx.now, w = this.woods ||= {}, e = this.e, lead = p[P.lead], wood = clamp((this.tL + this.tR) * .6); w.soft = clamp(.35 * (g.spec.powder ?? .5) + .9 * (T.fresh || 0) + .5 * (X.snow || 0)); w.line = g.spec.trees?.line ?? 0; w.wood = g.spec.trees?.density || 0; Q.look(T, x, y, z, S, w, dt);
+    const Q = this.echo, X = g.wx.now, w = this.woods ||= {}, e = this.e, lead = Math.min(p[P.lead], p[P.dist]), wood = clamp((this.tL + this.tR) * .6); w.soft = clamp(.35 * (g.spec.powder ?? .5) + .9 * (T.fresh || 0) + .5 * (X.snow || 0)); w.line = g.spec.trees?.line ?? 0; w.wood = g.spec.trees?.density || 0; Q.look(T, x, y, z, S, w, dt);
     for (let k = 0; k < Q.taps.length; k++) { const q = Q.taps[k], i = P.tap + k * TAP, a = 1.25 * Math.pow(q.a * 5, .62) * (1 - .75 * wood) * (1 - .7 * storm); p[i] = Math.max(.01, (q.d - lead) / this.sonic); p[i + 1] = a > .008 ? a : 0; p[i + 2] = q.x * e[0] + q.y * e[1] + q.z * e[2]; p[i + 3] = q.x * e[4] + q.y * e[5] + q.z * e[6]; p[i + 4] = -(q.x * e[8] + q.y * e[9] + q.z * e[10]); p[i + 5] = 1 / Math.hypot(1 / q.hz, Math.pow(this.air8 * q.d / 6, .625) / 8000); p[i + 6] = q.d < 45 ? 1 : 0; }
     p[P.rev] = (.04 + .16 * wood) * (1 - .5 * storm);
   }
