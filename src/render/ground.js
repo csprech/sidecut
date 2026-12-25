@@ -1,6 +1,6 @@
 // Terrain rendering: quadtree LOD displaced on the GPU, height/normal/surface textures, heightfield global illumination and snow tracks.
 import * as THREE from 'three';
-import { G, use, material, fsq, pass, rt, HEIGHT, ROCKS } from './shaders.js';
+import { G, use, material, fsq, pass, rt, ROCKS } from './shaders.js'; import { Wide, uWide, GROUND_H, WIDE_F, EDGE } from './wide.js';
 import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js'; import { Field } from './gi.js';
 import { WOODS_V, WOODS_F, uWoods } from './farWoods.js';
 import { PW, PH, MN, FN } from '../terrain.js';
@@ -11,7 +11,7 @@ const f32tex = (data, w, h) => { const t = new THREE.DataTexture(data, w, h, THR
 
 const VERT = /* glsl */`
 attribute vec4 iNode; uniform vec4 uLod; uniform vec3 uEye; uniform vec2 uFoc; uniform sampler2D uPath; varying vec3 vP; varying float vD, vPath;
-${HEIGHT}
+${GROUND_H}
 ${TRACKS}
 ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r = iNode.w; float h0 = uLod.y;
   float d = min(distance(vec3(w.x, h0, w.y), uEye), distance(w, uFoc)); float k = clamp((d/r - .72)/.24, 0., 1.);
@@ -20,19 +20,19 @@ ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r =
   vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y + 1024.)/2048., .5), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
 
 const FRAG = /* glsl */`
-varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uFarN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind;
-${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}
-vec2 grad(vec2 p){ float m = max(abs(p.x), abs(p.y)); vec2 a = abs(p); float e = min(512. - a.x, 1024. - a.y); vec2 g; if (m > 3990.) g = texture2D(uFarN, p/65536. + .5).rg; else { g = texture2D(uMidN, p/8192. + .5).rg; if (m > 3400.) g = mix(g, texture2D(uFarN, p/65536. + .5).rg, smoothstep(3400., 3990., m)); } if (e > 2.) g = mix(g, texture2D(uPlayN, playUV(p)).rg, smoothstep(2., 26., e)); return g; }
+varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind;
+${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}${WIDE_F}
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
-void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz); gY = dFdy(P.xz); vec2 g = grad(P.xz); bool play = inPlay(P.xz); float bare = play ? texture2D(uPlayN, playUV(P.xz)).b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
-  vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.); float edge = min(512. - abs(P.x), 1024. - abs(P.z));
+void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD, edge = min(512. - abs(P.x), 1024. - abs(P.z)), away = max(abs(P.x), abs(P.z)); gX = dFdx(P.xz); gY = dFdy(P.xz); vec2 g = vec2(0.); bool play = inPlay(P.xz); Wide wl;
+  if (edge < 26.){ wl = wideAt(P.xz, gX, gY); if (away > 1950.){ gl_FragColor = vec4(applyFog(wideLit(wl, P, V, d, vWood.rgb), P), 1.); return; } g = -wl.N.xz/wl.N.y; } if (edge > 2.) g = mix(g, texture2D(uPlayN, playUV(P.xz)).rg, smoothstep(2., 26., edge));
+  float bare = play ? texture2D(uPlayN, playUV(P.xz)).b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
+  vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.);
   // rock breaks through where it is too steep to hold snow
   float n1 = ns(P.xz*.0031), n2 = ns(P.xz*.021 + .3), n3 = ns(P.xz*.13); float rk = 0.; vec3 alb = vec3(0.); float far = smoothstep(40., 260., d);
-  if (!play || edge < 60.){ float wild = play ? smoothstep(60., 10., edge) : 1.; vec2 dg = vec2(ns(P.xz*.0072) - ns(P.xz*.0072 + vec2(.004, 0.)), ns(P.xz*.0072 + .5) - ns(P.xz*.0072 + vec2(.5, .504)))*3.2; N = normalize(Nm + vec3(dg.x, 0., dg.y)*wild*(.35 + slope)*mix(1.2, .8, smoothstep(600., 6000., d))); }
-  if (!play){ float mm = smoothstep(2600., 7000., max(abs(P.x), abs(P.z))); slope *= 1. + mm*.55; float n4 = ns(vec2((P.x + P.z)*.0021, P.y*.0052)) - .5, n5 = ns(vec2((P.x - P.z)*.0083 + .3, P.y*.013)) - .5; slope += (n4*.8 + n5*.5)*smoothstep(.45, .8, slope); }
-  float st = slope + (n1 - .5)*.5 + (n2 - .5)*.45 + (n3 - .5)*.2; rk = smoothstep(play ? .98 : .72, play ? 1.18 : .90, st - (play ? .5*smoothstep(75., 22., abs(P.x - vPath)) : 0.))*(1. - sf.r); if (bare > -.5) rk = mix(rk, smoothstep(.38, .62, bare + (n3 - .5)*.34 + (n2 - .5)*.2)*(1. - sf.r), smoothstep(6., 40., edge));
+  if (!play || edge < 60.){ float wild = play ? smoothstep(60., 10., edge) : 1.; vec2 dg = vec2(ns(P.xz*.0072) - ns(P.xz*.0072 + vec2(.004, 0.)), ns(P.xz*.0072 + .5) - ns(P.xz*.0072 + vec2(.5, .504)))*3.2; N = normalize(Nm + vec3(dg.x, 0., dg.y)*wild*(.25 + slope*.6)); }
+  float st = slope + (n1 - .5)*.5 + (n2 - .5)*.45 + (n3 - .5)*.2; rk = smoothstep(play ? .98 : .72, play ? 1.18 : .90, st - (play ? .5*smoothstep(75., 22., abs(P.x - vPath)) : 0.))*(1. - sf.r); if (bare > -.5) rk = mix(rk, smoothstep(.38, .62, bare + (n3 - .5)*.34 + (n2 - .5)*.2)*(1. - sf.r), smoothstep(6., 40., edge)); if (!play) rk = smoothstep(.40, .60, wl.rock + (n2 - .5)*.30 + (n3 - .5)*.25);
   // forest carpet beyond the instanced trees
-  float fo = play ? 0. : woodCover(P, V, Nm, n1, n2, n3)*(1. - rk*.8);
+  float fo = play ? 0. : sat(wl.wood*1.1 + (n1*.25 + n2*.40 + n3*.35 - .5)*2.6*wl.wood*(1.15 - wl.wood))*(1. - rk*.8);
   float path = play ? vPath : 0., ice = 0.; Snow sn; sn.s = sn.g = vec2(0.); sn.ao = sn.fluff = sn.dim = sn.glaze = 1.; sn.pack = sn.dep = sn.hard = 0.; sn.grain = .5; sn.sh = vec3(1.);
   float fresh = uWx.x, groom = sf.r*smoothstep(.95, .6, slope), wild = 1. - sf.r;
   if (d < 900.){ // long low drifts, 10 to 30 m, lying across the wind
@@ -57,6 +57,7 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz)
   if (uWx.y > .01 && d < 260.){ // snow running along the ground in the wind
     vec2 wd = normalize(uWind + 1e-4), p2 = P.xz - uWindO*1.4, p3 = P.xz - uWindO*1.9; float side = dot(P.xz, vec2(-wd.y, wd.x)); float a1 = dot(p2, wd), a2 = dot(p3, wd), b1 = side + (ns(vec2(a1*.004, side*.004)) - .5)*7.; float r1 = 1. - abs(ns(vec2(a1*.0055, b1*.046)) - .5)*5., r2 = 1. - abs(ns(vec2(a2*.016 + .3, b1*.13 + .7)) - .5)*4.5, gst = smoothstep(.40, .64, ns(vec2(a1*.0023 + .6, side*.0035)));
     float k = sat(max(r1, 0.)*.75 + max(r2, 0.)*.55 - .28)*(.35 + .65*gst)*smoothstep(260., 50., d)*uWx.y*(.35 + .65*pow(1. - sat(V.y), 2.)); float mu = sat(dot(-V, uSun)); c = mix(c, uSunCol*sv*(.27 + .5*pow(mu, 5.)) + amb, k*.92); }
+  if (away > 1400. && !play) c = mix(c, wideLit(wl, P, V, d, vWood.rgb), smoothstep(1400., 1900., away));
   c = applyFog(c, P); if (uBrushOn > .5){ float bd = length(P.xz - uBrush.xy)/uBrush.z; float ring = smoothstep(.035, .0, abs(bd - 1.)) + smoothstep(1., 0., bd)*.12; c = mix(c, vec3(9., 2.4, .3), ring*.75); }
   gl_FragColor = vec4(c, 1.); }`;
 
@@ -67,8 +68,8 @@ export class Ground {
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * 3000), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
     this.foc = new THREE.Vector3(1e6, 0, 1e6); this.near = 1; this.uFoc = { value: new THREE.Vector2(1e6, 1e6) }; this.stamps = new Marks(renderer); this.maps = new SnowMaps(renderer, this.stamps); this.uLod = { value: new THREE.Vector4(1, 0, 0, 0) }; this.uEye = { value: new THREE.Vector3() }; this.uBrush = { value: new THREE.Vector3(0, 0, 10) }; this.uBrushOn = { value: 0 };
-    const vu = { ...use('uPlayH', 'uMidH', 'uFarH', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath'), ...uWoods, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
-    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { ...vu, ...snowMaps(), ...use('uPlayN', 'uFarN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uWind'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
+    const vu = { ...use('uPlayH', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath'), ...uWoods, uWideH: uWide.uWideH, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
+    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { ...vu, ...snowMaps(), ...uWide, uPix: G.uPix, ...use('uPlayN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uWind'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; scene.add(this.mesh);
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;' + VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: vu, side: THREE.DoubleSide }); this.mesh.userData.depth = this.depthMat; early.flat.push(this.mat, this.depthMat);
     // derived textures
@@ -77,7 +78,7 @@ export class Ground {
     this.nm = fsq(`uniform highp sampler2D h; uniform sampler2D rk; uniform ivec2 s; uniform float c, on; float a(ivec2 p){ return texelFetch(h, clamp(p, ivec2(0), s - 1), 0).r; }
       void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec3 w = vec3(1., 4., 1.)/6.; float x = 0., z = 0.; for (int j = -1; j <= 1; j++){ x += w[j + 1]*(a(p + ivec2(1, j)) - a(p + ivec2(-1, j))); z += w[j + 1]*(a(p + ivec2(j, 1)) - a(p + ivec2(j, -1))); } gl_FragColor = vec4(x, z, 0., 1.)/(2.*c); gl_FragColor.b = on > .5 ? texelFetch(rk, p, 0).r : -1.; /* bare rock, or -1 where only the steepness tells */ gl_FragColor.a = 1.; }`, { rk: { value: null }, on: { value: 0 }, h: { value: null }, s: { value: new THREE.Vector2() }, c: { value: 1 } });
     this.field = new Field(renderer); this.comp = this.field.comp;
-    this.initTracks(1024); this.maps.fine(1024);
+    this.initTracks(1024); this.maps.fine(1024); this.wide = new Wide(renderer, scene, uWoods.uWoodT); // mountains around
   }
   initTracks(n) { this.trN = n; this.stamps.size(0, n); }
   addStamp(...a) { this.stamps.add(...a); }
@@ -90,7 +91,7 @@ export class Ground {
     this.T = T; for (const k of ['tPlay', 'tMid', 'tFar', 'tSurf', 'tPath', 'tRock']) this[k]?.dispose(); this.tRock = new THREE.DataTexture(T.rock || new Uint8Array(1), T.rock ? PW : 1, T.rock ? PH : 1, THREE.RedFormat); this.tRock.unpackAlignment = 1; this.tRock.needsUpdate = true;
     this.tPlay = f32tex(T.play, PW, PH); this.tMid = f32tex(T.mid, MN, MN); this.tFar = f32tex(T.far, FN, FN); this.tPath = f32tex(T.pathX, PH, 1);
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
-    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); this.normals(true); this.composite(); this.stamps.forget(); this.maps.finish();
+    G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); this.normals(true); this.wide.load(T); this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling
     this.bounds = new Map();
   }
@@ -101,7 +102,7 @@ export class Ground {
     for (const o of T.features) if (o.off) { const x0 = clamp(Math.floor((o.x - o.R + 512) / 2), 0, 511), x1 = clamp(Math.ceil((o.x + o.R + 512) / 2), 0, 511), z0 = clamp(Math.floor((o.z - o.R + 1024) / 2), 0, 1023), z1 = clamp(Math.ceil((o.z + o.R + 1024) / 2), 0, 1023); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = i * 2 + 1 - 512, z = j * 2 + 1 - 1024, dx = x - o.x, dz = z - o.z, h = o.off(dx * o.c + dz * o.s, dx * o.s - dz * o.c); if (h > 0) c[j * 512 + i] = Math.max(c[j * 512 + i], T.ground(x, z) + h); } }
     this.relight(soft);
   }
-  relight(soft) { this.field.relight(soft ? null : this.nMid); this.lit = true; }
+  relight(soft) { this.field.relight(soft ? null : this.nMid); if (!soft && this.lit) this.wide.light(this.nMid); this.lit = true; }
   dirty(rect) { // after a brush stroke: push heights and refresh what depends on them
     this.tPlay.needsUpdate = true; this.tSurf.needsUpdate = true; this.normals(false);
   }
@@ -111,9 +112,9 @@ export class Ground {
   select(eye, frustum, maxDist = 1e9, coarse = 1) {
     const T = this.T, out = this.nodes.array, K = this.lodK * coarse, leaf = this.leaf, near = this.near, F = this.foc; let n = 0; const box = new THREE.Box3(), hy = T.ground(eye.x, eye.z); this.uLod.value.y = hy; this.uEye.value.copy(eye); this.uFoc.value.set(F.x, F.z);
     const bound = (x, z, s) => { const k = x + ',' + z + ',' + s; let b = this.bounds.get(k); if (!b) { let lo = 1e9, hi = -1e9; const st = s > 2048 ? 12 : 4; for (let i = 0; i <= st; i++) for (let j = 0; j <= st; j++) { const h = T.wide(x + s * i / st, z + s * j / st); lo = Math.min(lo, h); hi = Math.max(hi, h); } const pad = Math.min(s * .3, 260) + (this.pad || 14); this.bounds.set(k, b = [lo - pad, hi + pad]); } return b; };
-    const walk = (x, z, s, b) => {
+    const walk = (x, z, s, b) => { if (x >= EDGE || z >= EDGE || x + s <= -EDGE || z + s <= -EDGE) return;
       b = s < 16 ? b : bound(x, z, s); box.min.set(x, b[0], z); box.max.set(x + s, b[1], z + s); const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), d = Math.min(Math.hypot(dx, dz, eye.y - hy), Math.hypot(Math.max(x - F.x, 0, F.x - x - s), Math.max(z - F.z, 0, F.z - z - s))); if (d > maxDist || (frustum && !frustum.intersectsBox(box))) return;
-      if ((s > leaf || s > near && d < 34) && d < s * K * .5) { const h = s / 2; walk(x, z, h, b); walk(x + h, z, h, b); walk(x, z + h, h, b); walk(x + h, z + h, h, b); return; }
+      if (s > EDGE || (s > leaf || s > near && d < 34) && d < s * K * .5) { const h = s / 2; walk(x, z, h, b); walk(x + h, z, h, b); walk(x, z + h, h, b); walk(x + h, z + h, h, b); return; }
       if (n < 3000) out.set([x, z, s, s * K], n++ * 4);
     };
     walk(-ROOT / 2, -ROOT / 2, ROOT); this.mesh.geometry.instanceCount = n; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, n * 4); this.nodes.needsUpdate = true; if (this.bounds.size > 60000) this.bounds.clear(); return n;

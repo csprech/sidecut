@@ -16,18 +16,15 @@ export const G = {
 // set a different uJit every frame (0-1) when something later in the frame averages frames; 0 keeps the grain still
 export const use = (...k) => Object.fromEntries(k.map(n => [n, G[n]]));
 
-export const HEIGHT = /* glsl */`
-uniform highp sampler2D uPlayH, uMidH, uFarH;
+export const BS = /* glsl */`
 float bs(highp sampler2D t, vec2 p, vec2 sz){ p -= .5; vec2 i = floor(p), f = p - i, f2 = f*f, f3 = f2*f;
   vec2 w0 = (1. - 3.*f + 3.*f2 - f3)/6., w1 = (4. - 6.*f2 + 3.*f3)/6., w3 = f3/6., w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3;
   vec2 a = (i - .5 + w1/g0)/sz, b = (i + 1.5 + w3/g1)/sz;
   return g0.y*(g0.x*textureLod(t, a, 0.).r + g1.x*textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y*(g0.x*textureLod(t, vec2(a.x, b.y), 0.).r + g1.x*textureLod(t, b, 0.).r); }
+`;
+export const HEIGHT = BS + /* glsl */`uniform highp sampler2D uMidH, uFarH;
 float midH(vec2 p){ return bs(uMidH, p/8. + 512., vec2(1024.)); }
 float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
-float groundH(vec2 p){ vec2 a = abs(p); float e = min(512. - a.x, 1024. - a.y), m = max(a.x, a.y);
-  if (e > 26.) return bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.));
-  float w = m > 4000. ? farH(p) : m < 3400. ? midH(p) : mix(midH(p), farH(p), smoothstep(3400., 4000., m));
-  if (e > 2.) w = mix(w, bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.)), smoothstep(2., 26., e)); return w; }
 `;
 
 export const COMMON = /* glsl */`
@@ -47,7 +44,7 @@ vec3 fogLight(vec3 r){ vec3 a = skyLod(normalize(vec3(r.x, max(r.y, 0.)*.6 + .06
 vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); if (d < 150. && uFog.x < 8e-5) return c; vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
   float od = uFog.x*exp(-max(h0, -900.)*k)*(abs(r.y*k*d) < 1e-3 ? d : (1. - exp(-r.y*k*d))/(r.y*k)); if (uWx.z > .01){ vec2 m = mix(P.xz, uCam.xz, .35) - uWindO; od *= max(.3, 1. + uWx.z*exp(-d*.0011)*((textureLod(uNoise, m*.00061 + P.y*.0011, 0.).r - .5)*5.2 + (textureLod(uNoise, m*.0023 - P.y*.003, 0.).r - .5)*2.2)); } od = clamp(od, 0., 60.);
   float valley = uFog.w*smoothstep(-60., -420., P.y - uFog.z)*smoothstep(300., 3500., d);
-  vec3 T = exp(-od*mix(vec3(.88, 1., 1.14), vec3(.95), smoothstep(.0001, .0016, uFog.x)) - d*exp((uCam.y + P.y)*-6.25e-5)*vec3(5.8e-6, 13.6e-6, 33.1e-6)); vec3 ins = fogLight(r); // haze and fog, then the air itself
+  vec3 T = exp(-od*mix(vec3(.88, 1., 1.14), vec3(.95), smoothstep(.0001, .0016, uFog.x)) - d*exp((uCam.y + P.y)*-6.25e-5)*vec3(8.0e-6, 13.6e-6, 28.5e-6)); vec3 ins = fogLight(r)*mix(pow(1. - exp(-vec3(.715, 1.67, 4.08)*exp(uCam.y*-1.25e-4)), vec3(-.7)), vec3(1.), smoothstep(.0001, .0008, uFog.x)); // haze and fog, then the air itself, for the broad red and blue of a screen (620, 550, 460 nm). The low sky fogLight looks at is still thin in red: made as deep as it would be from here to the edge of the world, it is the colour of air in sunlight, near white and not blue
   c = c*T + ins*(1. - T); return valley > .001 ? mix(c, mix(skyLod(vec3(r.x, .12, r.z), 5.)*.95 + uSunCol*.02*max(uSun.y, 0.), ins, smoothstep(.0002, .0022, uFog.x)), valley) : c; }
 `;
 

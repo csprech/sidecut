@@ -40,4 +40,11 @@ const rider = {
   high: {},
   ultra: {},
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k] }]));
+// mountains, rock, cornices. wide: cells once round in the map of the land outside the slopes, ring: corners of its mesh once round
+const cliffs = {
+  low: { wide: 2048, ring: 512 },
+  medium: { wide: 2048, ring: 768 },
+  high: { wide: 4096, ring: 1024 },
+  ultra: { wide: 4096, ring: 1536 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...cliffs[k] }]));

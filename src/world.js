@@ -1,5 +1,5 @@
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
-import { clamp } from './util.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js';
+import { clamp } from './util.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js';
 export const heading = (T, z) => { const j = clamp(Math.round(z + 1024), 7, 2040), X = T.pathX; return Math.atan2(X[j - 6] - X[j + 6], 12); };
 // place([type, z, offset from centre line, params, extra turn in degrees])
 const place = list => T => list.map(([t, z, u, p = {}, turn = 0]) => { const a = heading(T, z), x = T.pathX[clamp(Math.round(z + 1024), 0, 2047)]; return { t, x: +(x + u * Math.cos(a)).toFixed(2), z: +(z + u * Math.sin(a)).toFixed(2), r: +(a + turn * Math.PI / 180).toFixed(4), p }; });
@@ -94,9 +94,11 @@ export async function png16(url) {
 }
 // one metre survey of the playable field: heights, and the depth of snow in steps of 2 cm (0 is bare rock)
 export function survey(p, m) { const n = p.w * p.h, h = new Float32Array(n), snow = new Uint8Array(n); for (let i = 0, k = 0; i < n; i++, k += p.ch) { h[i] = m.min + (p.a[k] * 256 + p.a[k + 1]) * m.scale; snow[i] = p.a[k + 2]; } return { h, snow }; }
-let meta; const cache = new Map();
+let meta, rings; const cache = new Map();
+// the real land out to 98 km, for places that have the file (tools/dem/ring.py), if it was made for this very spot
+const ringAt = async (id, m) => { rings ||= await (await fetch('./assets/dem/rings.json')).json().catch(() => []); if (!rings.includes(id)) return null; const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
 export async function loadBase(id) {
   if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
   const f = async k => { const p = await png16(`./assets/dem/${id}_${k}.png`), n = p.w * p.h, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = m[k].min + (p.a[i * p.ch] * 256 + p.a[i * p.ch + 1]) * m[k].scale; return o; };
-  const [mid, far, play] = await Promise.all([f('mid'), f('far'), m.play && png16(`./assets/dem/${id}_play.png`)]); const r = { mid, far, lat: m.lat, bearing: m.bearing, own: play ? survey(play, m.play) : null }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+  const [mid, far, play, ring] = await Promise.all([f('mid'), f('far'), m.play && png16(`./assets/dem/${id}_play.png`), ringAt(id, m)]); const r = { mid, far, ring, lat: m.lat, bearing: m.bearing, own: play ? survey(play, m.play) : null }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
 }

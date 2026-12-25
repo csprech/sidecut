@@ -13,7 +13,7 @@ export function ringOf(p) { // p: the picture as bytes
   const take = (n, q) => { const v = new Float32Array(n); for (let i = 0; i < n; i++) { let z = b[o++]; if (z === 255) { z = u(big); big += 4; } v[i] = (z & 1 ? -(z + 1) / 2 : z / 2) * q; } return v; }; let w = NU >> LV, h = NV >> LV, a = take(w * h, Q * .25);
   for (let l = LV - 1; l >= 0; l--) { const q = Math.max(.5 ** l, .25) * Q, n = w * h, lh = take(n, q), hl = take(n, q), hh = take(n, q * 1.4); a = join(a, lh, hl, hh, w, h); w *= 2; h *= 2; }
   for (let j = 0; j < NV; j++) { const c = C0 * (C1 / C0) ** ((j + .5) / NV); for (let i = 0; i < NU; i++) a[j * NU + i] *= c; }
-  // cover as four shares of 255 in one texel: trees, bare rock, glacier, water
-  const cover = (W, H) => { const c = new Uint8Array(W * H * 4), k = o + W * H / 4; for (let i = 0; i < W * H; i++) { const s = b[k + i]; c[i * 4] = (b[o + (i >> 2)] >> (i & 3) * 2 & 3) * 85; if (s > 0 && s < 4) c[i * 4 + s] = 255; } o = k + W * H; return c; };
+  // cover as four shares of 255 in one texel: trees, bare rock, glacier, water. Under a closed wood the file says whatever lies beside it, which counts for nothing
+  const cover = (W, H) => { const c = new Uint8Array(W * H * 4), k = o + W * H / 4; for (let i = 0; i < W * H; i++) { const s = b[k + i], t = b[o + (i >> 2)] >> (i & 3) * 2 & 3; c[i * 4] = t * 85; if (s > 0 && s < 4 && t < 3) c[i * 4 + s] = 255; } o = k + W * H; return c; };
   return { NU, NV, C0, C1, h: a, cover: cover(NU, NV), mid: cover(512, 512), at };
 }
