@@ -5,7 +5,7 @@ import { GALV, STEELY } from './site.js';
 import { cabin } from './resort.js';
 import { barn } from './house.js';
 import { theLift, liftsOf } from '../liftline.js';
-import { POSE } from './people.js';
+import { POSE, sitter, plank } from './people.js';
 import { lerp, clamp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GAUGE = 2.9, STEEL = [.62, .64, .67], INK = [.02, .026, .034], GREY = [.50, .52, .53], GREY0 = GREY;
 
@@ -19,11 +19,8 @@ function chairGeo(who, id, far) {
   else for (let i = 0; i < 4; i++) { const x = -.765 + i * .51; g.box(at(x, -2.76, -.02, -.06), .47, .07, .50, pad, [.75, 0]); g.box(at(x, -2.40, .33, .14), .47, .56, .055, pad, [.75, 0]); if (!who.length) { const h = .05 + .05 * ((i * 5 + 2) % 3); g.box(at(x, -2.725 + h / 2, .02, -.06), .44, h, .42, [.86, .89, .93], [.9, 0]); } }
   g.pen(K.frame); if (!who.length) { g.tube([V(-1.04, -2.30, .30), V(-1.02, -1.62, .08), V(1.02, -1.62, .08), V(1.04, -2.30, .30)], .02, STEEL, pipe, S(6), false); return g.build(); } // the bar is up
   g.tube([V(-1.04, -2.36, .30), V(-1.0, -2.42, -.30), V(1.0, -2.42, -.30), V(1.04, -2.36, .30)], .022, STEEL, pipe, S(6), false); if (!far) for (const x of [-.5, .5]) { g.tube([V(x, -2.42, -.30), V(x, -2.85, -.52), V(x, -3.16, -.50)], .018, STEEL, pipe, 6, false); g.tube([V(x - .24, -3.16, -.50), V(x + .24, -3.16, -.50)], .018, STEEL, pipe, 6, false); } g.pen();
-  who.forEach((x, i) => {
-    const k = (i * 2 + id * 3) % 5, coat = COATS[k], pant = COATS[(k + 2) % 5].map(c => c * .35 + .02), cloth = [.9, 0], lean = .03 * ((i % 2) * 2 - 1), hat = i % 2 ? INK : COATS[(k + 1) % 5];
-    g.tube([V(x, -2.70, .10), V(x, -2.55, .13), V(x + lean, -2.32, .15), V(x + lean, -2.18, .13), V(x + lean, -2.10, .11)], t => [.155, .165, .175, .13, .07][Math.round(t * 4)], coat, cloth, far ? 6 : 12); const H = V(x + lean * 1.4, -1.98, .07); g.tube([-1, -.7, -.25, .25, .7, 1].map(q => H.clone().add(V(0, q * .135, 0))), t => .128 * Math.sqrt(Math.max(.02, 1 - (2 * t - 1) ** 2)) + .004, (r, k) => r < 3 && Math.cos(k / (far ? 5 : 14) * 6.2832) > .3 ? [.42, .25, .17] : r < 1 ? coat : hat, [.35, 0], far ? 5 : 14); if (!far) g.box(at(H.x, H.y - .01, H.z - .10, .1), .17, .075, .07, INK, [.12, .2]);
-    const board = (i + id) % 2; for (const s of [-1, 1]) { const f = x + s * .10; g.tube([V(f, -2.67, .06), V(f, -2.62, -.20), V(f + s * .02, -2.64, -.40)], t => .095 - t * .02, pant, cloth, S(9)); g.tube([V(f + s * .02, -2.62, -.40), V(f + s * .02, -2.90, -.44), V(f + s * .02, -3.08, -.42)], t => .078 + t * .012, pant, cloth, S(9)); if (!far) g.box(at(f + s * .02, -3.14, -.47, .05), .11, .12, .29, INK, [.5, 0]); g.tube([V(x + lean + s * .17, -2.20, .13), V(x + s * .21, -2.42, .0), V(x + s * .13, -2.41, -.27)], t => .062 - t * .012, coat, cloth, S(8)); if (!board) g.box(at(f + s * .02, -3.215, -.50, .10), .095, .022, 1.72, COATS[(k + 3) % 5], [.35, 0]); }
-    if (board) { const m = new THREE.Matrix4().makeTranslation(x - .08, -3.24, -.46).multiply(new THREE.Matrix4().makeRotationY(1.05)).multiply(new THREE.Matrix4().makeRotationX(.22)); g.box(m, .27, .02, 1.5, COATS[(k + 3) % 5], [.35, 0]); }
+  who.forEach((x, i) => { // the same people as beside the run, sitting
+    const n = id * 4 + i, lod = far ? 2 : 1, col = COATS[(n * 2 + 1) % 5]; sitter(g, V(x, -2.615, .10), n, lod); if (n % 2) for (const s of [-1, 1]) plank(g, new THREE.Matrix4().makeTranslation(x + s * .15, -3.225, -.55).multiply(new THREE.Matrix4().makeRotationX(.12 + s * .02)), lod, col, .33); else { const m = new THREE.Matrix4().makeTranslation(x - .10, -3.235, -.50).multiply(new THREE.Matrix4().makeRotationY(1.02 + .12 * i)).multiply(new THREE.Matrix4().makeRotationX(.10)); plank(g, m, lod, col); }
   }); return g.build();
 }
 
