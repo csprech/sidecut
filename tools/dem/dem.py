@@ -46,8 +46,9 @@ class Patch:  # a piece of a raster in its own projection
         x, y = transform('EPSG:4326', s.crs, lo.ravel(), la.ravel()); c, r = ~s.tf * (np.asarray(x), np.asarray(y)); q = [r - .5, c - .5]; bad = ~np.isfinite(s.a)
         if bad.all(): return np.full(lo.shape, np.nan)
         a = s.a if not bad.any() else s.a[tuple(distance_transform_edt(bad, return_distances=False, return_indices=True))]
-        h = map_coordinates(a, q, order=3 if a.size < 9e7 else 1, mode='nearest', prefilter=a.size < 9e7); m = map_coordinates(bad.astype(np.float32), q, order=1, mode='constant', cval=1.)
-        h[m > .4] = np.nan; return h.reshape(lo.shape)
+        h = map_coordinates(a, q, order=3 if a.size < 9e7 else 1, mode='nearest', prefilter=a.size < 9e7); m = map_coordinates(bad.astype(np.float32), q, order=1, mode='nearest') > .4
+        for i in (0, 1): m |= (q[i] < -.8) | (q[i] > s.a.shape[i] - .2)  # sheets lie edge to edge: half a cell further than the last centre still counts
+        h[m] = np.nan; return h.reshape(lo.shape)
 
 def box(crs, lo, la, pad):
     x, y = transform('EPSG:4326', crs, lo.ravel(), la.ravel()); return min(x) - pad, min(y) - pad, max(x) + pad, max(y) + pad
@@ -132,9 +133,9 @@ def usgs(lo, la, res):
     if res < 9:
         j = json.loads(fetch(f'https://tnmaccess.nationalmap.gov/api/v1/products?datasets=Digital%20Elevation%20Model%20(DEM)%201%20meter&bbox={lo.min():.5f},{la.min():.5f},{lo.max():.5f},{la.max():.5f}&max=100') or b'{"items":[]}')
         for i in sorted(j.get('items', []), key=lambda i: i.get('publicationDate', ''), reverse=True):
-            u = i['downloadURL']; z = int(u.split('/')[-1].split('_x')[0].split('_')[-1]) if '_x' in u else None
-            if z: p = cog(u, box(f'EPSG:{26900 + z}', lo, la, 30), step=max(1, int(res)))
-            if z and p: out.append(p)
+            u = i['downloadURL']; z = u.split('/')[-1].split('_x')[0].split('_')[-1]; z = int(z) if z.isdigit() else int((lo.mean() + 180) // 6) + 1
+            p = cog(u, box(f'EPSG:{26900 + z}', lo, la, 30), step=max(1, int(res)))
+            if p: out.append(p)
     for a in range(int(math.floor(la.min())) + 1, int(math.floor(la.max())) + 2):
         for o in range(int(math.floor(-lo.max())) + 1, int(math.floor(-lo.min())) + 2):
             p = cog(f'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n{a:02d}w{o:03d}/USGS_13_n{a:02d}w{o:03d}.tif', (lo.min() - .002, la.min() - .002, lo.max() + .002, la.max() + .002), step=max(1, int(res / 10)))
