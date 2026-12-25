@@ -8,6 +8,7 @@ import { People } from './people.js';
 import { Site, contest, wild } from './site.js';
 import { rockGeo, rocks, ROCK } from './rocks.js';
 import { resort, poles } from './resort.js';
+import { DRESS } from './hood.js';
 import { viewOf } from './runs.js';
 import { Lift } from './lift.js';
 export { Forest } from './forest.js';
@@ -61,9 +62,9 @@ export class Props {
   set(mesh, g) { mesh.geometry.dispose(); mesh.geometry = g; mesh.cast.m.geometry = g; mesh.visible = !!(g.attributes.position?.count); }
   // the venue: a part for every 96 m square, sorted down the hill (see `strip`)
   dress(T, spec) {
-    for (const q of this.site) { this.e.uncast(q.c); q.c.m.geometry.dispose(); } this.site = []; const S = new Site(T); if (T.lines?.length) contest(S, spec); else if (T.glade) wild(S, T.glade);
+    for (const q of this.site) { this.e.uncast(q.c); q.c.m.geometry.dispose(); } this.site = []; const S = new Site(T); if (DRESS[spec.dress]) DRESS[spec.dress](S, spec); else if (T.lines?.length) contest(S, spec); else if (T.glade) wild(S, T.glade);
     else { if (spec.lift) resort(S, spec); for (const o of T.features) if (o.f.t === 'gate') { const F = S.at(o.x, o.z, o.f.r || 0); S.arch(F, Math.max(6.4, o.p.w), F.snow(0, 0) + 4.1, SIGN.park, { tall: .8 }); } }
-    if (spec.markers) poles(S, spec); if (spec.lift) this.lift.build(S, T, spec); else this.lift.clear();
+    if (spec.markers) poles(S, spec); if (spec.lift || spec.lifts) this.lift.build(S, T, spec); else this.lift.clear();
     const cells = [...S.cells.values()].filter(g => g.count).sort((a, b) => a.row - b.row || a.col - b.col), J = join(cells); J.parts.forEach((q, i) => { const ball = q.g.boundingSphere, { mesh, c } = this.cast(q.g, 0); ball.radius += 3; c.m.frustumCulled = true; this.site.push({ mesh, c, ball, row: cells[i].row, start: q.start, end: q.start + q.count }); }); for (const s of this.strips) { s.mesh.geometry.dispose(); s.mesh.geometry = s.c.m.geometry = J.part(); s.mesh.visible = false; } for (const m of this.runs) { m.geometry.dispose(); m.geometry = J.part(); m.visible = false; } this.people.load(S.people); return S.heaps;
   }
   // What is in view is drawn in one to three runs of squares. For shadows the squares near the camera count one by one, all further down the hill as one, all further up as another
