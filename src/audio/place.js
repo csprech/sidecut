@@ -4,7 +4,7 @@
 // Loudspeakers do all that by themselves in the room, so for them it is two microphones turned 55 degrees out and 17 cm apart.
 const BL = 32, HEAD = .0875, TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, amp = d => Math.exp(d * .11512925464970229), side = az => (.65 + .35 * Math.cos(az)) / .851;
 // angle around the line through both ears: -90 below, 0 ahead, 90 above, 180 behind; then the dent or hump: Hz and dB; then dB over 3 kHz
-const PINNA = [[-90, 5500, -6, -3.5], [-45, 6200, -8.5, -.8], [0, 7800, -8.5, 0], [30, 9300, -7.5, 0], [50, 10000, -3.5, 0], [70, 8800, 2, -.5], [90, 8000, 5, -1], [115, 8000, 3, -3], [145, 9000, -3, -5.5], [180, 8600, -5.5, -7], [225, 6500, -7, -6], [270, 5500, -6, -3.5]];
+const PINNA = [[-90, 5500, -5, -3.5], [-45, 6200, -6, -.8], [0, 7800, -6, 0], [30, 9300, -5.5, 0], [50, 10000, -2.5, 0], [70, 8800, 2, -.5], [90, 8000, 5, -1], [115, 8000, 3, -3], [145, 9000, -3, -5.5], [180, 8600, -5.5, -7], [225, 6500, -6.5, -6], [270, 5500, -5, -3.5]]; // in front less deep than measured: the rider is always there, and snow is all highs
 const FLAT = 1.05 + .95 * Math.cos(Math.PI * 90 / 150);
 export const shade = th => (1.05 + .95 * Math.cos(th * 180 / 150)) / FLAT; // how much of the highs an ear gets, by the angle between the sound and the ear, radians
 export const wait = (cos, c) => (HEAD / c) * (cos > 0 ? 1 - cos : 1 + Math.asin(-cos)); // seconds, counted from when it would reach the near side of the head
@@ -26,7 +26,7 @@ export class Place {
     if (two) { const az = z < 0 ? Math.PI - Math.asin(x) : Math.asin(x), i = .00026 * x * sr; gl *= side(az + .96); gr *= side(az - .96); t[2] = 13 + i; t[3] = 13 - i; t[4] = t[6] = 1; t[5] = t[7] = -this.pa; t[8] = 1; t[9] = t[10] = t[11] = t[12] = 0; t[13] = 1 - .3 * clamp(-z); }
     else {
       const cr = clamp(x, -1, 1), al = shade(Math.acos(-cr)), ar = shade(Math.acos(cr)), q = 1 / (1 + k); t[2] = wait(-cr, c) * sr + this.base; t[3] = wait(cr, c) * sr + this.base; t[4] = (1 + al * k) * q; t[5] = (1 - al * k) * q; t[6] = (1 + ar * k) * q; t[7] = (1 - ar * k) * q;
-      let e = Math.atan2(y, z) * 57.29578; if (e < -90) e += 360; let i = 0; while (i < PINNA.length - 2 && PINNA[i + 1][0] < e) i++; const A = PINNA[i], B = PINNA[i + 1], u = clamp((e - A[0]) / (B[0] - A[0])), r = Math.sqrt(Math.max(0, 1 - x * x)), db = (A[2] + (B[2] - A[2]) * u) * (.3 + .7 * r), w = TAU * Math.min(sr * .45, A[1] + (B[1] - A[1]) * u) / sr, G = Math.exp(db * .05756462732), s = Math.sin(w) / 6.4, a0 = 1 / (1 + s / G);
+      let e = Math.atan2(y, z) * 57.29578; if (e < -90) e += 360; let i = 0; while (i < PINNA.length - 2 && PINNA[i + 1][0] < e) i++; const A = PINNA[i], B = PINNA[i + 1], u = clamp((e - A[0]) / (B[0] - A[0])), r = Math.sqrt(Math.max(0, 1 - x * x)), db = (A[2] + (B[2] - A[2]) * u) * (.3 + .7 * r), w = TAU * Math.min(sr * .45, A[1] + (B[1] - A[1]) * u) / sr, G = Math.exp(db * .05756462732), s = Math.sin(w) / 8.4, a0 = 1 / (1 + s / G);
       t[8] = (1 + s * G) * a0; t[9] = t[11] = -2 * Math.cos(w) * a0; t[10] = (1 - s * G) * a0; t[12] = (1 - s / G) * a0; t[13] = amp((A[3] + (B[3] - A[3]) * u) * r);
     }
     // two gentle low passes, each 3 dB down where the air takes 6 dB. What bends around an edge loses its highs first
