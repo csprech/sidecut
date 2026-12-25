@@ -2,6 +2,7 @@
 // A bar is a line with a thickness (steel, uprights, trunks, masts); a slab is a line with a width and a height (box, table, beam, net, house). Measures are those of render/objects.js.
 import { clamp } from './util.js';
 import { liftsOf } from './liftline.js';
+import { housesOf } from './houses.js';
 const len = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c); // Math.hypot is many times slower
 const RAILS = { round: 1, tube: 1, box: 1, wood: 1, log: 1 };
 const bar = (a, b, r, k, R = null, more) => ({ x: a[0], y: a[1], z: a[2], vx: b[0] - a[0], vy: b[1] - a[1], vz: b[2] - a[2], r, w: 0, h: 0, k, R, ...more });
@@ -26,18 +27,18 @@ function shapes(o, T) { // of one feature
   return out;
 }
 const known = new WeakMap(), of = (o, T) => { let s = known.get(o); if (!s) known.set(o, s = shapes(o, T)); return s; };
-// what stands in a place for good: towers of lifts that run between two points, and houses, `spec.houses: [{ x, z, yaw, w, d, h, low }]` (w across, d along its heading, h from the snow at its middle up, low: how far down)
+// what stands in a place for good: towers of lifts that run between two points, and houses (houses.js)
 const built = new WeakMap(), stands = T => { const S = T.spec; let L = built.get(S); if (L) return L; built.set(S, L = []); const put = (b, far) => L.push({ ...b, mx: b.x + b.vx / 2, mz: b.z + b.vz / 2, far });
   for (const q of liftsOf(S)) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], .36, 'tower'), .4); } }
-  for (const o of S.houses || []) { const y = T.ground(o.x, o.z), s = Math.sin(o.yaw || 0) * o.d / 2, c = -Math.cos(o.yaw || 0) * o.d / 2; put(slab([o.x - s, y + o.h, o.z - c], [o.x + s, y + o.h, o.z + c], o.w / 2, o.h + (o.low ?? 3), 'house'), Math.hypot(o.d, o.w) / 2); }
-  return L; };
+  for (const o of housesOf(S)) { const y = T.ground(o.x, o.z) + o.h, P = (u, v) => [o.x + o.rx * u + o.fx * v, y, o.z + o.rz * u + o.fz * v], a = o.d / 2, b = o.w / 2; if (o.shell) for (const [p, q] of [[P(-b, -a), P(-b, a)], [P(b, -a), P(b, a)], [P(-b, a * .64), P(b, a * .64)]]) put(slab(p, q, .15, o.h + 4, 'house'), Math.max(a, b)); else put(slab(P(0, -a), P(0, a), b, o.h + o.low, 'house'), o.R); }
+  for (const [x, z, h, r] of S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, 'tree'), r); } return L; };
 // all of it within `reach` of a spot, seen from above
 export function solids(T, x, z, reach, out = []) {
   out.length = 0; const L = T.near(x, z), put = b => { const d = reach + b.far, dx = b.mx - x, dz = b.mz - z; if (dx * dx + dz * dz < d * d) out.push(b); };
   if (L) for (let i = 0; i < L.length; i++) { const o = L[i], dx = o.x - x, dz = o.z - z, d = reach + o.R + 2; if (dx * dx + dz * dz < d * d && (o.rails.length || !o.off)) for (const b of of(o, T)) put(b); }
   T.treesNear(x, z, t => { const b = t.bar ||= { ...bar([t.x, t.y - .4, t.z], [t.x, t.y + t.s * .8, t.z], .04 + t.s * .0125, 'tree'), mx: t.x, mz: t.z, far: .04 + t.s * .0125 }; put(b); });
   const S = T.spec?.lift; if (S) { const x0 = clamp(T.pathX[1000] + S.x, -470, 470); if (Math.abs(x0 - x) < reach + 1) { const k = clamp(Math.round((940 - z) / 95), 0, 20), tz = 940 - 95 * k; if (Math.abs(tz - z) < reach + 1) { const y = T.ground(x0, tz); out.push({ ...bar([x0, y - .5, tz], [x0, y + 2.3, tz], .56, 'tower'), mx: x0, mz: tz, far: .6 }, { ...bar([x0, y + 2.3, tz], [x0, y + 11, tz], .36, 'tower'), mx: x0, mz: tz, far: .4 }); } } }
-  if (T.spec?.lifts || T.spec?.houses) for (const b of stands(T)) put(b);
+  if (T.spec?.lifts || T.spec?.houses || T.spec?.posts) for (const b of stands(T)) put(b);
   return out;
 }
 
