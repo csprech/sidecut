@@ -3,7 +3,7 @@
 # Surfaces run through the points given (piecewise cubic, broken at the creases) and every crease gets a real rounding, because a rounded edge is what catches the light.
 import numpy as np, math
 from mathutils import Vector, Matrix, Quaternion, geometry as mg
-MATS = ['paint', 'white', 'plastic', 'satin', 'alu', 'black', 'steel', 'rubber', 'vinyl', 'cloth', 'lens', 'chrome', 'lamp', 'tail', 'gauge', 'zinc', 'hot', 'accent', 'slide', 'dark', 'snow', 'grip', 'red', 'track', 'clip']
+MATS = ['paint', 'white', 'plastic', 'satin', 'alu', 'black', 'steel', 'rubber', 'vinyl', 'cloth', 'lens', 'chrome', 'lamp', 'tail', 'gauge', 'zinc', 'hot', 'accent', 'slide', 'dark', 'snow', 'grip', 'red', 'track', 'clip', 'gun', 'mesh', 'amber', 'pad', 'vinylo']
 LV = 0   # the level being built: 0 near, 1 middle, 2 far and shadows
 ALL = []; STACK = [Matrix()]; NOW = {'part': 'body', 'snow': 0., 'keep': 2, 'mir': False, 'heat': 0.}
 A = lambda *p: np.array(p, float)
@@ -96,8 +96,8 @@ def skin(rows, mat, cr={}, cc={}, step=.05, half=False, rim=.0016, deep=.012, sk
     if sum(float(np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) @ A(*((0, 1, 0) if half else out))) for f in F) < 0: F = [f[::-1] for f in F]
     UV = None
     if uv is not None: UV = np.array([uv(p) for p in V])
-    V, F = border(V, F, rim, deep) if deep else (V, F)
-    if UV is not None: UV = np.concatenate([UV, np.full((len(V) - len(UV), 2), -1.)]); k['uv'] = [[tuple(UV[i]) for i in f] for f in F]
+    src = []; V, F = border(V, F, rim, deep, src=src) if deep else (V, F)
+    if UV is not None: UV = np.concatenate([UV, UV[src]]) if src else UV; k['uv'] = [[tuple(UV[i]) for i in f] for f in F]
     return piece(V, F, mat, **{'sharp': 60, 'fix': False, **k})
 def vnormals(V, F):
     N = np.zeros_like(V)
@@ -106,7 +106,7 @@ def vnormals(V, F):
         for i in range(1, len(f) - 1): n += np.cross(p[i] - p[0], p[i + 1] - p[0])
         for i in f: N[i] += n
     return N / np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
-def border(V, F, r, deep, n=None):  # turns the open border of a net in, like the edge of a moulded panel
+def border(V, F, r, deep, n=None, src=None):  # turns the open border of a net in, like the edge of a moulded panel
     n = n or L(3, 1, 1); N = vnormals(V, F); E = {}
     for f in F:
         for a, b in zip(f, f[1:] + f[:1]): E[(a, b)] = 1
@@ -118,7 +118,7 @@ def border(V, F, r, deep, n=None):  # turns the open border of a net in, like th
         m = len(loop); p = np.array([V[i] for i in loop]); nn = N[loop]; e = np.roll(p, -1, 0) - p; e /= np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None]; o1 = np.cross(e, nn); o1 /= np.maximum(np.linalg.norm(o1, axis=1), 1e-9)[:, None]; o0 = np.roll(o1, 1, 0); t = o0 + o1; t /= np.maximum(np.linalg.norm(t, axis=1), .5)[:, None]
         rings = [loop]; steps = [(r * math.sin(a), r * (1 - math.cos(a))) for a in np.linspace(0, math.pi / 2, n + 1)[1:]] if LV < 2 else []; steps.append((r * .6, r + deep))
         for a, b in steps:
-            k = len(V); V += list(p + t * a - nn * b); rings.append(list(range(k, k + m)))
+            k = len(V); V += list(p + t * a - nn * b); rings.append(list(range(k, k + m))); src is None or src.extend(loop)
         for a, b in zip(rings, rings[1:]): F += [(a[(i + 1) % m], a[i], b[i], b[(i + 1) % m]) for i in range(m)]
     return np.array(V), F
 def tube(path, r, mat, n=None, caps=True, flat=1., up=None, closed=False, fit=None, **k):
