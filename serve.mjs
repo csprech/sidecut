@@ -4,7 +4,10 @@ const root = path.dirname(fileURLToPath(import.meta.url)), port = +(process.env.
 const srv = http.createServer((q, r) => {
   let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; } if (p === '/') p = '/index.html'; const f = path.join(root, p);
   if (!f.startsWith(root + path.sep) || !T[path.extname(f)]) { r.writeHead(404).end('Not found'); return; }
-  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404).end('Not found'); return; } r.writeHead(200, { 'content-type': T[path.extname(f)], 'cache-control': 'no-cache' }).end(d); });
+  fs.stat(f, (e, st) => { // what has not changed since the browser last asked is not sent again
+    if (e || !st.isFile()) { r.writeHead(404).end('Not found'); return; } const tag = `"${st.size.toString(36)}-${st.mtimeMs.toString(36)}"`, head = { 'content-type': T[path.extname(f)], 'cache-control': 'no-cache', etag: tag }; if (q.headers['if-none-match'] === tag) { r.writeHead(304, head).end(); return; }
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404).end('Not found'); return; } r.writeHead(200, head).end(d); });
+  });
 });
 srv.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. SIDECUT may already be running at http://localhost:${port}` : e.message); process.exit(1); });
 srv.listen(port, '127.0.0.1', () => { const u = `http://localhost:${port}`; console.log(`SIDECUT is running at ${u}\nLeave this window open while you play. Press Ctrl+C to stop.`); if (process.argv.includes('--open')) exec(process.platform === 'win32' ? `start "" "${u}"` : process.platform === 'darwin' ? `open ${u}` : `xdg-open ${u}`); });

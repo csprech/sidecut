@@ -20,10 +20,9 @@ export function bspline(a,w,h,px,py,out){
  px-=.5;py-=.5;const ix=Math.floor(px),iy=Math.floor(py),x=px-ix,y=py-iy;
  const x2=x*x,x3=x2*x,y2=y*y,y3=y2*y;
  const wx0=(1-3*x+3*x2-x3)/6,wx1=(4-6*x2+3*x3)/6,wx2=(1+3*x+3*x2-3*x3)/6,wx3=x3/6;
- const wy=[(1-3*y+3*y2-y3)/6,(4-6*y2+3*y3)/6,(1+3*y+3*y2-3*y3)/6,y3/6];
- const X=[ix-1,ix,ix+1,ix+2];for(let i=0;i<4;i++)X[i]=X[i]<0?0:X[i]>=w?w-1:X[i];
- let s=0;
- for(let j=0;j<4;j++){let r=iy+j-1;r=(r<0?0:r>=h?h-1:r)*w;s+=wy[j]*(a[r+X[0]]*wx0+a[r+X[1]]*wx1+a[r+X[2]]*wx2+a[r+X[3]]*wx3)}
- return s}
+ const wy0=(1-3*y+3*y2-y3)/6,wy1=(4-6*y2+3*y3)/6,wy2=(1+3*y+3*y2-3*y3)/6,wy3=y3/6,W=w-1,H=h-1;/* asked for hundreds of times per picture: no arrays, they were a third of all rubbish */
+ let c0=ix-1,c1=ix,c2=ix+1,c3=ix+2;if(c0<0||c3>W){c0=c0<0?0:c0>W?W:c0;c1=c1<0?0:c1>W?W:c1;c2=c2<0?0:c2>W?W:c2;c3=c3<0?0:c3>W?W:c3}
+ let r0=iy-1,r1=iy,r2=iy+1,r3=iy+2;if(r0<0||r3>H){r0=r0<0?0:r0>H?H:r0;r1=r1<0?0:r1>H?H:r1;r2=r2<0?0:r2>H?H:r2;r3=r3<0?0:r3>H?H:r3}r0*=w;r1*=w;r2*=w;r3*=w;
+ return wy0*(a[r0+c0]*wx0+a[r0+c1]*wx1+a[r0+c2]*wx2+a[r0+c3]*wx3)+wy1*(a[r1+c0]*wx0+a[r1+c1]*wx1+a[r1+c2]*wx2+a[r1+c3]*wx3)+wy2*(a[r2+c0]*wx0+a[r2+c1]*wx1+a[r2+c2]*wx2+a[r2+c3]*wx3)+wy3*(a[r3+c0]*wx0+a[r3+c1]*wx1+a[r3+c2]*wx2+a[r3+c3]*wx3)}
 export function b64enc(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
 export function b64dec(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
