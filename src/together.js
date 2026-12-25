@@ -1,6 +1,6 @@
 // Riding together: the line to the room, who is in it, on which mountain, and what is said. The figures are in peers.js, what you see and press in togetherUi.js.
 // The rest of the game knows of it in a few places and only through `game.others` and `app.room`, which are empty while you ride alone. Then nothing here costs anything, and nothing is ever asked of a server that did not say there are rooms.
-import { Clock } from './stream.js'; import { VERSION, HZ, REST_HZ, PN, RS, LOOK, ROW, TICK, MOVE, BATCH, SIGNS, pack, each, tidyName, tidyCode, isCode } from './wire.js'; import { Peers } from './peers.js'; import { cleanLook } from './wear.js'; import { LOCATIONS, locSpec } from './world.js'; import { encode, decode } from './store.js'; import { CATALOG } from './features.js'; import { clamp, b64enc, b64dec } from './util.js';
+import { Clock } from './stream.js'; import { VERSION, HZ, REST_HZ, PN, RS, LOOK, ROW, TICK, MOVE, BATCH, SIGNS, pack, each, tidyName, tidyCode, isCode } from './wire.js'; import { Peers } from './peers.js'; import { cleanLook } from './wear.js'; import { LOCATIONS, locSpec } from './world.js'; import { encode, decode } from './store.js'; import { CATALOG } from './features.js'; import { RoomUi } from './togetherUi.js'; import { clamp, b64enc, b64dec } from './util.js';
 const now = () => performance.now() / 1000, RINGS = PN + RS, KEYS = { me: 'sidecut.name', seat: 'sidecut.seat' }, load = k => { try { return localStorage.getItem(k); } catch { return null; } }, save = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } }, PW = 1024, PH = 2048, TILE = 16;
 
 // ---- a line. Anything that can do this can carry a room: open(on), send(text or bytes), close(), and `full`, true while it is better to wait with the next picture
@@ -10,13 +10,16 @@ export const roomsAt = () => { const m = document.querySelector('meta[name="side
 
 export class Together {
   constructor(app) {
-    this.app = app; this.g = app.game; this.at = roomsAt(); this.state = 'off'; this.R = new Map(); this.clock = new Clock(); this.ears = {}; this.me = 0; this.host = 0; this.name = tidyName(load(KEYS.me)) || ''; this.row = new Float32Array(ROW); this.make = (url) => new SocketLink(url); this.tries = 0; this.log = []; this.signs = new Map(); this.play = null; this.bytes = { in: 0, out: 0, since: 0 }; const m = /[#&]room=([^&]+)/.exec(location.hash); this.asked = m && this.at ? tidyCode(decodeURIComponent(m[1])) : null;
+    this.app = app; this.g = app.game; this.at = roomsAt(); this.state = 'off'; this.hold = 0; this.R = new Map(); this.clock = new Clock(); this.ears = {}; this.me = 0; this.host = 0; this.name = tidyName(load(KEYS.me)) || ''; this.row = new Float32Array(ROW); this.make = (url) => new SocketLink(url); this.tries = 0; this.log = []; this.signs = new Map(); this.play = null; this.bytes = { in: 0, out: 0, since: 0 }; const m = /[#&]room=([^&]+)/.exec(location.hash); this.asked = m && this.at ? tidyCode(m[1]) : null; this.ui = this.at ? new RoomUi(this) : null;
   }
   get can() { return !!this.at; } get on() { return this.state === 'on' || this.state === 'lost'; } get hosting() { return this.on && this.host === this.me; } get link() { return location.origin + location.pathname + '#room=' + this.code; }
   time() { return this.clock.at(now()); }
   setName(s) { this.name = tidyName(s); save(KEYS.me, this.name || null); if (this.state === 'on') this.say({ k: 'look', name: this.name, look: this.look() }); this.tell('riders'); return this.name; }
   look() { const o = this.app.opt.setup; return cleanLook({ ...o, contest: !!this.g.run }); }
   tell(what, v) { this.ears.any?.(what, v); this.ears[what]?.(v); } say(o) { this.wire?.send(JSON.stringify(o)); }
+  // the few places where the rest of the game asks
+  entry() { return this.ui?.entry(); } riding(p) { return this.on && this.ui.riding(p); } ran(s, run) { if (this.on) this.ui.play.ran(s, run); }
+  on_play(m) { this.playIn(m.p); } on_over(m) { this.playIn(m.p); } on_table(m) { if (this.play?.n === m.n) { this.play.table = m.table; this.tell('play', this.play); } } on_gate(m) { this.ui.play.gate(m.id, m.g, m.v); }
   // ---- in and out
   open() { return this.dial({ make: true }); } join(code) { code = tidyCode(code); if (!isCode(code)) return Promise.resolve('code'); return this.dial({ room: code }); }
   dial(how) { if (!this.at) return Promise.resolve('none'); if (this.on) this.leave(); this.how = how; this.state = 'joining'; this.tell('state'); return new Promise(r => { this.answer = r; clearTimeout(this.patience); this.patience = setTimeout(() => this.failed('silent'), 9000); this.ring(); }); }
@@ -27,7 +30,7 @@ export class Together {
   failed(why) { clearTimeout(this.patience); this.wire?.close(); this.wire = null; const f = this.answer; this.answer = null; if (this.on) this.end(why); else { this.state = 'off'; this.token = null; } this.tell('state'); f?.(why); }
   closed(code) { if (this.state === 'joining') { this.failed('silent'); return; } if (!this.on) return; this.state = 'lost'; this.since ??= now(); this.tell('state'); if (now() - this.since > 40) { this.end('lost'); return; } this.token ||= null; this.how = { room: this.code }; const wait = Math.min(6000, 300 * 2 ** this.tries++) * (.7 + Math.random() * .6); clearTimeout(this.again); this.again = setTimeout(() => { if (this.state === 'lost') this.ring(); }, wait); } // the line broke: the place is kept for a while
   leave() { if (!this.on) return; this.say({ k: 'bye' }); const w = this.wire; this.wire = null; setTimeout(() => w?.close(), 300); this.end('left'); }
-  end(why) { clearTimeout(this.again); clearInterval(this.beat); this.wire?.close(); this.wire = null; this.state = 'off'; this.token = null; save(KEYS.seat, null); this.g.others = null; this.peers?.clear(); this.peers = null; this.R.clear(); this.play = null; this.signs.clear(); this.since = undefined; this.tries = 0; this.eye = 0; this.freeWeather(); this.ready = -1; if (/^#room=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); this.tell('state', why); this.tell('ended', why); }
+  end(why) { clearTimeout(this.again); clearInterval(this.beat); this.wire?.close(); this.wire = null; this.state = 'off'; this.token = null; this.hold = 0; save(KEYS.seat, null); this.g.others = null; this.peers?.clear(); this.peers = null; this.R.clear(); this.play = null; this.signs.clear(); this.since = undefined; this.tries = 0; this.eye = 0; this.freeWeather(); this.ready = -1; if (/^#room=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); this.tell('state', why); this.tell('ended', why); }
   hear(d) {
     if (typeof d !== 'string') { this.bytes.in += d.length; if (!this.peers || !this.clock.ok) return; const t = this.time(); each(d, (b, i) => { const p = this.peers.L.get(b[i + 1]); if (p) p.hear(b, i, t); }); return; }
     this.bytes.in += d.length; let m; try { m = JSON.parse(d); } catch { return; } const f = this['on_' + m.k]; if (f) f.call(this, m);
@@ -57,7 +60,7 @@ export class Together {
     const s = this.g.spec; if (!s || !this.hosting) return; const w = { run: this.g.runI || 0, name: s.name }; const live = { ...s, spawns: undefined, spawn: s.custom ? s.spawn : undefined, guest: undefined }; if (this.g.dug || s.custom && this.g.T.play) { if (this.g.dug) live.sculpt = this.g.T.encodeDelta(); if (this.g.dug) live.paint = this.g.T.encodePaint(); }
     if (s.custom) w.code = await encode(live); else { w.loc = s.base.loc; if (this.g.dug || s.features?.some(f => f.dug)) w.work = await encode({ ...live, features: s.features.filter(f => f.dug) }); } if ((w.code || w.work || '').length > 250e3) { delete w.work; if (w.code) { this.tell('big'); return; } } this.wxKey = ''; this.waiting = true; this.say({ k: 'world', w, wx: this.sky() });
   }
-  async on_world(m) { this.wn = m.wn; this.world = m.world; this.play = null; this.tell('play'); if (m.by === this.me) { this.waiting = false; this.settle(); return; } await this.follow(m.world, m.wx, [], []); }
+  async on_world(m) { this.wn = m.wn; this.world = m.world; this.playIn(null); if (m.by === this.me) { this.waiting = false; this.settle(); return; } await this.follow(m.world, m.wx, [], []); }
   settle() { const s = this.g.spec; this.digs = new Map(); this.byF = new Map(); this.dn = 0; for (const f of s?.features || []) if (f.dug) this.byF.set(f, 'own'); this.watchBrush(); this.ready = this.wn; this.sent = -1; this.cut = ((this.cut || 0) + 1) & 7; const L = this.queue; this.queue = []; for (const [d, t] of L || []) this.takeDigs(d, t); } // from here on both sides stand on the same snow
   async follow(world, wx, digs, tiles) {
     const wn = this.wn, a = this.app; this.ready = -1; this.queue = [[digs || [], tiles || []]]; try {
@@ -91,7 +94,7 @@ export class Together {
   }
   // ---- in every picture, called by the game after your own rider has moved
   frame(dt, real) {
-    this.clock.tick(real); const g = this.g, live = g.mode === 'ride' || g.mode === 'pause' || g.mode === 'map'; this.peers.frame(this.time(), real, g.e.cam, this.ready === this.wn ? this.wn & 7 : -1, live && g.mode !== 'map'); if (this.eye) this.look_(real); this.send(real); for (const [id, s] of this.signs) if (now() - s.t > 5) this.signs.delete(id);
+    this.clock.tick(real); const g = this.g, live = g.mode === 'ride' || g.mode === 'pause' || g.mode === 'map'; if (this.eye) this.look_(real); this.peers.frame(this.time(), real, g.e.cam, this.ready === this.wn ? this.wn & 7 : -1, live && g.mode !== 'map'); this.send(real); this.ui.frame(real); for (const [id, s] of this.signs) if (now() - s.t > 5) this.signs.delete(id);
   }
   // your own rider, as others will see him. The moment it belongs to runs as evenly as your game does, and is held to the clock slowly
   send(dt) {
@@ -111,6 +114,6 @@ export class Together {
   look_(dt) { // his follow camera, on this side
     const p = this.R.get(this.eye)?.peer, g = this.g; if (!p || !p.here) return; const C = this.film ||= new g.cam.constructor(g.e.cam); if (!this.filmed) { this.filmed = 1; C.set = g.cam.set; } C.view = 0; C.set = g.cam.set; C.fovK = g.cam.fovK; const P = p.P, R = p.s.row; if (p.s.cut) C.snap = g.e.cut = true; const c = this.filmS ||= { c: P.c.clone(), v: P.v.clone(), camF: P.camF.clone() }; c.c.copy(P.c); c.v.copy(P.v); c.camF.copy(P.camF); Object.assign(c, { mode: P.mode === 'air' ? 'air' : P.mode === 'rail' ? 'rail' : 'ground', airH: P.airH, hang: 0, speed: P.speed, headP: p.head, headF: P.f, headU: P.u, sideK: p.goofy ? -1 : 1, wall: !!p.s.wall, bal: 0, grain: 0, heli: null, far: P.mode === 'sled' ? 1.3 : 1 }); C.update(c, g.T, dt); g.focus.copy(P.c);
   }
-  playIn(p) { this.play = p || null; this.tell('play'); }
+  playIn(p) { this.play = p || null; this.tell('play', this.play); }
 }
 const still = (a, b) => { for (let i = 0; i < 63; i++) if (Math.abs(a[i] - b[i]) > .012) return false; return true; }, tile = (T, i) => { const a = new Int16Array(TILE * TILE), x0 = i % (PW / TILE) * TILE, y0 = Math.floor(i / (PW / TILE)) * TILE; for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const k = (y0 + y) * PW + x0 + x; a[y * TILE + x] = Math.round((T.play[k] - T.base[k]) * 50); } return a; };
