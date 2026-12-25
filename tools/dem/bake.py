@@ -21,7 +21,7 @@ How they are packed: see save() and field() in src/world.js. In Python read them
 import sys, os, json, math, struct, zlib, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..'); sys.path.insert(0, HERE)
 from dem import grid
-import fast, snow
+import fast, snow, rock
 from scipy.ndimage import gaussian_filter as blur, distance_transform_edt, map_coordinates, binary_dilation, binary_erosion, label, spline_filter
 from PIL import Image
 PW, PH, PAD = 1024, 2048, 128
@@ -104,7 +104,9 @@ def load(id, k='play'):
 
 def bake(id, look=None):
     P = json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8')); P = {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **P}; off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
-    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1); h, D, lips = snow.winter(g, 1, P)
+    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1)
+    if P.get('rock') is not False and (P['play'].split(',')[0] in ('cop30', 'tiles') or P.get('rock')): g0 = rock.refine(g, P); g = np.where(w, g, g0) if w is not None else g0
+    h, D, lips = snow.winter(g, 1, P)
     if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
     X, Z = field(1024, 1024, 8); m0 = shore(heights(P, P['mid'], X, Z, 8, off), P, X, Z, 8); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
     # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border

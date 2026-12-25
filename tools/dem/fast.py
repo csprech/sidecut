@@ -214,3 +214,34 @@ def roof(h, L, R, c, ux, uz, most):
                 if L[Y, X] >= d: m = max(m, h[Y, X] + R[Y, X] * d - .035 * d * d)
             r[y, x] = m
     return r
+
+@njit(parallel=True, **J)
+def carve(h, A, c, k, m, most, hard):
+    """One round of running water and sluffs on rock: every cell loses k * (area above, square metres)^m * slope, at most `most` metres. hard: how soft the rock is (0 keeps everything). Stream power law, Howard 1994."""
+    H, W = h.shape; r = h.copy()
+    for y in prange(H):
+        for x in range(W):
+            if hard[y, x] <= 0: continue
+            q = 0.
+            for n in range(8):
+                j, i = y + NB[n, 0], x + NB[n, 1]
+                if j < 0 or i < 0 or j >= H or i >= W: continue
+                d = (h[y, x] - h[j, i]) * (.70711 if n in (0, 2, 5, 7) else 1.) / c
+                if d > q: q = d
+            e = k * hard[y, x] * A[y, x] ** m * q; r[y, x] = h[y, x] - min(e, most, .45 * q * c)
+    return r
+@njit(parallel=True, **J)
+def crumble(h, c, steepest, rate):
+    """What stands steeper than it can comes down a little: every pair of neighbours further apart than the slope `steepest` (a map) allows moves together."""
+    H, W = h.shape; r = h.copy()
+    for y in prange(H):
+        for x in range(W):
+            t = 0.
+            for n in range(8):
+                j, i = y + NB[n, 0], x + NB[n, 1]
+                if j < 0 or i < 0 or j >= H or i >= W: continue
+                L = c * (1.41421 if n in (0, 2, 5, 7) else 1.) * .5 * (steepest[y, x] + steepest[j, i]); d = h[j, i] - h[y, x]
+                if d > L: t += d - L
+                elif d < -L: t += d + L
+            r[y, x] = h[y, x] + rate * t / 8
+    return r
