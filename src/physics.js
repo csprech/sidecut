@@ -395,7 +395,7 @@ export class Rider {
     f.applyAxisAngle(n, S.yawRate * dt + trail); S.turned += S.yawRate * dt + trail; S.basis(); vf = v.dot(f);
 
     // --- drag, base friction, thin air & ridge wind, rock wear & hidden sharks
-    const cda = lerp(.66, .38, clamp(S.crouch * 1.1)), T = S.ter, rho = airDensity(p.y); if (!T.air && --S.windT <= 0) { S.windT = 8; S.windK = windExposure(T, p.x, p.z); } _a.copy(v); _a.x -= T.air?.x ?? (T.wind || 0) * .6 * S.windK; _a.z -= T.air?.z ?? (T.windZ || 0) * .6 * S.windK; /* T.air: the gusts of wind.js, as they reach the rider */
+    const cda = lerp(.60, .33, clamp(S.crouch * 1.1)), T = S.ter, rho = airDensity(p.y); if (!T.air && --S.windT <= 0) { S.windT = 8; S.windK = windExposure(T, p.x, p.z); } _a.copy(v); _a.x -= T.air?.x ?? (T.wind || 0) * .6 * S.windK; _a.z -= T.air?.z ?? (T.windZ || 0) * .6 * S.windK; /* T.air: the gusts of wind.js, as they reach the rider */
     _b.set(0, -G, 0).addScaledVector(_a, -.5 * rho * cda * _a.length() / MASS);
     const mu = lerp(.075, .031, su.wax) * sn.glide * (1 + sn.wet * .01 * Math.max(0, sp - 6)) * (1 + 1.15 * S.wear) + pr * .012; let drag = mu * G * clamp(S.load, 0, 5); /* pressed into a bend at three times your weight, the snow holds you back three times as hard; rock scratches slow the base */
     // Loose snow: slow, the board sinks and ploughs. With speed it planes near the top. Weight over the tail lifts the nose out, weight over the nose drives it under
