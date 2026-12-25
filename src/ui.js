@@ -1,6 +1,6 @@
 // Menus. Plain DOM over the live scene, fully usable with a controller, a keyboard or a mouse.
-import { KINDS } from './weather.js'; import { LOCATIONS, LEVELS, TEMPLATES, SETS, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { PRESETS } from './render/engine.js'; import { BOARDS } from './render/riderMesh.js'; import { OUTFITS, PACKS, TOPS, HEADS, HANDS, PATS, MASKS, SIZES, CUTS, sizes, wearing } from './render/clothes.js'; import { GRABS, GRABS2, defaultSetup } from './physics.js';
-import { LESSONS } from './lessons.js'; import { PROFILES } from './profiles.js'; import { mountains, decode, copy, saveOpt } from './store.js'; import { controlsPage } from './controls.js'; import { VIEWS } from './camera.js';
+import { KINDS } from './weather.js'; import { LOCATIONS, TEMPLATES, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { PRESETS } from './render/engine.js'; import { BOARDS } from './render/riderMesh.js'; import { OUTFITS, PACKS, TOPS, HEADS, HANDS, PATS, MASKS, SIZES, CUTS, sizes, wearing } from './render/clothes.js'; import { GRABS, GRABS2, defaultSetup } from './physics.js';
+import { LESSONS } from './lessons.js'; import { Atlas } from './atlas.js'; import { mountains, decode, copy, saveOpt } from './store.js'; import { controlsPage } from './controls.js'; import { VIEWS } from './camera.js';
 
 export function h(tag, props, ...kids) {
   const [t, ...cls] = tag.split('.'), e = document.createElement(t || 'div'); if (cls.length) e.className = cls.join(' ');
@@ -31,7 +31,6 @@ export const pick = (get, set, opts) => {
   el.go = d => { const i = idx(); set(opts[i < 0 ? 0 : (i + d + opts.length) % opts.length][0]); show(); }; el.sync = show; show(); return el;
 };
 const ONOFF = [[false, 'Off'], [true, 'On']], row = (label, small, ctl) => h('.set', { 'data-tip': small || null }, h('b', {}, label), h('small', {}, small || ''), ctl), sec = (t, ...rows) => [h('.rh', {}, t), rows], sw = c => h('i.sw', { style: { background: c } });
-const strip = p => { const lo = Math.min(...p), hi = Math.max(...p), pts = p.map((v, i) => `${(i / (p.length - 1) * 100).toFixed(1)},${(50 - (v - lo) / (hi - lo) * 44).toFixed(1)}`).join(' '); return svg(`<svg viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`); };
 const metres = v => v.toLocaleString('en') + ' m';
 
 export class UI {
@@ -98,17 +97,16 @@ export class UI {
       ['Build a mountain', 'Shape terrain, place jumps and rails, share it', () => this.open('build')],
       ['Learn to ride', n ? `${n} of ${LESSONS.length} lessons done` : `${LESSONS.length} short lessons, the controls and the trick book`, () => this.open('learn')],
       ['Rider and board', 'Clothes, fit, stance and how the board feels', () => this.open('rider')], ['Settings', 'Graphics, weather, controls and sound', () => this.open('settings')]]), h('.note', {}, this.tip(index, 'Real mountains, real weight. Two sticks: one leans, one winds up the spin.'), this.hint([['a', 'Select']])));
-    const stage = h('.stage', {}, split('Side', cap, 'cut', 1.55), h('.thumbs', {}, Object.entries(LOCATIONS).map(([id, L]) => h('button' + (id === cur ? '.on' : ''), { 'aria-label': L.name, style: { backgroundImage: `url("./assets/img/${id}.webp")` }, onclick: () => { A.audio.start(); this.events(id); }, onfocus: () => say(id), onmouseenter: () => say(id), onblur: () => say(cur), onmouseleave: () => say(cur) }))));
+    const stage = h('.stage', {}, split('Side', cap, 'cut', 1.55), h('.thumbs', {}, Object.entries(LOCATIONS).map(([id, L]) => h('button' + (id === cur ? '.on' : ''), { 'aria-label': L.name, style: { backgroundImage: `url("./assets/img/${id}.webp")` }, onclick: () => this.atlas.open(id), onfocus: () => say(id), onmouseenter: () => say(id), onblur: () => say(cur), onmouseleave: () => say(cur) }))));
     // the title is white on a dark sky and black on a bright one, so look at the picture now and then
     const c = h('canvas', { width: 12, height: 3 }), g = c.getContext('2d', { willReadFrequently: true }); let next = 0; this.late = () => { const t = performance.now(); if (t < next || !stage.isConnected || !stage.clientWidth) return; next = t + 1500; const r = stage.getBoundingClientRect(), src = document.getElementById('gl'), k = src.width / innerWidth; try { g.drawImage(src, r.left * k, r.top * k, r.width * k, stage.firstChild.offsetHeight * 1.2 * k, 0, 0, 12, 3); const d = g.getImageData(0, 0, 12, 3).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; s /= d.length / 4 * 255; if (s > .001) stage.classList.toggle('day', s > (stage.classList.contains('day') ? .5 : .57)); } catch { } };
     return h('.home', {}, index, stage);
   }
-  locations() {
-    const A = this.app, pv = h('.pv'), first = A.game.spec?.custom ? 'mammoth' : A.opt.last; let shown = null, n = 0;
-    const show = id => { if (id === shown) return; shown = id; const L = LOCATIONS[id]; pv.replaceChildren(h('.pic', { style: { backgroundImage: `url("./assets/img/${id}.webp")` } }), big(L.name, 'h2'), h('p', {}, L.blurb), runsOf(L).length > 1 && h('p.evs', {}, runsOf(L).map(r => r.name).join(', ')) || '', PROFILES[id] || L.profile ? strip(PROFILES[id] || L.profile) : ''); }; show(first);
-    return this.page(this.header('Mountains', 'The terrain comes from survey elevation data of each place. Contest courses follow published sizes and layouts where we could find them.'), h('.places', {}, h('.tb', {}, SETS.map(([set, title], i) => [h('.lset', {}, h('span', {}, title), ...(i ? [] : ['Top', 'Drop', 'Events']).map(t => h('span', {}, t))), Object.entries(LOCATIONS).filter(q => q[1].set === set).map(([id, L]) => h('button.loc', { onclick: () => this.events(id), onfocus: () => show(id), onmouseenter: () => show(id), 'aria-label': L.name, 'data-first': id === first ? '' : null }, h('span.no.num', {}, String(++n)), h('b', {}, L.name), h('span', {}, L.region), h('span.gr', {}, h('i.pist.p' + L.level), LEVELS[L.level]), h('span.num', {}, metres(L.elev[0])), h('span.num', {}, metres(L.elev[0] - L.elev[1])), h('span.num', {}, String(runsOf(L).length || ''))))])), pv));
-  }
-  // pick an event at a venue; places with a single run start straight away
+  // the mountain pages are in atlas.js
+  get atlas() { return this.atl ||= new Atlas(this); }
+  locations() { return this.atlas.world(); }
+  place(id) { return this.atlas.place(id); }
+  // pick another event at the venue you are in
   events(id, here) {
     const A = this.app, L = LOCATIONS[id], R = runsOf(L, A.game.T.pathX); if (R.length < 2) { A.go(locSpec(id)); return; }
     this.dialog(L.name, h('.evl', {}, R.map((r, i) => h('button.ev', { 'data-first': i ? null : '', onclick: () => { this.back(); here ? A.switchTo(i) : A.go(locSpec(id), i); } }, h('b', {}, r.name), h('span', {}, r.sub), A.best(id, r) && h('span.pb.num', {}, `Your best: ${A.best(id, r)}`)))), [['Back']]);
