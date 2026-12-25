@@ -10,6 +10,7 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
       stick  degrees: steeper than this, snow does not stay. About 50 in a dry inland climate, 55 in the Alps, 60 and more in coastal Alaska
       bury   metres: how wide a boulder may be and still vanish under the snow
       wind   where the storms come from: snow leaves the ridges on that side and gathers behind them
+      fill   how much deeper it lies in hollows: this share more for every metre the ground lies below its surroundings (.32), up to `most` times as deep (2.4)
 
 play: 1024 x 2048 heights, one per metre. Red and green are the height, blue is the depth of snow in steps of 2 cm. 0 is bare rock.
 mid: 1024 x 1024, 8 m. far: 512 x 512, 128 m. All of them hold metres above the sea."""
@@ -28,9 +29,9 @@ def rough(shape, c, size, seed):  # soft noise, about -1 to 1
 
 def winter(g, c, P):
     """A winter snowpack on bare ground g. Returns the snow surface and its depth."""
-    o = {'depth': 2.4, 'stick': 55, 'bury': 2.5, 'wind': None, 'seed': 1, **(P.get('snow') or {})}; k = max(.6, o['bury'] / c)
+    o = {'depth': 2.4, 'stick': 55, 'bury': 2.5, 'wind': None, 'seed': 1, 'fill': .32, 'most': 2.4, **(P.get('snow') or {})}; k = max(.6, o['bury'] / c)
     s = np.maximum(steep(blur(g, 1.2 / c), c), .6 * steep(g, c)); wide = steep(blur(g, 5 / c), c); n = rough(g.shape, c, 14, o['seed']) * 3 + rough(g.shape, c, 5, o['seed'] + 1) * 2
-    hold = 1 - sm(34, o['stick'], .55 * s + .45 * wide + n * .6); hollow = blur(g, 14 / c) - g; D = o['depth'] * hold * np.clip(1 + .32 * hollow, .25, 2.4)
+    hold = 1 - sm(34, o['stick'], .55 * s + .45 * wide + n * .6); hollow = blur(g, 14 / c) - g; D = o['depth'] * hold * np.clip(1 + o['fill'] * hollow, .25, o['most'])
     if o['wind'] is not None:  # ground that rises toward the wind loses snow, the lee behind a ridge gains it
         a = math.radians(o['wind'] - P['bearing']); gz, gx = np.gradient(blur(g, 9 / c), c); lee = gx * -math.sin(a) + gz * math.cos(a); D *= np.clip(1 + 1.1 * lee, .35, 1.9)
     top = g + D; flat = blur(top, k); keep = sm(o['stick'] - 4, o['stick'] + 6, s + n); top = flat * (1 - keep) + g * keep; D = np.maximum(0, top - g); D[D < .06] = 0; return g + D, D
