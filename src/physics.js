@@ -58,7 +58,7 @@ export const TIP = .75, PRESS = .5, FEET = .27, LIE = .5; // half the board, whe
 const BODY = .86, TALL = .96, FOLD = .40, LOW = .50, legOf = c => TALL - FOLD * c; export const bent = l => (TALL - l) / FOLD;
 const SPIN = 15.5, FLIP = 24; // the most a full throw of the shoulders gives: a spin and a flip, kg m2/s
 // on a rail. FALL: how fast a body tips over, 1/s. HIP: how far out a swing of hips and arms can catch it, m. FEEL: how firmly the feet answer. LEAN: from here on nobody comes back, m. If0: how hard it is to tip, kg m2
-const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, PUSH = .30 /* how far a full stick can shove the feet out from under the weight, m */, LUG = { box: 1.4, wood: 1, log: .9 } /* how fast shoulders held over bring the board round after them, rad/s */, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
+const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, PUSH = .30 /* how far a full stick can shove the feet out from under the weight, m */, LUG = { box: 3.2, wood: 2.4, log: 2 } /* how fast shoulders held over bring the board round after them, rad/s */, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), UP = new V3(0, 1, 0), _q = new Q(), _m = new Matrix4(), _qf = new Q(), _u = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _r = new V3(), _t = new V3(), _v = new V3(), _l = new V3(), FLY = { up: 0, head: 0, turn: 0, per: 1, r: [0, 0, 0] }, J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
 // The rider as rods, for running into things: part, the speed in m/s that puts you down when it hits, how much of the knock the whole rider feels, thickness
@@ -688,7 +688,7 @@ export class Rider {
     S.railFrom = inAir && Math.abs(Math.sin(S.ryw)) > .52 && Math.abs(past) > .15 ? (past < 0 ? 1 : -1) * (S.setup.goofy ? -1 : 1) * (S.tkSw < 0 ? -1 : 1) : 0; // was the rail in front of you or behind you when you jumped?
     // The hit and the legs take the spin off the board: all of it for a quarter turn, not all for a big one. The chest stands on nothing and carries on round until the back catches it, and that pulls the board a little further
     { const w0 = clamp(H0 / (IL + IU), -6, 6) * (1 - .3 * clip), stop = S.railGrip() * (.06 + .13 * Math.max(0, vn)) / IL; S.wu = w0 * .85; S.yawRate = w0 - clamp(w0, -stop, stop); S.twistV = S.wu - S.yawRate; }
-    S.holdYaw = S.base = S.base0 = S.railFromYaw = S.ryw; S.settling = Math.abs(S.wu) > .25; S.lug = S.supV = 0;
+    S.holdYaw = S.base = S.base0 = S.railFromYaw = S.ryw; S.settling = Math.abs(S.wu) > .25; S.lug = S.lugT = S.supV = 0;
     S.co.set(0, 0, 0); S.poise(0); S.co.copy(c0).sub(S.c); if (S.co.length() > .6) S.co.setLength(.6); S.c.add(S.co);
     S.emit('railOn', { into: S.landedTo, kind: R.kind, vs, at: S.sup, clip, across: m.across, hit: vn });
   }
@@ -727,9 +727,9 @@ export class Rider {
     // Shoulders and board are one body with a twist in the middle, and steel holds a board only a little. Throw the shoulders and the feet answer the other way for a moment. Keep them over as far as the back goes and hips and board
     // come round after them, slowly and only for as long as you hold them: that opens a slide, closes it or puts it right. Let go and it stays as it is. Nothing straightens you and nothing spins by itself
     if (S.settling && (Math.abs(S.yawRate) < .28 && Math.abs(S.wu) < .9 || S.railT > .5)) { S.settling = false; S.holdYaw = y; }
-    { const held = I.rx * S.twist < 0 ? smooth(.88, 1.22, Math.abs(S.twist)) * smooth(.45, .9, Math.abs(I.rx)) : 0; S.lug = damp(S.lug || 0, held, held > S.lug ? 3.6 : 16, dt); if (!S.settling) S.holdYaw = clamp(S.holdYaw + Math.sign(S.twist) * S.lug * (LUG[R.kind] || 1.75) * lerp(.85, 1.1, side0) * dt, S.base0 - 1.75, S.base0 + 1.75); }
+    { const held = I.rx * S.twist < 0 ? smooth(.88, 1.22, Math.abs(S.twist)) * smooth(.45, .9, Math.abs(I.rx)) : 0, was = S.holdYaw; S.lugT = damp(S.lugT, held, held > S.lugT ? 4.8 : 30, dt); S.lug = smooth(.64, .96, S.lugT); /* half a second of winding up for a throw leaves the board where it is; held longer than that, the hips give and it comes round */ if (!S.settling) S.holdYaw = clamp(S.holdYaw + Math.sign(S.twist) * S.lug * (LUG[R.kind] || 3.6) * lerp(.85, 1.1, side0) * clamp((1.8 - Math.sign(S.twist) * (was - S.base0)) * 2.5) * dt, S.base0 - 1.75, S.base0 + 1.75); S.holdV = (S.holdYaw - was) / dt; }
     const half = y - Math.round(y / Math.PI) * Math.PI, tw0 = Math.abs(I.rx) > .08 ? -I.rx * 1.35 : clamp(S.wayOut(y) - y, -Q90, Q90) * .45, rel = S.wu - S.yawRate, over = Math.sign(S.twist) * Math.max(0, Math.abs(S.twist) - HIPS);
-    const cap = S.railGrip() * touch * clamp(S.load, .4, 2.5) * (S.settling ? 1.55 : 1) * (1 - .6 * S.lug) /* whoever turns the board makes it light first */, chest = clamp(-(S.twist - tw0) * 150 - rel * 25, -105, 105), mus = (S.settling ? 0 : clamp((S.holdYaw - y) * 70 - 15 * S.yawRate, -32, 32)) - chest * (S.settling ? .22 : lerp(.10, .22, smooth(.2, .6, Math.abs(I.rx)))) /* what turns the chest pushes off the feet; coming back to rest is gentler than a throw */ + Math.sign(S.twist) * S.lug * cap * .8;
+    const cap = S.railGrip() * touch * clamp(S.load, .4, 2.5) * (S.settling ? 1.55 : 1) * (1 - .6 * S.lug) /* whoever turns the board makes it light first */, chest = clamp(-(S.twist - tw0) * 150 - rel * 25, -105, 105), mus = (S.settling ? 0 : clamp((S.holdYaw - y) * 70 - 15 * (S.yawRate - S.holdV), -32, 32)) - chest * (S.settling ? .22 : lerp(.10, .22, smooth(.2, .6, Math.abs(I.rx)))) /* what turns the chest pushes off the feet; coming back to rest is gentler than a throw */ + Math.sign(S.twist) * S.lug * cap * .8;
     const hip = over ? over * 180 + rel * 18 : 0, net = mus + hip;
     S.yawRate += (net - clamp(net + S.yawRate * IL / dt, -cap, cap)) / IL * dt;
     S.wu += (chest - hip) / IU * dt; S.twistV = S.wu - S.yawRate; S.twist = clamp(S.twist + S.twistV * dt, -1.75, 1.75);
