@@ -100,5 +100,5 @@ const ringAt = async (id, m) => { rings ||= await (await fetch('./assets/dem/rin
 export async function loadBase(id) {
   if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
   const f = async k => { const p = await png16(`./assets/dem/${id}_${k}.png`), n = p.w * p.h, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = m[k].min + (p.a[i * p.ch] * 256 + p.a[i * p.ch + 1]) * m[k].scale; return o; };
-  const [mid, far, play, ring] = await Promise.all([f('mid'), f('far'), m.play && png16(`./assets/dem/${id}_play.png`), ringAt(id, m)]); const r = { mid, far, ring, lat: m.lat, bearing: m.bearing, own: play ? survey(play, m.play) : null }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+  const [mid, far, play, ring] = await Promise.all([f('mid'), f('far'), m.play && png16(`./assets/dem/${id}_play.png`), ringAt(id, m)]); const r = { mid, far, ring, lat: m.lat, bearing: m.bearing, own: play ? survey(play, m.play) : null, cornices: m.cornices || [] }; if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
 }
