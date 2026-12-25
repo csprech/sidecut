@@ -1,10 +1,10 @@
 // Free-flowing rail physics & controls: continuous shoulder spin-on, off-center contact & pressing, no auto-straightening, continuous spin-off, assist scaling.
-import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { TrickLog } from '../src/tricks.js';
+import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { TrickLog } from '../src/tricks.js'; import { rng } from '../src/util.js';
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)); let bad = 0;
 const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 
-function runRail(as, plan, { len = 22, kind = 'rail', x = 0, v0 = 8.5, steep = 14, popT = .42, p = {} } = {}) {
-  const T = slope(steep, [{ t: kind, x: 0, z: 0, r: 0, p: { len, ...p } }]), R = new Rider(T), log = new TrickLog(), out = {}, tr = [], ev = [], tricks = [];
+const HILL = {}; function runRail(as, plan, { len = 22, kind = 'rail', x = 0, v0 = 8.5, steep = 14, popT = .42, p = {} } = {}) {
+  const T = HILL[[steep, kind, len, JSON.stringify(p)]] ||= slope(steep, [{ t: kind, x: 0, z: 0, r: 0, p: { len, ...p } }]), R = new Rider(T), log = new TrickLog(), out = {}, tr = [], ev = [], tricks = [];
   R.assist = ASSIST[as]; R.reset(x, 22, 0); R.v.copy(R.f).multiplyScalar(v0); let on = false;
   for (let i = 0; i < 420; i++) {
     const I = I0(), d = R.p.z, t = d / Math.max(3, R.speed);
@@ -98,6 +98,42 @@ for (const [label, inRx, outDir, outPow, pressLy, tuckOut, pat] of [
   });
   const names = q.tricks.map(t => t.name).join(' -> ');
   ok(label, !q.bail && pat.test(names), `${names} (spin ${q.land?.spin?.toFixed(0)}°)`);
+}
+
+// 7. Nobody stands on steel by themselves: the reflexes only slow the fall, the left stick does the balancing, and no lean holds itself
+{
+  const free = (as, off, stick = 0) => { let set = 0, t = 0; const q = runRail(as, (I, R) => { if (R.mode !== 'rail') return; if (!set && R.railT > .25) { set = 1; t = R.railT; R.ly = R.rl * Math.sign(R.rv) + off; R.lyv = R.bv = 0; } I.lx = set ? stick : 0; }, { len: 40, v0: 6, steep: 9 }); return { q, gone: q.off?.fell || q.off?.cleanOff ? q.off.time - t : 9 }; };
+  const c = free('chill', .06).gone, s = free('standard', .06).gone, h = free('sim', .06).gone;
+  ok('hands off and 6 cm out: Chill stays up, Standard tips off in a second or two, Sim sooner', c > 2.5 && s > .9 && s < 2.4 && h < s - .15, [c, s, h].map(x => x > 8 ? 'stays' : x.toFixed(2) + ' s').join(', '));
+  const L = [.2, .45, 1].map(k => free('standard', 0, k).gone); ok('the stick pushes: the further it is held over, the sooner the weight is gone', L[0] < 3 && L[0] > L[1] + .2 && L[1] > L[2] + .15 && L[2] > .4, L.map(x => x.toFixed(2) + ' s').join(', '));
+}
+
+// 8. Three kinds of thumbs on a plain rail: whoever does not balance falls off half of the time on Standard, whoever does rides it. Each sees the lean only a moment late, and the hand is never quite still
+{
+  const WHO = { careless: [.34, 1.2, .2, .55, .11, .035, .10], decent: [.24, 1.5, .45, .10, .05, .016, .06] }, rate = (as, who) => { let good = 0, n = 0; const [late, k, d, dead, line, ang, shake] = WHO[who];
+    for (const w of [0, .42, -.42, .6]) for (let s = 0; s < 9; s++) { const r = rng(s * 7919 + w * 1310), g = () => (r() + r() + r() + r() - 2) * 1.22, H = [], x0 = g() * line, a0 = g() * ang, th = w * (1 + .12 * g()); let no = 0, cur = 0; n++;
+      const q = runRail(as, (I, R, { t, on }) => { H.push([R.bal, R.balV]); const [b, v] = H[Math.max(0, H.length - 1 - Math.round(late * 60))]; no += -no * 1.6 / 60 + g() * shake; let x = 0; if (R.mode === 'ground' && !on && R.p.z > 0) x = clamp(-(R.p.x - x0) * .5 - (R.v.x / Math.max(3, R.speed) - a0) * 3 + no * .3, -.6, .6); else if (R.mode === 'rail') x = Math.abs(b) > dead ? clamp(-b * k - v * d + no * .3, -1, 1) : no * .3; cur += clamp(x - cur, -.15, .15); I.lx = Math.abs(cur) < .06 ? 0 : cur;
+        if (R.mode === 'ground' && !on && w) I.rx = t < 1 && t > .46 ? -th : t <= .46 ? th : 0; else if (R.mode === 'air' && !on && R.airT < .12 && w) I.rx = th; }, { len: 15, v0: 7.2 + g() * .8, steep: 13 });
+      if (q.off?.full && !q.off.fell && !q.bail) good++; } return good / n; };
+  const a = rate('chill', 'careless'), b = rate('standard', 'careless'), c = rate('standard', 'decent'); ok('a decent hand lands the simple rails on Standard, a careless one does not, Chill forgives', c > .9 && b < .85 && b > .3 && a > .85, `decent ${(c * 100).toFixed(0)} %, careless ${(b * 100).toFixed(0)} %, careless on Chill ${(a * 100).toFixed(0)} %`);
+}
+
+// 9. The shoulders bring the board round when they are held over, not when they are wound up, and it stays where you leave it
+{
+  const turn = (kind, on, off) => { const q = runRail('chill', (I, R) => { if (R.mode === 'rail') I.rx = R.railT > on && R.railT < off ? 1 : 0; }, { len: 34, kind }), y = t => (q.tr.find(r => r.t > t) || q.tr.at(-1)).y; return [y(on + .5), y(off), y(off + .5), y(off + .9)].map(v => -v); };
+  const a = turn('rail', .3, 1.5), b = turn('log', .3, 1.5); ok('shoulders held over bring the board round after them, slower on wood, and it stays there', a[0] < 14 && a[1] > 28 && Math.abs(a[3] - a[2]) < 6 && a[2] > a[1] - 4 && b[1] < a[1] * .7, `steel ${a.map(v => v.toFixed(0) + '°').join(' ')}, log ${b.map(v => v.toFixed(0) + '°').join(' ')}`);
+}
+
+// 10. A press has a point of balance: up to there it goes as deep as you push, past it the weight goes on by itself and only easing off saves it
+{
+  const press = plan => { let deep = 0; const q = runRail('standard', (I, R) => { if (R.mode === 'rail' && R.railT > .25) I.ly = plan(R.railT - .25, R.press); deep = R.mode === 'rail' ? Math.max(deep, Math.abs(R.press)) : deep; }, { len: 40, v0: 6, steep: 9 }); return { q, deep }; }, a = [.3, .5, .7].map(k => press(() => -k).deep), over = press(() => -1), saved = press((t, p) => t < .55 || Math.abs(p) < .8 ? -.95 : -.55);
+  ok('a press goes as deep as you push it', a[1] > a[0] + .15 && a[2] > a[1] + .15 && a[2] < 1, a.map(x => x.toFixed(2)).join(' ')); ok('held right over it goes over the end, eased off in time it does not', /tail|nose/i.test(over.q.bail?.why || '') && !saved.q.bail && saved.deep > .85, `${over.q.bail?.why}, eased ${saved.deep.toFixed(2)}`);
+}
+
+// 11. The same throw is the same trick: a full one off the end is a whole turn whichever way, however early or late
+{
+  const S = []; for (const sg of [-1, 1]) for (const v0 of [7, 8.5, 10]) for (const late of [.13, .18, .23]) { const q = runRail('standard', (I, R, { on }) => { if (R.mode === 'rail') { const go = (R.rv > 0 ? R.rail.len - R.rs : R.rs) / Math.abs(R.rv); I.rt = go < .75 && go > .12 ? 1 : 0; I.rx = go < late ? sg : go < .75 ? -sg : 0; } else if (on && R.mode === 'air' && R.airT < .1) I.rx = sg; }, { len: 15, v0 }); S.push(q.tricks.some(t => /360 out/.test(t.name))); }
+  ok('a full throw off a 50-50 is a 360 every time', S.every(Boolean), `${S.filter(Boolean).length} of ${S.length}`);
 }
 
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

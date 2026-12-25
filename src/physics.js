@@ -43,7 +43,7 @@ export const ASSIST = {
 { const o = { chill: [8.5, 9.4, 10], standard: [7.5, 7.4, 8], sim: [6.4, 5, 4] }; for (const k in o) [ASSIST[k].legs, ASSIST[k].fold, ASSIST[k].arms] = o[k]; }
 // Rails: the levels differ in how much the jump aims and how forgiving balance is; never magnetic centering or free spinning.
 // aim: how far beside the line a jump still gets gentle help, m. push/hop: max jump assist. reach: air hip reach. knees: edge clearance. railBal: natural balance reflex (0..1). railBand: off-center landing band preserved by aimRail, m
-const JUMP = { chill: { aim: .85, push: 1.5, hop: 1.1, reach: .28, knees: .50, railBal: .86, railBand: .14 }, standard: { aim: .55, push: .95, hop: .75, reach: .18, knees: .54, railBal: .58, railBand: .24 }, sim: { aim: 0, push: 0, hop: 0, reach: .08, knees: .62, railBal: .22, railBand: .40 } }; for (const k in JUMP) Object.assign(ASSIST[k], JUMP[k]);
+const JUMP = { chill: { aim: .85, push: 1.5, hop: 1.1, reach: .28, knees: .50, railBal: .86, railBand: .05 }, standard: { aim: .55, push: .95, hop: .75, reach: .18, knees: .54, railBal: .54, railBand: .10 }, sim: { aim: 0, push: 0, hop: 0, reach: .08, knees: .62, railBal: .26, railBand: .40 } }; for (const k in JUMP) Object.assign(ASSIST[k], JUMP[k]);
 // What a waxed base does on it. mu: sliding, bite: how much more once the leading edge digs in, land: how much of a hard landing on that edge it takes off the feet
 const STUFF = { round: { mu: .05, bite: .03, land: .12 }, tube: { mu: .055, bite: .03, land: .12 }, box: { mu: .07, bite: .10, land: .28 }, wood: { mu: .11, bite: .16, land: .5 }, log: { mu: .13, bite: .18, land: .55 } };
 // Spins and rails can each be set easier or harder than the rest: these are the parts of an assist level that belong to them
@@ -58,7 +58,7 @@ export const TIP = .75, PRESS = .5, FEET = .27; // half the board, where the wei
 const BODY = .86, TALL = .96, FOLD = .40, LOW = .50, legOf = c => TALL - FOLD * c; export const bent = l => (TALL - l) / FOLD;
 const SPIN = 15.5, FLIP = 24; // the most a full throw of the shoulders gives: a spin and a flip, kg m2/s
 // on a rail. FALL: how fast a body tips over, 1/s. HIP: how far out a swing of hips and arms can catch it, m. FEEL: how firmly the feet answer. LEAN: from here on nobody comes back, m. If0: how hard it is to tip, kg m2
-const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
+const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, PUSH = .30 /* how far a full stick can shove the feet out from under the weight, m */, LUG = { box: 1.25, wood: .9, log: .8 } /* how fast shoulders held over bring the board round after them, rad/s */, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), UP = new V3(0, 1, 0), _q = new Q(), _m = new Matrix4(), _qf = new Q(), _u = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _r = new V3(), _t = new V3(), _v = new V3(), _l = new V3(), FLY = { up: 0, head: 0, turn: 0, per: 1, r: [0, 0, 0] }, J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
 // The rider as rods, for running into things: part, the speed in m/s that puts you down when it hits, how much of the knock the whole rider feels, thickness
@@ -203,7 +203,7 @@ export class Rider {
   give(reach) {
     const S = this, w = S.throwAt(S.tk0, reach); S.L.sub(S.Ls).sub(S.Lf); S.Ls.set(0, 0, 0); S.Lf.set(0, 0, 0); S.thr = w; if (!w) { S.flip0 = 0; return; }
     if (S.fromRail && S.railSqV.lengthSq() > 0) { S.L.sub(S.railSqV); S.railSqV.set(0, 0, 0); } // a real throw off the rail overrides any gentle auto-square
-    const lx = S.tkLx * -Math.sign(w.spin || 1), baseK = S.toRail ? 1.08 : S.fromRail ? (S.tkPop > .15 ? .84 : .64) : lerp(.72, 1, smooth(.45, 1, S.tk0 + S.air0 - S.t)), k = baseK * (1 + .15 * smooth(.5, 1, lx) * Math.abs(Math.cos(w.a))), s = w.spin * SPIN * k, f = S.fromRail ? 0 : w.flip * FLIP * k;
+    const lx = S.tkLx * -Math.sign(w.spin || 1), baseK = S.toRail ? 1.08 : S.fromRail ? (S.tkPop > .15 ? 1 : .76) * lerp(.84, S.railOut?.across ? 1 : 1.14, smooth(.4, .8, Math.abs(w.spin))) /* a full throw off steel is good for a full turn, and three quarters of one out of a slide, never for something half way between two tricks */ : lerp(.72, 1, smooth(.45, 1, S.tk0 + S.air0 - S.t)), k = baseK * (1 + .15 * smooth(.5, 1, lx) * Math.abs(Math.cos(w.a))), s = w.spin * SPIN * k, f = S.fromRail ? 0 : w.flip * FLIP * k;
     S.Ls.copy(S.u).addScaledVector(S.r, (S.setup.goofy ? -1 : 1) * clamp(.03 + Math.abs(s) * .009, 0, .2)).multiplyScalar(s); S.Lf.set(-S.camF.z, 0, S.camF.x).multiplyScalar(f); S.flip0 = f; S.L.add(S.Ls).add(S.Lf);
   }
   // shoulders were wound up and nothing came of it: still held at the lip, or thrown long before
@@ -639,9 +639,9 @@ export class Rider {
     const a = _a.copy(c0).sub(S.p), side = Math.abs(Math.sin(S.ryw)); S.ly = ((c0.x - S.p.x) * S.latx + (c0.z - S.p.z) * S.latz + S.rl) * way; S.lyv = (v.x * S.latx + v.z * S.latz) * way; S.bv = S.lyv - (wu.x * S.latx + wu.z * S.latz) * way; S.lx = a.dot(S.rt) * way;
     const hook = side * smooth(4, 14, -rol * Math.sign(lead) / DEG) * su.land /* the edge in front came down first */, rub = Math.min(Math.abs(S.rv) * .5, Math.max(0, vn) * (su.mu + hook) + clip * .1 * Math.abs(S.rv)); S.rv -= way * rub; S.lxv = wu.dot(S.rt) * way + rub; // friction takes speed off the feet, not off the rider
     S.railFrom = inAir && Math.abs(Math.sin(S.ryw)) > .52 && Math.abs(past) > .15 ? (past < 0 ? 1 : -1) * (S.setup.goofy ? -1 : 1) * (S.tkSw < 0 ? -1 : 1) : 0; // was the rail in front of you or behind you when you jumped?
-    // touching down rubs off the incoming spin; the board locks cleanly at the angle you spun to, with no snapping or free spinning
-    const grip = S.railGrip() * (.38 + .42 * Math.max(0, vn)), H = H0 - clamp(H0, -grip, grip); S.yawRate = S.wu = clamp(H / (IL + IU), -4.5, 4.5) * (1 - .3 * clip); S.twistV = 0;
-    S.holdYaw = S.base = S.base0 = S.railFromYaw = S.ryw; S.settling = Math.abs(S.yawRate) > .25;
+    // The hit and the legs take the spin off the board: all of it for a quarter turn, not all for a big one. The chest stands on nothing and carries on round until the back catches it, and that pulls the board a little further
+    { const w0 = clamp(H0 / (IL + IU), -6, 6) * (1 - .3 * clip), stop = S.railGrip() * (.06 + .13 * Math.max(0, vn)) / IL; S.wu = w0 * .85; S.yawRate = w0 - clamp(w0, -stop, stop); S.twistV = S.wu - S.yawRate; }
+    S.holdYaw = S.base = S.base0 = S.railFromYaw = S.ryw; S.settling = Math.abs(S.wu) > .25; S.lug = S.supV = 0;
     S.co.set(0, 0, 0); S.poise(0); S.co.copy(c0).sub(S.c); if (S.co.length() > .6) S.co.setLength(.6); S.c.add(S.co);
     S.emit('railOn', { into: S.landedTo, kind: R.kind, vs, at: S.sup, clip, across: m.across, hit: vn });
   }
@@ -665,27 +665,27 @@ export class Rider {
     S.hit = S.ry < .004 ? G * dt : 0; if (kink > 0) { S.hit += kink; S.spike = Math.max(S.spike, Math.min(kink / dt / G, 4)); } else if (kink < 0) { if (S.leg < TALL - .015 && S.legV < 3 && S.ry <= 0) S.hit += kink; else S.ryv -= kink; }
     S.co.multiplyScalar(Math.exp(-7.5 * dt)); S.spike = Math.max(0, S.spike - 14 * dt); const touch = S.ry < .004 ? 1 : 0; S.gl = touch * (1 + S.spike * .5); let y = S.ryw;
     // Continuous rail pressing & contact shift along the board (I.ly): nose/tail press when along, shifting/pressing into nose or tail when across — never magnetic to centre
-    const side0 = Math.abs(Math.sin(y)), py = I.ly * S.sw, ap = Math.abs(py); let pr = 0;
+    const side0 = Math.abs(Math.sin(y)), py = I.ly * S.sw, ap = Math.abs(py), edge = 62 * lerp(.5, 1.2, smooth(.3, 1.3, A.balance)) /* past the point of balance the weight goes on by itself, almost as fast as the thumb can bring it back */; let pr = 0;
     if (side0 < .45) {
-      const wantP = ap > .12 ? Math.sign(py) * clamp((ap - .10) / .78, 0, I.digital ? .95 : 1.18) : 0, out = Math.abs(S.press) - .88, tip = out > 0 && !I.digital ? out * 34 * A.balance * Math.sign(S.press) : 0;
+      const wantP = ap > .12 ? Math.sign(py) * clamp((ap - .10) / .78, 0, I.digital ? .95 : 1.18) : 0, out = Math.abs(S.press) - .80, tip = out > 0 && !I.digital ? out * edge * Math.sign(S.press) : 0;
       S.pressV += ((wantP - S.press) * 62 + tip - S.pressV * 11.5) * dt; S.press = clamp(S.press + S.pressV * dt, -1.35, 1.35); pr = Math.min(1, Math.abs(S.press));
       const far = smooth(1.06, 1.24, Math.abs(S.press)); S.over = clamp(S.over + (far > 0 ? far * 1.4 * A.balance : -1.8) * dt, 0, 1.2);
     } else {
-      if (ap > .12) S.sup = clamp(S.sup + Math.sign(py) * clamp((ap - .10) / .82) * .95 * dt, -.62, .62);
-      const baseP = clamp(S.sup / .56 * .36, -.45, .45), wantP = ap > .12 ? clamp(baseP + Math.sign(py) * clamp((ap - .10) / .78) * .85, -1.22, 1.22) : baseP, out = Math.abs(S.press) - .92, tip = out > 0 && !I.digital && Math.abs(S.sup) > .42 ? out * 30 * A.balance * Math.sign(S.press) : 0;
+      { const to = ap > .12 && S.sup * py < .62 * ap ? Math.sign(py) * clamp((ap - .10) / .82) * .95 : 0, dv = (to - S.supV) * (1 - Math.exp(-11 * dt)); S.supV += dv; S.sup = clamp(S.sup + S.supV * dt, -.62, .62); S.lyv += .14 * dv * (S.f.x * S.latx + S.f.z * S.latz) * way; } // the legs push the board through under you, and the body feels it
+      const baseP = clamp(S.sup / .56 * .36, -.45, .45), wantP = ap > .12 ? clamp(baseP + Math.sign(py) * clamp((ap - .10) / .78) * .85, -1.22, 1.22) : baseP, out = Math.abs(S.press) - .84, tip = out > 0 && !I.digital && Math.abs(S.sup) > .42 ? out * edge * Math.sign(S.press) : 0;
       S.pressV += ((wantP - S.press) * 58 + tip - S.pressV * 11.5) * dt; S.press = clamp(S.press + S.pressV * dt, -1.35, 1.35); pr = Math.min(1, Math.abs(S.press));
       const far = smooth(1.08, 1.26, Math.abs(S.press)) * smooth(.38, .55, Math.abs(S.sup)); S.over = clamp(S.over + (far > 0 ? far * 1.3 * A.balance : -1.8) * dt, 0, 1.2);
     }
     if (S.overdone()) return;
-    // Free-flowing shoulders & locked steel angle: no snap-back on stick release, no forced auto-straightening at rail end, and no free spinning on steel
-    if (S.settling && (Math.abs(S.yawRate) < .28 || S.railT > .32)) { S.settling = false; S.holdYaw = y; }
-    const counter = Math.abs(I.rx) > .35 && (I.lx * I.rx < -.15 || pr > .35);
-    if (!S.settling && counter) S.holdYaw = clamp(S.holdYaw - I.rx * (I.lx * I.rx < -.15 ? 1.35 : .55) * dt, S.base0 - 1.48, S.base0 + 1.48); // deliberate counter-rotation pivot within hip range; never free spins
+    // Shoulders and board are one body with a twist in the middle, and steel holds a board only a little. Throw the shoulders and the feet answer the other way for a moment. Keep them over as far as the back goes and hips and board
+    // come round after them, slowly and only for as long as you hold them: that opens a slide, closes it or puts it right. Let go and it stays as it is. Nothing straightens you and nothing spins by itself
+    if (S.settling && (Math.abs(S.yawRate) < .28 && Math.abs(S.wu) < .9 || S.railT > .5)) { S.settling = false; S.holdYaw = y; }
+    { const held = I.rx * S.twist < 0 ? smooth(.82, 1.22, Math.abs(S.twist)) * smooth(.45, .9, Math.abs(I.rx)) : 0; S.lug = damp(S.lug || 0, held, held > S.lug ? 4.4 : 14, dt); if (!S.settling) S.holdYaw = clamp(S.holdYaw + Math.sign(S.twist) * S.lug * (LUG[R.kind] || 1.55) * lerp(.85, 1.1, side0) * dt, S.base0 - 1.75, S.base0 + 1.75); }
     const half = y - Math.round(y / Math.PI) * Math.PI, tw0 = Math.abs(I.rx) > .08 ? -I.rx * 1.35 : clamp(S.wayOut(y) - y, -Q90, Q90) * .45, rel = S.wu - S.yawRate, over = Math.sign(S.twist) * Math.max(0, Math.abs(S.twist) - HIPS);
-    const cap = S.railGrip() * touch * clamp(S.load, .4, 2.5) * (S.settling ? 1.55 : 1), mus = S.settling ? 0 : clamp((S.holdYaw - y) * 95 - 18 * S.yawRate, -32, 32);
+    const cap = S.railGrip() * touch * clamp(S.load, .4, 2.5) * (S.settling ? 1.55 : 1) * (1 - .6 * S.lug) /* whoever turns the board makes it light first */, chest = clamp(-(S.twist - tw0) * 150 - rel * 25, -105, 105), mus = (S.settling ? 0 : clamp((S.holdYaw - y) * 70 - 15 * S.yawRate, -32, 32)) - chest * .22 /* what turns the chest pushes off the feet */;
     const hip = over ? over * 180 + rel * 18 : 0, net = mus + hip;
     S.yawRate += (net - clamp(net + S.yawRate * IL / dt, -cap, cap)) / IL * dt;
-    S.wu += (clamp(-(S.twist - tw0) * 85 - rel * 16, -85, 85) - hip) / IU * dt; S.twistV = S.wu - S.yawRate; S.twist = clamp(S.twist + S.twistV * dt, -1.75, 1.75);
+    S.wu += (chest - hip) / IU * dt; S.twistV = S.wu - S.yawRate; S.twist = clamp(S.twist + S.twistV * dt, -1.75, 1.75);
     S.ryw = y += S.yawRate * dt; S.railSpin += S.yawRate * dt; S.f.applyAxisAngle(S.n, S.yawRate * dt); if (Math.abs(Math.cos(y)) > .65) S.sw = Math.cos(y) > 0 ? 1 : -1; S.railStill += Math.abs(S.yawRate) * dt; if (Math.abs(half) > .56) { S.railSq += Math.abs(Math.sin(y)) * dt; S.railSqT += dt; }
     S.railOffCenter += Math.max(Math.abs(S.sup) > .32 ? 1 : 0, Math.abs(S.rl) > .08 ? .6 : 0) * dt; S.railPressT += (pr > .4 ? 1 : 0) * dt;
     const side = Math.abs(Math.sin(y)), s2 = side * side, co = Math.cos(y), tilt = S.balance(I, dt, pr, side, bend);
@@ -704,21 +704,20 @@ export class Rider {
     S.emit('railOff', { names, time: S.railT, len: Math.abs(S.rv) * S.railT, spin: S.railSpin / DEG, into: S.landedTo, fell, full: gone || S.popAcc > 0, still: S.railStill / Math.max(.2, S.railT), sq: S.railSqT > .15 ? S.railSq / S.railSqT : 1, kind: R.kind, sw: S.sw, clip: S.railClip, pressT: S.railPressT, offCenter: S.railOffCenter, cleanOff: wantOff });
     if (gone) { S.p.addScaledVector(S.v, DT * 2); S.c.addScaledVector(S.v, DT * 2); } const c0 = _g.copy(S.c), tipK = wantOff ? .25 : 1, ax = _h.copy(S.rt).multiplyScalar(way * (S.lyv - S.bv) / S.leg * If0 * tipK).addScaledVector(_e.set(S.latx, 0, S.latz), S.lxv * way / S.leg * If0 * tipK).clone(); S.com(); S.co.add(c0).sub(S.c); S.bal = 0; S.rail = null; S.takeoff(I, true); S.L.add(ax); // tipping over goes on in the air at the speed it had
   }
-  // Standing on steel is inverted-pendulum balance (capture point: Pratt et al. 2006, Stephens 2007). Left stick X directly controls lateral lean/balance; assist scales only the natural rider reflex.
-  // Contact position (rl along, sup across) is never magnetically centered: you balance and press from wherever the board sits on the rail.
+  // Standing on steel is an inverted pendulum (capture point: Pratt et al. 2006, Stephens 2007). The reflexes do not hold it up, they only slow the fall: how much is the level. What is left is a slow tipping for the left stick to answer, about as
+  // quick as a hand can follow (the critical tracking task of Jex, McDonnell and Phatak, 1966: one over the reaction time). No lean holds itself and nothing brings you back to the middle. On a box the feet are wide enough to stand on, up to its edge.
+  // Wherever the board sits on the rail, that is where you balance from.
   balance(I, dt, pr, side, bend) {
     const S = this, R = S.rail, A = S.assist, rb = A.railBal ?? .58, way = Math.sign(S.rv || 1), sp = Math.abs(S.rv), su = STUFF[R.kind] || STUFF.round, wax = lerp(1.5, .9, S.setup.wax), flat = R.kind === 'box' || R.kind === 'wood', w2 = FALL * FALL, s2 = side * side, touch = S.ry < .02, lf = S.f.x * S.latx + S.f.z * S.latz, toe = S.setup.goofy ? -1 : 1;
     const see = (S.r.x * S.rt.x + S.r.z * S.rt.z) * way * toe, blind = side * smooth(.2, .8, -see), press = 1 - .22 * pr; // blind: sliding with the back to where you are going
-    const ac = sp * bend / dt; S.turnG = damp(S.turnG, ac, 20, dt); const bow = curveAt(R, S.rs, S.rv) / w2 * lerp(.18, .92, rb), lean = bow - clamp(bow * (1 - smooth(0, .55, (way > 0 ? R.len - S.rs : S.rs) / Math.max(1, sp))), -LEAN * .3, LEAN * .3), hold = clamp(S.turnG, -7, 7) / w2;
+    const ac = sp * bend / dt; S.turnG = damp(S.turnG, ac, 20, dt); const hold = clamp(S.turnG, -7, 7) / w2, lead = clamp((curveAt(R, S.rs, S.rv) / w2 - hold) * lerp(.4, .92, rb), -.15, .15); // lead: seeing a bend come, or end, and leaning for it
     const zone = flat ? Math.max(0, R.r - .07) : 0, stand = flat ? clamp(S.rl * way, -zone, zone) : 0, foot = flat ? Math.min(R.r, lerp(.10, .27, s2)) : Math.min(R.r * .25, .055) + lerp(.018, .042, s2), far = lerp(smooth(.06, .18, Math.abs(S.rl) - zone), smooth(.30, .64, Math.abs(S.sup)), s2);
     const swing = HIP * press * (1 - .28 * far) * (1 - .32 * blind), off0 = S.ly - stand - hold, lx = I.lx, alx = Math.abs(lx);
-    const pLean = alx <= .72 ? lx * .22 : Math.sign(lx) * (.22 + (alx - .72) / .28 * .30), exitPush = smooth(.72, .92, alx) * (lx * off0 >= -.04 ? 1 : 0);
-    const kAuto = lerp(.72, 1.80, rb) * (1 - exitPush), autoCap = Math.min(lerp(.055, .22, rb), foot + swing * clamp(1.2 - Math.abs(S.swung))) * (1 - exitPush);
-    const cp = off0 + S.lyv / FALL - lean, active = smooth(.05, .20, alx), maxP = foot + swing + .18 * active;
-    const autoWant = clamp(kAuto * cp, -autoCap, autoCap), playWant = clamp(pLean + 1.85 * (off0 - pLean) + 1.15 * S.lyv / FALL - lean, -maxP, maxP);
-    const want = lerp(autoWant, playWant, active);
-    S.psh += (want - S.psh) * (1 - Math.exp(-dt / lerp(.045, .09, blind * (1 - active * .5)))); S.swung = clamp(S.swung + clamp((Math.abs(S.psh) - foot) / HIP) * Math.sign(S.psh) * dt / .5 - S.swung * dt / .8, -1.2, 1.2);
-    const hum = (Math.sin(S.t * 3.1 + S.rs) * .9 + Math.sin(S.t * 7.7 + S.rs * 1.7) * .5) * .18 * (flat ? .35 : 1) * (1 + .5 * side + blind * .8 + .35 * pr) * lerp(1.15, .65, rb);
+    // a press, a blind slide, a contact far out and a board that is turning all take something away from the reflexes
+    const calm = (1 - .36 * pr) * (1 - .22 * blind) * (1 - .15 * far) * (1 - .3 * clamp(Math.abs(S.yawRate) / 2)), kp = lerp((1.25 * rb ** 1.6 + (flat ? .62 : 0)) * calm, 1.4, Math.max(smooth(.015, .08, Math.abs(lead)), .7 * smooth(.4, 1.8, Math.abs(S.turnG))) * lerp(.75, 1, rb)) /* a bend is felt in the whole body, and everybody leans for it */, kd = lerp(.72, 1.05, rb), can = foot + swing * clamp(1.2 - Math.abs(S.swung)) * lerp(.85, 1.45, rb);
+    const want = clamp(kp * (off0 - lead) + kd * S.lyv / FALL, -can, can) - lx * (.7 + .3 * alx) * PUSH * smooth(0, .15, S.railT); // the stick pushes the weight that way: how hard, not how far
+    S.psh += (want - S.psh) * (1 - Math.exp(-dt / lerp(.045, .08, blind))); S.swung = clamp(S.swung + clamp((Math.abs(S.psh) - foot) / HIP) * Math.sign(S.psh) * dt / .5 - S.swung * dt / .8, -1.2, 1.2);
+    const hum = (Math.sin(S.t * 3.1 + S.rs) * .9 + Math.sin(S.t * 7.7 + S.rs * 1.7) * .5) * .07 * (flat ? .35 : 1) * (1 + .5 * side + blind * .8 + .35 * pr) * lerp(1.15, .65, rb);
     let a = touch ? w2 * (S.ly - stand - S.psh) + hum : 0; if (flat && Math.abs(S.ly - hold) < R.r && alx < .72) a = clamp(a, ac - 1.2, ac + 1.2);
     S.lyv += a * dt - sp * bend; S.ly += S.lyv * dt; const off = S.ly - hold - stand; S.bal = off / LEAN; S.balV = S.lyv / LEAN;
     // Contact stays where you landed or placed it: no magnetic pull back to centre
