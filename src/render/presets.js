@@ -66,6 +66,13 @@ const water = {
   low: { waves: 64, waveN: 12, mirror: 0, tank: 128, fast: 1, floes: .35, iceCast: 0 },
   medium: { waves: 256, waveN: 32, mirror: 12, tank: 256, floes: .7, iceCast: 1 },
   high: { waves: 256, waveN: 48, mirror: 20, tank: 448, floes: 1, iceCast: 1 },
-  ultra: { waves: 384, waveN: 48, mirror: 24, tank: 512, floes: 1, iceCast: 1 },
+  ultra: { waves: 384, waveN: 48, mirror: 24, tank: 512, floes: 1, iceCast },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k] }]));
+// mountains, rock, cornices. wide: cells once round in the map of the land outside the slopes, ring: corners of its mesh once round, cliffs: near rock outcrops/talus density, cornices: overhanging ridge cornices
+const cliffs = {
+  low: { wide: 2048, ring: 512, cliffs: 0, cornices: 0 },
+  medium: { wide: 2048, ring: 768, cliffs: .5, cornices: 1 },
+  high: { wide: 4096, ring: 1024, cliffs: 1, cornices: 1 },
+  ultra: { wide: 4096, ring: 1536, cliffs: 1.4, cornices: 1 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k] }]));
