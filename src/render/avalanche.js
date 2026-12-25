@@ -2,7 +2,7 @@
 //   its surface: two pictures of lumps, each carried along by the snow under it for a moment and faded while it jumps back (N. Max and B. Becker, Flow Visualization Using Moving Textures, 1995), drawn out along the way it goes
 import * as THREE from 'three';
 import { G, HEIGHT, material, use, fsq, pass, rt } from './shaders.js'; import { SNOWMAP, SNOWLOOK } from './snow.js';
-import { TS, BX, MAXT } from '../avalanche.js';
+import { TS, BX, MAXT } from '../avalanche.js'; import { Dust } from './dust.js'; import { Clods } from './clods.js';
 import { clamp } from '../util.js';
 const PW = 1024, PH = 2048, N2 = TS * TS, RIM = 3, CELL = TS + 2 * RIM, COLS = 36, AW = COLS * CELL, AH = Math.ceil(MAXT / COLS) * CELL; // one picture holds all tiles that move, each with a rim of its neighbours so it can be read smoothly
 export const LUMP = 6.4; // m, how wide the picture of lumps is
@@ -16,42 +16,53 @@ const BUMPS = `vec2 h2(vec2 p, float per, float s){ p = mod(p, per) + s; return 
 const FLOW = `uniform highp sampler2D uFlow; vec3 flowAt(vec2 q){ return textureLod(uFlow, (iT.zw + ${RIM}. + q)/vec2(${AW}., ${AH}.), 0.).xyz; }
   float flowH(vec2 p){ p -= .5; vec2 i = floor(p), f = p - i, f2 = f*f, f3 = f2*f, w0 = (1. - 3.*f + 3.*f2 - f3)/6., w1 = (4. - 6.*f2 + 3.*f3)/6., w3 = f3/6., w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, a = i - .5 + w1/g0, b = i + 1.5 + w3/g1; return g0.y*(g0.x*flowAt(a).x + g1.x*flowAt(vec2(b.x, a.y)).x) + g1.y*(g0.x*flowAt(vec2(a.x, b.y)).x + g1.x*flowAt(b).x); }\n`;
 // where a corner of the sheet is, shared by the picture and by its motion. uAcc: time since the physics last moved
-const PLACE = `attribute vec4 iT; uniform float uAcc, uNear; uniform sampler2D uLump; varying vec4 vF; varying vec2 vG; varying vec3 vP;
-${HEIGHT}${FLOW}
-  vec3 place(){ vec2 q = position.xz*${TS}., w = iT.xy + q; vec3 f = flowAt(q); vec2 v = f.yz/max(f.x, .02); q = clamp(q - v*uAcc, -1., ${TS + 1}.); float h = flowH(q), e = .5; vG = vec2(flowH(q + vec2(e, 0.)) - flowH(q - vec2(e, 0.)), flowH(q + vec2(0., e)) - flowH(q - vec2(0., e)))/(2.*e); f = flowAt(q); v = f.yz/max(f.x, .02); vF = vec4(h, v, 0.); return vec3(w.x, groundH(w) + h, w.y); }\n`;
+// ride(): the surface carried along by the snow. x: height, yz: slope, both in metres. READ is how the picture is read
+const RIDE = READ => `vec3 ride(sampler2D t, vec2 p, vec2 v, float s, float T, vec2 a, vec2 c){ float f = uT/T + .12*sin(p.x*.21) + .12*sin(p.y*.17), x = fract(f), y = fract(f + .5), k = abs(2.*x - 1.); vec2 A = (p - v*(x - .5)*T)*s, B = (p - v*(y - .5)*T)*s + vec2(.37, .71); return (${READ('A')}.xyz*(1. - k) + ${READ('B')}.xyz*k)/sqrt(k*k + (1. - k)*(1. - k)); }\n`;
+const HEAP = 'float heap(float big, float run){ return mix(.22, .62, big)*mix(.7, 1., run); }\n'; // how tall the lumps stand: more in a thick layer, more when it runs
+const PLACE = `attribute vec4 iT; uniform float uAcc, uT; uniform sampler2D uLump; varying vec4 vF; varying vec2 vG; varying vec3 vP;
+${HEIGHT}${FLOW}${RIDE(u => `textureLod(t, ${u}, 3.6)`)}${HEAP}
+  vec3 place(){ vec2 q = position.xz*${TS}., w = iT.xy + q; vec3 f = flowAt(q); vec2 v = f.yz/max(f.x, .02); q = clamp(q - v*uAcc, -1., ${TS + 1}.); float h = flowH(q), e = .5; vG = vec2(flowH(q + vec2(e, 0.)) - flowH(q - vec2(e, 0.)), flowH(q + vec2(0., e)) - flowH(q - vec2(0., e)))/(2.*e); f = flowAt(q); v = f.yz/max(f.x, .02); vF = vec4(h, v, 0.);
+  #ifdef NEAR
+  if (h > .012) h = max(h*.4, h + (ride(uLump, w, v*1.2, 1./${LUMP.toFixed(1)}, .55, vec2(0.), vec2(0.)).x - .176)*heap(smoothstep(.03, .30, h), smoothstep(.6, 5., length(v)))*smoothstep(.02, .16, h));
+  #endif
+  return vec3(w.x, groundH(w) + h*mix(.25, 1., smoothstep(.0, .12, h)), w.y); }\n`;
 
 export class SlideView {
-  constructor(e, ground) {
-    this.e = e; this.r = e.r; this.g = ground; this.n = 0; this.tick = 0; this.last = -1;
+  constructor(e, ground, sky) {
+    this.dust = new Dust(e, sky); this.clods = new Clods(e); this.e = e; this.r = e.r; this.g = ground; this.n = 0; this.tick = 0; this.last = -1;
     this.A = new Float32Array(AW * AH * 4); const tex = this.tex = new THREE.DataTexture(this.A, AW, AH, THREE.RGBAFormat, THREE.FloatType); tex.internalFormat = 'RGBA32F'; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-    const U = this.u = { uFlow: { value: tex }, uAcc: { value: 0 }, uLump: { value: null }, uClod: { value: null }, uT: { value: 0 }, uNear: { value: 1 } };
+    const U = this.u = { uFlow: { value: tex }, uAcc: { value: 0 }, uLump: { value: null }, uClod: { value: null }, uT: { value: 0 } };
     // two sheets of the same tiles, fine near the lens and coarse far away
-    this.sets = [64, 16].map(N => {
+    this.sets = [64, 16].map((N, far) => {
       const g = new THREE.InstancedBufferGeometry(), v = [], ix = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) v.push(i / N, 0, j / N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
       g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); const at = new THREE.InstancedBufferAttribute(new Float32Array(MAXT * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', at); g.instanceCount = 0;
-      const mesh = new THREE.Mesh(g, this.sheet()); mesh.frustumCulled = false; mesh.renderOrder = -6; mesh.visible = false; mesh.userData.still = true; e.scene.add(mesh); // drawn before the ground, so the ground under it costs nothing
-      const mo = new THREE.Mesh(g, this.motion()); mo.frustumCulled = false; mo.visible = false; e.tm.scene.add(mo); return { g, at, mesh, mo, n: 0 };
+      const mesh = new THREE.Mesh(g, this.sheet(far ? {} : { NEAR: 1 })); mesh.frustumCulled = false; mesh.renderOrder = -6; mesh.visible = false; mesh.userData.still = true; e.scene.add(mesh); // drawn before the ground, so the ground under it costs nothing
+      const mo = new THREE.Mesh(g, this.motion(far ? {} : { NEAR: 1 })); mo.frustumCulled = false; mo.visible = false; e.tm.scene.add(mo); return { g, at, mesh, mo, n: 0 };
     });
+    // the same tiles from above, for the map the dust lives in
+    const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(MAXT * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iT', at); g.instanceCount = 0; this.uO = { value: new THREE.Vector4() };
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, uO: this.uO }, vertexShader: `attribute vec4 iT; uniform vec4 uO; varying vec2 q; void main(){ vec2 k = position.xz*${TS}.; q = (iT.zw + ${RIM}. + k)/vec2(${AW}., ${AH}.); gl_Position = vec4((iT.xy + k - uO.xy)*uO.w*2. - 1., 0., 1.); }`, fragmentShader: 'precision highp float; uniform highp sampler2D uFlow; varying vec2 q; void main(){ gl_FragColor = vec4(textureLod(uFlow, q, 0.).xyz, 1.); }' })); m.frustumCulled = false; this.top = new THREE.Scene(); this.top.add(m); this.flat = { g, at }; this.eye = new THREE.Camera();
   }
-  sheet() {
-    return material({ uniforms: { ...use('uPlayH', 'uMidH', 'uFarH', 'uPlayN'), ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
+  splat(t, O) { const r = this.r, c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); this.uO.value.copy(O); r.setClearColor(0, 0); r.setRenderTarget(t); r.clear(true, false, false); r.setClearColor(c, a); if (this.flat.g.instanceCount) r.render(this.top, this.eye); }
+  quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; }
+  sheet(defines) {
+    return material({ defines, alphaToCoverage: true, uniforms: { ...use('uPlayH', 'uMidH', 'uFarH', 'uPlayN'), ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
       frag: SNOWY + `varying vec4 vF; varying vec2 vG; varying vec3 vP; uniform sampler2D uPlayN, uLump, uClod; uniform float uT;
-      // the surface carried along by the snow. x: height, yz: slope, both in metres
-      vec3 ride(sampler2D t, vec2 p, vec2 v, float s, float T, vec2 a, vec2 c){ float f = uT/T + .12*sin(p.x*.21) + .12*sin(p.y*.17), x = fract(f), y = fract(f + .5), k = abs(2.*x - 1.); vec2 A = (p - v*(x - .5)*T)*s, B = (p - v*(y - .5)*T)*s + vec2(.37, .71); return (textureGrad(t, A, a*s, c*s).xyz*(1. - k) + textureGrad(t, B, a*s, c*s).xyz*k)/sqrt(k*k + (1. - k)*(1. - k)); }
-      vec4 deep(vec2 p, vec2 v, float sp, float big, float run, vec2 a, vec2 c){ vec3 L = ride(uLump, p, v*1.2, 1./${LUMP.toFixed(1)}, .55, a, c), S = ride(uClod, p, v*1.1, 1./3.1, .45, a, c); return vec4(L*mix(.35, 1.25, big)*mix(.6, 1., run) + S*mix(1., .55, run), 0.); }
+      ` + RIDE(u => `textureGrad(t, ${u}, a*s, c*s)`) + HEAP + `
+      vec3 deep(vec2 p, vec2 v, float big, float run, vec2 a, vec2 c){ return ride(uLump, p, v*1.2, 1./${LUMP.toFixed(1)}, .55, a, c)*heap(big, run) + ride(uClod, p, v*1.1, 1./3.1, .45, a, c)*vec3(.48, 1., 1.)*mix(1.25, .9, run); }
       void main(){ vec3 P = vP, V = normalize(uCam - P); float d = distance(uCam, P), h = vF.x; vec2 v = vF.yz; float sp = length(v); if (h < .002) discard;
         vec2 dir = sp > .05 ? v/sp : vec2(0., 1.), cr = vec2(-dir.y, dir.x), dx = dFdx(P.xz), dy = dFdy(P.xz); float fa = max(abs(dot(dx, dir)), abs(dot(dy, dir))), fc = max(max(abs(dot(dx, cr)), abs(dot(dy, cr))), .004), run = smoothstep(.6, 5., sp);
         vec2 a = dir*max(fa, .008*sp), c = cr*max(fc, .0014*sp); float big = smoothstep(.03, .30, h); gX = dx; gY = dy;
-        vec3 D = deep(P.xz, v, sp, big, run, a, c).xyz; float top = h*2.2 + D.x - mix(.10, .03, big); float al = smoothstep(0., .035, top); if (al < .03) discard;
+        vec3 D = deep(P.xz, v, big, run, a, c); float top = h*2.2 + D.x - mix(.07, .02, big); float al = smoothstep(0., .045, top); if (al < .03){ gl_FragColor = vec4(0.); return; }
         vec2 g = texture2D(uPlayN, playUV(P.xz)).rg + vG; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = normalize(vec3(-g.x - D.y, 1., -g.y - D.z));
-        float sv = sunVis(P, Nm)*turn(Nm); vec3 amb = snowAmb(P, Nm, N); Snow s; s.s = D.yz; s.g = vec2(0.); s.pack = s.dep = s.hard = 0.; s.grain = .5; s.fluff = s.dim = s.glaze = 1.; s.ao = mix(.60, 1.06, smoothstep(.0, .20, D.x)); s.sh = vec3(1.);
+        float sv = sunVis(P, Nm)*turn(Nm); vec3 amb = snowAmb(P, Nm, N); Snow s; s.s = D.yz; s.g = vec2(0.); s.pack = s.dep = s.hard = 0.; s.grain = .5; s.fluff = s.dim = s.glaze = 1.; float low = smoothstep(.0, .13, D.x); s.ao = mix(.60, 1.06, low); s.sh = mix(vec3(.72, .74, .78), vec3(1.), low); // between the lumps it is dim
         #if SNOW_MARCH > 3
-        if (d < 60.){ vec3 L = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); float hl = length(L.xy), tn = max(L.z, .05)/max(hl, .02), thick = 0., j = ign(); if (hl > .02) for (int i = 0; i < 3; i++){ float r = (float(i) + j)*.09 + .02; thick += .09*sat((deep(P.xz + L.xy/hl*r, v, sp, big, run, a, c).x - D.x - r*tn)/(.004 + .25*r)); } float T = 1./(1. + thick/.020); T = mix(1., T, smoothstep(60., 30., d)); s.sh = T + (1. - T)*vec3(.24, .245, .25); }
+        if (d < 60.){ vec3 L = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); float hl = length(L.xy), tn = max(L.z, .05)/max(hl, .02), thick = 0., j = ign(); if (hl > .02) for (int i = 0; i < 3; i++){ float r = (float(i) + j)*.09 + .02; thick += .09*sat((deep(P.xz + L.xy/hl*r, v, big, run, a, c).x - D.x - r*tn)/(.02 + .35*r)); } float T = 1./(1. + thick/.040); T = mix(1., T, smoothstep(60., 30., d)); s.sh *= T + (1. - T)*vec3(.40, .41, .42); }
         #endif
-        vec3 Hh = normalize(V + uSun), col = snowShade(P, N, N, Nm, V, d, sv, amb, s, vec3(.985), 0., P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.)); gl_FragColor = vec4(applyFog(col, P), al); }` });
+        vec3 Hh = normalize(V + uSun), col = snowShade(P, N, N, Nm, V, d, sv, amb, s, vec3(.972, .980, .988), 0., P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.)); gl_FragColor = vec4(applyFog(col, P), al); }` });
   }
   // how far each point of it has moved across the picture since the last frame, so the frames can be added up along the way it goes
-  motion() { const t = this.e.tm; return new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...use('uPlayH', 'uMidH', 'uFarH'), ...this.u, ...t.du, uKind: { value: 1 }, P_view: t.uView, P_proj: t.uProj, P_jit: t.uJit, uDt: this.uDt ||= { value: 0 } }, vertexShader: 'precision highp float; uniform mat4 P_view, P_proj; uniform vec2 P_jit; uniform float uDt; varying vec4 vNow, vWas;\n' + PLACE + `void main(){ vec3 P = place(); vec2 v = vF.yz*1.2*step(.004, vF.x), g = vec2(groundH(P.xz + vec2(.5, 0.)) - groundH(P.xz - vec2(.5, 0.)), groundH(P.xz + vec2(0., .5)) - groundH(P.xz - vec2(0., .5))) + vG; vWas = P_proj*(P_view*vec4(P - vec3(v.x, dot(v, g), v.y)*uDt, 1.)); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.); vNow = gl_Position; vNow.xy -= P_jit*vNow.w; }`, fragmentShader: 'precision highp float; precision highp int;\n' + t.frag }); }
+  motion(defines) { const t = this.e.tm; return new THREE.ShaderMaterial({ defines, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...use('uPlayH', 'uMidH', 'uFarH'), ...this.u, ...t.du, uKind: { value: 1 }, P_view: t.uView, P_proj: t.uProj, P_jit: t.uJit, uDt: this.uDt ||= { value: 0 } }, vertexShader: 'precision highp float; uniform mat4 P_view, P_proj; uniform vec2 P_jit; uniform float uDt; varying vec4 vNow, vWas;\n' + PLACE + `void main(){ vec3 P = place(); vec2 v = vF.yz*1.2*step(.004, vF.x), g = vec2(groundH(P.xz + vec2(.5, 0.)) - groundH(P.xz - vec2(.5, 0.)), groundH(P.xz + vec2(0., .5)) - groundH(P.xz - vec2(0., .5))) + vG; vWas = P_proj*(P_view*vec4(P - vec3(v.x, dot(v, g), v.y)*uDt, 1.)); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.); vNow = gl_Position; vNow.xy -= P_jit*vNow.w; }`, fragmentShader: 'precision highp float; precision highp int;\n' + t.frag }); }
   bake() { // the pictures of broken snow, once
     const o = { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 16 }, r = this.r, W = 512, hi = rt(W, W, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
     const make = body => { const a = fsq(BUMPS + `uniform sampler2D uNoise; void main(){ vec2 u = vUv + (vec2(textureLod(uNoise, vUv*2., 0.).r, textureLod(uNoise, vUv*2. + .5, 0.).r) - .5)*.022 + (vec2(textureLod(uNoise, vUv*6., 0.).r, textureLod(uNoise, vUv*6. + .5, 0.).r) - .5)*.006; float n = textureLod(uNoise, vUv*3., 0.).r - .5, n2 = textureLod(uNoise, vUv*9. + .3, 0.).r - .5; gl_FragColor = vec4(${body}, 0., 0., 1.); }`, { uNoise: G.uNoise }), b = fsq(`uniform sampler2D t; uniform float k; float a(ivec2 p){ return texelFetch(t, p & ${W - 1}, 0).r; } void main(){ ivec2 p = ivec2(gl_FragCoord.xy); gl_FragColor = vec4(a(p), (a(p + ivec2(1, 0)) - a(p - ivec2(1, 0)))*k, (a(p + ivec2(0, 1)) - a(p - ivec2(0, 1)))*k, 1.); }`, { t: { value: hi.texture }, k: { value: W / LUMP / 2 } }), t = rt(W, W, o); pass(r, a, hi); pass(r, b, t); a.dispose(); b.dispose(); return t.texture; };
@@ -77,13 +88,16 @@ export class SlideView {
     put(g.tPlay, gl.RED, gl.FLOAT, T.play, 4); put(g.tSurf, gl.RGBA, gl.UNSIGNED_BYTE, T.surf, 4); st.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); st.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); st.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); st.unbindTexture(); S.mods.clear();
     const t = g.nPlay, u = g.nm.uniforms; u.h.value = g.tPlay; u.rk.value = g.tRock; u.on.value = T.rock ? 1 : 0; u.s.value.set(PW, PH); u.c.value = 1; t.scissor.set(x0 - 1, z0 - 1, x1 - x0 + 2, z1 - z0 + 2); t.scissorTest = true; pass(r, g.nm, t); t.scissorTest = false; t.scissor.set(0, 0, PW, PH);
   }
-  // once per picture, before anything is drawn. S: what slides now, or what slid then in a replay. dt: time that passed
-  frame(S, dt) {
+  // once per picture, before anything is drawn. S: what slides now, or what slid then in a replay. dt: time that passed. wind, see: how it blows and where the rider is
+  frame(S, dt, wind, see) {
     this.tick++; if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
-    const n = S.n; for (const q of this.sets) q.n = 0; if (n) {
+    const n = S.n, F = this.flat, B = F.at.array; for (const q of this.sets) q.n = 0; if (n) {
       if (S.ver !== this.last) { this.last = S.ver; this.pack(S); } this.u.uAcc.value = Math.min(S.acc, 1 / 60); this.u.uT.value = (this.u.uT.value + dt) % 1e4; this.uDt.value = dt; const c = this.e.cam.position, T = this.g.T;
       for (let q = 0; q < n; q++) { const s = S.live[q]; if (!(S.hm[s] > 0)) continue; const x = S.bx[s] * TS - PW / 2, z = S.bz[s] * TS - PH / 2, y = S.b[s * N2 + 136], d = Math.hypot(Math.max(x - c.x, 0, c.x - x - TS), y - c.y, Math.max(z - c.z, 0, c.z - z - TS)), o = this.sets[d < 42 ? 0 : 1], A = o.at.array, k = o.n++ * 4; A[k] = x; A[k + 1] = z; A[k + 2] = q % COLS * CELL; A[k + 3] = (q / COLS | 0) * CELL; }
-    }
+      let m = 0; for (const q of this.sets) { B.set(q.at.array.subarray(0, q.n * 4), m * 4); m += q.n; } F.at.clearUpdateRanges(); F.at.addUpdateRange(0, m * 4); F.at.needsUpdate = true; F.g.instanceCount = m;
+    } else F.g.instanceCount = 0;
     for (const q of this.sets) { q.g.instanceCount = q.n; q.mesh.visible = q.mo.visible = q.n > 0; if (q.n) { q.at.clearUpdateRanges(); q.at.addUpdateRange(0, q.n * 4); q.at.needsUpdate = true; } }
+    if (n || this.clods.n) this.clods.frame(S, this.g.T, dt); if (n || this.dust.live) this.dust.frame(S, dt, (t, O) => this.splat(t, O), wind, see);
   }
+  clear() { this.clods.clear(); this.dust.off(); }
 }
