@@ -108,7 +108,7 @@ export class Game {
 
   // -------- one frame. dt is real time; I the input state
   frame(dt, I) {
-    if (!this.ready) return; const R = this.rider, sdt = dt * this.time; this.pdt = sdt;
+    if (!this.ready) return; const R = this.rider, still = this.mode === 'replay' && !this.rp.play, sdt = dt * this.time * (this.mode === 'replay' ? still ? 0 : this.rp.rate : 1); this.pdt = still ? 0 : dt * this.time; this.e.photo = still; this.e.open = this.mode === 'replay' || this.mode === 'menu'; this.e.wall = dt;
     if (this.mode === 'ride') { if (this.on === 'board') this.ride(sdt, I, dt); else this.roam(sdt, I); this.ease(dt); } else if (this.mode === 'map') this.hooks.map?.(dt); else if (this.mode === 'replay') this.playReplay(dt); else if (this.mode === 'edit') this.hooks.edit?.(dt); else if (this.mode === 'menu') this.menu(dt);
     const T = this.T, e = this.e, fdt = Math.min(this.pdt, .05); /* in a replay the snow and the clothes move as slowly as the rider, and stop with him */ G.uTime.value += fdt - Math.min(sdt, .05); if (this.ready && this.mode !== 'pause' && this.mode !== 'map' && this.mode !== 'edit') this.weather(fdt); if (this.mode !== 'pause') { if (this.mode !== 'map') { this.ground.tracks(this.focus); this.fx.ambient(T, this.spec, e.cam.position, this.mode === 'replay' ? fdt : sdt); } this.mesh.outdoors(fdt, T, this.fx, this.on === 'board' && this.mode === 'ride' ? this.rider : null); this.fx.update(T, fdt, e.cam); this.props.update(G.uTime.value, this); } this.forest.update(e.cam);
     e.render(this.mode === 'pause' ? 0 : Math.min(sdt, .05), this.focus, this.ground);
