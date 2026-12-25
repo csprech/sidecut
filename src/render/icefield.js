@@ -4,8 +4,10 @@
 import * as THREE from 'three';
 import { G, use, material } from './shaders.js';
 import { TRACKS } from './snow.js';
-import { clamp, lerp } from '../util.js';
+import { clamp } from '../util.js';
+import { bergGeo } from './berg.js';
 
+const SORTS = { tab: 2, spire: 3, growler: 2 }; // shapes of each kind
 const V4 = (...a) => new THREE.Vector4(...a);
 // x: glacier/crevasse strength (0 off), yz: flow direction (cos, sin), w: min elevation (metres)
 G.uGlacier = { value: V4(0, 0, -1, -1e5) };
@@ -68,7 +70,7 @@ void main(){
   #endif
   float dep = max(0., uLevel - floorAt(P.xz)), px = d*.0011/max(V.y, .06), near = smoothstep(70., 12., d);
   // drifts lie along the wind and are frozen on. The numbers are those of frozenSnow() in src/ice.js; close by the edge is eaten out finer
-  vec2 wp = vec2(P.x*.8 - P.z*.6, P.x*.6 + P.z*.8); float s0 = uSeed*.17, d1 = ns(wp*vec2(.0038, .0105) + s0), d2 = ns(wp*vec2(.0125, .038) + .41), d3 = ns(wp*vec2(.042, .11) + .73), e1 = ns(wp*vec2(.13, .47) + .2), e2 = ns(wp*vec2(.71, 1.9) + .6);
+  vec2 wp = vec2(P.x*.8 - P.z*.6, P.x*.6 + P.z*.8); float s0 = uSeed*.17, d1 = ns(wp*vec2(.0013, .0036) + s0), d2 = ns(vec2(wp.x*.0057 + wp.y*.0016, wp.y*.0171 - wp.x*.0009) + .41), d3 = ns(wp*vec2(.042, .11) + .73), e1 = ns(wp*vec2(.13, .47) + .2), e2 = ns(wp*vec2(.71, 1.9) + .6);
   float bank = smoothstep(.55, .03, dep + (d2 - .5)*.5), f = max(d1*.55 + d2*.29 + d3*.16, bank*.72) + ((e1 - .5)*.055 + (e2 - .5)*.03)*smoothstep(400., 60., d), snow = smoothstep(.505, .565, f), dust = smoothstep(.40, .54, f)*(.18 + .5*smoothstep(.42, .62, e1))*.55;
   vec4 tk = d < 120. ? trkL(P.xz, max(.06, d*.003)) : vec4(0.); float scrape = sat(tk.r*24. + tk.b*.85 + tk.a*.45)*(1. - snow); // an edge on bare ice leaves white grooves
   // what is in the ice
@@ -132,63 +134,7 @@ function buildHull(rings, sides, capTop, jitter, shapeFn) {
   return g;
 }
 
-// 1. Tabular iceberg: flat snow mesa, fluted calved vertical walls, wave-cut waterline notch, submerged turquoise foot
-function tabGeo() {
-  const rings = [
-    { y: -.58, r: .84, cap: 0, cav: .6 }, // deep keel
-    { y: -.14, r: 1.13, cap: 0, cav: .75 }, // submerged turquoise foot
-    { y: .03, r: .92, cap: 0, cav: .95 }, // wave-cut waterline notch
-    { y: .19, r: 1.02, cap: 0, cav: .35 }, // overhang lip
-    { y: .58, r: 1.00, cap: 0, cav: .15 }, // vertical fluted wall
-    { y: .93, r: .98, cap: .5, cav: 0 }, // cornice edge
-    { y: 1.00, r: .82, cap: 1, cav: 0 }, // snow mesa margin
-  ];
-  return buildHull(rings, 16, () => [0, 1.01, 0, 1, 0], 1, (R, P, ri, si) => {
-    const flute = ri === 3 || ri === 4 ? (si & 1 ? .035 : -.03) : 0;
-    const mesa = ri >= 5 ? .025 * Math.sin(P.a * 2 + .8) : 0;
-    return { r: R.r + flute, y: R.y + mesa };
-  });
-}
-
-// 2. Sculpted / pinnacled calved iceberg: dramatic asymmetric twin ridges, carved blue saddle, sharp fracture facets
-function spireGeo() {
-  const rings = [
-    { y: -.60, r: .82, cap: 0, cav: .65 },
-    { y: -.15, r: 1.10, cap: 0, cav: .75 },
-    { y: .03, r: .91, cap: 0, cav: .92 },
-    { y: .22, r: .94, cap: 0, cav: .35 },
-    { y: .52, r: .68, cap: .15, cav: .25 },
-    { y: .82, r: .34, cap: .45, cav: .10 },
-  ];
-  return buildHull(rings, 14, () => [-.12, 1.0, .05, .75, 0], 1.15, (R, P, ri) => {
-    if (ri <= 2) return null;
-    // asymmetric twin-peak silhouette: main spire on -x, secondary ridge on +x, deep carved saddle in between
-    const main = Math.exp(-((P.c + .7) ** 2 + (P.s - .15) ** 2) * 1.4);
-    const side = Math.exp(-((P.c - .75) ** 2 + (P.s + .2) ** 2) * 1.8) * .68;
-    const saddle = Math.exp(-(P.c * P.c) * 4.5);
-    const lift = (ri - 2) / 3;
-    const y = R.y * (.52 + .62 * Math.max(main, side) - .24 * saddle * lift);
-    const r = R.r * (.85 + .22 * Math.max(main, side) - .14 * saddle * lift);
-    return { r, y, cav: clamp(R.cav + saddle * .55 * lift) };
-  });
-}
-
-// 3. Growler / bergy bit: low wave-sculpted faceted ice chunk
-function growlerGeo() {
-  const rings = [
-    { y: -.72, r: .80, cap: 0, cav: .6 },
-    { y: -.14, r: 1.08, cap: 0, cav: .75 },
-    { y: .05, r: .92, cap: 0, cav: .82 },
-    { y: .45, r: .84, cap: .25, cav: .20 },
-    { y: .86, r: .46, cap: .85, cav: .05 },
-  ];
-  return buildHull(rings, 11, () => [.06, 1.0, -.04, .9, 0], 1.25, (R, P, ri) => {
-    if (ri < 3) return null;
-    return { y: R.y * (.85 + .22 * Math.cos(P.a - .6)) };
-  });
-}
-
-// 4. Sea ice floe / pancake ice: flat polygonal slab with raised frost rim and deep underwater keel
+// Sea ice floe / pancake ice: flat polygonal slab with raised frost rim and deep underwater keel
 function floeGeo() {
   const rings = [
     { y: -1.8, r: .88, cap: 0, cav: .7 }, // deep underwater keel so waves never expose a gap
@@ -281,7 +227,7 @@ export class IceField {
     this.frozenMesh = new THREE.Mesh(sheetGeo);
     this.frozenMesh.frustumCulled = false; this.frozenMesh.renderOrder = -4; this.frozenMesh.visible = false; this.frozenMesh.userData.still = true;
     // procedural instanced meshes for icebergs (tabular, spire, growler) and sea ice floes
-    this.geos = { tab: tabGeo(), spire: spireGeo(), growler: growlerGeo(), floe: floeGeo() };
+    this.geos = { floe: floeGeo() }; for (const [k, n] of Object.entries(SORTS)) for (let i = 0; i < n; i++) this.geos[k + i] = bergGeo(k, i + 1);
     this.mat = material({ vert: BERG_V(false), frag: BERG_F, uniforms: { uLevel: waterU.uLevel, uSurf: waterU.uSurf, uFade: waterU.uFade }, side: THREE.FrontSide });
     this.depMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;\n' + BERG_V(true), fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: { uLevel: waterU.uLevel, uSurf: waterU.uSurf, uTime: G.uTime }, side: THREE.FrontSide });
     this.meshes = {}; this.casters = [];
@@ -344,12 +290,10 @@ export class IceField {
     // Icebergs & sea ice floes
     const B = T.bergs || [], F = T.floes || [];
     const floeN = Math.round(F.length * this.q.floeK);
-    this.fill('tab', B.filter(b => b.kind === 'tab'), 3);
-    this.fill('spire', B.filter(b => b.kind === 'spire'), 2);
-    this.fill('growler', B.filter(b => b.kind === 'growler'), 1);
+    for (const [k, n] of Object.entries(SORTS)) for (let i = 0; i < n; i++) this.fill(k + i, B.filter(b => b.kind === k && (b.seed * 97 | 0) % n === i), k === 'tab' ? 3 : k === 'spire' ? 2 : 1);
     this.fill('floe', floeN < F.length ? F.slice(0, floeN) : F, 0);
     if (this.q.cast) {
-      for (const k of ['tab', 'spire', 'growler']) if (this.meshes[k].visible) this.casters.push(this.e.caster(this.meshes[k], this.depMat, 2));
+      for (const k in this.meshes) if (k !== 'floe' && this.meshes[k].visible) this.casters.push(this.e.caster(this.meshes[k], this.depMat, 2));
     }
   }
 }
