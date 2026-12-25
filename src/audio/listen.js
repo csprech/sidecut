@@ -15,7 +15,7 @@ export class Ear {
     else if (t === 'slap') this.say('slap', e.v); else if (t === 'railOn') this.say('railOn', kindOf(e.kind), (e.hit || 0) + .5, R?.rail?.len || 6, R?.rs || 0, e.clip || 0, thick(R?.rail)); else if (t === 'clank') this.say('clank', kindOf(e.kind), e.v, R?.rail?.len || 6, R?.rs || 2, 0, thick(R?.rail)); else if (t === 'railOff') this.say('railOff');
     else if (t === 'bail') { if (R) { this.say('fall', clamp((e.res?.impact ?? 3) + (e.impact || 0) * .25, 2, 14)); if (C > .02) this.say('gasp', clamp((e.res?.air || .4) / 1.5), d, C); this.tired = 1; } else this.say('crash', 8); }
     else if (t === 'whumpf' || t === 'slab') this.say('crack', t === 'slab' ? 1.25 : .55, e.x ?? 0, e.x === undefined ? 0 : this.g.T.ground(e.x, e.z), e.z ?? 0);
-    else if (t === 'airbag') this.say('bag', 1);
+    else if (t === 'airbag') this.say('bag', 1); else if (t === 'crack') this.say('crust', e.v);
   }
   // what the board and the body are doing, written into the part that is kept for the replay
   body(g, p) {
@@ -24,7 +24,7 @@ export class Ear {
     if (on === 'sled') { const s = S.sf; p[P.mode] = M.sled; p[P.thr] = S.thr; p[P.speed] = p[P.sledV] = S.speed; p[P.sledAir] = S.airT > .05 ? 1 : 0; p[P.powder] = s.powder || 0; p[P.ice] = s.ice || 0; return; }
     if (on === 'foot') { p[P.mode] = M.foot; p[P.speed] = g.walk.speed; p[P.powder] = g.walk.powder || 0; return; }
     const s = R.sf; p[P.tip] = R.mode === 'air' ? 0 : clamp((R.sup || 0) / .72, -1, 1); p[P.crouch] = clamp(R.crouch || 0); p[P.mode] = R.mode === 'ground' ? M.ground : R.mode === 'rail' ? M.rail : M.air; p[P.speed] = R.speed; p[P.slip] = R.slip; p[P.edge] = R.edge; p[P.carve] = R.carveG; p[P.load] = R.load; p[P.powder] = s.powder || 0; p[P.ice] = s.ice || 0; p[P.groom] = s.groom ?? .5; p[P.press] = R.press; p[P.spin] = R.w ? Math.hypot(R.w.x, R.w.y, R.w.z) : 0;
-    if (R.mode === 'ground') { const h = Math.hypot(R.n.x, R.n.z); p[P.cord] = h > .04 ? (R.v.x * R.n.z - R.v.z * R.n.x) / h : 0; }
+    { const q = R.snow; if (q) { p[P.wet] = q.wet || 0; p[P.hard] = q.hard || 0; p[P.crust] = q.crust || 0; p[P.thru] = R.thru || 0; } } if (R.mode === 'ground') { p[P.rock] = s.rock ? 1 : T.rockAt ? smooth(.34, .55, T.rockAt(R.p.x, R.p.z)) * .5 * (1 - (s.powder || 0)) : 0; const h = Math.hypot(R.n.x, R.n.z); p[P.cord] = h > .04 ? (R.v.x * R.n.z - R.v.z * R.n.x) / h : 0; }
     else if (R.mode === 'rail' && R.rail) { const co = R.rt ? R.f.x * R.rt.x + R.f.y * R.rt.y + R.f.z * R.rt.z : 1, c2 = co * co, pr = Math.min(1, Math.abs(R.press)); p[P.railKind] = kindOf(R.rail.kind); p[P.railLen] = R.rail.len; p[P.railR] = thick(R.rail); p[P.railAt] = R.rs + (R.sup || 0) * co; p[P.rv] = R.rv; p[P.railLoad] = clamp(R.load ?? 1, .3, 3); p[P.across] = 1 - Math.abs(co); /* the base lies along it for 1.1 m, in a press for a hand's breadth, across it for the width of the board; the steel edges touch when it is crossed or hangs off one side */ p[P.patch] = .26 + .84 * c2 * (1 - .85 * smooth(.25, .9, pr)); p[P.edge] = Math.max(.6 * (1 - c2), c2 * smooth(.05, .13, Math.abs(R.rl || 0))); const q = this.steel; q[0] = R.p.x; q[1] = R.p.y; q[2] = R.p.z; }
     else if (R.mode === 'air') { const h = R.p.y - T.height(R.p.x, R.p.z); p[P.hush] = smooth(.8, 3.2, h) * Math.exp(-((R.v.y / 3) ** 2)); } // the still moment at the top
     const dp = Math.abs(R.press - this.press); this.press = R.press; if (R.mode !== 'air' && dp * 60 * Math.abs(R.press) > 1.2 && this.cool <= 0) { this.cool = .12; this.say('creak', clamp(dp * 9)); } // straps and base plates take the strain of a press
