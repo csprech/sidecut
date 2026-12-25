@@ -34,7 +34,7 @@ export class Atlas {
     this.sized = new ResizeObserver(() => { this.lay = null; });
   }
   get app() { return this.ui.app; }
-  soon() { this.t0 ||= setTimeout(() => plotter.start(), 1400); } // the menu is there and has nothing to do: the globe gets ready for the first time it is wanted
+  soon() { this.t0 ||= setTimeout(() => { this.t0 = 0; if (this.ui.active && !this.app.loading) plotter.start(); }, 1400); } // the menu is there and has nothing to do: the globe gets ready for the first time it is wanted
   get live() { const s = this.ui.stack.at(-1); return !this.ui.modal && !!s && (s.name === 'locations' || s.name === 'place'); }
   get own() { const s = this.app.game.spec; return s && !s.custom && s.base.type === 'real' ? s.base.loc : null; } // where the rider is
   best(q) { let b = null; for (const r of q.runs) { const v = this.app.best(q.id, r); if (v && (!b || v > b[0])) b = [v, r.name]; } return b; }

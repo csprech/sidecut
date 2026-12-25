@@ -19,9 +19,18 @@ function unpack(s) {
   } const a = new Float32Array(out.length * 3); out.forEach((q, i) => a.set(q, i * 3)); return a;
 }
 
-export function program(gl, vs, fs, names) {
+// Asking whether a shader is done makes the whole graphics process wait for it, and the game with it: a stop of two seconds for whoever starts to ride just then.
+// So this only starts them, all side by side, and looks now and then whether they are done without waiting. program() then takes the ready ones.
+const early = new WeakMap(), start = (gl, vs, fs) => {
   const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n' + s); gl.compileShader(h); gl.attachShader(p, h); p[t] = h; }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) + '\n' + gl.getShaderInfoLog(p[gl.VERTEX_SHADER]) + '\n' + gl.getShaderInfoLog(p[gl.FRAGMENT_SHADER]));
+  gl.linkProgram(p); return p;
+};
+export async function begin(gl, list) {
+  const X = gl.getExtension('KHR_parallel_shader_compile'); if (!X) return; let m = early.get(gl); if (!m) early.set(gl, m = new Map()); const P = list.map(([vs, fs]) => { const p = start(gl, vs, fs); m.set(vs + fs, p); return p; });
+  while (!gl.isContextLost() && P.some(p => !gl.getProgramParameter(p, X.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 30));
+}
+export function program(gl, vs, fs, names) {
+  const m = early.get(gl), p = m?.get(vs + fs) || start(gl, vs, fs); m?.delete(vs + fs); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) + '\n' + gl.getShaderInfoLog(p[gl.VERTEX_SHADER]) + '\n' + gl.getShaderInfoLog(p[gl.FRAGMENT_SHADER]));
   p.u = {}; for (const n of names) p.u[n] = gl.getUniformLocation(p, n); return p;
 }
 export const QUAD = 'void main(){ vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1)*4. - 1.; gl_Position = vec4(p, 0., 1.); }';
@@ -66,9 +75,11 @@ float shape(vec2 p, float r, float k){ if (k < .5) return length(p) - r; if (k <
 void main(){ float d = shape(vP, vB.x, vB.y), in1 = clamp(.5 - d, 0., 1.), rim = clamp(1.6*uDpr + .5 - d, 0., 1.); vec3 c = mix(uInk, vB.z > 1.5 ? uYou : vec3(.957), in1); float a = rim;
   if (vB.z > .5 && vB.z < 1.5 || vB.w > 1.5){ float g = abs(shape(vP, vB.x + 4.5*uDpr, vB.y)) - .8*uDpr; float k = clamp(.5 - g, 0., 1.); c = mix(c, vec3(.957), k*(1. - in1)); a = max(a, k); } a *= min(vB.w, 1.); o = vec4(c*a, a); }`;
 
+export const canvasGL = c => c.getContext('webgl2', { alpha: false, antialias: false, depth: true, powerPreference: 'high-performance' });
 export class Globe {
+  static get shaders() { return [[QUAD, DISC], [LINE_V, LINE_F], [INK_V, INK_F], [MARK_V, MARK_F]]; }
   constructor(canvas, gl) {
-    this.c = canvas; gl ||= canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, powerPreference: 'high-performance' }); if (!gl) throw new Error('no WebGL2'); this.gl = gl;
+    this.c = canvas; gl ||= canvasGL(canvas); if (!gl) throw new Error('no WebGL2'); this.gl = gl;
     this.disc = program(gl, QUAD, DISC, ['uC', 'uR', 'uDpr', 'uClip', 'uNear', 'uF', 'uSun', 'uInk', 'uBack', 'uRelief', 'uShore']); this.pl = program(gl, LINE_V, LINE_F, ['uC', 'uS', 'uR', 'uW', 'uF', 'uCol', 'uClip']); this.pi = program(gl, INK_V, INK_F, ['uC', 'uS', 'uR', 'uInk']); this.pm = program(gl, MARK_V, MARK_F, ['uS', 'uInk', 'uYou', 'uDpr']);
     this.none = gl.createVertexArray(); this.sets = {}; this.live = { ink: this.set(4, 4), mark: this.set(2, 4) }; this.ready = false;
   }
