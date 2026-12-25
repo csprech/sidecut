@@ -59,7 +59,7 @@ def shore(h, P, x, z, c):  # what stands in the water of the arctic and antarcti
     if not k or L is None: return h
     e, n = turn(P, x, z); q = np.nan_to_num(grid(['cop30'], P['lat'], P['lon'], e[::4, ::4], n[::4, ::4], max(30, c))); q = map_coordinates(q, np.mgrid[:h.shape[0], :h.shape[1]] / 4., order=1, mode='nearest'); o = np.abs(q) < .3
     if not o.any(): return h
-    s = float(np.median(h[o])); w = o | (h < s + .5); from_ = distance_transform_edt(~w); w = from_ * c < 1.5 * c; back = distance_transform_edt(w); w = back * c > 1.5 * c  # closes slits
+    s = float(np.median(h[o])); w = o | (h < s + .5); from_ = distance_transform_edt(~w); w = from_ * c < 1.5 * c; back = distance_transform_edt(w); w = back * c > 1.5 * c; l, _ = label(~w); w |= np.bincount(l.ravel())[l] * c * c < 3000  # closes slits, drops islets
     d = distance_transform_edt(~w) * c; return np.where(w, L - .5, np.minimum(np.maximum(h - s + L, L + .3), L + .3 + k * d + 4 * np.maximum(0, d - 25)))
 
 def level(P):  # the arctic and antarctic models count from the ellipsoid, not from the sea
