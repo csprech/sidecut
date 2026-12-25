@@ -1,0 +1,6 @@
+{
+  "lat": 31.06272, "lon": -7.92420, "bearing": 290,
+  "play": "cop30", "mid": "cop30", "far": "cop30,tiles",
+  "rock": { "dip": 14, "toward": 330, "bed": 16, "gullies": 1.2, "drain": 9000, "seed": 9 },
+  "snow": { "depth": 2.7, "stick": 49, "bury": 1.7, "wind": 285, "seed": 9 }
+}

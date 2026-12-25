@@ -16,8 +16,8 @@ def _ridge(N, size):  # smooth-crested angular ridges without grid-axis creases
     return (1 - 2 * np.abs(blur(N(size), .9))).astype(np.float32)
 
 def refine(h0, P, res=30.):
-    """h0: heights with one metre cells, smooth between the points of the model. res: size of the model's cells."""
-    o = {'seed': 3, 'dip': 25, 'toward': 0, 'bed': 14, 'layers': 1, 'gullies': 1, 'boulders': 1, **(P.get('rock') or {})}
+    """h0: heights with one metre cells, smooth between the points of the model. res: size of the model's cells. rock.drain: a gully counts at most this much ground above it (m2), so that no canyon is cut into the floor of a cirque where all its water comes together."""
+    o = {'seed': 3, 'dip': 25, 'toward': 0, 'bed': 14, 'layers': 1, 'gullies': 1, 'boulders': 1, 'drain': 1e9, **(P.get('rock') or {})}
     H, W = h0.shape; q = res / 1.8; h0 = h0.astype(np.float32)
     # Stage 1 (4 m): macro buttresses, ribs and couloirs (12 to 40 m)
     c = 4.; g4 = h0[:H // 4 * 4, :W // 4 * 4].reshape(H // 4, 4, W // 4, 4).mean((1, 3))
@@ -26,7 +26,7 @@ def refine(h0, P, res=30.):
     soft4 = (sm(tan(24), tan(38), s4) * np.clip(1 + .45 * N4(45.), .25, 2.)).astype(np.float32)
     stand4 = np.clip(tan(48) + wall4 * (tan(70) - tan(48)) * (1 + .2 * N4(22.)), .85, 3.8).astype(np.float32)
     for _ in range(18):
-        A = fast.flow(h, fast.rank(h), c, 2.2)
+        A = np.minimum(fast.flow(h, fast.rank(h), c, 2.2), o['drain'])
         h = fast.carve(h, A, c, .0036 * o['gullies'], .62, .8, soft4); h = fast.crumble(h, c, stand4, .45); h += .4 * blur(g4 - h, q / c)
     # Stage 2 (2 m): secondary chutes, angular ribs and rock blocks (6 to 16 m)
     c = 2.; g2 = h0[:H // 2 * 2, :W // 2 * 2].reshape(H // 2, 2, W // 2, 2).mean((1, 3))
@@ -35,7 +35,7 @@ def refine(h0, P, res=30.):
     soft2 = (face2 * np.clip(1 + .4 * N2(24.), .25, 1.9)).astype(np.float32)
     stand2 = np.clip(tan(50) + wall2 * (tan(72) - tan(50)) * (1 + .2 * N2(14.)), .9, 4.0).astype(np.float32)
     for _ in range(6):
-        A = fast.flow(h, fast.rank(h), c, 2.5)
+        A = np.minimum(fast.flow(h, fast.rank(h), c, 2.5), o['drain'])
         h = fast.carve(h, A, c, .0022 * o['gullies'], .55, .35, soft2); h = fast.crumble(h, c, stand2, .4); h += .3 * blur(g2 - h, q / c)
     # Stage 3 (1 m): rock strata, fractured cliff detail and talus/moraine surface
     h = _up(h, H, W); N = Noise(h0.shape, 1., o['seed'] + 13); b = blur(h, 3); s = slope(b, 1.); face, wall = sm(tan(28), tan(43), s), sm(tan(40), tan(55), s)
