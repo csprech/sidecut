@@ -24,7 +24,7 @@ export class Scout {
     this.ways = R.filter(r => !r.free).map(r => { const pts = drape(T, r.pts, 8), q = sum(T, pts); return { n: r.name, pts, vis: null, drop: q.drop, most: q.most }; }); this.event();
   }
   // the event that is on: its gate, its finish, and what the face between them has to offer
-  event() { this.wait4?.(); this.wait4 = null; if (this.tr && (this.tr.id !== this.id || !this.free)) this.tr = null; this.E = eventOf(this.T, this.g.run); this.mem = new WeakMap(); this.fin = null; this.photo = null; this.replan(); this.flags(); }
+  event() { this.wait4?.(); this.wait4 = null; if (this.tr && (this.tr.id !== this.id || !this.free)) this.tr = null; const R = this.g.runs || [], way = r => r?.pts?.length; /* parks have no way down: the face is still the one of the freeride event */ this.E = eventOf(this.T, way(this.g.run) ? this.g.run : R.find(r => r.free) || R.find(way)); this.mem = new WeakMap(); this.fin = null; this.photo = null; this.replan(); this.flags(); }
   get end() { return this.E.end; } get low() { return this.E.low; } get F() { return this.E.F; } get free() { return !!this.g.run?.free; }
   // a stop of the tour: the others have ridden already, their lines can be looked at, and the best three are in the list beside yours
   join(tour, id, runs) { const F = field(tour.d.seed, tour.at, runs.map(R => R.map(S => S.s))).map(q => ({ ...q, S: runs[q.r][q.i] })); this.tr = { t: tour, id, no: tour.at, F, top: [...F].sort((a, b) => b.s - a.s).slice(0, 3), closed: false }; }
