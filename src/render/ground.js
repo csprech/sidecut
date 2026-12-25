@@ -4,9 +4,9 @@ import { G, use, material, fsq, pass, rt, HEIGHT, ROCKS } from './shaders.js';
 import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js'; import { Field } from './gi.js';
 import { WOODS_V, WOODS_F, uWoods } from './farWoods.js';
 import { PW, PH, MN, FN } from '../terrain.js';
-import { clamp, smooth } from '../util.js';
+import { clamp, smooth } from '../util.js'; import { Quads } from './quads.js';
 
-const GRID = 32, ROOT = 65536;
+const GRID = 32, ROOT = 65536, MAXN = 3000;
 const f32tex = (data, w, h) => { const t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.FloatType); t.internalFormat = 'R32F'; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
 const VERT = /* glsl */`
@@ -62,10 +62,10 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz)
 
 export class Ground {
   constructor(renderer, scene) {
-    this.r = renderer; this.lodK = 2.6; this.leaf = 16; this.detail = 1; this.frame = 0;
+    this.r = renderer; this.tree = new Quads(ROOT, MAXN); this.lodK = 2.6; this.leaf = 16; this.detail = 1; this.frame = 0;
     const g = new THREE.InstancedBufferGeometry(), v = [], ix = []; for (let j = 0; j <= GRID; j++) for (let i = 0; i <= GRID; i++) v.push(i / GRID, 0, j / GRID);
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * 3000), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * MAXN), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
     this.foc = new THREE.Vector3(1e6, 0, 1e6); this.near = 1; this.uFoc = { value: new THREE.Vector2(1e6, 1e6) }; this.stamps = new Marks(renderer); this.maps = new SnowMaps(renderer, this.stamps); this.uLod = { value: new THREE.Vector4(1, 0, 0, 0) }; this.uEye = { value: new THREE.Vector3() }; this.uBrush = { value: new THREE.Vector3(0, 0, 10) }; this.uBrushOn = { value: 0 };
     const vu = { ...use('uPlayH', 'uMidH', 'uFarH', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath'), ...uWoods, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
     this.mat = material({ vert: VERT, frag: FRAG, uniforms: { ...vu, ...snowMaps(), ...use('uPlayN', 'uFarN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uWind'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
@@ -92,7 +92,7 @@ export class Ground {
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
     G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; this.canopy(); this.normals(true); this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling
-    this.bounds = new Map();
+    this.tree.clear();
   }
   canopy() { this.field.plant(this.T.trees); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } this.tSurf.needsUpdate = true; }
   normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
@@ -107,15 +107,6 @@ export class Ground {
   }
   updateGI(per = 1) { this.field.update(per, this.live, this.rest || 3, this.rest > 20 ? 40 : 150); }
 
-  // choose quadtree nodes for a camera; `margin` inflates culling for shadow casters
-  select(eye, frustum, maxDist = 1e9, coarse = 1) {
-    const T = this.T, out = this.nodes.array, K = this.lodK * coarse, leaf = this.leaf, near = this.near, F = this.foc; let n = 0; const box = new THREE.Box3(), hy = T.ground(eye.x, eye.z); this.uLod.value.y = hy; this.uEye.value.copy(eye); this.uFoc.value.set(F.x, F.z);
-    const bound = (x, z, s) => { const k = x + ',' + z + ',' + s; let b = this.bounds.get(k); if (!b) { let lo = 1e9, hi = -1e9; const st = s > 2048 ? 12 : 4; for (let i = 0; i <= st; i++) for (let j = 0; j <= st; j++) { const h = T.wide(x + s * i / st, z + s * j / st); lo = Math.min(lo, h); hi = Math.max(hi, h); } const pad = Math.min(s * .3, 260) + (this.pad || 14); this.bounds.set(k, b = [lo - pad, hi + pad]); } return b; };
-    const walk = (x, z, s, b) => {
-      b = s < 16 ? b : bound(x, z, s); box.min.set(x, b[0], z); box.max.set(x + s, b[1], z + s); const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), d = Math.min(Math.hypot(dx, dz, eye.y - hy), Math.hypot(Math.max(x - F.x, 0, F.x - x - s), Math.max(z - F.z, 0, F.z - z - s))); if (d > maxDist || (frustum && !frustum.intersectsBox(box))) return;
-      if ((s > leaf || s > near && d < 34) && d < s * K * .5) { const h = s / 2; walk(x, z, h, b); walk(x + h, z, h, b); walk(x, z + h, h, b); walk(x + h, z + h, h, b); return; }
-      if (n < 3000) out.set([x, z, s, s * K], n++ * 4);
-    };
-    walk(-ROOT / 2, -ROOT / 2, ROOT); this.mesh.geometry.instanceCount = n; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, n * 4); this.nodes.needsUpdate = true; if (this.bounds.size > 60000) this.bounds.clear(); return n;
-  }
+  // choose quadtree nodes for a camera
+  select(eye, frustum, maxDist = 1e9, coarse = 1) { this.uLod.value.y = this.T.ground(eye.x, eye.z); this.uEye.value.copy(eye); this.uFoc.value.set(this.foc.x, this.foc.z); const n = this.tree.pick(this.nodes.array, this.T, eye, this.uLod.value.y, this.foc, frustum, this.lodK * coarse, this.leaf, this.near, maxDist, this.pad || 14); this.mesh.geometry.instanceCount = n; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, n * 4); this.nodes.needsUpdate = true; return n; }
 }
