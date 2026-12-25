@@ -97,7 +97,7 @@ export class Rider {
       // latG: how hard the snow really pushes sideways, g, + toward the rider's right
       latG: 0,
       // sideA: the same, m/s2, as the legs feel it. nl: how much of the weight presses the board into the snow, g. know: the edge hold the rider reckons with. chat: how hard the edge is skipping, 0-1. sink: how deep the board runs in loose snow, m. thru: broken through a crust, 0-1
-      sideA: 0, nl: 1, know: 0, wash: 0, chat: 0, chatP: 0, sink: 0, thru: 0,
+      sideA: 0, nl: 1, know: 0, wash: 0, rtS: 0, chat: 0, chatP: 0, sink: 0, thru: 0,
       // lean: how far the body is tipped over into the turn, radians, + toward the rider's right, and how fast that changes
       lean: 0, leanV: 0, fore: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. swung: how much of a swing is used up. clear: how long the legs may be to get over an edge
@@ -156,9 +156,9 @@ export class Rider {
     const want = Math.max(S.mode === 'rail' ? .34 + .12 * Math.abs(Math.sin(S.ryw)) + .34 * Math.exp(-S.railT * 2.6) : .18, I.rt * .95, /* on steel the knees stay soft: they swallow the hit, then stay a little bent */ S.mode === 'air' ? S.grabAmt * .9 : .5 * Math.abs(S.bend)) + (S.mode === 'ground' ? clamp((Math.hypot(S.gl, S.sideA / G) - 1) * .10, 0, .3) : 0);
     if (rel > .25 && S.crouch > .32 && S.popT <= 0 && S.mode !== 'air') {
       S.nol = Math.abs(S.press) > .24 ? Math.sign(S.press) * S.sw : S.mode === 'rail' && Math.abs(S.sup) > .28 ? Math.sign(S.sup) * S.sw : -.45; // jump out of a press or nose/tail contact and it goes off that end, otherwise a touch off the tail
-      S.popT = .32; S.popAcc = 0; S.popV = Math.pow(clamp((S.crouch - .18) / .75), .85) * (2.45 + S.setup.flex * .6) * (1 + .12 * Math.abs(S.press)) * lerp(1, .5, S.mode === 'ground' && S.speed > 2 ? Math.max(smooth(.05, .3, S.v.y / S.speed), smooth(1.4, 2.4, S.dig)) : 0); /* legs already holding up two riders' worth of weight have less left to jump with */ S.legV = Math.max(S.legV, S.popV * .5); S.popA = ((S.popV * 1.25) ** 2 - S.legV ** 2) / (2 * Math.max(.05, .90 - S.leg)); S.emit('pop', { v: S.popV });
+      S.popT = .32; S.popAcc = 0; S.popV = Math.pow(clamp((S.crouch - .18) / .75), .6) * (2.45 + S.setup.flex * .6) * (1 + .12 * Math.abs(S.press)) * lerp(1, .5, S.mode === 'ground' && S.speed > 2 ? Math.max(smooth(.05, .3, S.v.y / S.speed), smooth(1.4, 2.4, S.dig)) : 0); /* legs already holding up two riders' worth of weight have less left to jump with */ S.legV = Math.max(S.legV, S.popV * .5); S.popA = ((S.popV * 1.25) ** 2 - S.legV ** 2) / (2 * Math.max(.05, .90 - S.leg)); S.emit('pop', { v: S.popV });
     }
-    else if (rel > .25 && S.crouch > .32 && S.mode === 'air' && S.airT < S.assist.pop && S.tkRt > .3 && !S.latePop) { const k = .46 * smooth(S.assist.pop * 1.6, S.assist.pop * .4, S.airT), v = Math.pow(clamp((S.crouch - .18) / .75), .85) * (2.45 + S.setup.flex * .6) * k * BODY; S.latePop = true; S.v.addScaledVector(S.tn, v); S.legV = Math.max(S.legV, v); S.predict(); S.air0 = S.airT + S.tLand; S.emit('pop', { v }); } // a thumb that comes off the trigger just after the lip: the tail was still on it
+    else if (rel > .25 && S.crouch > .32 && S.mode === 'air' && S.airT < S.assist.pop && S.tkRt > .3 && !S.latePop) { const k = .46 * smooth(S.assist.pop * 1.6, S.assist.pop * .4, S.airT), v = Math.pow(clamp((S.crouch - .18) / .75), .6) * (2.45 + S.setup.flex * .6) * k * BODY; S.latePop = true; S.v.addScaledVector(S.tn, v); S.legV = Math.max(S.legV, v); S.predict(); S.air0 = S.airT + S.tLand; S.emit('pop', { v }); } // a thumb that comes off the trigger just after the lip: the tail was still on it
     const c0 = S.crouch;
     if (S.mode === 'air') { const k = want > S.crouch ? 15 : 7; S.crouchV += ((want - S.crouch) * k * k * .5 - S.crouchV * k * 1.45) * dt; S.crouch = clamp(S.crouch + S.crouchV * dt, 0, 1.05); }
     else { // muscles hold up what they are used to holding, give way under a blow, and take their time to stand up again
@@ -424,8 +424,8 @@ export class Rider {
       S.popAcc = Math.max(0, S.legV * BODY); S.popT -= dt; S.popped = S.t; if (S.popT <= 0 || S.leg >= .90) { if (n.y < .8 && v.y > 1 && S.stays()) S.popT = S.popAcc = 0; /* standing up in the bend of a wall: that is a pump, not a jump */ else return S.takeoff(I); }
     }
     // pumping: extending against the extra load of a transition does real work
-    const curv = Math.max(0, S.gl - n.y) * G;
-    if (curv > 1.5 && sp > 2 && S.crouchRate < 0) v.addScaledVector(_c.copy(v).normalize(), clamp(curv * -S.crouchRate * .4 / sp, 0, 14) * dt);
+    // What the legs give is their push times the way they go: standing up in a dip, where you are heavy, and folding over a crest, where you are light, both drive you on. Moved the wrong way round on purpose, they take it away again
+    { const curv = (S.gl - n.y) * G, up = -S.crouchRate * FOLD, by = (I.rt - S.rtS) * 9; S.rtS = damp(S.rtS, I.rt, 9, dt); if (sp > 2 && S.landT > .4 && !(S.dive > .02)) { const own = smooth(.4, 1.6, Math.abs(by)) * (by * up < 0 ? 1 : 0), P = curv * up * BODY, k = curv > 1.5 && up > 0 ? Math.max(1, own) : own * (P < 0 ? .5 : 1); if (k) v.addScaledVector(_c.copy(v).normalize(), clamp(P * k / sp, -3, 12) * dt); } else if (curv > 1.5 && sp > 2 && up > 0) v.addScaledVector(_c.copy(v).normalize(), clamp(curv * up / sp, 0, 14) * dt); }
 
     // --- integrate and resolve against the snow
     const y0 = p.y, n0 = _d.copy(n); p.addScaledVector(v, dt); const h = S.normal(p, n), pen = h - p.y;
