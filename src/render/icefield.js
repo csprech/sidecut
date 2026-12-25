@@ -199,8 +199,8 @@ void main(){
   float rough = mix(mix(.24, .12, deepBlue), .06, wet), F = .018 + .982*pow(1. - nv, 5.);
   // forward & wrap subsurface scatter through sunlit glacial ridges
   float thin = (1. - cav*.6)*smoothstep(2.5, -.1, h*.12 + cav);
-  vec3 sss = uSunCol*gRed*sv*vec3(.14, .56, .74)*(.22*sat((dot(N, uSun) + .45)/1.45) + .55*pow(sat(dot(-V, uSun)), 3.2))*thin;
-  vec3 iceC = iceAlb*(uSunCol*gRed*sv*nl/PI*.92 + amb*.96) + sss + uSunCol*gRed*sv*F*D_ggx(sat(dot(Nf, H)), max(rough*rough, .005))*.32*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .04, R.z), 1. + rough*6.)*F*.82;
+  vec3 sss = uSunCol*gRed*sv*vec3(.14, .56, .74)*(.15*sat((dot(N, uSun) + .45)/1.45) + .55*pow(sat(dot(-V, uSun)), 3.2))*thin;
+  vec3 iceC = iceAlb*(uSunCol*gRed*sv*nl/PI*.82 + amb*.92) + sss + uSunCol*gRed*sv*F*D_ggx(sat(dot(Nf, H)), max(rough*rough, .005))*.32*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .04, R.z), 1. + rough*6.)*F*.82;
 
   // snow cap lit with snowLit for exact match with mountain snow
   vec3 c = iceC;
