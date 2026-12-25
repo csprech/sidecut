@@ -17,7 +17,7 @@ export function air(T, rh, p = 1, f = 8000) {
 export const edge = (d, f, c = 328) => { const N = 2 * d * f / c; return N <= -.12 ? 0 : N < 0 ? 4.8 * (1 + N / .12) : Math.min(25, 10 * Math.log10(3 + 20 * N)); };
 
 export class Place {
-  constructor(sr, bits = 8) { const n = 1 << bits; this.sr = sr; this.n = n; this.B = new Float32Array(n); this.w = 0; this.x = new Float64Array(BL); this.c = new Float64Array(15); this.t = new Float64Array(15); this.new = true; this.e = this.quiet = 0; this.D = this.to = this.old = 0; this.mix = 1; this.cut = 0; this.clear(); this.sk = 1 - Math.exp(-TAU * 3000 / sr); this.speed(328); this.aim(0, 0, 1, 4); this.new = true; }
+  constructor(sr, bits = 8) { const n = 1 << bits; this.sr = sr; this.n = n; this.B = new Float32Array(n); this.w = 0; this.x = new Float64Array(BL); this.c = new Float64Array(16); this.t = new Float64Array(16); this.new = true; this.e = this.quiet = 0; this.D = this.to = this.old = 0; this.mix = 1; this.cut = 0; this.clear(); this.speed(328); this.aim(0, 0, 1, 4); this.new = true; }
   clear() { this.l1 = this.l2 = this.s1 = this.s2 = this.sh = this.xl = this.xr = this.el = this.er = 0; this.B.fill(0); this.e = 0; }
   speed(c) { this.cs = c; const k = this.sr * HEAD / c; this.k = k; this.pa = (k - 1) / (k + 1); this.base = Math.ceil(k) - k + 1; } // base: so that from straight ahead the delay is a whole number of samples and nothing is lost in between
   // x right, y up, z ahead of the head, metres. d is how far (left out: from x, y and z). o: how much further it is around what stands between, metres (below zero: nothing does). a8: dB per metre the air takes at 8 kHz. g loudness. lead: metres that pass without delay
@@ -29,14 +29,14 @@ export class Place {
       let e = Math.atan2(y, z) * 57.29578; if (e < -90) e += 360; let i = 0; while (i < PINNA.length - 2 && PINNA[i + 1][0] < e) i++; const A = PINNA[i], B = PINNA[i + 1], u = clamp((e - A[0]) / (B[0] - A[0])), r = Math.sqrt(Math.max(0, 1 - x * x)), db = (A[2] + (B[2] - A[2]) * u) * (.3 + .7 * r), w = TAU * Math.min(sr * .45, A[1] + (B[1] - A[1]) * u) / sr, G = Math.exp(db * .05756462732), s = Math.sin(w) / 8.4, a0 = 1 / (1 + s / G);
       t[8] = (1 + s * G) * a0; t[9] = t[11] = -2 * Math.cos(w) * a0; t[10] = (1 - s * G) * a0; t[12] = (1 - s / G) * a0; t[13] = amp((A[3] + (B[3] - A[3]) * u) * r);
     }
-    // two gentle low passes, each 3 dB down where the air takes 6 dB. What bends around an edge loses its highs first
-    let f = 8000 * Math.pow(6 / Math.max(.01, a8 * d), .625); if (o > -.5) { const a = edge(o, 300, c), b = edge(o, 3000, c); gl *= amp(-a); gr *= amp(-a); f = Math.min(f, 3000 / Math.sqrt(Math.max(1e-3, Math.pow(10, (b - a) / 20) - 1))); } t[14] = f > sr * .42 ? 1 : 1 - Math.exp(-TAU * f / sr); t[0] = gl; t[1] = gr;
+    // two gentle low passes, each 3 dB down where the air takes 6 dB. What bends around an edge loses its highs first: a step between 300 Hz and 8 kHz, within 2 dB of the book
+    const f = 8000 * Math.pow(6 / Math.max(.01, a8 * d), .625); let fs = 3000; if (o > -.5) { const a = edge(o, 300, c), h = amp(a - edge(o, 8000, c)); gl *= amp(-a); gr *= amp(-a); t[13] *= h; fs -= 2400 * Math.min(1, 3 - 3 * h); } t[15] = 1 - Math.exp(-TAU * fs / sr); t[14] = f > sr * .42 ? 1 : 1 - Math.exp(-TAU * f / sr); t[0] = gl; t[1] = gr;
     const D = clamp((d - lead) / c * sr, 0, this.n - 200); if (this.new) { this.new = false; this.c.set(t); this.D = this.to = D; this.cut = cut; } else if (cut !== this.cut || Math.abs(D - this.to) > 1600) { this.cut = cut; if (Math.abs(D - this.D) > 2) { this.old = this.D; this.D = D; this.mix = 0; } } this.to = D; // sound needs a second for 328 m, so a far shot lags and a rider coming at you is pitched up
   }
   // adds 32 samples of x to both ears and empties x. Costs nothing while there is nothing to hear
   run(L, R, dt) {
-    const { x, B, c, t } = this; let e = 0; for (let j = 0; j < BL; j++) e += x[j] * x[j]; if (e > 1e-14) this.quiet = this.D + 4000; else if (this.quiet <= 0) return; else this.quiet -= BL; for (let i = 2; i < 15; i++) c[i] += (t[i] - c[i]) * .06;
-    let gl = c[0], gr = c[1]; c[0] += (t[0] - gl) * .03; c[1] += (t[1] - gr) * .03; const kl = (c[0] - gl) / BL, kr = (c[1] - gr) / BL, n = this.n, I = n - 1, dl = c[2], dr = c[3], bl = c[4], cl = c[5], br = c[6], cr = c[7], n0 = c[8], n1 = c[9], n2 = c[10], m1 = c[11], m2 = c[12], rg = c[13], cc = c[14], pa = this.pa, sk = this.sk, d = this.mix >= 1 ? (this.to - this.D) * (1 - Math.exp(-dt / .05)) / BL : 0, w = this.w + n, O = this.old;
+    const { x, B, c, t } = this; let e = 0; for (let j = 0; j < BL; j++) e += x[j] * x[j]; if (e > 1e-14) this.quiet = this.D + 4000; else if (this.quiet <= 0) return; else this.quiet -= BL; for (let i = 2; i < 16; i++) c[i] += (t[i] - c[i]) * .06;
+    let gl = c[0], gr = c[1]; c[0] += (t[0] - gl) * .03; c[1] += (t[1] - gr) * .03; const kl = (c[0] - gl) / BL, kr = (c[1] - gr) / BL, n = this.n, I = n - 1, dl = c[2], dr = c[3], bl = c[4], cl = c[5], br = c[6], cr = c[7], n0 = c[8], n1 = c[9], n2 = c[10], m1 = c[11], m2 = c[12], rg = c[13], cc = c[14], pa = this.pa, sk = c[15], d = this.mix >= 1 ? (this.to - this.D) * (1 - Math.exp(-dt / .05)) / BL : 0, w = this.w + n, O = this.old;
     let { l1, l2, s1, s2, sh, xl, xr, el, er, D, mix } = this;
     for (let j = 0; j < BL; j++) {
       l1 += (x[j] - l1) * cc; l2 += (l1 - l2) * cc; const o = n0 * l2 + s1; s1 = n1 * l2 - m1 * o + s2; s2 = n2 * l2 - m2 * o; sh += (o - sh) * sk; B[w + j & I] = sh + (o - sh) * rg; D += d;

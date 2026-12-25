@@ -36,8 +36,8 @@ export class Echoes {
   rim(x, z) { const a = ((Math.atan2(x, -z) / DA - .5) % N + N) % N, i = Math.floor(a), f = a - i; return this.sky[i] * (1 - f) + this.sky[(i + 1) % N] * f; }
   // From a to b: how much further it is around the ground between them, metres, 0 for a clear view. q.px, q.py, q.pz: the edge it comes over
   detour(T, ax, ay, az, bx, by, bz) {
-    const q = this.q, dx = bx - ax, dy = by - ay, dz = bz - az, D = Math.hypot(dx, dz), L = Math.hypot(D, dy), n = Math.min(26, Math.ceil(D / 5)); let w = -9; q.d = 0; if (n < 3) return 0;
-    for (let i = 1; i < n; i++) { const t = i / n, X = ax + dx * t, Z = az + dz * t, h = T.height(X, Z), v = h - (ay + dy * t); if (v < -4) continue; const a = Math.hypot(X - ax, h - ay, Z - az), b = Math.hypot(X - bx, h - by, Z - bz), d = (a + b - L) * (v > 0 ? 1 : -1); if (d > w) { w = d; q.px = X; q.py = h; q.pz = Z; } }
+    const q = this.q, dx = bx - ax, dy = by - ay, dz = bz - az, D = Math.hypot(dx, dz), L = Math.hypot(D, dy), n = Math.min(28, Math.ceil(D / 4)); let w = -9; q.d = 0; if (n < 3) return 0;
+    for (let i = 1; i < n; i++) { const t = .5 - .5 * Math.cos(Math.PI * i / n) /* closer steps near both ends, where a low edge matters most */, X = ax + dx * t, Z = az + dz * t, h = T.height(X, Z), v = h - (ay + dy * t); if (v < -4) continue; const a = Math.hypot(X - ax, h - ay, Z - az), b = Math.hypot(X - bx, h - by, Z - bz), d = (a + b - L) * (v > 0 ? 1 : -1); if (d > w) { w = d; q.px = X; q.py = h; q.pz = Z; } }
     return q.d = w > -.15 ? w + .15 : 0;
   }
 }
