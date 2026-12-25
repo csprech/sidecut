@@ -5,7 +5,7 @@ import { K, SIGN } from './build.js';
 import { POSE } from './people.js';
 import { GALV, DARK, WOOD, STEELY } from './site.js';
 import { groomer } from './resort.js';
-import { face, wall, roof, pane, gabled, chimney, icicles, PAINT, PALE, ROCKS, TRIM } from './house.js';
+import { face, skin, wall, roof, pane, gabled, chimney, icicles, PAINT, PALE, ROCKS, TRIM } from './house.js';
 import { lerp } from '../util.js';
 const { pockets, easy, crossed, clap, cheer, wave, phone, photo, sit, board } = POSE, look = (x, z, a, b) => Math.atan2(a - x, z - b);
 // people standing about in a ring round x, z, facing the place `to`
@@ -72,4 +72,35 @@ function midi(S) {
   }
   for (const [x, z, yaw, pose] of [[-57, 701.5, -.5, pockets], [-64.5, 700.5, .5, board], [-209.5, 747.5, -1.2, crossed], [-207.5, 749, -.8, board]]) S.stand(x, z, yaw, pose, .2, S.T.height(x, z)); // who comes next
 }
-export const ALPS = { bec, midi };
+// ---------------------------------------------------------------- a shore in Lofoten: the red cabins of the fishermen on poles over the water, a quay house, racks full of drying cod, boats
+const RED = [.255, .026, .017], POLE = [.20, .165, .13], TAR = [.055, .040, .030];
+// one of them: [x, z, heading out to sea, width, length], the frame is that of its land end, y is metres above the sea. floor: height of the boards inside, tall: the quay house has a second floor and a door for the crane
+function cabin(S, [x, z, yaw, w, l], tall) {
+  const T = S.T, F = S.at(x, z, yaw, 0), g = F.g, r = S.r, fl = Math.max(3.6, F.snow(0, .5), F.snow(-w / 2, .5), F.snow(w / 2, .5)) + .12, eave = fl + (tall ? 5.0 : 2.45), ridge = eave + w * .40, h = w / 2, W = (s, y, a = .95, b = 1.05) => [s, fl + y, a, b, 2, 2], side = tall ? [W(2.4, .9), W(5.4, .9), W(8.4, .9), W(11.6, .9), W(2.4, 3.3), W(5.4, 3.3), W(8.4, 3.3), W(11.6, 3.3)] : [W(l * .27, .9), W(l * .70, .9)];
+  gabled(S, F, { w, l, y0: fl - .3, eave, ridge, k: K.batten, col: RED, over: .32, win: [side, side], front: tall ? [W(2.2, .9), W(w - 2.2, .9), W(2.2, 3.3), W(w - 2.2, 3.3), W(h, 5.6, .8, .9)] : [W(1.25, .9, .8), W(h, 2.75, .7, .7)], back: tall ? [W(2.0, 3.3), W(w - 2.0, 3.3), W(h, 5.6, .8, .9)] : [W(1.3, .9), W(w - 1.3, .9), W(h, 2.75, .7, .7)], snow: .34, ice: .5, step: 1.6 });
+  g.pen(K.timber); for (const [u, v] of [[-h, 0], [h, 0], [h, l], [-h, l]]) F.box(u, (fl + eave) / 2 - .15, v, .16, eave - fl + .25, .16, TRIM, [.8, 0]); { const u = tall ? h - w / 2 : h - 1.6; for (const v of tall ? [-.03, l + .03] : [-.03]) { F.box(u, fl + 1.02, v, 1.1, 2.12, .07, TRIM, [.8, 0]); F.box(u, fl + 1.0, v < 0 ? v - .03 : v + .03, .88, 1.98, .06, tall ? [.10, .12, .13] : [.045, .10, .115], [.6, 0]); } }
+  F.box(0, fl - .22, l / 2, w + .1, .3, l + .1, TAR, [.9, 0]); const d = 2.1, out = 2.6; F.box(-h - d / 2, fl - .12, l / 2 + out / 2, d, .12, l + out, WOOD, [.9, 0]); F.box(0, fl - .12, l + out / 2, w, .12, out, WOOD, [.9, 0]); // the boards round it, along one side and across the end over the water
+  for (let v = .8; v <= l + out; v += (l + out - 1) / 3) for (const u of [-h - d + .2, -h, 0, h]) { const y = Math.min(fl - .2, F.snow(u, v) + .3); if (y < fl - .5) F.bar([u, -3.2, v], [u, fl - .2, v], .11, POLE, [.9, 0], 7); } for (let v = .8; v < l; v += (l + out - 1) / 3) { F.bar([-h, .5, v], [h, fl - .4, v], .05, POLE, [.9, 0], 5); }
+  const rail = [[-h - d + .06, 1.2], [-h - d + .06, l + out - .06], [h, l + out - .06]]; for (let i = 0; i < 2; i++) { const [a, b] = rail[i], [c, e] = rail[i + 1], n = Math.round(Math.hypot(c - a, e - b) / 1.7); for (const q of [.5, .95]) F.box((a + c) / 2, fl + q, (b + e) / 2, Math.abs(c - a) + .06, .07, Math.abs(e - b) + .06, POLE, [.9, 0]); for (let j = 0; j <= n; j++) F.box(lerp(a, c, j / n), fl + .45, lerp(b, e, j / n), .08, 1.05, .08, POLE, [.9, 0]); }
+  g.pen(); S.cap(F, -h - d / 2, fl - .05, l / 2, d - .1, l - 1.5, .22); if (!tall) chimney(S, F, h * .35, l * .42, .62, .62, eave, ridge + .75, { col: [.24, .22, .20], snow: .12 }); else { g.pen(K.timber); F.box(0, ridge - .45, l + .9, .16, .16, 1.9, POLE, [.9, 0]); g.pen(K.frame); F.bar([0, ridge - .5, l + 1.7], [0, fl + 1.6, l + 1.7], .012, DARK, STEELY, 4); g.pen(); }
+  return { F, fl, h, l, out, d };
+}
+// racks as they stand on every headland from February to May: poles leaning on each other, rods across, cod hung over them in pairs by the tail
+function hjell(S, x, z, yaw, L = 15, W = 6.4, H = 4.6) {
+  const F = S.at(x, z, yaw, S.T.height(x, z)), g = F.g, r = S.r, n = Math.round(L / 3); g.pen(K.timber); for (let i = 0; i <= n; i++) { const v = -L / 2 + L * i / n; for (const s of [-1, 1]) F.bar([s * W / 2, F.snow(s * W / 2, v) - F.m.elements[13] - .3, v], [-s * .35, H + .5, v], .065, POLE, [.9, 0], 6); }
+  const rows = []; for (const [y, k] of [[H, 1], [H - .95, 2], [H - 1.9, 3], [H - 2.75, 4]]) { const half = W / 2 * (1 - y / (H + .3)); for (let i = 0; i < k; i++) rows.push([k < 2 ? 0 : -half + 2 * half * i / (k - 1), y]); } for (const [u, y] of rows) F.bar([u, y, -L / 2 - .3], [u, y, L / 2 + .3], .045, POLE, [.9, 0], 5);
+  g.pen(K.plain); for (const [u, y] of rows) for (let v = -L / 2 + .25; v < L / 2; v += .24 + r() * .12) { if (r() < .12) continue; const l = .52 + r() * .30, w = .055 + r() * .03, a = (r() - .5) * .12, c = .30 + r() * .16; for (const s of [-1, 1]) { const p = [F.p(u + s * .05, y - .02, v), F.p(u + s * (.09 + w), y - l * .62, v + a * .6), F.p(u + s * .07, y - l, v + a), F.p(u + s * (.07 - w), y - l * .62, v + a * .6)]; g.quad(p[0], p[1], p[2], p[3], [c, c * .90, c * .74], [.8, 0]); g.quad(p[3], p[2], p[1], p[0], [c * .8, c * .72, c * .58], [.8, 0]); } } g.pen();
+}
+// an open boat with two pointed ends, five and a half metres, tarred outside
+function boat(S, x, z, yaw, y, roll = 0, L = 5.6, B = 1.55, col = TAR) {
+  const F = S.at(x, z, yaw, y), c = Math.cos(roll), s = Math.sin(roll), P = (t, a, k = 1) => { const w = B / 2 * k * (1 - Math.abs(t) ** 2.4), rise = .30 * t * t, u = Math.sin(a) * w, h = (1 - Math.cos(a)) * .55 + rise + (Math.abs(t) > .97 ? .25 : 0) + (1 - k) * .4; return [u * c - h * s, u * s + h * c, t * L / 2]; }, A = Math.PI * .56;
+  F.g.pen(K.timber); skin(F, (i, j) => P(-1 + i / 8, -A + 2 * A * j / 8), 16, 8, K.board, col, [.7, 0]); skin(F, (i, j) => P(-1 + i / 8, A - 2 * A * j / 8, .93), 16, 8, K.board, [.20, .13, .075], [.8, 0]); for (const t of [-.42, .02, .45]) { const a = P(t, -A * .92), b = P(t, A * .92); F.box((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - .16, a[2], Math.hypot(b[0] - a[0], b[1] - a[1]), .04, .24, WOOD, [.85, 0], 0); } F.g.pen();
+}
+function rorbu(S) {
+  const T = S.T, r = S.r, on = (c, u, v, yaw, pose, k = .2) => { const p = c.F.p(u, 0, v); S.stand(p.x, p.z, yaw, pose, k, c.fl); }, H = T.spec.houses.map(o => [o.x - Math.sin(o.yaw) * o.d / 2, o.z + Math.cos(o.yaw) * o.d / 2, o.yaw, o.w, o.d]), all = H.slice(0, -1).map(q => cabin(S, q)), q = cabin(S, H.at(-1), true); // where they stand is written in the place (spec.houses), the last one is the quay house
+  for (const [i, u, v, yaw, pose] of [[2, 1.6, 9.6, 2.9, pockets], [3, -3.9, 4.2, -1.4, wave], [3, -4.0, 5.6, -1.2, easy], [4, -1.4, 9.8, .3, photo], [6, -3.8, 3.0, -.4, crossed], [6, .6, 10.4, 3.0, phone]]) on(all[i], u, v, yaw, pose); on(q, -1.6, 15.8, 2.7, easy); on(q, -.4, 15.9, -2.8, pockets); on(q, -5.4, 6, -.6, wave, .4);
+  hjell(S, -38, -640, 1.35); hjell(S, -44, -627, 1.32, 12); hjell(S, -296, -640, 1.7, 16);
+  for (const [x, z, yaw, y, roll] of [[-111, -683, .4, -.12, 0], [-127.5, -684, -.2, -.12, 0], [-186, -676, 1.1, -.12, 0], [-240, -682, .7, -.12, 0]]) boat(S, x, z, yaw, y, roll); for (const [x, z, yaw, roll] of [[-186.5, -647, 1.9, .5], [-250, -648, 1.4, -.45]]) boat(S, x, z, yaw, T.height(x, z) + .1, roll);
+  for (const [x, z, yaw, pose] of [[-151, -606, .2, easy], [-153.5, -607, .5, cheer], [-128, -607.5, -.5, photo], [-126, -608.4, -.4, board]]) S.stand(x, z, yaw + Math.PI * 0, pose, .5);
+}
+export const ALPS = { bec, midi, rorbu };

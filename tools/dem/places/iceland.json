@@ -1,0 +1,2 @@
+{ "lat": 66.107489, "lon": -18.292055, "bearing": 263, "play": "arctic,cop30", "mid": "arctic,cop30", "far": "cop30,tiles", "water": 0,
+  "snow": { "depth": 1.7, "stick": 48, "bury": 1.0, "wind": 60, "flute": 0.2 } }
