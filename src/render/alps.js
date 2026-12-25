@@ -100,7 +100,7 @@ function rorbu(S) {
   const T = S.T, r = S.r, on = (c, u, v, yaw, pose, k = .2) => { const p = c.F.p(u, 0, v); S.stand(p.x, p.z, yaw, pose, k, c.fl); }, H = T.spec.houses.map(o => [o.x - Math.sin(o.yaw) * o.d / 2, o.z + Math.cos(o.yaw) * o.d / 2, o.yaw, o.w, o.d]), all = H.slice(0, -1).map(q => cabin(S, q)), q = cabin(S, H.at(-1), true); // where they stand is written in the place (spec.houses), the last one is the quay house
   for (const [i, u, v, yaw, pose] of [[2, 1.6, 9.6, 2.9, pockets], [3, -3.9, 4.2, -1.4, wave], [3, -4.0, 5.6, -1.2, easy], [4, -1.4, 9.8, .3, photo], [6, -3.8, 3.0, -.4, crossed], [6, .6, 10.4, 3.0, phone]]) on(all[i], u, v, yaw, pose); on(q, -1.6, 15.8, 2.7, easy); on(q, -.4, 15.9, -2.8, pockets); on(q, -5.4, 6, -.6, wave, .4);
   hjell(S, -38, -640, 1.35); hjell(S, -44, -627, 1.32, 12); hjell(S, -296, -640, 1.7, 16);
-  for (const [x, z, yaw, y, roll] of [[-111, -683, .4, -.12, 0], [-127.5, -684, -.2, -.12, 0], [-186, -676, 1.1, -.12, 0], [-240, -682, .7, -.12, 0]]) boat(S, x, z, yaw, y, roll); for (const [x, z, yaw, roll] of [[-186.5, -647, 1.9, .5], [-250, -648, 1.4, -.45]]) boat(S, x, z, yaw, T.height(x, z) + .1, roll);
+  for (const [x, z, yaw, y, roll] of [[-111, -683, .4, -.12, 0], [-127.5, -684, -.2, -.12, 0], [-180, -675, 1.4, -.12, 0], [-186, -676, 1.1, -.12, 0], [-240, -682, .7, -.12, 0], [-256, -679, .9, -.12, 0]]) boat(S, x, z, yaw, y, roll);
   for (const [x, z, yaw, pose] of [[-151, -606, .2, easy], [-153.5, -607, .5, cheer], [-128, -607.5, -.5, photo], [-126, -608.4, -.4, board]]) S.stand(x, z, yaw + Math.PI * 0, pose, .5);
 }
 export const ALPS = { bec, midi, rorbu };
