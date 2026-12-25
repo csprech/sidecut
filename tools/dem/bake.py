@@ -10,6 +10,7 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
       stick  degrees: steeper than this, snow does not stay. About 50 in a dry inland climate, 55 in the Alps, 60 and more in coastal Alaska
       bury   metres: how wide a boulder may be and still vanish under the snow
       wind   where the storms come from: snow leaves the ridges on that side and gathers behind them
+  "fine": [0.02, 0.08, 0.2, 1]    optional, for rough ground that would make files of more than 4 MB: steps in metres of the heights, of the snow deeper than half a metre, of the 8 m field and of the far field. Without it .01, .02, .05, .5
 
 play: 1024 x 2048 heights, one per metre. Red and green are the height, blue is the depth of snow in steps of 2 cm. 0 is bare rock.
 mid: 1024 x 1024, 8 m. far: 512 x 512, 128 m. All of them hold metres above the sea."""
@@ -62,9 +63,9 @@ def heights(P, src, x, z, res, off):
     if bad.any(): print('  holes filled:', round(float(bad.mean()) * 100, 2), '%'); h = h[tuple(distance_transform_edt(bad, return_distances=False, return_indices=True))]
     return h
 
-def save(f, h, step=None, blue=None):
+def save(f, h, step=None, blue=None, deep=.02):
     lo, hi = float(h.min()), float(h.max()); sc = max((hi - lo) / 65535, step or 0, 1e-6); v = np.clip(np.round((h - lo) / sc), 0, 65535).astype(np.uint32); a = np.zeros(h.shape + (3,), np.uint8); a[..., 0] = v >> 8; a[..., 1] = v & 255
-    if blue is not None: a[..., 2] = np.clip(np.round(blue / .02), 0, 255)
+    if blue is not None: q = max(1, round(deep / .02)); a[..., 2] = np.clip(np.where(blue > .5, 25 + np.round((blue - .5) / .02 / q) * q, np.round(blue / .02)), 0, 255)
     Image.fromarray(a).save(f, optimize=True, compress_level=9); print(' ', os.path.basename(f), round(os.path.getsize(f) / 1e6, 2), 'MB, step', round(sc * 100, 1), 'cm'); return {'min': lo, 'scale': sc}
 
 def bake(id, look=None):
@@ -76,7 +77,7 @@ def bake(id, look=None):
     q = np.pad(blur(h, 2.6), 0)[4::8, 4::8]; r0, c0 = 512 - (PH + 2 * PAD) // 16, 512 - (PW + 2 * PAD) // 16; dif = np.zeros_like(m); dif[r0:r0 + q.shape[0], c0:c0 + q.shape[1]] = q - m[r0:r0 + q.shape[0], c0:c0 + q.shape[1]]; inn = np.zeros(m.shape, bool); inn[r0 + 2:r0 + q.shape[0] - 2, c0 + 2:c0 + q.shape[1] - 2] = True
     d, i = distance_transform_edt(~inn, return_indices=True); m = m + dif[tuple(i)] * np.exp(-d * 8 / 110)
     X, Z = field(512, 512, 128); f0 = heights(P, P['far'], X, Z, 128, off); f, fw = sea(f0, P, X, Z, 128, 128); c = m[:, :].reshape(64, 16, 64, 16).mean((1, 3)); r = slice(256 - 32, 256 + 32); f[r, r] = c
-    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; lat, lon = P['lat'], P['lon']; J = {'lat': lat, 'lon': lon, 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .01, D), 'mid': save(f'{O}/{id}_mid.png', m, .05), 'far': save(f'{O}/{id}_far.png', f, .5)}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
+    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; lat, lon = P['lat'], P['lon']; fine = P.get('fine') or [.01, .02, .05, .5]; J = {'lat': lat, 'lon': lon, 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, fine[0], D, fine[1]), 'mid': save(f'{O}/{id}_mid.png', m, fine[2]), 'far': save(f'{O}/{id}_far.png', f, fine[3])}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
     s = steep(blur(h, 1), 1); print(f'{id}: {h.max():.0f} to {h.min():.0f} m, steeper than 35: {(s > 35).mean():.0%}, 45: {(s > 45).mean():.0%}, bare rock: {(D == 0).mean():.0%}, deepest snow {D.max():.1f} m')
     line = [round(float(np.median(h[j, 502:522]))) for j in np.clip(np.arange(1000, -1001, -100) + 1024, 0, 2047)]; print('middle line, z 1000 to -1000:', *line)
     if look:
