@@ -3,6 +3,7 @@ import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
 import {Woods} from './woods.js';
 import {coast} from './coast.js';
+import {cover,bareAt,deepAt} from './cover.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128;
 export class Terrain{
  constructor(){this.play=new Float32Array(PW*PH);this.base=new Float32Array(PW*PH);this.surf=new Uint8Array(PW*PH*4);this.pathX=new Float32Array(PH);this.features=[];this.cells=new Map();this.trees=[];this.treeCells=new Map()}
@@ -15,13 +16,15 @@ export class Terrain{
  height(x,z){let h=this.ground(x,z);const L=this.near(x,z);this.hit=null;if(L){let b=0;for(let i=0;i<L.length;i++){const o=L[i];if(!o.off)continue;const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz>o.R*o.R)continue;const v=o.off(dx*o.c+dz*o.s,dx*o.s-dz*o.c);if(v>b){b=v;this.hit=o}}h+=b}return h}
  // metres of water over the ground here, 0 on dry land
  deep(x,z,h=this.wide(x,z)){const w=this.water;return w===null||w===undefined||h>=w||this.pool&&!this.pool(x,z)?0:w-h}
- // how bare the rock is here, 0 to 1. Places with a real survey know it, elsewhere only placed rocks count
- rockAt(x,z){const i=Math.floor(x+PW/2),j=Math.floor(z+PH/2);return this.rock&&i>=0&&j>=0&&i<PW&&j<PH?this.rock[j*PW+i]/255:0}
- surface(x,z,out){this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=!!this.rock&&this.rock[j*PW+i]>140}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}return out}
+ // how bare the rock is here, 0 to 1, and how many metres of snow lie here, straight down (0 on rock and on boulders, a jump counts as snow)
+ rockAt(x,z){return bareAt(this,x,z)}
+ depthAt(x,z){const b=this.height(x,z)-this.ground(x,z);if(this.hit?.d.rock)return 0;return deepAt(this,x,z)*(1-bareAt(this,x,z))+b+(this.fresh||0)*.2}
+ cover(r){cover(this,r)}
+ surface(x,z,out){this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=!!this.rock&&bareAt(this,x,z)>.5}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}return out}
  setFeatures(list){this.defs=list;this.features=list.map(f=>compile(f,this));this.index()}
  index(){this.cells.clear();for(const o of this.features){const a=(o.x-o.R+4096)>>5,b=(o.x+o.R+4096)>>5,c=(o.z-o.R+4096)>>5,d=(o.z+o.R+4096)>>5;for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const k=i*4096+j;let L=this.cells.get(k);if(!L)this.cells.set(k,L=[]);L.push(o)}}}
  // -------- generation
- build(spec){const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.rock=own?new Uint8Array(PW*PH):null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
+ build(spec){const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
   if(B.type==='gen')this.generate(B);
   const w=spec.groom?.width??34;
   this.path(spec);const nat=this.base,N=noise;
@@ -39,10 +42,10 @@ export class Terrain{
     const nat1=h+cut[j]*ed*(1-smooth(14,90,d))+ed*wild*rough*(own?.12*Math.min(1,own.snow[k]*.02):1)*(calm<1?lerp(calm,1,smooth(20,60,d)):1)*(dr*1.5+ro*.75);
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=groomed?1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2):0;const s=k*4;
-    this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){const q=own.snow[k]*.02;/* metres of snow */this.rock[k]=255*(1-smooth(.04,.3,q))*(1-g);this.surf[s+1]*=smooth(.05,.9,q)}}}
-  this.grade();coast(this,spec);this.play.set(nat);this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
+    this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){this.surf[s+1]*=smooth(.05,.9,own.snow[k]*.02)}}}
+  this.grade();coast(this,spec);this.play.set(nat);this.cover();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
-  if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);
+  if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);if(spec.sculpt||spec.paint)this.cover();
   this.setFeatures(spec.features||=[]);this.plant(spec)}
  // built courses: strips graded into the hill, with cut and fill banks as wide as the height they have to make up
  grade(){const L=this.lines,N=this.base,S=this.surf;if(!L.length)return;for(const l of L)if(l.y0===null)l.y0=this.midAt(l.x,l.z);
@@ -63,7 +66,7 @@ export class Terrain{
     q*=(1-smooth(760,930,Math.abs(px)+noise(pz*.01,3)*60))*(1-smooth(1360,1530,Math.abs(pz)+noise(px*.01,7)*60));if(this.lines.length)q*=smooth(5,22,this.lineEdge(px,pz));
     if(P&&inside){const v=P[(Math.floor(pz+PH/2)>>2)*(PW>>2)+(Math.floor(px+PW/2)>>2)];if(v)q=v===1?0:Math.max(q,(v-1)/254)}
     if(!inside&&!W.none)q=Math.max(q,W.at(px,pz)*smooth(-20,240,Math.max(Math.abs(px)-PW/2,Math.abs(pz)-PH/2)+noise(px*.008,pz*.008)*110))*(1-smooth(800,900,Math.abs(px)))*(1-smooth(1390,1500,Math.abs(pz))); // beyond the slopes nobody can ride into a tree, and the real wood is closed there
-    if(c>q||this.rock&&this.rockAt(px,pz)>.2||this.water!==null&&this.deep(px,pz,h-1.5)>0)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
+    if(c>q||inside&&this.rockAt(px,pz)>.5||this.water!==null&&this.deep(px,pz,h-1.5)>0)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
     const near=this.near(px,pz);if(near&&near.some(o=>(px-o.x)**2+(pz-o.z)**2<(o.d.rail||o.d.off?o.R+3:2)**2&&this.inFeature(o,px,pz)))continue;
     const s=(5+d*d*13)*(T.size??1)*lerp(1,.45,smooth(line-220,line,h));this.trees.push({x:px,z:pz,y:h,s,r:a*6.28,k:Math.floor(b*4)})}}
   for(const o of this.features)if(o.f.t==='tree')this.trees.push({x:o.x,z:o.z,y:this.ground(o.x,o.z),s:o.p.s,r:o.id,k:o.id&3,f:o});
@@ -93,7 +96,7 @@ export class Terrain{
    else if(kind==='ice')s[k*4+2]=clamp(s[k*4+2]/255+f)*255}
   if(kind==='groom'||kind==='powder'||kind==='ice'||kind==='pack'){const M=this.mask||(this.mask=new Uint8Array(PW*PH/4));for(let j=j0>>1;j<=j1>>1;j++)for(let i=i0>>1;i<=i1>>1;i++)if(Math.hypot(i*2+1-PW/2-x,j*2+1-PH/2-z)<r)M[j*512+i]=1}
   if(kind==='trees'||kind==='clear'){const P=this.paintTrees||(this.paintTrees=new Uint8Array((PW>>2)*(PH>>2)));for(let j=j0>>2;j<=j1>>2;j++)for(let i=i0>>2;i<=i1>>2;i++){const d=Math.hypot(i*4+2-PW/2-x,j*4+2-PH/2-z)/r;if(d<1){const k=j*(PW>>2)+i;P[k]=kind==='clear'?1:clamp(Math.max(P[k],1)+amt*90*(1-d),1,255)}}}
-  return[i0,j0,i1,j1]}
+  else this.cover([i0-1,j0-1,i1+1,j1+1]);return[i0,j0,i1,j1]}
  // sparse RLE of quantised height deltas
  encodeDelta(){return rle(PW*PH,k=>Math.round((this.play[k]-this.base[k])*50))}
  applyDelta(s){unrle(s,(k,v)=>{this.play[k]=this.base[k]+v/50})}
