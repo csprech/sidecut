@@ -2,7 +2,7 @@
 import { pads } from './pads.js';
 export default place => ({
   name: 'Aoraki', region: 'Liebig Range, New Zealand', elev: [2005, 828], level: 3, lat: -43.677, lon: 170.215, blurb: 'Heli country above the Tasman Lake. Eleven hundred metres of couloirs and long flutes, with the highest peak of New Zealand across the glacier.',
-  drops: [{ id: 'seat', name: 'The seat', x: -170, z: 880, yaw: 0, note: 'Helicopter, on the wide snowfield under the summit' }, { id: 'summit', name: 'Under the summit', x: 106, z: 884, yaw: -20, note: 'Helicopter, on a flat place at 2,000 m. The hard lines start here' }, { id: 'arm', name: 'The west arm', x: -444, z: 378, yaw: 0, note: 'Helicopter. The easiest way down starts here' }],
+  drops: [{ id: 'seat', name: 'The seat', x: -170, z: 880, yaw: 0, note: 'Helicopter, on the wide snowfield under the summit' }, { id: 'summit', name: 'Under the summit', x: 112, z: 884, yaw: 40, note: 'Helicopter, on a flat place at 2,000 m. The hard lines start here' }, { id: 'arm', name: 'The west arm', x: -444, z: 378, yaw: 0, note: 'Helicopter. The easiest way down starts here' }],
   runs: [
     { name: 'West arm', sub: 'Round the side', pts: [[-443, 378], [-440, 326], [-405, 307], [-377, 248], [-379, 220], [-407, 180], [-397, 143], [-403, 118], [-385, 96], [-343, 77], [-330, 64], [-334, 36], [-352, 23], [-351, 13], [-330, -22], [-288, -55], [-267, -107], [-257, -188], [-137, -429], [-136, -502], [-127, -529], [-127, -633], [-198, -777]], hits: 3 },
     { name: 'The notch', sub: 'Couloir off the saddle', pts: [[-144, 664], [-154, 553], [-141, 522], [-148, 457], [-107, 407], [-83, 364], [-81, 268], [-90, 240], [-60, 166], [-65, 128], [-116, 40], [-117, -709], [-148, -777]], hits: 4 },

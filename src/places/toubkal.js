@@ -3,7 +3,7 @@
 import { pads } from './pads.js';
 export default place => ({
   name: 'Toubkal', region: 'High Atlas, Morocco', elev: [4158, 3390], level: 2, lat: 31.06, lon: -7.92, blurb: 'The highest mountain of North Africa. You sleep at the stone refuge, walk up in the dark with an ice axe, and ride down between black and red rock with the dust of the desert in the air.',
-  drops: [{ id: 'summit', name: 'Summit', x: 0, z: 920, yaw: 0, note: 'Four hours on foot from the refuge' }, { id: 'north', name: 'The north ridge', x: 250, z: 838, yaw: 35, note: 'On foot, twenty minutes along the ridge from the summit' }, { id: 'balcony', name: 'The balcony', x: -34, z: 352, yaw: 0, note: 'On foot, a flat top between the two valleys' }],
+  drops: [{ id: 'summit', name: 'Summit', x: 0, z: 920, yaw: 0, foot: 1, note: 'Four hours on foot from the refuge' }, { id: 'north', name: 'The north ridge', x: 250, z: 838, yaw: 35, foot: 1, note: 'On foot, twenty minutes along the ridge from the summit' }, { id: 'balcony', name: 'The balcony', x: -34, z: 352, yaw: 0, foot: 1, note: 'On foot, a flat top between the two valleys' }],
   runs: [
     { name: 'Ikhibi Sud', sub: 'The way everybody walks up', pts: [[0, 920], [-1, 860], [-10, 845], [-25, 844], [-57, 860], [-81, 823], [-123, 807], [-153, 800], [-232, 801], [-247, 778], [-245, 766], [-289, 721], [-358, 573], [-440, 484], [-437, 460], [-396, 413], [-350, 305], [-368, 258], [-368, 116], [-339, 46], [-340, -317], [-329, -347]], hits: 3 },
     { name: 'Ikhibi Nord', sub: 'The quiet valley on the other side', pts: [[253, 839], [348, 778], [363, 705], [415, 637], [437, 570], [428, 509], [390, 445], [384, 414], [397, 382], [406, 276], [390, 246], [333, 201], [339, 90], [332, -3], [332, -447]], hits: 3 },

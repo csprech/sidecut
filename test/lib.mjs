@@ -1,5 +1,5 @@
 import fs from 'fs'; import { PNG } from 'pngjs';
-import { Terrain } from '../src/terrain.js'; import { heights } from '../src/dem.js'; import { Rider, DT, ASSIST } from '../src/physics.js';
+import { Terrain } from '../src/terrain.js'; import { heights } from '../src/dem.js'; import { standOf } from '../src/woods.js'; import { Rider, DT, ASSIST } from '../src/physics.js';
 export function slope(deg, features = [], o = {}) {
   const T = new Terrain(), s = Math.tan(deg * Math.PI / 180); T.mid = new Float32Array(1024 * 1024);
   for (let j = 0; j < 1024; j++) T.mid.fill(1000 + (j - 511.5) * 8 * s, j * 1024, j * 1024 + 1024);
@@ -8,10 +8,11 @@ export function slope(deg, features = [], o = {}) {
 // a baked place: heights of mid and far, own { h, snow } where a survey has the play field, and its json
 export function place(id) {
   const f = `assets/dem/${id}.json`, m = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : JSON.parse(fs.readFileSync('assets/dem/meta.json'))[id], L = k => { const p = PNG.sync.read(fs.readFileSync(`assets/dem/${id}_${k}.png`)); return heights({ w: p.width, h: p.height, ch: 4, a: p.data }, m[k]); };
-  return { m, mid: L('mid').h, far: L('far').h, own: m.play ? L('play') : null, cornices: m.cornices || [] };
+  const own = m.play ? L('play') : null; if (own && m.stand) own.stand = standOf(m.stand);
+  return { m, mid: L('mid').h, far: L('far').h, own, cornices: m.cornices || [], wood: m.trees ? (p => ({ w: p.width, h: p.height, ch: 4, a: p.data }))(PNG.sync.read(fs.readFileSync(`assets/dem/${id}_trees.png`))) : null };
 }
 export function real(id, o = {}) {
-  const T = new Terrain(), p = place(id); T.mid = p.mid; T.far = p.far; T.own = p.own; T.cornices = p.cornices; T.build({ base: { type: 'real' }, features: [], ...o }); T.wind = (o.env?.wind ?? 0) * .8; return T;
+  const T = new Terrain(), p = place(id); T.mid = p.mid; T.far = p.far; T.own = p.own; T.wood = p.wood; T.cornices = p.cornices; T.build({ base: { type: 'real' }, features: [], ...o }); T.wind = (o.env?.wind ?? 0) * .8; return T;
 }
 export const I0 = () => ({ lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0, grab: false, alt: false });
 export function run(T, x, z, ctl, t, assist = 'standard', v0 = 0) {
