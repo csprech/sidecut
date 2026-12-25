@@ -1,5 +1,5 @@
 # The helicopter, built from numbers: a light single-engine mountain machine of the size used for heli skiing. Own design, own livery.
-#   blender -b --factory-startup -P tools/heli/model.py -- assets/heli/heli.bin [folder for preview pictures]
+#   blender -b --factory-startup -P tools/heli/model.py -- assets/heli/heli.png [folder for preview pictures]
 # Axes in here: x to the right, y forward, z up, metres, the rotor mast at x = y = 0 and the snow under the skids at z = 0. The game file has y up and the nose at -z.
 # Sizes after published data of the class: body 10.9 m, main rotor 10.69 m with three blades of 0.35 m, tail rotor 1.86 m, cabin 1.87 m wide, skids 2.17 m apart, hub 3.1 m up.
 import bpy, bmesh, math, sys, json, zlib, struct, os
@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
-ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['heli.bin']
+ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['heli.png']
 OUT, SHOW = ARG[0], ARG[1] if len(ARG) > 1 else None
 # what things are made of; the shader has the same list
 MATS = ['paint', 'cowl', 'glass', 'rubber', 'metal', 'steel', 'black', 'trim', 'seat', 'screen', 'red', 'green', 'white', 'lamp', 'exhaust', 'blade', 'jacket', 'trousers', 'skin', 'helmet', 'visor', 'board', 'grille', 'belt', 'snow', 'fin', 'none']
@@ -358,7 +358,8 @@ def write(path):
     head, blob = [], bytearray(); S = 8.2
     for q in FILE:
         n, m = len(q['p']), len(q['x']); wide = n > 65535; e = dict(name=q['name'], n=n, m=m, p=len(blob), wide=wide); blob += np.round(q['p'] / S * 32767).astype('<i2').T.tobytes(); e['q'] = len(blob); blob += np.round(np.clip(q['n'], -1, 1) * 127).astype(np.int8).T.tobytes(); e['k'] = len(blob); blob += q['k'].astype(np.uint8).tobytes(); e['a'] = len(blob); blob += np.round(np.clip(q['a'], 0, 1) * 255).astype(np.uint8).tobytes(); blob += b'\0' * (-len(blob) % 4); e['x'] = len(blob); blob += q['x'].astype('<u4' if wide else '<u2').tobytes(); blob += b'\0' * (-len(blob) % 4); head.append(e)
-    h = json.dumps(dict(scale=S, mats=MATS, hub=[HUB[0], HUB[2], -HUB[1]], tail=[TR[0], TR[2], -TR[1]], parts=head)).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + bytes(blob); z = zlib.compress(raw, 9); os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True); open(path, 'wb').write(z); print(f'{path}: {len(raw)} bytes, packed {len(z)}')
+    h = json.dumps(dict(scale=S, mats=MATS, hub=[HUB[0], HUB[2], -HUB[1]], tail=[TR[0], TR[2], -TR[1]], parts=head)).encode(); h += b' ' * (-len(h) % 4); raw = struct.pack('<I', len(h)) + h + bytes(blob); W = 1024; raw += b'\0' * (-len(raw) % W); R = len(raw) // W  # kept in a grey picture, as the rider is, because every web server hands out pictures
+    ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d)); z = b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', W, R, 8, 0, 0, 0, 0)) + ch(b'IDAT', zlib.compress(b''.join(b'\0' + raw[i * W:i * W + W] for i in range(R)), 9)) + ch(b'IEND', b''); os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True); open(path, 'wb').write(z); print(f'{path}: {len(raw)} bytes, packed {len(z)}')
 write(OUT)
 
 # ------------------------------------------------------------------ preview
