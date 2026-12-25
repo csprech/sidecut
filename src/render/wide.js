@@ -7,7 +7,7 @@ import { G, use, material, fsq, pass, rt, BS, HEIGHT } from './shaders.js';
 import { stoneOf } from './stone.js';
 import { clamp, smooth } from '../util.js';
 const C0 = 480, C1 = 98304, L = Math.log(C1 / C0), R0 = 3500, IN = 1984, F = (x, n = 4) => Number(x).toFixed(n); // C0, C1: the net from the first ring to the last, in metres from the middle. R0: where the ring file begins. IN: where the far mesh begins, a little inside the edge of the near one (EDGE)
-export const EDGE = 2048;
+export const EDGE = 2048; G.uWater ||= { value: new THREE.Vector4(-1e5, 0, 0, 0) }; // belongs to water.js, which is read later
 
 // ---- the net. O: the side of the square a point lies on, as a direction outward. A: the direction along that side. c: which ring, t: how far along the side, -1 to 1
 export const WIDE = /* glsl */`
@@ -108,7 +108,7 @@ export const CROWNS = HASH + /* glsl */`float heaps(vec2 u, float n){ vec2 p = u
 const FAR_V = /* glsl */`attribute vec2 iAt; uniform highp sampler2D uWideH; uniform vec4 uNet; uniform vec3 uCam;${G.uWater ? ' uniform vec4 uWater;' : ''} varying vec3 vP; ${WIDE}${BACK}
 void main(){ vec2 g = position.xz + iAt; float j = min(g.y, uNet.y), c = ${F(IN, 1)}*exp(j*uNet.z); float q = g.x/uNet.x*4., s = floor(q), t; if (q >= 4.){ s = 0.; q -= 4.; } t = (q - s)*2. - 1.; vec2 O = s < .5 ? vec2(0., 1.) : s < 1.5 ? vec2(1., 0.) : s < 2.5 ? vec2(0., -1.) : vec2(-1., 0.), p = c*(O + vec2(O.y, -O.x)*t);
   float h = textureLod(uWideH, vec2(g.x/uNet.x, log(c/${F(C0, 1)})/${F(L)}), 0.).r; if (g.y > uNet.y - .5){ p *= 2.2; h *= .4; } ${G.uWater ? 'if (uWater.w > .5 && h < uWater.x) h -= min((uWater.x - h)*c*.002, 40.) + 3.;' : ''}
-  float r = max(length(p) - 30000., 0.); vP = vec3(p.x, h - r*r/1.486e7, p.y); vec3 v = vP - uCam; v *= min(1., 56000./length(v)); gl_Position = projectionMatrix*viewMatrix*vec4(uCam + v, 1.); }`; // the Earth is round: from 30 km on the land sinks away, by the same rule as the sea (water.js). What lies beyond the far plane is drawn just before it
+  float r = max(length(p) - 30000., 0.); vP = vec3(p.x, h - r*r/1.486e7, p.y); vec3 v = vP - uCam; v *= min(1., (${G.uWater ? 'uWater.w > .5 && h < uWater.x + 1. ? 56900. : ' : ''}47000.)/length(v)); gl_Position = projectionMatrix*viewMatrix*vec4(uCam + v, 1.); }`; // the Earth is round: from 30 km on the land sinks away, by the same rule as the sea (water.js). What lies beyond the far plane is drawn just before it: the sea at 56 km, land above it in front of that and its bed behind, or the two would lie at one depth and show through each other in stripes
 const FAR_F = /* glsl */`varying vec3 vP; uniform sampler2D uWoodT; ${WIDE_F}
 void main(){ vec3 v = uCam - vP; float d = length(v); Wide w = wideAt(vP, dFdx(vP), dFdy(vP)); vec3 fir = textureLod(uWoodT, vec2(.5), 12.).rgb; gl_FragColor = vec4(applyFog(wideLit(w, vP, v/d, d, fir*fir*1.12), vP), 1.); }`;
 
