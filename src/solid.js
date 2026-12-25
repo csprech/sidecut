@@ -1,6 +1,7 @@
 // Everything hard that stands on the snow, as simple shapes, for whoever runs into it: the rider on the board, and the body in a fall.
 // A bar is a line with a thickness (steel, uprights, trunks, masts); a slab is a line with a width and a height (box, table, beam, net, house). Measures are those of render/objects.js.
 import { clamp } from './util.js';
+import { iceShapes } from './ice.js';
 const len = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c); // Math.hypot is many times slower
 const RAILS = { round: 1, tube: 1, box: 1, wood: 1, log: 1 };
 const bar = (a, b, r, k, R = null, more) => ({ x: a[0], y: a[1], z: a[2], vx: b[0] - a[0], vy: b[1] - a[1], vz: b[2] - a[2], r, w: 0, h: 0, k, R, ...more });
@@ -31,6 +32,7 @@ export function solids(T, x, z, reach, out = []) {
   if (L) for (let i = 0; i < L.length; i++) { const o = L[i], dx = o.x - x, dz = o.z - z, d = reach + o.R + 2; if (dx * dx + dz * dz < d * d && (o.rails.length || !o.off)) for (const b of of(o, T)) put(b); }
   T.treesNear(x, z, t => { const b = t.bar ||= { ...bar([t.x, t.y - .4, t.z], [t.x, t.y + t.s * .8, t.z], .04 + t.s * .0125, 'tree'), mx: t.x, mz: t.z, far: .04 + t.s * .0125 }; put(b); });
   const S = T.spec?.lift; if (S) { const x0 = clamp(T.pathX[1000] + S.x, -470, 470); if (Math.abs(x0 - x) < reach + 1) { const k = clamp(Math.round((940 - z) / 95), 0, 20), tz = 940 - 95 * k; if (Math.abs(tz - z) < reach + 1) { const y = T.ground(x0, tz); out.push({ ...bar([x0, y - .5, tz], [x0, y + 2.3, tz], .56, 'tower'), mx: x0, mz: tz, far: .6 }, { ...bar([x0, y + 2.3, tz], [x0, y + 11, tz], .36, 'tower'), mx: x0, mz: tz, far: .4 }); } } }
+  if (T.bergs?.length) iceShapes(T, x, z, reach, out);
   return out;
 }
 

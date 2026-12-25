@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G, use, material, fsq, pass, rt, HEIGHT, ROCKS } from './shaders.js';
 import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js'; import { Field } from './gi.js';
-import { WOODS_V, WOODS_F, uWoods } from './farWoods.js';
+import { WOODS_V, WOODS_F, uWoods } from './farWoods.js'; import { SHORE } from './water.js'; import { GLACIER } from './icefield.js';
 import { PW, PH, MN, FN } from '../terrain.js';
 import { clamp, smooth } from '../util.js';
 
@@ -10,21 +10,22 @@ const GRID = 32, ROOT = 65536;
 const f32tex = (data, w, h) => { const t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.FloatType); t.internalFormat = 'R32F'; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
 const VERT = /* glsl */`
-attribute vec4 iNode; uniform vec4 uLod; uniform vec3 uEye; uniform vec2 uFoc; uniform sampler2D uPath; varying vec3 vP; varying float vD, vPath;
+attribute vec4 iNode; uniform vec4 uLod; uniform vec3 uEye; uniform vec2 uFoc; uniform vec4 uWater; uniform sampler2D uPath; varying vec3 vP; varying float vD, vPath;
 ${HEIGHT}
 ${TRACKS}
 ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r = iNode.w; float h0 = uLod.y;
   float d = min(distance(vec3(w.x, h0, w.y), uEye), distance(w, uFoc)); float k = clamp((d/r - .72)/.24, 0., 1.);
   vec2 q = g*${GRID}.; g = (q - fract(q*.5)*2.*k)/${GRID}.; w = iNode.xy + g*iNode.z; float h = groundH(w); d = length(vec3(w.x, h, w.y) - uEye);
   if (uLod.x > .5 && d < 40.) h += trkH(trkL(w, iNode.z/${GRID}.*.76*exp2(k)))*smoothstep(40., 25., d);
+  if (uWater.w > .5 && h < uWater.x) h -= (uWater.x - h)*min(d*.002, 40.); // far away the floor of the sea sinks, or it would shimmer through
   vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y + 1024.)/2048., .5), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
 
 const FRAG = /* glsl */`
-varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uFarN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind;
+varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uFarN, uSurf; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind; uniform vec4 uWater;
 ${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}
 vec2 grad(vec2 p){ float m = max(abs(p.x), abs(p.y)); vec2 a = abs(p); float e = min(512. - a.x, 1024. - a.y); vec2 g; if (m > 3990.) g = texture2D(uFarN, p/65536. + .5).rg; else { g = texture2D(uMidN, p/8192. + .5).rg; if (m > 3400.) g = mix(g, texture2D(uFarN, p/65536. + .5).rg, smoothstep(3400., 3990., m)); } if (e > 2.) g = mix(g, texture2D(uPlayN, playUV(p)).rg, smoothstep(2., 26., e)); return g; }
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
-void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz); gY = dFdy(P.xz); vec2 g = grad(P.xz); bool play = inPlay(P.xz); float bare = play ? texture2D(uPlayN, playUV(P.xz)).b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
+${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_FragColor = vec4(0., 0., 0., 1.); return; } vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz); gY = dFdy(P.xz); vec2 g = grad(P.xz); bool play = inPlay(P.xz); float bare = play ? texture2D(uPlayN, playUV(P.xz)).b : -1.; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = Nm; float slope = length(g);
   vec4 sf = play ? texture2D(uSurf, playUV(P.xz)) : vec4(0., .7, 0., 0.); float edge = min(512. - abs(P.x), 1024. - abs(P.z));
   // rock breaks through where it is too steep to hold snow
   float n1 = ns(P.xz*.0031), n2 = ns(P.xz*.021 + .3), n3 = ns(P.xz*.13); float rk = 0.; vec3 alb = vec3(0.); float far = smoothstep(40., 260., d);
@@ -53,6 +54,8 @@ void main(){ vec3 P = vP, V = normalize(uCam - P); float d = vD; gX = dFdx(P.xz)
   vec3 amb = snowAmb(P, Nm, N);
   sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.));
   if (rk > .002) c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.35), rk);
+  if (uGlacier.x > .01) c = glacier(c, rk, ice, P, Nm, V, d, sv, amb);
+  if (uWater.y > 0. && P.y < uWater.x + uWater.y*2.2 + .3 && P.y > uWater.x - 1.) c = shore(c, rk, bare, P, Nm, V, d, sv, amb);
   if (fo > .01) c = woodGround(c, fo, P, V, Nm, sv, amb, n2, n3);
   if (uWx.y > .01 && d < 260.){ // snow running along the ground in the wind
     vec2 wd = normalize(uWind + 1e-4), p2 = P.xz - uWindO*1.4, p3 = P.xz - uWindO*1.9; float side = dot(P.xz, vec2(-wd.y, wd.x)); float a1 = dot(p2, wd), a2 = dot(p3, wd), b1 = side + (ns(vec2(a1*.004, side*.004)) - .5)*7.; float r1 = 1. - abs(ns(vec2(a1*.0055, b1*.046)) - .5)*5., r2 = 1. - abs(ns(vec2(a2*.016 + .3, b1*.13 + .7)) - .5)*4.5, gst = smoothstep(.40, .64, ns(vec2(a1*.0023 + .6, side*.0035)));
@@ -67,8 +70,8 @@ export class Ground {
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * 3000), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
     this.foc = new THREE.Vector3(1e6, 0, 1e6); this.near = 1; this.uFoc = { value: new THREE.Vector2(1e6, 1e6) }; this.stamps = new Marks(renderer); this.maps = new SnowMaps(renderer, this.stamps); this.uLod = { value: new THREE.Vector4(1, 0, 0, 0) }; this.uEye = { value: new THREE.Vector3() }; this.uBrush = { value: new THREE.Vector3(0, 0, 10) }; this.uBrushOn = { value: 0 };
-    const vu = { ...use('uPlayH', 'uMidH', 'uFarH', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath'), ...uWoods, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
-    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { ...vu, ...snowMaps(), ...use('uPlayN', 'uFarN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uWind'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
+    const vu = { ...use('uPlayH', 'uMidH', 'uFarH', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath', 'uWater', 'uPond'), ...uWoods, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
+    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { ...vu, ...snowMaps(), ...use('uPlayN', 'uFarN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uWind', 'uGlacier'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; scene.add(this.mesh);
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;' + VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: vu, side: THREE.DoubleSide }); this.mesh.userData.depth = this.depthMat; early.flat.push(this.mat, this.depthMat);
     // derived textures

@@ -2,13 +2,13 @@
 // Jumps you shovel are ordinary features whose size follows the volume of snow moved. Pile, dig and pack work on the terrain itself.
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, wrap, DEG } from './util.js';
-import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js';
+import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js'; import { onFoot } from './wade.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Walker {
   constructor() { this.p = V(); this.v = V(); this.yaw = 0; this.vy = 0; this.speed = 0; this.phase = 0; this.crouch = 0; this.tool = false; this.toolK = 0; this.act = -1; this.pat = 0; this.air = false; this.stepped = 0; this.powder = 0; this.sf = {}; }
   enter(T, x, z, yaw) { this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.yaw = yaw; this.vy = 0; this.speed = 0; this.act = -1; this.pat = 0; this.air = false; this.tool = false; this.toolK = 0; this.spot = null; this.stuck = 0; }
-  step(I, camYaw, dt, T) {
+  step(I, camYaw, dt, T) { T = onFoot(this, T, dt);
     const p = this.p, busy = this.act >= 0 || this.pat > .3, m = Math.min(1, Math.hypot(I.lx, I.ly)); T.height(p.x, p.z); this.powder = T.surface(p.x, p.z, this.sf).powder;
     const e = .3, gx = (T.height(p.x + e, p.z) - T.height(p.x - e, p.z)) / (2 * e), gz = (T.height(p.x, p.z + e) - T.height(p.x, p.z - e)) / (2 * e); let want = 0;
     if (m > .12) {

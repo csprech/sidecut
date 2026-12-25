@@ -4,7 +4,7 @@
 import { Vector3 as V3, Quaternion as Q4 } from 'three';
 import { clamp, lerp, smooth, damp } from './util.js';
 import { JOINT, UA, FA, TH, SH, HAND, facing, setHead } from './skeleton.js';
-import { solids, sweeps, N as HIT } from './solid.js';
+import { solids, sweeps, N as HIT } from './solid.js'; import { under, float } from './wade.js';
 const PEL = 0, CHE = 1, HEA = 2, UL = 3, FL = 4, UR = 5, FR = 6, TL = 7, SL = 8, TR = 9, SR = 10, BRD = 11, NB = 12;
 const PT = ['pelvis', 'waist', 'neck', 'crown', 'shL', 'elL', 'wrL', 'shR', 'elR', 'wrR', 'hiL', 'knL', 'anL', 'hiR', 'knR', 'anR']; // the points others may ask for, then the two tips of the board
 const cyl = (m, r, l, fat = 1.5) => [m, (m * (3 * r * r + l * l) / 12) * 1.1, m * r * r / 2 * fat]; // weight, inertia across, inertia about its length
@@ -73,7 +73,7 @@ export class Ragdoll {
   use() { X = this.X; Q = this.Q; V = this.V; W = this.W; IM = this.IM; II = this.II; }
   // body: the pose the rider was in. R: the rider (velocity v, turning w, centre c). board: false when thrown off something else
   start(body, R, ter, board = true) {
-    this.use(); this.body = body; this.ter = ter; this.on = true; this.t = 0; this.goofy = R.setup.goofy; this.still = 0; this.asleep = false; this.stun = 0; this.why = R.why; this.n = board ? 18 : 16; this.nb = board ? NB : NB - 1; this.nj = board ? J.length : J.length - 2; this.pads = board ? PADS : PADS.filter(p => p[0] !== BRD).concat(FEET); this.hit = this.clang = 0; this.pw = 0; this.flex = [...body.flex]; this.bend = [0, 0, 0];
+    this.use(); this.body = body; this.ter = under(ter); this.on = true; this.t = 0; this.goofy = R.setup.goofy; this.still = 0; this.asleep = false; this.stun = 0; this.why = R.why; this.n = board ? 18 : 16; this.nb = board ? NB : NB - 1; this.nj = board ? J.length : J.length - 2; this.pads = board ? PADS : PADS.filter(p => p[0] !== BRD).concat(FEET); this.hit = this.clang = 0; this.pw = 0; this.flex = [...body.flex]; this.bend = [0, 0, 0];
     const P = body.P, put = (i, pos, q) => { X[i * 3] = pos.x; X[i * 3 + 1] = pos.y; X[i * 3 + 2] = pos.z; Q[i * 4] = q.x; Q[i * 4 + 1] = q.y; Q[i * 4 + 2] = q.z; Q[i * 4 + 3] = q.w; }, up = (a, b) => t0.copy(a).sub(b).normalize(), mid = (a, b) => t1.copy(a).add(b).multiplyScalar(.5);
     PARTS.forEach(([m, a, b], i) => { IM[i] = i === BRD ? board ? 1 / m : 0 : 1 / m; const I = i === BRD ? board ? BOARD_I : [1e9, 1e9, 1e9] : [a, b, a]; for (let k = 0; k < 3; k++) II[i * 3 + k] = i === BRD && !board ? 0 : 1 / I[k]; });
     put(PEL, P.pelvis, facing(up(P.waist, P.pelvis), P.hipsF, q0)); facing(P.chestU, P.chestF, q0); put(CHE, t1.set(0, RIB - Y('neck'), 0).applyQuaternion(q0).add(P.neck), q0);
@@ -129,7 +129,7 @@ export class Ragdoll {
     this.points(); this.speed = len(V[0], V[1], V[2]); return this.write();
   }
   sub(turn) {
-    const { X0, Q0, nb, nj, pads, at, ter: T, bars } = this; if (T.slides?.used) T.slides.soak(this, h); X0.set(X); Q0.set(Q); const g = 9.81 * h, tone = this.tone;
+    const { X0, Q0, nb, nj, pads, at, ter: T, bars } = this; if (T.slides?.used) T.slides.soak(this, h); X0.set(X); Q0.set(Q); this.plunge = Math.max(this.plunge || 0, float(T, X, V, W, nb, h, Q)); const g = 9.81 * h, tone = this.tone;
     for (let i = 0; i < nb; i++) { const k = i * 3, s = len(V[k], V[k + 1], V[k + 2]), d = 1 - Math.min(.5, .0045 * s * h); V[k] *= d; V[k + 1] = V[k + 1] * d - g; V[k + 2] *= d; const w = len(W[k], W[k + 1], W[k + 2]); if (w > 32) { const c = 32 / w; W[k] *= c; W[k + 1] *= c; W[k + 2] *= c; } X[k] += V[k] * h; X[k + 1] += V[k + 1] * h; X[k + 2] += V[k + 2] * h; spinBy(i, W[k] * h, W[k + 1] * h, W[k + 2] * h); }
     // snow: how deep, and which way is out
     for (let i = 0; i < pads.length; i++) { const p = pads[i], c = at[i], k = p[0] * 3; rot(p[0], p[1], p[2], p[3]); c.x = X[k] + ox; c.y = X[k + 1] + oy; c.z = X[k + 2] + oz; c.r = p[4]; c.ln = 0; if (c.was && (turn + i) % 2) { c.g -= (c.nx * (c.x - c.gx) + c.nz * (c.z - c.gz)) / c.ny; c.gx = c.x; c.gz = c.z; continue; } if (c.far && turn % 4) { c.near = false; continue; } const y = T.height(c.x, c.z); c.g = y; c.gx = c.x; c.gz = c.z; c.near = c.y - y < c.r + .25; c.far = c.y - y > c.r + .6; if (!c.near) continue; if ((turn + i) % 4 === 0 || !c.was) { const e = .12, a = (T.height(c.x + e, c.z) - T.height(c.x - e, c.z)) / (2 * e), b = (T.height(c.x, c.z + e) - T.height(c.x, c.z - e)) / (2 * e), l = 1 / len(a, 1, b); c.nx = -a * l; c.ny = l; c.nz = -b * l; } }

@@ -61,4 +61,11 @@ const heli = {
   high: { wash: 10, washRes: 3 },
   ultra: { wash: 16, washRes: 2 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k] }]));
+// sea and lakes. waves: size of a wave picture, waveN: waves in each, mirror: steps to look for the mountains behind the water, tank: cells across the 22 metres of water round a rider that make rings, fast: cheap path for weak machines, floes: share of sea-ice floes drawn, iceCast: icebergs cast shadows
+const water = {
+  low: { waves: 64, waveN: 12, mirror: 0, tank: 128, fast: 1, floes: .35, iceCast: 0 },
+  medium: { waves: 256, waveN: 32, mirror: 12, tank: 256, floes: .7, iceCast: 1 },
+  high: { waves: 256, waveN: 48, mirror: 20, tank: 448, floes: 1, iceCast: 1 },
+  ultra: { waves: 384, waveN: 48, mirror: 24, tank: 512, floes: 1, iceCast: 1 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k] }]));
