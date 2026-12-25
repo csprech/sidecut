@@ -105,8 +105,10 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   else if (k == 16){ float g1 = nz(vec2(u*.35, v*1.3)), g2 = nz(vec2(u*.8, v*4.1)); alb = vC*(.35 + 1.1*g2)*(.7 + .7*g1); ro = .95; N = normalize(N + near*(B*(g2 - .5)*1.9 + T*(g1 - .5)*.5)); }
   if (k == 11 || k == 12 || k == 16){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); } }
   if (k == 13) sn = 1.;
+  #ifndef MIP
   if (al < .25 && uMs > .5){ if (al*4. <= ignB(gl_FragCoord.xy)) discard; al = .26; } // less than one of the four samples: some of the pixels get one, the rest none
   if (al < .99){ if (uMs < .5 || al < .02){ if (al <= ignB(gl_FragCoord.xy)) discard; al = 1.; } }
+  #endif
   float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), 1., sv, am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
   if (sn > .003){ float a = nz(vP.xz*.9), b = nz(vP.xz*2.7 + vP.y); vec3 S = normalize(N + vec3(a - .5, 0., b - .5)*.35); c = mix(c, snowLit(vP, S, N, V, d, sv, am, 1., .6, vec3(1.)), sn); }
   gl_FragColor = vec4(applyFog(c, vP), al); }`;
@@ -117,4 +119,4 @@ export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE
  #endif
  vec3 p = position, n = normal; float k = floor(tx.x + .5), over = k == 7. || k == 10. ? tx.z : k == 5. ? rm.y : 0.; if (k == 6.) built(p, n, uTime, 0.); vec4 w = M*vec4(p, 1.); if (over > 0.) built(w.xyz, n, uTime, over); vK = k; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: `varying float vK; float ignB(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); } void main(){ int k = int(vK + .5); if ((k == 7 && ignB(gl_FragCoord.xy) > .3) || (k == 14 && ignB(gl_FragCoord.xy) > .45)) discard; gl_FragColor = vec4(1.); }` });
 // once a frame: where the rider is, how large a pixel is, and what the big screens show
-export function liveBuild(e, focus) { own.uFocus.value.copy(focus); own.uPxl.value = 2 * Math.tan(e.cam.fov * Math.PI / 360) / Math.max(1, e.h); own.uLive.value = e.comp.texture; own.uLiveE.value = e.expo[0].texture; own.uBias.value = e.expBias + (e.evK || 0); own.uMs.value = (e.q?.msaa ?? 4) > 0 ? 1 : 0; }
+export function liveBuild(e, focus) { own.uFocus.value.copy(focus); own.uPxl.value = 2 * Math.tan(e.cam.fov * Math.PI / 360) / Math.max(1, e.h); own.uLive.value = (e.q?.up && e.out ? e.out : e.comp).texture; own.uLiveE.value = e.expo[0].texture; own.uBias.value = e.expBias + (e.evK || 0); own.uMs.value = (e.q?.msaa ?? 4) > 0 ? 1 : 0; }
