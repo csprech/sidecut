@@ -156,7 +156,7 @@ Each jump shows the speed it needs, the speed riders arrive with, and how hard t
 
 ## Graphics
 
-The first start measures your computer and picks Low, Medium, High or Ultra. Settings > Graphics has each option on its own, a frame rate limit, and automatic resolution that holds the frame rate.
+The first start measures the graphics card and processor separately behind the loading screen and picks **Auto** (Low, Medium, High, Ultra, or Lowest for weak integrated graphics), stepping up or down at a loading screen if a ride shows too little or plenty of room. **Adaptive quality** finds whether the graphics card or the processor sets the pace and only trims what helps (resolution only when the card is the limit, never when the processor or a frame cap is). **Run benchmark** flies and rides the same route on three mountains with fixed inputs and reports per-pass times and which level fits; `node tools/bench.mjs` runs and compares it from the command line, and `node tools/limits.mjs` checks behaviour under CPU, GPU and frame-rate limits. Settings > Graphics also has each option on its own and a frame rate limit.
 
 **Upscaling** draws fewer pixels and rebuilds the full picture from the frames before it: Ultra quality draws 77% of the width and height, Quality 67%, Balanced 58%, Performance 50%. Native draws all of them and only calms the edges, and Off shows each frame as it is. **Resolution** is the size of the finished picture, whatever the upscaling. High and Ultra start at Native, Medium at Ultra quality. Low starts without, at 70% resolution: at that cost it keeps more of the snow's texture.
 

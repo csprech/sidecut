@@ -81,7 +81,7 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
 
 export class Ground {
   constructor(renderer, scene) {
-    this.r = renderer; this.tree = new Quads(ROOT, MAXN, EDGE); this.lodK = 2.6; this.leaf = 16; this.detail = 1; this.frame = 0;
+    this.r = renderer; this.bounds = this.tree = new Quads(ROOT, MAXN, EDGE); this.lodK = 2.6; this.leaf = 16; this.detail = 1; this.frame = 0;
     const g = new THREE.InstancedBufferGeometry(), v = [], ix = []; for (let j = 0; j <= GRID; j++) for (let i = 0; i <= GRID; i++) v.push(i / GRID, 0, j / GRID);
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * MAXN), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
