@@ -13,8 +13,8 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 | | Xbox | PlayStation | Keyboard | On snow | In the air |
 |---|---|---|---|---|---|
 | Left stick: feet and board | LS | LS | WASD | Lean, carve, press the nose or tail. On a rail: turn the board across | Lean a spin or flip. Above a rail: land across it |
-| Right stick: shoulders | RS | RS | Left, right arrows | Wind up, then throw the other way at the lip | Choose and tweak the grab |
-| Right stick, up and down | RS | RS | Up, down arrows | Up, then throw down: backflip. Down, then throw up: frontflip. Diagonal: off axis | Choose and tweak the grab |
+| Right stick: shoulders | RS | RS | Left, right arrows | Wind up, then throw the other way at the lip | Choose the grab. Once the hand is on the board: turn the board across. The way you picked the grab is its own tweak |
+| Right stick, up and down | RS | RS | Up, down arrows | Up, then throw down: backflip. Down, then throw up: frontflip. Diagonal: off axis | Choose the grab. Once the hand is on the board: up is a nosebone, down is a tailbone |
 | Right trigger | RT | R2 | Space | Compress, let go to ollie. Out of a nose press: nollie | Tuck to turn faster |
 | Left trigger | LT | L2 | Shift | Slide sideways, brake | |
 | Right bumper | RB | R1 | E | | Grab |

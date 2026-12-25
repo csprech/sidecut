@@ -15,13 +15,13 @@ export function nameAir(r, goofy, into) { // r.spin > 0 is counter-clockwise (le
     if (r.inv > 0) parts.push((MULT[r.inv] || '') + 'Cork'); else if (r.minUp < .55 && rot >= 360 && !pipe) parts.push('Off-axis'); parts.push(String(rot));
   } else if (r.inv > 0) parts.push((MULT[r.inv] || '') + 'Flip');
   const g = r.grabs ? Object.entries(r.grabs).filter(a => a[1].t > .12).sort((a, b) => b[1].t - a[1].t) : [];
-  if (g.length) parts.push(g.slice(0, 2).map(a => (a[1].tw > .85 && a[1].t > .5 && a[0] !== 'Method' ? 'Tweaked ' : '') + a[0] + (/^(Nose|Tail)$/.test(a[0]) ? ' Grab' : '')).join(' to '));
+  if (g.length) parts.push(g.slice(0, 2).map(([n, q]) => { const nm = n + (/^(Nose|Tail)$/.test(n) ? ' Grab' : ''), L = Object.keys(q.look).filter(k => q.look[k] > .24), w = L.length > 1 ? 'Tweaked' : L[0]; return !w || w === 'Tweaked' && n === 'Method' ? nm : w === 'Tweaked' ? w + ' ' + nm : nm + ' ' + w; }).join(' to ')); // boned one way for a quarter of a second it has a name of its own
   if (!parts.length) return into ? null : { name: r.air > .7 || pipe ? 'Straight Air' : 'Ollie', rot: 0, g, pipe };
   return { name: parts.join(' '), rot, g, pipe };
 }
 export function judge(r, goofy) {
   const n = nameAir(r, goofy), amp = clamp(r.air / (n.pipe ? 2.1 : 2.6)) * 24, diff = clamp(((n.pipe && !r.inv ? n.rot : Math.abs(r.spin)) / 360 * .62 + r.inv * .75 + (r.tkSw < 0 && Math.abs(r.spin) > 90 ? .35 : 0)) / 4) * 32;
-  const held = n.g.reduce((s, a) => s + a[1].t, 0), hold = clamp(held / Math.max(.35, r.air * .62)), tw = n.g.length ? n.g[0][1].tw : 0, style = (hold * .62 + hold * tw * .38) * 20, exec = (r.clean ?? 0) * 24;
+  const held = n.g.reduce((s, a) => s + a[1].t, 0), hold = clamp(held / Math.max(.35, r.air * .62)), tw = held ? clamp(n.g.reduce((s, a) => s + a[1].bone, 0) / held / .65) : 0, style = (hold * .62 + hold * tw * .38) * 20, exec = (r.clean ?? 0) * 24;
   return { ...n, amp, diff, style, exec, total: Math.min(100, amp + diff + style + exec) };
 }
 export const landingWord = r => r.clean > .88 ? 'Stomped' : r.clean > .62 ? 'Clean' : r.clean > .42 ? 'Rode away' : 'Sketchy';
