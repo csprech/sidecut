@@ -26,15 +26,12 @@ export function plunge(vn, sp, U, arm, legs, gn = 7) {
 // On steep snow (30-55 degrees) a rider tips the board further into the hill and cuts a shelf with the uphill edge; on glare ice there is nothing to cut into.
 // Moessner & Innerhofer (J. Glaciol.): lateral edge resistance has a cohesive snow-penetration term alongside normal load. Below ~24 degrees steep is 0, so flat-run braking is untouched.
 export const edgeLim = ny => lerp(.42, .96, smooth(.95, .60, ny));
-export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf, edge) {
+export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf) {
+  // Braking. What a sliding edge gives rests on the weight that is on it, and on a steep face little is left of that. What stops a rider there is the snow the edge cuts away, and it does not ask how heavy they stand on it:
+  // the steeper the hill pulls, the further they tip the board into it, up to what the snow bears. So a stop takes a little longer with every degree and hardly ends on a hard board of wind at 55
+  if (slide > .05) { const dig = smooth(.45, .95, slide); return (kin + (Math.max(cap, kin) - kin) * Math.exp(-Math.max(0, Math.abs(vl) - .25) / sn.brittle) * dig) * Nf + G * clamp((Math.sqrt(1 - ny * ny) - .17) / .58) * eng * Math.max(dig * (.68 * smooth(.62, 1.6, hold / G) + .6 * sn.deep), Math.min(.9, sn.deep * (.36 + .035 * vl * vl))); } /* a board pushed sideways through deep snow has to throw it aside, on its edge or not */
   const steep = smooth(.965, .74, ny), soft = clamp(1 - sn.chatter * .75) * smooth(.72, 1.15, sn.hold); // ice (hold .62) gives no shelf to cut into
-  if (slide > .05) {
-    const dig = smooth(.45, .95, slide), bite = dig * steep * eng * smooth(.72, 1.05, sn.hold);
-    const k = lerp(kin, hold * lerp(.82, 1.05, soft) * (1 + .18 * (edge - .75)), bite); // digging the uphill edge hard recruits cutting resistance
-    cap = k + (Math.max(cap, k) - k) * Math.exp(-Math.max(0, Math.abs(vl) - .25) / sn.brittle) * dig;
-  }
-  const shelf = steep * eng * soft * (sn.deep * (3.6 + .16 * vl * vl) + lerp(.8, 2.5, smooth(.84, .58, ny)) * (slide > .4 ? smooth(.4, .9, slide) : .8)); // snow shelf & wedge ploughed under the edge, independent of cos(slope)
-  return cap * Nf + shelf;
+  return cap * Nf + steep * eng * soft * (sn.deep * (3.6 + .16 * vl * vl) + lerp(.64, 2, smooth(.84, .58, ny))); // snow shelf & wedge ploughed under the edge, independent of cos(slope)
 }
 // ISA standard atmosphere air density (kg/m3): 1.225 at sea level, 1.007 at 2000 m, 0.819 at 4000 m
 export const airDensity = y => 1.225 * Math.pow(Math.max(.2, 1 - 2.25577e-5 * Math.max(0, y)), 4.25588);
