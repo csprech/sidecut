@@ -1,7 +1,7 @@
 // Helicopter operations: drop-off opening (landed on a bench with a guide, or hover jump from the open door), departure down the valley, and pickup at the bottom of wild/big mountains.
 import * as THREE from 'three';
 import { Heli, MACHINE } from './heli.js';
-import { survey } from './pad.js';
+import { survey, wayOut } from './pad.js';
 import { HeliMesh } from './render/heliMesh.js';
 import { Wash } from './render/wash.js';
 import { Body, at } from './pose.js';
@@ -89,7 +89,7 @@ export class HeliOps {
   }
   liftoff() {
     if (this.lifted || !this.drop) return; this.lifted = true; const d = this.drop, h = this.h;
-    h.give({ k: 'lift', y: h.p.y + 1.9, then: { k: 'go', dir: d.h, out: d.h + .42, face: d.h, turn: 4.5, till: 34, then: { k: 'gone' } } });
+    h.give({ k: 'lift', y: h.p.y + 1.9, then: { k: 'go', ...wayOut(this.g.T, d), turn: 4.5, till: 34, then: { k: 'gone' } } });
   }
   // hand control seamlessly back to normal riding while the AS350 keeps flying down into the valley
   release(push = false) {
@@ -104,7 +104,7 @@ export class HeliOps {
       // launch directly into real air physics from the hovering door sill
       R.p.copy(bPos); R.c.copy(bPos).addScaledVector(UP, .92); R.mode = 'air'; R.airT = 0; R.airH = Math.max(.4, bPos.y - T.height(bPos.x, bPos.z)); R.tLand = .5;
       R.v.set(out.x * 2.1 + Math.sin(d.h) * 1.4, -.3, out.z * 2.1 - Math.cos(d.h) * 1.4); R.speed = R.v.length();
-      h.give({ k: 'go', dir: d.h, out: d.h + .4, face: d.h, turn: 4, till: 34, then: { k: 'gone' } });
+      h.give({ k: 'go', ...wayOut(T, d), turn: 4, till: 34, then: { k: 'gone' } });
       g.body.reset(); g.cam.snap = true; g.glide(); this.phase = 'away'; this.awayT = 0;
     }
   }

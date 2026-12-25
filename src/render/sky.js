@@ -13,7 +13,7 @@ void main(){ float ph = (vUv.x - .5)*2.*PI, th = (vUv.y - .5)*PI; vec3 d = vec3(
 export class Sky {
   constructor(renderer) {
     this.r = renderer; const V4 = () => new THREE.Vector4(0, 0, 1, 1), V3 = () => new THREE.Vector3(); this.sunU = { value: V3() }; this.air = new Air(renderer, this.sunU, { value: 1 }); const c = this.u = { uSunCol: { value: V3() }, uHaze: this.air.u.uHaze, uAlt: this.air.u.uAlt, uNight: this.air.u.uNight, uDeck: { value: V4() }, uAir: { value: this.air.map.texture }, uA: { value: null }, uB: { value: null }, uMix: { value: new THREE.Vector2(0, 2000) }, uSlide: { value: V4() } };
-    this.mCloud = fsq(CLOUDS, { ...use('uNoise', 'uCloud', 'uSun'), ...c, uVol: { value: null }, uTile: { value: V4() }, uCloudO: { value: V3() }, uFar: { value: 6 }, uEvo: { value: new THREE.Vector2() } }); this.mJoin = fsq(JOIN, { ...use('uSun'), ...c }); this.rt = rt(1024, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping }); G.uSky.value = this.rt.texture; this.size(2048);
+    this.mCloud = fsq(CLOUDS, { ...use('uNoise', 'uCloud', 'uSun'), ...c, uVol: { value: null }, uTile: { value: V4() }, uCloudO: { value: V3() }, uFar: { value: 6 }, uFine: { value: .0015 }, uEvo: { value: new THREE.Vector2() } }); this.mJoin = fsq(JOIN, { ...use('uSun'), ...c }); this.rt = rt(1024, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping }); G.uSky.value = this.rt.texture; this.size(2048);
     this.shRT = rt(64, 32, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.copy = fsq('uniform sampler2D t; void main(){ gl_FragColor = textureLod(t, vUv, 4.); }', { t: { value: null } });
     const geo = new THREE.SphereGeometry(1, 48, 24);
@@ -28,24 +28,24 @@ export class Sky {
     })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50;
   }
   size(w) {
-    this.w = w; this.h = w * 5 / 32; const n = w < 2048 ? 64 : 128; if (this.vol?.width !== n) { this.vol?.dispose(); this.vol = volume(this.r, n); this.mCloud.uniforms.uVol.value = this.vol.texture; }
+    this.w = w; this.h = w * 5 / 32; this.mCloud.uniforms.uFine.value = Math.PI * 2 / w; const n = w < 2048 ? 64 : 128; if (this.vol?.width !== n) { this.vol?.dispose(); this.vol = volume(this.r, n); this.mCloud.uniforms.uVol.value = this.vol.texture; }
     this.pic?.forEach(p => p.t.dispose()); this.pic = [0, 1, 2].map(() => ({ t: rt(w, this.h, { wrapS: THREE.RepeatWrapping }), x: 0, z: 0 })); this.i = 0; // two shown, one being drawn
   }
-  // real sun position for the mountain's latitude and compass bearing, on a mid-February day
-  sunFor(lat, bearing, hour) {
-    const dec = -12 * Math.PI / 180, la = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
+  // real sun position for the mountain's latitude and compass bearing, on a mid-February day unless the place says how far north the sun stands (`dec` in degrees: +8 in the middle of April, -23 at Christmas)
+  sunFor(lat, bearing, hour, north = -12) {
+    const dec = north * Math.PI / 180, la = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
     const sinEl = Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H), el = Math.asin(sinEl);
     let az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(la) - Math.tan(dec) * Math.cos(la)) + Math.PI; // from north, clockwise
     const a = az - bearing * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el));
   }
   // sun colour, haze and cover for the weather of this moment
   sun(env, alt) {
-    const s = this.sunFor(env.lat ?? 46, env.bearing ?? 0, env.hour), y = s.y, night = env.night ? 1 : THREE.MathUtils.smoothstep(-y, -.02, .12); this.u.uNight.value = night;
+    const s = this.sunFor(env.lat ?? 46, env.bearing ?? 0, env.hour, env.dec), y = s.y, night = env.night ? 1 : THREE.MathUtils.smoothstep(-y, -.02, .12); this.u.uNight.value = night;
     if (y < .035) { if (night > .5) s.set(-.45, .62, -.5).normalize(); else { s.y = .035; s.normalize(); } } G.uSun.value.copy(s);
-    const T = sunThrough(s.y, alt, env.haze ?? 1), S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, cl = env.cloud ?? .3, dim = 1 - S(cl, .45, .82) * .985, deck = S(cl, .62, .82); // a closed deck of cloud swallows the sun itself but glows all over: hardly any shadow, still bright
-    { const a = sunThrough(s.y, alt + 700, env.haze ?? 1), b = sunThrough(s.y, Math.max(0, alt - 700), env.haze ?? 1); G.uLow.value.set(...a.map((v, i) => night > .5 ? 0 : Math.log(v / Math.max(b[i], 1e-9)) / 1400)); } G.uIce.value = night > .5 ? 0 : iceIn(env, env.hour ?? 12, alt); if (this.ice) this.ice.mesh.visible = G.uIce.value > .02;
+    const T = sunThrough(s.y, alt, env.haze ?? 1, env.dust), S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, cl = env.cloud ?? .3, dim = 1 - S(cl, .45, .82) * .985, deck = S(cl, .62, .82); // a closed deck of cloud swallows the sun itself but glows all over: hardly any shadow, still bright
+    { const a = sunThrough(s.y, alt + 700, env.haze ?? 1, env.dust), b = sunThrough(s.y, Math.max(0, alt - 700), env.haze ?? 1, env.dust); G.uLow.value.set(...a.map((v, i) => night > .5 ? 0 : Math.log(v / Math.max(b[i], 1e-9)) / 1400)); } G.uIce.value = night > .5 ? 0 : iceIn(env, env.hour ?? 12, alt); if (this.ice) this.ice.mesh.visible = G.uIce.value > .02;
     const A = this.u.uSunCol.value; if (night > .5) A.set(.24, .33, .54); else A.set(...T).multiplyScalar(SUN); G.uSunCol.value.copy((this.direct ||= new THREE.Vector3()).copy(A).multiplyScalar(dim)); { const l = A.x * .27 + A.y * .67 + A.z * .06; A.set(L(A.x, l * .97, deck * .85), L(A.y, l, deck * .85), L(A.z, l * 1.06, deck * .85)); } /* sheet cloud stirs sun and sky together into white */ const D = this.u.uDeck.value.set(L(1700, 1050, deck), L(L(850, 1700, S(cl, .05, .5)), 950, deck), deck, (env.seed ?? .31) * 40); this.u.uMix.value.y = D.x + D.y * .35;
-    this.u.uAlt.value = alt; this.u.uHaze.value = env.haze ?? 1; G.uCloud.value = cl; G.uCloudO.value.z = env.seed ?? .31; if (night > .5) this.sunU.value.set(0, -.35, -1).normalize(); else this.sunU.value.copy(G.uSun.value); this.mesh.material.uniforms.uDisk.value = night > .5 ? .6 : 1;
+    this.u.uAlt.value = alt; this.u.uHaze.value = env.haze ?? 1; this.air.u.uDust.value = env.dust || 0; G.uCloud.value = cl; G.uCloudO.value.z = env.seed ?? .31; if (night > .5) this.sunU.value.set(0, -.35, -1).normalize(); else this.sunU.value.copy(G.uSun.value); this.mesh.material.uniforms.uDisk.value = night > .5 ? .6 : 1;
   }
   tile(p, i, n) { // one upright strip of one cloud picture
     const t = p.t, W = this.w, H = this.h, u = this.mCloud.uniforms, r = this.r, ac = r.autoClear; if (!i) { const o = G.uCloudO.value; p.x = o.x; p.z = o.y; } u.uCloudO.value.set(p.x, p.z, G.uCloudO.value.z); u.uEvo.value.set(p.x * .12, -p.z * .12);

@@ -1,6 +1,6 @@
 // Feature catalogue. Every feature is an analytic height offset above the terrain (so physics and mesh agree exactly)
 // and/or a set of rail lines. Local frame: v = along the feature (downhill at rot 0), u = to the right.
-import {clamp,smooth,DEG,lerp} from './util.js';
+import {clamp,smooth,DEG,lerp,noise} from './util.js';
 const SIDE=2.4; // side wall steepness of shaped snow
 const arc=(v,R)=>v<=0?0:R-Math.sqrt(Math.max(0,R*R-Math.min(v,R)**2));
 const N=(k,label,min,max,step,def,unit='')=>({k,label,min,max,step,def,unit});
@@ -93,10 +93,12 @@ export const CATALOG={
   off(p){return(u,v)=>v<=0||v>p.len?0:Math.max(0,this.h(p,v)-Math.max(0,Math.abs(u)-p.w/2)*6)},
   sections(p){const s=slab(range(0,p.len,14),v=>this.h(p,v),()=>p.w/2,6);return[...s,{v:p.len+.12,pts:s.at(-1).pts.map(q=>[q[0],-.18])}]},
   bound:p=>p.len+p.w+1,lip:p=>({v:p.len,h:p.h,th:Math.atan(p.h/p.len),far:p.len+3,end:p.len+30})},
- pillow:{name:'Snow pillow',cat:'Nature',soft:true,params:[N('h','Height',.5,4,.1,1.6,'m'),N('w','Width',2,12,.5,6,'m'),N('len','Length',2,12,.5,6,'m')],
-  h(p,u,v){const a=u/(p.w/2),b=v/p.len*2-1,d=a*a+b*b;return d>=1?0:p.h*(.66+.34*b)*smooth(-1.05,.25,b)*(1-d*d*d)**.62},
-  off(p){return(u,v)=>this.h(p,u,v)},
-  sections(p){return range(-1,1,18).map(b=>{const c=Math.sin(b*Math.PI/2),v=(c+1)/2*p.len,w=Math.sqrt(Math.max(0,1-c*c))*p.w/2;return{v,pts:range(-1,1,16).map(a=>{const u=Math.sin(a*Math.PI/2)*w,o=this.h(p,u,v);return[u,o>0?o:-.18]})}})},bound:p=>p.len+p.w/2},
+ // deep snow over a boulder: level on top, rolling over into a steep front, and round the foot a fan of what slid off it, so that it grows out of the slope. No two sag alike
+ pillow:{name:'Snow pillow',cat:'Nature',soft:true,round:true,params:[N('h','Height',.5,4,.1,1.6,'m'),N('w','Width',2,12,.5,6,'m'),N('len','Length',2,12,.5,6,'m')],
+  foot:p=>(1.2+1.2*p.h)/(p.w+p.len),edge:(p,c,d)=>1+.16*noise(p.h*7.31+p.w*3.17+c*.9,p.len*1.73-d*.9),
+  off(p){const rw=p.w/2,rl=p.len/2,e=this.foot(p),s=p.h*7.31+p.w*3.17+p.len*1.73;return(u,v)=>{const a=u/rw,b=v/rl-1,q=Math.hypot(a,b);if(q>1.2+1.2*e)return 0;const r=q/this.edge(p,a/(q+.01),b/(q+.01)),F=.26*Math.max(0,1-Math.max(0,r-1+.5*e)/(1.5*e))**2;if(F<=0)return 0;
+   const B=r<1?(1-r**5)**.6:0,k=.9*F-Math.abs(B-F);return p.h*(.66+.34*Math.min(b,1))*smooth(-1.05,.25,b)*(1+.14*noise(u*.42+s,v*.42-s))*(Math.max(B,F)+(k>0?k*k/(3.6*F):0))}},
+  sections:()=>[],bound:p=>p.len*1.1+p.w/2+1+p.h*.4},
  wall:{name:'Battlement wall',cat:'Props',params:[N('len','Length',6,60,1,24,'m'),N('h','Height',1,5,.1,3,'m')],
   off(p){return(u,v)=>v<0||v>p.len?0:Math.max(0,p.h-Math.max(0,Math.abs(u)-1.1)*4)},
   sections(p){return slab([0,.01,...range(.5,p.len-.5,Math.ceil(p.len/2)),p.len-.01],()=>p.h,()=>1.1,4).map((s,i,a)=>i&&i<a.length-1?s:{v:s.v,pts:s.pts.map(q=>[q[0],-.18])})},bound:p=>p.len+3},

@@ -50,7 +50,7 @@ const FAR_F = /* glsl */`uniform sampler2D tA, tN; uniform float uMs; varying ve
 export class Forest {
   constructor(engine) {
     this.e = engine; this.scale = 1; this.last = new THREE.Vector3(1e9, 0, 0); this.max = [600, 3200]; this.band = { value: new THREE.Vector4() }; this.eye = { value: new THREE.Vector3() }; this.uVar = { value: Array.from({ length: MAXV }, () => new THREE.Vector4(.2, .5, 1, 0)) }; this.uMs = { value: 1 };
-    this.boughs = drawBoughs(engine.r, 512); const [tB, tS] = this.boughs.textures, own = { uBand: this.band, uEye2: this.eye, uMs: this.uMs, ...use('uWind', 'uWindM', 'uGust', 'uNoise', 'uSnowLoad', 'uTime') }; this.lods = []; this.sets = []; this.tiles = [];
+    this.boughs = drawBoughs(engine.r, 512); const [tB, tS] = this.boughs.textures, own = { uBand: this.band, uEye2: this.eye, uMs: this.uMs, ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uNoise', 'uSnowLoad', 'uTime') }; this.lods = []; this.sets = []; this.tiles = [];
     for (const lod of [0, 1]) {
       const g = new THREE.InstancedBufferGeometry(), nP = PATCHES[lod], per = ROWS[lod] * 3, n = nP * per, X = []; g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)); for (let q = 0; q < nP; q++) for (let j = 0; j < ROWS[lod] - 1; j++) for (let i = 0; i < 2; i++) { const a = q * per + j * 3 + i; X.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } g.setIndex(X); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
       const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max[lod] * 8), 8); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = 0;

@@ -12,10 +12,10 @@ export const MW = 192, MH = 320, CELL = 8, TILE = 640, TN = 128; // the map: 8 m
 const DX = .8, DZ = .6, FINE = 3.7, RUN = 1.5, PAD = 72; // the usual wind, which the weather turns by 20 degrees at most. Gusts are born higher up and travel faster than the wind down here (over a wood about 1.8 times, Finnigan 2000)
 const X0 = MW * CELL / 2, Z0 = MH * CELL / 2, frac = x => x - Math.floor(x), LN = 1 / Math.log(2000);
 
-// needs uWind and uNoise declared before it
-export const WIND = /* glsl */`uniform sampler2D uWindM; uniform vec4 uGust; // the land, and how far the two layers of gusts have come
+// needs uWind declared before it
+export const WIND = /* glsl */`uniform sampler2D uWindM, uGustT; uniform vec4 uGust; // the land, the gust pattern, and how far the two layers of gusts have come
 vec4 windMap(vec2 p){ return textureLod(uWindM, p/vec2(${2 * X0}., ${2 * Z0}.) + .5, 0.)*vec4(2.4, 1., 1., 1.) - vec4(.2, .5, 0., 0.); } // share along the wind, share across it, strength of the gusts, forest
-vec2 gusts(vec2 p){ vec2 q = vec2(dot(p, vec2(${DX}, ${DZ})), dot(p, vec2(-${DZ}, ${DX})))/${TILE}.; return vec2(textureLod(uNoise, q - uGust.xy, 2.).a, textureLod(uNoise, q*${FINE} - uGust.zw, 2.).a); }
+vec2 gusts(vec2 p){ vec2 q = vec2(dot(p, vec2(${DX}, ${DZ})), dot(p, vec2(-${DZ}, ${DX})))/${TILE}.; return vec2(textureLod(uGustT, q - uGust.xy, 0.).r, textureLod(uGustT, q*${FINE} - uGust.zw, 0.).r); }
 float tall(float h, float wood){ return log(max(h, .05)*200.)*${LN.toFixed(5)}*(1. - .82*wood*(1. - smoothstep(4., 14., h))); }
 vec2 windAt(vec2 p, float h){ vec4 m = windMap(p); vec2 g = gusts(p); float u = smoothstep(15., 90., h), a = mix(m.x, 1., u) + m.z*(g.x + .35*g.y)*(1. - .5*u), b = m.y*(1. - u) + m.z*.5*g.y; return (uWind*a + vec2(-uWind.y, uWind.x)*b)*tall(h, m.w); }
 `;

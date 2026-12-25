@@ -61,6 +61,20 @@ const heli = {
   high: { wash: 10, washRes: 3 },
   ultra: { wash: 16, washRes: 2 },
 };
+// sea and lakes. waves: size of a wave picture, waveN: waves in each, mirror: steps to look for the mountains behind the water, tank: cells across the 22 metres of water round a rider that make rings, fast: cheap path for weak machines, floes: share of sea-ice floes drawn, iceCast: icebergs cast shadows
+const water = {
+  low: { waves: 64, waveN: 12, mirror: 0, tank: 128, fast: 1, floes: .35, iceCast: 0 },
+  medium: { waves: 256, waveN: 32, mirror: 12, tank: 256, floes: .7, iceCast: 1 },
+  high: { waves: 256, waveN: 48, mirror: 20, tank: 448, floes: 1, iceCast: 1 },
+  ultra: { waves: 384, waveN: 48, mirror: 24, tank: 512, floes: 1, iceCast: 1 },
+};
+// mountains, rock, cornices. wide: cells once round in the map of the land outside the slopes, ring: corners of its mesh once round, cliffs: near rock outcrops/talus density, cornices: overhanging ridge cornices
+const cliffs = {
+  low: { wide: 2048, ring: 512, cliffs: 0, cornices: 0 },
+  medium: { wide: 2048, ring: 768, cliffs: .5, cornices: 1 },
+  high: { wide: 4096, ring: 1024, cliffs: 1, cornices: 1 },
+  ultra: { wide: 4096, ring: 1536, cliffs: 1.4, cornices: 1 },
+};
 // wind and falling snow. flakes: how many at most, roof: how fine the picture of what is in their way (0: they fall through roofs and trees), banners: strips of snow off the high crests in a hard wind
 const gusts = {
   low: { flakes: 12000, roof: 0, banners: 0 },
@@ -68,4 +82,4 @@ const gusts = {
   high: { flakes: 70000, roof: 256, banners: 110 },
   ultra: { flakes: 110000, roof: 384, banners: 110 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...gusts[k] }]));
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k], ...gusts[k] }]));
