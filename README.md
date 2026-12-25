@@ -148,7 +148,7 @@ The sea, the fjords and the lakes stand where the maps have them. Ride in with e
 
 - **Icebergs and drift ice.** Greenland and Antarctica have both. An iceberg is solid. The small pieces are not.
 - **Frozen lakes.** Dark ice with cracks in it, and drifts of wind-packed snow on top. Where it looks bare it is bare: a flat board glides, and a turn takes about four times the room it takes on snow. No mountain in the game has one yet; one word in its file freezes the lake (`src/coast.js`).
-- **Crevasses.** On the glaciers of Antarctica, Aoraki, Greenland and Chamonix the ice is torn open, up to 24 m deep. Jump them, go round, or use the snow bridges. A wide bridge carries. A narrow one carries only whoever does not stop on it. The numbered lines cross none of them without a wide bridge. The map shows them.
+- **Crevasses.** On the glaciers of Antarctica, Aoraki, Greenland and Chamonix the ice is torn open, up to 24 m deep. Jump them, go round, or use the snow bridges. A wide bridge carries. A narrow one carries only whoever does not stop on it. The numbered lines stay well clear of them; everything else is up to you. The map shows them.
 
 ## Rider and clothes
 
