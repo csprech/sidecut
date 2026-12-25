@@ -22,7 +22,9 @@ def piece(v, f, mat, sharp=38, uv=None, dec=0, **k):
     M = np.array(STACK[-1]); v = np.asarray(v, float); v = v @ M[:3, :3].T + M[:3, 3]; f = [tuple(int(i) for i in q) for q in f]
     if np.linalg.det(M[:3, :3]) < 0: f = [q[::-1] for q in f]; uv = [q[::-1] for q in uv] if uv is not None else None
     if o.pop('fix', True) and volume(v, f) < 0: f = [q[::-1] for q in f]; uv = [q[::-1] for q in uv] if uv is not None else None
-    o.update(v=v, f=f, mat=mat, sharp=sharp, uv=uv, dec=dec); ALL.append(o); return o
+    to = o.pop('to', None); w = np.zeros(len(v))
+    if to: a, b = A(*to[1]), A(*to[2]); w = np.clip((v - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+    o.update(v=v, f=f, mat=mat, sharp=sharp, uv=uv, dec=dec, to=to[0] if to else o['part'], w=w); ALL.append(o); return o  # to=(part, p, q): from p to q the piece goes over from its own part to another one, like a spring or a hose does
 def volume(v, f):  # of a closed net, positive when its faces look outwards
     c = v.mean(0); s = 0.
     for q in f:
@@ -134,6 +136,21 @@ def tube(path, r, mat, n=None, caps=True, flat=1., up=None, closed=False, fit=No
     F = [((i * n + j), (i * n + (j + 1) % n), ((i + 1) % N * n + (j + 1) % n), ((i + 1) % N * n + j)) for i in range(N if closed else N - 1) for j in range(n)]
     if caps and not closed: F += [tuple(range(n))[::-1], tuple((N - 1) * n + j for j in range(n))]
     return piece(V, F, mat, **{'sharp': 50, **k})
+def limb(p, ab, mat, up=(0, 1, 0), sq=2.6, step=.012, n=None, caps=True, brk=(), **k):  # a forged or moulded arm: its half width and half height change along the points
+    p = np.asarray(p, float); ab = np.broadcast_to(np.asarray(ab, float), (len(p), 2)); m = len(p); n = n or L(16, 10, 6); K = [max(1, math.ceil(np.linalg.norm(p[i + 1] - p[i]) / (step * L(1, 2, 5)))) for i in range(m - 1)]; q, _ = ease(np.stack([p, np.c_[ab, np.zeros(m)]], 1), [i in brk or i in (0, m - 1) for i in range(m)], 0., K); P, S = q[:, 0], q[:, 1, :2]
+    if caps:  # domed ends
+        rs = [(.5, .13), (.85, .45)] if LV == 0 else [(.6, .3)] if LV == 1 else []; d0 = P[0] - P[1]; d1 = P[-1] - P[-2]; d0 /= np.linalg.norm(d0); d1 /= np.linalg.norm(d1); r0, r1 = S[0].min(), S[-1].min(); P, S = np.concatenate([[P[0] + d0 * r0 * a for a, f in rs[::-1]], P, [P[-1] + d1 * r1 * a for a, f in rs]]) if rs else P, np.concatenate([[S[0] - r0 * f for a, f in rs[::-1]], S, [S[-1] - r1 * f for a, f in rs]]) if rs else S
+    N = len(P); V = []; u = A(*up)
+    for i in range(N):
+        t = P[min(i + 1, N - 1)] - P[max(i - 1, 0)]; t /= np.linalg.norm(t); v = u - t * (u @ t); v /= np.linalg.norm(v); s = np.cross(v, t)
+        for j in range(n): h = 2 * math.pi * (j + .5) / n; c, d = math.cos(h), math.sin(h); V.append(P[i] + s * S[i, 0] * math.copysign(abs(c)**(2 / sq), c) + v * S[i, 1] * math.copysign(abs(d)**(2 / sq), d))
+    F = [(i * n + (j + 1) % n, i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n) for i in range(N - 1) for j in range(n)] + [tuple(range(n)), tuple((N - 1) * n + j for j in range(n))[::-1]]
+    return piece(V, F, mat, **{'sharp': 55, **k})
+def loft(rings, mat, caps=True, mirror=False, **k):  # a closed body through outlines; mirror: the outlines are right halves from the middle at the bottom to the middle at the top
+    if mirror: rings = [list(r) + [(-x, y, z) for x, y, z in r[::-1] if abs(x) > 1e-6] for r in rings]
+    n = len(rings[0]); V = np.concatenate([np.asarray(r, float) for r in rings]); F = [(i * n + (j + 1) % n, i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n) for i in range(len(rings) - 1) for j in range(n)]
+    if caps: F += [tuple(range(n)), tuple((len(rings) - 1) * n + j for j in range(n))[::-1]]
+    return piece(V, F, mat, **{'sharp': 30, **k})
 def lathe(prof, mat, n=None, arc=None, **k):  # turned on a lathe round local z: prof is [(radius, z), ...] from back to front, seen so that the outside is on the left of the way
     n = n or L(28, 16, 9); V, F, id = [], [], []
     for r, z in prof:

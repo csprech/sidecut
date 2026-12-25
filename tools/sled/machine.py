@@ -1,20 +1,12 @@
 # The machine: a long-track mountain snowmobile of our own design. x right, y up, z back, metres; the snow lies at y -.48 when it stands with its rider on.
 # Everything is modelled where it stands at rest; pack.py moves the parts that turn or slide into the frame of their own pivot.
 from kit import *
-import math, numpy as np
+import kit, math, numpy as np
 PI = math.pi
 # ---- the points everything hangs on (right side), at rest
 P = dict(ski=(.470, -.425, -1.100), lbj=(.425, -.235, -1.045), ubj=(.388, -.085, -.995), la0=(.115, -.165, -1.035), la1=(.115, -.150, -.800), ua0=(.150, -.035, -.985), ua1=(.150, -.025, -.800), st=(.235, .120, -.905), sb=(.340, -.198, -1.020), ti=(.120, -.115, -.895), to=(.402, -.190, -.940), sw=(.175, -.100, -.735), sl=(.215, -.085, -.862), sa=(.280, -.190, -.955),
-         post0=(0, .300, -.622), post1=(0, .552, -.488), brake=(-.196, .612, -.512), thr=(.214, .584, -.452), drive=(0, -.135, -.430), up=(0, -.195, .700), rear=(0, -.333, 1.215), c1=(0, -.205, -.020), r1=(0, -.375, .335), c2=(0, -.195, .700), e2=(0, -.315, .885), r2=(0, -.386, .905), f0=(0, -.165, .015), f1=(0, -.365, .165), l2=(0, -.142, .685), q1=(0, -.345, .395), bog=(0, -.386, .300), flap=(0, .018, 1.300), grip=(.290, .596, -.440))
+         post0=(0, .300, -.622), post1=(0, .552, -.488), brake=(-.178, .600, -.492), thr=(.196, .585, -.452), drive=(0, -.135, -.430), up=(0, -.195, .700), rear=(0, -.333, 1.215), c1=(0, -.205, -.020), r1=(0, -.375, .335), c2=(0, -.195, .700), e2=(0, -.315, .885), r2=(0, -.386, .905), f0=(0, -.165, .015), f1=(0, -.365, .165), l2=(0, -.142, .685), q1=(0, -.345, .395), bog1=(.127, -.3635, .235), bog2=(.127, -.3635, .800), flap=(0, .018, 1.300), grip=(.292, .5955, -.4405), rack0=(.240, .155, .620), rack1=(.240, .190, 1.200))
 P = {k: A(*v) for k, v in P.items()}
-def fr(p, z, x): return frame(P[p] if isinstance(p, str) else p, z, x)
-def rig():  # the frame of each moving part: where its pivot is, which way its axis and its arm point
-    X = (1, 0, 0); m = lambda a, b: (P[a] + P[b]) / 2; ax = P['post1'] - P['post0']; kp = P['ubj'] - P['lbj']
-    return dict(bars=fr('post0', ax, X), brake=fr('brake', ax, X), thr=fr('thr', ax, X), spin=fr('lbj', kp, X), ski=fr('ski', X, (0, 0, 1)), larm=fr(m('la0', 'la1'), P['la1'] - P['la0'], P['lbj'] - m('la0', 'la1')), uarm=fr(m('ua0', 'ua1'), P['ua1'] - P['ua0'], P['ubj'] - m('ua0', 'ua1')),
-        shock=fr('st', P['sb'] - P['st'], (0, 0, 1)), shaft=fr('sb', P['st'] - P['sb'], (0, 0, 1)), spring=fr('sb', P['st'] - P['sb'], (0, 0, 1)), tie=fr('ti', P['to'] - P['ti'], (0, 0, 1)), sway=fr('sw', X, P['sl'] - P['sw']), link=fr('sl', P['sa'] - P['sl'], X),
-        rail=fr(A(0, -.436, .5), X, (0, 0, 1)), farm=fr('c1', X, P['r1'] - P['c1']), rarm=fr('c2', X, P['e2'] - P['c2']), rlink=fr('e2', X, P['r2'] - P['e2']), fshock=fr('f0', P['f1'] - P['f0'], X), fshaft=fr('f1', P['f0'] - P['f1'], X), fspring=fr('f1', P['f0'] - P['f1'], X), rshock=fr('q1', P['l2'] - P['q1'], X), rshaft=fr('l2', P['q1'] - P['l2'], X), rspring=fr('q1', P['l2'] - P['q1'], X),
-        rear=fr('rear', X, (0, 0, 1)), idle=fr('up', X, (0, 0, 1)), drive=fr('drive', X, (0, 0, 1)), bogie=fr('bog', X, (0, 0, 1)), flap=fr('flap', X, (0, 0, 1)))
-REST = rig()
 def mir(): return at(mir=True)
 def eye(p, d, r, w, mat='black', **k):  # a bush: a short tube across the end of an arm, with its bolt
     d = A(*d) / np.linalg.norm(d); p = A(*p); r1 = r * .55
@@ -126,11 +118,12 @@ def seat():
         w = smooth([A(*r[2]) + A(.0035, -.004, 0) for r in s[:6]], .03); tube(w, .0022, 'vinyl', 5, keep=0)  # piping along the seam
         for z0, z1 in ((.02, 1), (.24, 2)): pass
 
+def top(z): return .0515 * (z + .2) if z > -.2 else .062 * min(1, (-.2 - z) / .2)  # the upper sheet of the tunnel; it rises over the drive sprockets under the tank
 def tunnel():
-    top = lambda z: .0515 * (z + .2); prof = lambda z: [(0, top(z), z), (.095, top(z), z), (.178, top(z), z), (.2135, top(z) - .036, z)]
-    skin([prof(z) for z in (-.50, -.2, .1, .4, .7, 1.0, 1.29)], 'alu', cc={2: .004}, half=True, step=.06, rim=.0008, deep=0, snow=1.)
-    under = lambda z: [(0, top(z) - .003, z), (.176, top(z) - .003, z), (.2110, top(z) - .038, z)]; skin([under(z) for z in (-.50, .1, .7, 1.289)], 'alu', half=True, step=.12, deep=0, out=(0, -1, 0)) if LV < 2 else None
-    side = [(-.50, top(-.5) - .036), (1.292, top(1.29) - .036), (1.300, .008), (.660, -.112), (-.500, -.250)]; M = lambda x: Matrix(((0, 0, 1, x), (0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))
+    prof = lambda z: [(0, top(z), z), (.095, top(z), z), (.178, top(z), z), (.2135, top(z) - .036, z)]
+    skin([prof(z) for z in (-.50, -.42, -.32, -.2, .1, .4, .7, 1.0, 1.29)], 'alu', cc={2: .004}, half=True, step=.06, rim=.0008, deep=0, snow=1.)
+    under = lambda z: [(0, top(z) - .003, z), (.176, top(z) - .003, z), (.2110, top(z) - .038, z)]; skin([under(z) for z in (-.50, -.42, -.32, -.2, .1, .7, 1.289)], 'alu', half=True, step=.12, deep=0, out=(0, -1, 0)) if LV < 2 else None
+    side = [(-.50, top(-.5) - .036), (-.42, top(-.42) - .036), (-.32, top(-.32) - .036), (-.2, -.036), (1.292, top(1.29) - .036), (1.300, .008), (.660, -.112), (-.500, -.250)]; M = lambda x: Matrix(((0, 0, 1, x), (0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))
     with mir():
         with at(M(.2145)): plate([(-z, y) for z, y in side], t=.0016, mat='alu', bev=0, step=.07, snow=.25)
         e = smooth([(.2165, .010, 1.298), (.2165, -.110, .665)], .2); sweep(e, rounded([(-.004, -.009), (.004, -.009), (.004, .009), (-.004, .009)], .003), 'alu', keep=1)
@@ -141,7 +134,7 @@ def tunnel():
         rail = [(.150, top(.50) + .002, .50), (.150, top(1.20) + .002, 1.20)]; sweep(smooth(rail, .5), [(-.013, 0), (.013, 0), (.013, .008), (.0045, .008), (.0045, .003), (-.0045, .003), (-.0045, .008), (-.013, .008)], 'black', keep=1, snow=.8)
         for i in range(4): z = .54 + i * .205; bolt((.150, top(z) + .005, z), (0, 1, 0), .005, 'zinc', 'torx')
         # cooler: a ribbed extrusion on the inside of the tunnel
-        for i in range(L(7, 4, 0)): y = -.028 - i * L(.0105, .02, 0); box((.196, y + .012, .55), (.030, .0022, 1.42), 'black', .0005, keep=1)
+        for i in range(L(6, 3, 0)): y = .018 - i * L(.011, .022, 0); sweep([(.2065, y - .036, -.30), (.2065, y + .052, 1.25)], [(-.0075, -.0011), (.0075, -.0011), (.0075, .0011), (-.0075, .0011)], 'alu', keep=1)
 
 def boards():
     a = math.atan2(.138, 1.16); T = Matrix(((1, 0, 0, 0), (0, math.sin(a), math.cos(a), -.250), (0, math.cos(a), -math.sin(a), -.500), (0, 0, 0, 1)))  # local x: right, y: back along the board, z: up
@@ -179,4 +172,4 @@ def tail():
     for x in (-.15, -.05, .05, .15): bolt((x, .016, 1.306), (0, .55, .83), .0075, 'satin', 'cap', keep=1)
 
 def build():
-    body(); screen(); lamp(); seat(); tunnel(); boards(); tail()
+    import running; body(); screen(); lamp(); seat(); tunnel(); boards(); tail(); running.build()
