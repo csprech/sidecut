@@ -21,7 +21,7 @@ function slab(F, y, run, drop, w, s, t) {
   g.pen(K.snow); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, N = V(0, 0, 0).crossVectors(P[a + 1].clone().sub(P[a]), P[a + n + 1].clone().sub(P[a])); if (N.y < 0) N.negate(); g.quad(P[a], P[a + 1], P[a + n + 2], P[a + n + 1], [.9, .9, .9], [.9, 0], N.normalize()); } g.pen();
 }
 // the ski patrol's hut: boards, a pitched roof with the winter on it, a rescue sled and skis against the wall. The door is on the side towards -v
-function patrol(S, F) {
+export function patrol(S, F) {
   const g = F.g, w = 6.4, d = 4.4, h = 2.5, rise = 1.7, cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => F.snow(a * w / 2, b * d / 2)), y = Math.max(...cs) + .1, lo = Math.min(...cs) - .4, dark = [.155, .105, .068], rm = [.85, 0], n = 12; g.pen(); F.box(0, (y + lo) / 2, 0, w + .1, y - lo, d + .1, [.33, .32, .30], [.9, 0]);
   g.pen(K.timber); for (let i = 0; i < n; i++) { const a = y + h * i / n, b = y + h * (i + 1) / n - .012; for (const s of [-1, 1]) { F.box(0, (a + b) / 2, s * d / 2, w, b - a, .07, dark, rm); F.box(s * w / 2, (a + b) / 2, 0, .07, b - a, d, dark, rm); } } for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const a = i / 7, b = (i + 1) / 7 - .01, e = q => d / 2 * (1 - q); g.quad(F.p(s * w / 2, y + h + rise * a, -e(a)), F.p(s * w / 2, y + h + rise * a, e(a)), F.p(s * w / 2, y + h + rise * b, e(b)), F.p(s * w / 2, y + h + rise * b, -e(b)), dark, rm); }
   const ov = .55, sl = Math.atan2(rise, d / 2), run = d / 2 + ov; for (const s of [-1, 1]) { F.box(0, y + h + rise - run / 2 * Math.tan(sl) + .05, s * run / 2, w + 1.1, .11, run / Math.cos(sl), [.12, .085, .06], rm, 0, -s * sl); slab(F, y + h + rise + .11, run, run * Math.tan(sl), w + 1.1, s, .50); g.pen(K.timber); }

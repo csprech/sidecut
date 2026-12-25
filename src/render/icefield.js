@@ -402,9 +402,7 @@ export class IceField {
       const ang = typeof gl === 'object' ? (gl.dir ?? 0) : 0;
       const elev = typeof gl === 'object' ? (gl.elev ?? -1e5) : -1e5;
       G.uGlacier.value.set(amt, Math.sin(ang), -Math.cos(ang), elev);
-    } else if (W && !T.frozen && (W.ice || 0) >= .3) {
-      G.uGlacier.value.set(clamp((W.ice - .2) * .75, 0, .55), 0, -1, (T.water ?? 0) + 12);
-    } else {
+    } else { // floes on the water do not make the slopes above it a glacier: a place that has one says so
       G.uGlacier.value.set(0, 0, -1, 1e6);
     }
     // Frozen lake sheet

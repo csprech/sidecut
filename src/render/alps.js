@@ -1,0 +1,75 @@
+// What stands on four far mountains: the contest under the Bec des Rosses, the station on the needle of the Aiguille du Midi, cabins on a shore in Lofoten, a hut above the Arctic Ocean.
+// Places and sizes are those of the real buildings where there are any, shapes after photographs; no signs or emblems but the game's own.
+import * as THREE from 'three';
+import { K, SIGN } from './build.js';
+import { POSE } from './people.js';
+import { GALV, DARK, WOOD, STEELY } from './site.js';
+import { groomer } from './resort.js';
+import { face, wall, roof, pane, gabled, chimney, icicles, PAINT, PALE, ROCKS, TRIM } from './house.js';
+import { lerp } from '../util.js';
+const { pockets, easy, crossed, clap, cheer, wave, phone, photo, sit, board } = POSE, look = (x, z, a, b) => Math.atan2(a - x, z - b);
+// people standing about in a ring round x, z, facing the place `to`
+const group = (S, x, z, n, R, poses, to, keen = .3) => { const r = S.r; for (let i = 0; i < n; i++) { const a = r() * 6.28, d = R * Math.sqrt(r()), p = x + Math.cos(a) * d, q = z + Math.sin(a) * d; S.stand(p, q, to ? look(p, q, ...to) + (r() - .5) * .6 : r() * 6.28, poses[r() * poses.length | 0], keen * r()); } };
+// rows of people behind a line of cloth, denser at the front
+const crowd = (S, pts, n, rows, to) => { const r = S.r, L = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), sum = L.reduce((a, b) => a + b, 0); for (let i = 0; i < n; i++) { let s = r() * sum, k = 0; while (k < L.length - 1 && s > L[k]) s -= L[k++]; const [a, b] = pts[k], [c, d] = pts[k + 1], t = s / L[k], x = lerp(a, c, t), z = lerp(b, d, t), nx = (d - b) / L[k], nz = -(c - a) / L[k], side = (to[0] - x) * nx + (to[1] - z) * nz > 0 ? -1 : 1, row = .8 + Math.floor(r() * r() * rows) * .8 + r() * .3; const p = x + nx * side * row, q = z + nz * side * row; S.stand(p, q, look(p, q, ...to) + (r() - .5) * .5, [pockets, easy, crossed, clap, clap, phone, photo, wave, cheer, easy][r() * 10 | 0], .15 + .8 * r()); } };
+
+// ---------------------------------------------------------------- the Bec des Rosses: a start on the summit, a finish on the flat, everybody else on the ridge across
+function bec(S) {
+  const T = S.T, r = S.r, FACE = [70, 740];
+  { // the summit: one gate, the next riders, the rest still walking up the ridge
+    const F = S.at(52.4, 918.6, .28); S.arch(F, 4.6, F.snow(0, 0) + 3.3, SIGN.start, { tall: .62, s: .24, side: 0, flags: false }); S.mast(62.5, 929.2, SIGN.flagB, 4.2); S.feather(47.2, 925.4, SIGN.vblack, 3.4); S.feather(56.8, 922.6, SIGN.vwhite, 3.4);
+    for (const [x, z, yaw, pose] of [[55.6, 924.6, -1.0, crossed], [58.2, 926.3, -.5, board], [60.8, 926.0, .3, sit], [63.4, 927.2, -.2, board], [66.6, 926.6, 1.2, pockets], [70.4, 926.9, -1.3, board], [47.6, 923.6, .9, photo]]) S.stand(x, z, yaw, pose, .2, T.height(x, z)); for (const [x, z] of [[84, 928.5], [92, 928.4], [99, 929], [107, 929.5]]) S.stand(x, z, -1.45, board, .1, T.height(x, z)); S.rope([[74, 929.5], [90, 930.5], [104, 931], [112, 930]], 6);
+  }
+  { // the finish: riders come out of the bowl from the right or straight down from the Petit Bec
+    const yaw = -.30, c = Math.cos(yaw), s = Math.sin(yaw), at = (v, u) => [-100 + u * c + v * s, 240 + u * s - v * c], P = l => l.map(([v, u]) => at(v, u)); /* v metres past the line, u to the right */
+    { const [x, z] = at(1, 0), F = S.at(x, z, yaw); S.arch(F, 15, Math.max(F.snow(-7, 0), F.snow(7, 0), F.snow(0, 0)) + 5.2, SIGN.finish, { tall: 1.2, s: .38 }); }
+    for (const k of [-1, 1]) { S.boards(P([[3, k * 12.5], [26, k * 13], [44, k * 11.5], [54, k * 7.5]]), .9); S.net(P([[-26, k * 15], [-1, k * 12.6]]), 1.6); crowd(S, P([[5, k * 12.8], [26, k * 13.3], [44, k * 11.8], [53, k * 7.8]]), 30, 4, at(-40, 0)); for (let i = 0; i < 3; i++) S.mast(...at(58 + i * .6, k * (7 + i * 4.6)), (i + (k > 0)) & 1 ? SIGN.flagW : SIGN.flagB, 7); S.feather(...at(-30, k * 15.4), k > 0 ? SIGN.vwhite : SIGN.vblack); }
+    for (const [v, u, cell] of [[34, 21, SIGN.black], [38, 21.5, SIGN.white], [32, -21, SIGN.black]]) { const [x, z] = at(v, u); if (S.clear(x, z, 1.4)) { S.tent(S.at(x, z, yaw), cell); group(S, x, z, 4, 1.6, [pockets, easy, crossed, phone], at(-40, 0)); } }
+    group(S, ...at(30, 0), 7, 5, [board, board, clap, easy, cheer], at(-60, 0), .9); { const [x, z] = at(14, 17.5); S.camera(S.at(x, z, look(x, z, ...at(-160, 30)) + Math.PI)); } { const [x, z] = at(48, -23); if (S.clear(x, z, 2)) groomer(S, S.at(x, z, yaw + 2.5)); }
+    for (const [v, u] of [[-52, 15], [-55, 16.2], [-90, -19]]) { const [x, z] = at(v, u); S.stand(x, z, look(x, z, 20, 560), photo, .1); }
+  }
+  { // the Col des Gentianes: the judges with their glasses, a screen, tents and everybody who came up with the cable car
+    const J = S.at(413, -374, look(413, -374, ...FACE) + Math.PI), hj = Math.max(3.2, J.snow(-2.7, -1.5) + 2.6, J.snow(2.7, -1.5) + 2.6); S.judges(J, 5); J.box(0, hj - .82, -1.52, 5.4, .86, .04, DARK, [.6, .1]); const front = [[394, -402], [395.5, -380], [402, -364], [416, -356], [434, -350], [449, -338]]; S.boards(front, .9); crowd(S, front, 120, 6, FACE); { const F = S.at(441, -359, look(441, -359, 414, -388) + Math.PI); S.screen(F, 7.2); F.box(0, 2.08, .05, 7.2, .9, .05, DARK, [.6, .1]); } S.camera(S.at(401.5, -376, look(401, -376, ...FACE) + Math.PI));
+    for (const [i, [x, z]] of [[408, -404], [412.5, -406], [417, -408], [434, -398], [438.5, -400]].entries()) { S.tent(S.at(x, z, .3), i & 1 ? SIGN.white : SIGN.black, 3.4); group(S, x, z + 1, 6, 3.4, [pockets, easy, phone, crossed, board], i & 1 ? FACE : null); } group(S, 419, -389, 40, 12, [pockets, easy, clap, phone, photo, crossed, wave], FACE, .7); group(S, 432, -418, 18, 12, [pockets, easy, board, phone], null);
+    for (const [i, [x, z]] of [[391.5, -400], [393, -381], [399.5, -362], [415, -353], [434, -347], [451, -335]].entries()) S.mast(x, z, i & 1 ? SIGN.flagW : SIGN.flagB, 7.5); for (const [x, z] of [[402, -412], [424, -424], [446, -410]]) S.feather(x, z, SIGN.vblack);
+    gentianes(S);
+  }
+}
+// the station of the cable car on the col: a long box of concrete and sheet metal, a taller hall for the cabins at its north end, the terrace on the side of the glacier
+function gentianes(S) {
+  const F = S.at(425, -434, .06), g = F.g, y = F.snow(0, 6), y0 = y - 9, grey = [.36, .365, .37], conc = [.31, .305, .29], W = (s, h, w = 1.9, t = 1.5) => [s, y + h, w, t, 3, 2], row = Array.from({ length: 11 }, (_, i) => W(4 + i * 3.4, 4.2));
+  gabled(S, F, { w: 17, l: 44, y0, eave: y + 7.2, ridge: y + 9.6, k: K.batten, col: grey, base: y - y0 + 2.4, basecol: conc, over: .7, win: [row, row], front: [W(4.2, 4.0, 3), W(8.5, 4.0, 3), W(12.8, 4.0, 3)], snow: .75, ice: .6 });
+  const q = F.p(0, 0, 44.2), H = S.at(q.x, q.z, .06, F.m.elements[13]); gabled(S, H, { w: 21, l: 19, y0: y0 - 4, eave: y + 11.5, ridge: y + 12.6, k: K.batten, col: [.30, .31, .32], base: y - y0 + 5, basecol: conc, over: .5, snow: .6, ice: .4 });
+  g.pen(K.timber); F.box(-11.6, y + 2.1, 16, 6, .16, 26, [.30, .22, .15], [.85, 0]); g.pen(K.frame); for (let v = 4; v <= 28; v += 3) { F.bar([-14.5, y + 2.1, v], [-14.5, y + 3.2, v], .025, GALV, STEELY); F.bar([-14.4, y - 5, v], [-14.4, y + 2.1, v], .07, GALV, STEELY); } for (const h of [2.65, 3.2]) F.bar([-14.5, y + h, 3.4], [-14.5, y + h, 28.6], .025, GALV, STEELY); g.pen();
+  for (let i = 0; i < 9; i++) { const p = F.p(-9.6 - 4 * S.r(), 0, 5 + 22 * S.r()); S.stand(p.x, p.z, -1.3 + S.r(), [photo, easy, pockets, phone][i & 3], .3, F.m.elements[13] + y + 2.19); }
+}
+// ---------------------------------------------------------------- the Aiguille du Midi: the station on the north needle, the footbridge, the spire on the summit, the hut on the ridge
+const RUST = [.105, .070, .050], SLAB = [.33, .315, .29], IRON = [.085, .080, .078];
+// a block with a flat roof: u0 to u1, v0 to v1, y0 to y1, and rows of windows [height above y0, width, height, distance] on all four sides
+function block(F, u0, u1, v0, v1, y0, y1, k, col, rows = [], rm) { for (const [a, b] of [[[u0, v0], [u1, v0]], [[u1, v0], [u1, v1]], [[u1, v1], [u0, v1]], [[u0, v1], [u0, v0]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = []; for (const [h, w, t, gap] of rows) { const m = Math.max(1, Math.floor((L - 1.2) / gap)); for (let i = 0; i < m; i++) n.push([L / 2 + (i - (m - 1) / 2) * gap, y0 + h, w, t, Math.max(1, Math.round(w / 1.1)), 1]); } wall(F, a, b, y0, y1, k, col, n, { trim: [.05, .05, .05], cap: false, lit: .7 }); } face(F, [[u0, y1, v0], [u1, y1, v0], [u1, y1, v1], [u0, y1, v1]], K.plain, col.map(q => q * .8), rm || [.9, 0]); }
+const fence = (F, pts, y, h = 1.1) => { F.g.pen(K.frame); for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 1.8)); for (const e of [.55, 1]) F.bar([a, y + h * e, b], [c, y + h * e, d], .024, GALV, STEELY, 4); for (let j = 0; j <= n; j++) F.bar([lerp(a, c, j / n), y, lerp(b, d, j / n)], [lerp(a, c, j / n), y + h, lerp(b, d, j / n)], .024, GALV, STEELY, 4); } F.g.pen(); };
+function midi(S) {
+  const r = S.r, up = (F, u, h, v, yaw, pose, keen = .2) => { const p = F.p(u, 0, v); S.stand(p.x, p.z, yaw, pose, keen, F.m.elements[13] + h); };
+  { // the station: v runs along the cable toward the valley (+x), u up the hill. Concrete that follows the rock, sheet metal gone brown on top of it, in steps
+    const F = S.at(392, 902, 1.594, 3735), g = F.g; block(F, -17, 17, -18, 20, -16, 11, K.plain, SLAB, [[20, 1.3, 1.0, 3.4]]); block(F, -15, 12, -16, 17, 11, 24, K.batten, RUST, [[2.2, 1.6, 1.3, 2.6], [7.6, 1.6, 1.3, 2.6]]); block(F, -13, 8, -12, 10, 24, 38, K.batten, RUST.map(q => q * 1.25), [[2.4, 2.0, 1.5, 2.8], [8.4, 2.4, 1.9, 2.9]]);
+    g.pen(); F.box(-2.5, 38.1, -1, 23, .35, 24, SLAB, [.9, 0]); fence(F, [[-13.6, -12.6], [8.6, -12.6], [8.6, 10.6], [-13.6, 10.6], [-13.6, -12.6]], 38.3); block(F, 1, 7.4, -6, 3, 38.2, 42.4, K.batten, RUST, [[1.4, 1.2, 1.1, 2.2]]); S.cap(F, 4.2, 42.4, -1.5, 6.8, 9.2, .35); S.cap(F, 14.5, 11, 1, 4.6, 36, .5); S.cap(F, 10, 24, 1, 3.6, 30, .5); S.cap(F, -1.5, 24, 13.6, 20, 6.4, .5); S.cap(F, -1.5, 24, -14, 20, 3.6, .4);
+    F.box(-2.5, 29.5, 10.1, 13, 8, .3, [.012, .012, .012], [.9, 0]); F.box(-2.5, 34, 11.4, 14, .5, 3, RUST, [.7, 0]); for (let i = 0; i < 9; i++) up(F, -12.6 + (i < 6 ? 0 : 3 * r()), 38.3, -11 + i * 2.5, -.3 + r(), [photo, easy, phone, pockets][i & 3]);
+    { // two pairs of ropes in one span to the station below, and a cabin that has just left
+      const A = u => F.p(u, 32, 11), B = u => new THREE.Vector3(2898, 2322, 958 + u), at = (u, t) => { const q = A(u).lerp(B(u), t); q.y -= 4 * 95 * t * (1 - t); return q; }; g.pen(K.frame); for (const u of [-7, -5.6, .6, 2]) g.tube(Array.from({ length: 41 }, (_, i) => at(u, (i / 40) ** 1.5)), .03, [.10, .10, .105], [.5, .4], 5, false);
+      const c = at(-6.3, .045), C = S.at(c.x, c.z, 1.594, c.y); C.g.pen(K.frame); for (const v of [-1.1, 1.1]) C.bar([0, 0, v], [0, -3.9, v * .5], .07, DARK, STEELY); C.box(0, .05, 0, 1.0, .3, 3.4, DARK, [.5, .4]); C.g.pen(); C.box(0, -5.2, 0, 3.0, 2.5, 5.6, [.10, .11, .12], [.35, .2]); C.box(0, -4.85, 0, 3.06, .95, 5.66, [.02, .025, .03], [.08, 0]); C.box(0, -3.92, 0, 2.6, .14, 5.0, [.3, .3, .3], [.6, .2]);
+    }
+    { // the footbridge over the gap between the two needles
+      const a = F.p(12, 24.2, -16), b = new THREE.Vector3(349, 3771, 926), d = b.clone().sub(a), L = Math.hypot(d.x, d.z), Q = S.at(a.x, a.z, Math.atan2(d.x, -d.z), a.y), rise = d.y / L; Q.g.pen(K.grate); for (let i = 0; i < 10; i++) Q.box(0, rise * L * (i + .5) / 10, L * (i + .5) / 10, 1.8, .08, L / 10 + .05, GALV, STEELY, 0, Math.atan(rise)); Q.g.pen(K.frame); for (const s of [-.95, .95]) { for (const h of [-.5, .15, 1.15]) Q.bar([s, h, 0], [s, h + rise * L, L], h > 0 ? .035 : .07, GALV, STEELY); for (let i = 0; i < 14; i++) { const v = L * i / 14, w = L * (i + 1) / 14; Q.bar([s, rise * v - .5, v], [s, rise * v + 1.15, v], .03, GALV, STEELY, 4); Q.bar([s, rise * v - .5, v], [s, rise * w + 1.15, w], .022, GALV, STEELY, 4); } } Q.g.pen(); for (const [v, pose] of [[8, photo], [9.2, pockets], [17, phone]]) up(Q, .4, rise * v + .06, v, 0, pose);
+    }
+  }
+  { // the summit: a deck round the last rock and the spire
+    const F = S.at(331, 930, .2, 3838), g = F.g; g.pen(); block(F, -3.4, 3.4, -3.0, 3.0, -7, 3.4, K.plain, SLAB, [[8.2, 1.0, .8, 2.2]]); F.box(0, 3.5, 0, 11, .3, 9.4, SLAB, [.9, 0]); fence(F, [[-5.4, -4.6], [5.4, -4.6], [5.4, 4.6], [-5.4, 4.6], [-5.4, -4.6]], 3.65); block(F, -2.2, 1.6, -1.6, 2.2, 3.6, 7.2, K.batten, RUST, [[1.2, 1.1, 1.1, 1.8]]); S.cap(F, -.3, 7.2, .3, 4, 4, .3);
+    const spire = [[7.2, 1.15], [12.5, 1.05], [12.7, .62], [18, .52], [18.2, .30], [24, .22], [31, .05]]; g.pen(K.frame); g.tube(spire.map(([h]) => F.p(-.3, h, .3)), t => { const q = t * (spire.length - 1), i = Math.min(spire.length - 2, Math.floor(q)); return lerp(spire[i][1], spire[i + 1][1], q - i); }, [.42, .43, .44], [.45, .5], 14); for (const [h, w] of [[9, 1.7], [11, 1.7], [15, 1.1], [20, .7]]) F.box(-.3, h, .3, w * 2, .12, w * 2, GALV, STEELY); for (let i = 0; i < 6; i++) { const a = i * 1.05; F.bar([-.3 + Math.cos(a) * 1.7, 8.4, .3 + Math.sin(a) * 1.7], [-.3 + Math.cos(a) * 1.7, 13, .3 + Math.sin(a) * 1.7], .06, [.7, .7, .7], [.4, .1]); } g.pen(); for (let i = 0; i < 5; i++) up(F, -4.6 + 1.7 * i, 3.66, -4.1, .2 + (r() - .5), [photo, easy, wave, phone, pockets][i]);
+  }
+  { // the Refuge des Cosmiques: four floors in dark sheet metal on a knob of rock, the top one leaning in
+    const F = S.at(-250.5, 756.5, .12, 3602.6), g = F.g, W = 5.6, D = 6.4, e = 8.6, t = 11.2, q = 1.5, C = [[-W, -D], [W, -D], [W, D], [-W, D]], I = C.map(([u, v]) => [u - Math.sign(u) * q, v - Math.sign(v) * q]); block(F, -W + .5, W - .5, -D + .5, D - .5, -14, .2, K.plain, SLAB); for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), w = []; for (const h of [1.1, 3.8, 6.5]) for (let k = 0; k < 4; k++) w.push([L * (.17 + .22 * k), h, 1.0, 1.0, 1, 1]); wall(F, a, b, .2, e, K.batten, IRON, w, { trim: [.4, .4, .38], cap: false }); face(F, [[a[0], e, a[1]], [b[0], e, b[1]], [I[(i + 1) % 4][0], t, I[(i + 1) % 4][1]], [I[i][0], t, I[i][1]]], K.batten, IRON.map(z => z * 1.3), [.6, .2]); }
+    face(F, I.map(([u, v]) => [u, t, v]), K.plain, IRON); S.cap(F, 0, t, 0, (W - q) * 2, (D - q) * 2, .45); g.pen(K.timber); F.box(W + 2.6, .1, .6, 5.4, .2, 11, WOOD, [.85, 0]); fence(F, [[W + .1, -4.9], [W + 5.2, -4.9], [W + 5.2, 6.1], [W + .1, 6.1]], .2); g.pen(K.frame); for (const v of [-4.6, .6, 5.8]) for (const u of [W + 1.4, W + 5]) F.bar([u, -9, v], [u, 0, v], .10, GALV, STEELY); g.pen(); for (const [u, v, pose] of [[W + 1.5, 3, sit], [W + 2.4, 3.2, sit], [W + 4.2, -3.6, photo], [W + 4.6, 1, easy], [W + 3.6, 4.6, pockets]]) up(F, u, .2, v, 1 + r(), pose);
+  }
+  for (const [x, z, yaw, pose] of [[-57, 701.5, -.5, pockets], [-64.5, 700.5, .5, board], [-209.5, 747.5, -1.2, crossed], [-207.5, 749, -.8, board]]) S.stand(x, z, yaw, pose, .2, S.T.height(x, z)); // who comes next
+}
+export const ALPS = { bec, midi };
