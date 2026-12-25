@@ -2,7 +2,7 @@
 // Places and sizes are those of the real buildings where there are any, shapes after photographs; no signs or emblems but the game's own.
 import * as THREE from 'three';
 import { K, SIGN } from './build.js';
-import { POSE } from './people.js';
+import { POSE } from './crowd.js';
 import { GALV, DARK, WOOD, STEELY } from './site.js';
 import { groomer } from './resort.js';
 import { face, skin, wall, roof, pane, gabled, chimney, icicles, PAINT, PALE, ROCKS, TRIM } from './house.js';

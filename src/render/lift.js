@@ -5,7 +5,7 @@ import { GALV, STEELY } from './site.js';
 import { cabin } from './resort.js';
 import { barn } from './house.js';
 import { theLift, liftsOf } from '../liftline.js';
-import { POSE, sitter, plank } from './people.js';
+import { sitter, plank } from './people.js'; import { POSE } from './crowd.js';
 import { lerp, clamp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GAUGE = 2.9, STEEL = [.62, .64, .67], INK = [.02, .026, .034], GREY = [.50, .52, .53], GREY0 = GREY;
 

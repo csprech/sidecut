@@ -1,9 +1,9 @@
 // How the people beside the run stand, sit and move. Every way of standing is a list of numbers for a moment of its loop: where the weight is, how the trunk leans, where the hands go.
 // The rider's own skeleton turns that into bones, and all moments together become one small picture that the graphics card reads (people.js).
 import * as THREE from 'three';
-import { J, H } from '../pose.js'; import { Rig, BONES, ANKLE, LEGS, HIPW } from '../skeleton.js'; import { trunk, head, arm, leg } from '../figure.js'; import { lerp, clamp, smooth } from '../util.js';
+import { J, H } from '../pose.js'; import { Rig, BONES, ANKLE, LEGS, HIPW } from '../skeleton.js'; import { trunk, head, arm, leg } from '../figure.js'; import { lerp, clamp, smooth } from '../util.js'; import { POSE, CHAIR } from './crowd.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), F = V(0, 0, -1), L = V(-1, 0, 0), TAU = Math.PI * 2, S = Math.sin;
-export const POSE = { pockets: 0, easy: 1, crossed: 2, clap: 3, cheer: 4, wave: 5, phone: 6, photo: 7, sit: 8, board: 9 }, CHAIR = 10;
+export { POSE };
 export const LOOP = 60, SECS = 12, STEPS = 7, BEAT = 16, TEX = BONES.length * 3 + 3, SITS = [7, 8]; // moments in a loop, how long it lasts, moments between standing and cheering, moments of one clap or cheer
 const go = (t, a, b, c, d) => smooth(a, b, t) * (1 - smooth(c, d, t)), settle = x => Math.tanh(2.6 * x) / Math.tanh(2.6); // people stand on one leg for a while and then change over, they do not sway
 // h: height of the hips when they are not above the feet, w: weight from the right leg (-1) to the left (1), fw: hips forward, lean, fold, side, tw: the trunk, ly lp: where they look (radians, left and up are positive)

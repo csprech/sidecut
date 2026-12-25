@@ -2,7 +2,7 @@
 // Each part is made in its own frame (u to the right, y up, v ahead) and goes into the mesh of the 96 m square it stands in.
 import * as THREE from 'three';
 import { Geo, K, SIGN } from './build.js';
-import { POSE } from './people.js';
+import { POSE } from './crowd.js';
 import { rng, clamp, lerp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4();
 export const GALV = [.50, .51, .53], DARK = [.022, .024, .028], WOOD = [.34, .235, .145], ORANGE = [.78, .13, .015], WHITE = [.80, .81, .82], STEELY = [.42, .55], half = (c, a, b) => [c[0] + c[2] * a, c[1], c[2] * (b - a), c[3]];
