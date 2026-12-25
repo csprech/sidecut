@@ -20,7 +20,8 @@ export class Cloth {
     this.prev = new Int16Array(N); this.next = new Int16Array(N); for (const [r, n] of Object.values(AREAS)) for (let j = 0; j < n; j++) for (let i = 0; i < AROUND; i++) { const k = (r + j) * AROUND + i; this.prev[k] = j ? k - AROUND : k; this.next[k] = j < n - 1 ? k + AROUND : k; }
   }
   // points: { at(i) -> [round, along, weight] pairs }, collected from the fine mesh that is on the rider now. down(bones, weights, pose): which way gravity pointed there, seen from the cloth, in each draped pose
-  dress(list, poses) {
+  // half: works out every other column and puts the rest between them (Low)
+  dress(list, poses, half = false) {
     const S = new Float32Array(N), B = new Float32Array(N * 30); this.p.fill(0); this.n.fill(0); this.gap.fill(0); this.leg.fill(0);
     for (const { P, NN, gap, cl, mix, wi, ww, from, to } of list) for (let i = from; i < to; i++) for (let c = 0; c < 2; c++) {
       const m = c ? mix[i] : 1 - mix[i]; if (m < .02) continue; const u = cl[i * 4 + c * 2] * AROUND - .5, y = cl[i * 4 + c * 2 + 1] * ROWS - .5, i0 = Math.floor(u), j0 = Math.floor(y), fu = u - i0, fv = y - j0;
@@ -32,14 +33,14 @@ export class Cloth {
       const row = Math.floor(k / AROUND); this.leg[k] = row >= 30 && row < 38 ? 1 : row >= 22 && row < 30 ? 0 : row >= 14 && row < 22 ? 3 : row >= 6 && row < 14 ? 2 : 4;
       poses.forEach((M, o) => { let x = 0, y = 0, z = 0; for (let q = 0; q < 4; q++) { const w = this.ww[k * 4 + q], m = this.wi[k * 4 + q] * 12; x -= w * M[m + 4]; y -= w * M[m + 5]; z -= w * M[m + 6]; } const l = Math.hypot(x, y, z) || 1; this.down[k * 12 + o * 3] = x / l; this.down[k * 12 + o * 3 + 1] = y / l; this.down[k * 12 + o * 3 + 2] = z / l; });
     }
-    this.fresh = 3;
+    this.half = half; if (half) for (let k = 1; k < N; k += 2) if (this.live[k]) this.live[k] = 2; this.fresh = 3;
   }
   rest() { this.fresh = 3; this.x.fill(0); this.v.fill(0); this.data.fill(0); }
   // M: a matrix per bone. mixes: for each limb (left leg, right leg, left arm, right arm, trunk) how much of the four draped poses it has. air: the wind over the ground
   step(dt, M, mixes, air) {
     if (!(dt > 0)) return; if (dt > .1) { this.rest(); return; } const { p, n, gap, wi, ww, b, bv, x, v, f, nw, down, live, prev, next, data } = this, E = this.e, old = this.fresh, h1 = 1 / dt, sq = Math.sqrt, T = this.time, A0 = air[0], A1 = air[1], A2 = air[2]; let far = 0; for (let i = 0; i < 30; i++) { const e = M[i].elements || M[i]; for (let c = 0; c < 16; c++) E[i * 16 + c] = e[c]; }
     for (let k = 0; k < N; k++) {
-      if (!live[k]) continue; const i = k * 3; let gx = 0, gy = 0, gz = 0; const L = mixes[this.leg[k]]; for (let o = 0; o < 4; o++) { const w = L[o]; if (w) { const j = k * 12 + o * 3; gx += w * down[j]; gy += w * down[j + 1]; gz += w * down[j + 2]; } }
+      if (live[k] !== 1) continue; const i = k * 3; let gx = 0, gy = 0, gz = 0; const L = mixes[this.leg[k]]; for (let o = 0; o < 4; o++) { const w = L[o]; if (w) { const j = k * 12 + o * 3; gx += w * down[j]; gy += w * down[j + 1]; gz += w * down[j + 2]; } }
       let m0 = 0, m1 = 0, m2 = 0, m4 = 0, m5 = 0, m6 = 0, m8 = 0, m9 = 0, m10 = 0, m12 = 0, m13 = 0, m14 = 0; for (let q = 0; q < 4; q++) { const w = ww[k * 4 + q]; if (w === 0) break; const e = wi[k * 4 + q] * 16; m0 += w * E[e]; m1 += w * E[e + 1]; m2 += w * E[e + 2]; m4 += w * E[e + 4]; m5 += w * E[e + 5]; m6 += w * E[e + 6]; m8 += w * E[e + 8]; m9 += w * E[e + 9]; m10 += w * E[e + 10]; m12 += w * E[e + 12]; m13 += w * E[e + 13]; m14 += w * E[e + 14]; }
       const px = p[i], py = p[i + 1], pz = p[i + 2], qx = n[i], qy = n[i + 1], qz = n[i + 2], a = m0 * px + m4 * py + m8 * pz + m12, c = m1 * px + m5 * py + m9 * pz + m13, d = m2 * px + m6 * py + m10 * pz + m14, hx = m0 * gx + m4 * gy + m8 * gz, hy = m1 * gx + m5 * gy + m9 * gz, hz = m2 * gx + m6 * gy + m10 * gz; let nx = m0 * qx + m4 * qy + m8 * qz, ny = m1 * qx + m5 * qy + m9 * qz, nz = m2 * qx + m6 * qy + m10 * qz;
       const l = 1 / (sq(nx * nx + ny * ny + nz * nz) || 1); nx *= l; ny *= l; nz *= l; nw[i] = nx; nw[i + 1] = ny; nw[i + 2] = nz; const ex = a - b[i], ey = c - b[i + 1], ez = d - b[i + 2], vx = ex * h1, vy = ey * h1, vz = ez * h1; if (old < 3) far = Math.max(far, ex * ex + ey * ey + ez * ez); b[i] = a; b[i + 1] = c; b[i + 2] = d;
@@ -55,11 +56,12 @@ export class Cloth {
     if (far > 6) { this.rest(); return; } this.time += dt; if (old) { this.fresh--; if (old > 1) return; }
     const m = Math.max(1, Math.ceil(dt * 62)), h = dt / m, K = 260, C = Math.exp(-7.5 * h), G = 620, back = .5 / h;
     for (let t = 0; t < m; t++) for (let k = 0; k < N; k++) {
-      if (!live[k]) continue; const i = k * 3, r = k % AROUND, a = (r ? k - 1 : k + AROUND - 1) * 3, c = (r < AROUND - 1 ? k + 1 : k - AROUND + 1) * 3, d = prev[k] * 3, e = next[k] * 3, x0 = x[i], y0 = x[i + 1], z0 = x[i + 2];
+      if (live[k] !== 1) continue; const i = k * 3, r = k % AROUND, a = (r ? k - 1 : k + AROUND - 1) * 3, c = (r < AROUND - 1 ? k + 1 : k - AROUND + 1) * 3, d = prev[k] * 3, e = next[k] * 3, x0 = x[i], y0 = x[i + 1], z0 = x[i + 2];
       const vx = (v[i] + h * (f[i] - (K + G) * x0 + G * .25 * (x[a] + x[c] + x[d] + x[e]))) * C, vy = (v[i + 1] + h * (f[i + 1] - (K + G) * y0 + G * .25 * (x[a + 1] + x[c + 1] + x[d + 1] + x[e + 1]))) * C, vz = (v[i + 2] + h * (f[i + 2] - (K + G) * z0 + G * .25 * (x[a + 2] + x[c + 2] + x[d + 2] + x[e + 2]))) * C;
       let X = x0 + vx * h, Y = y0 + vy * h, Z = z0 + vz * h; const nx = nw[i], ny = nw[i + 1], nz = nw[i + 2], g = gap[k], q = X * nx + Y * ny + Z * nz, i1 = -Math.min(g * .8, .012 + g * .42), o1 = g * .36 + .004, q1 = q < i1 ? i1 : q > o1 ? o1 : q; let tx = X - q * nx, ty = Y - q * ny, tz = Z - q * nz; const l = tx * tx + ty * ty + tz * tz, lim = g * .28 + .003;
       if (q1 !== q || l > lim * lim) { const s = l > lim * lim ? lim / sq(l) : 1; X = tx * s + q1 * nx; Y = ty * s + q1 * ny; Z = tz * s + q1 * nz; v[i] = (X - x0) * back; v[i + 1] = (Y - y0) * back; v[i + 2] = (Z - z0) * back; } else { v[i] = vx; v[i + 1] = vy; v[i + 2] = vz; } x[i] = X; x[i + 1] = Y; x[i + 2] = Z;
     }
+    if (this.half) for (let k = 1; k < N; k += 2) if (live[k]) { const a = k - 1, c = (k % AROUND < AROUND - 1 ? k + 1 : k - AROUND + 1), s = .5 * Math.min(1, gap[k] / Math.max(.5 * (gap[a] + gap[c]), 1e-4)); for (let d = 0; d < 3; d++) x[k * 3 + d] = (x[a * 3 + d] + x[c * 3 + d]) * s; }
     for (let k = 0; k < N; k++) { data[k * 4] = x[k * 3]; data[k * 4 + 1] = x[k * 3 + 1]; data[k * 4 + 2] = x[k * 3 + 2]; data[k * 4 + 3] = gap[k]; }
   }
 }
