@@ -40,7 +40,7 @@ def winter(g, c, P, storms=30, say=False):
 
 def cornices(g, D, c, ux, uz, far, o, N):
     """Roofs of snow over the lee edge of ridges and plateaus. A height field can only carry the roof and the step below it; what hangs over is drawn along the list that comes back: pts, the lip from one end to the other in metres of the game, out, the way it hangs, size, how far the snow reaches over the edge at every point."""
-    h = g + D; b = blur(h, 3 / c); E, R = fast.edges(b, far, c, ux, uz); gz, gx = np.gradient(blur(b, 6 / c), c); E *= 1 - .8 * sm(tan(28), tan(44), np.abs(gz * ux - gx * uz))  # small ones on ribs that plunge down a face
+    h = g + D; b = blur(h, 3 / c); E, R = fast.edges(b, far, c, ux, uz); gz, gx = np.gradient(blur(b, 6 / c), c); E *= 1 - .6 * sm(tan(30), tan(48), np.abs(gz * ux - gx * uz))  # small ones on ribs that plunge down a face
     most = min(5., o.get('cornice', 1) * (1.2 + .75 * o['depth'])); on = E > 0; w = np.maximum(blur(on.astype(np.float32), 6 / c), 1e-3); E = blur(E, 6 / c) / w * on; R = (blur(R * on, 6 / c) / w).astype(np.float32); L = (np.clip(E * 1.6 - .15, 0, 1) * most * np.clip(1 + .3 * N(9.), .4, 1.5) * (D > .25)).astype(np.float32)
     H, W = g.shape; lab, n = label(maximum_filter((L > .7).astype(np.uint8), size=3), np.ones((3, 3))); r = fast.roof(h, L, R, c, ux, uz, most * 1.5); out = []
     ys, xs = np.nonzero(L > .7); k = lab[ys, xs]; x, z = (xs + .5 - W / 2) * c, (ys + .5 - H / 2) * c; t = np.round((x * -uz + z * ux) / 2.5).astype(int); o_ = np.lexsort((t, k)); keep = np.zeros(n + 1, bool)
