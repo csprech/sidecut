@@ -23,7 +23,7 @@ float soft(int c, vec3 s, vec3 N, float j){
   float px = uShRes, nl = max(dot(N, uSun), .13), a = j*6.2831853; mat4 M = uShM[c]; vec2 g = vec2(M[0][0]*N.x + M[1][0]*N.y + M[2][0]*N.z, M[0][1]*N.x + M[1][1]*N.y + M[2][1]*N.z)*uShG[c]/nl, uv = vec2(float(c & 1), float(c >> 1))*.5 + s.xy*.5;
   float sl = (abs(g.x) + abs(g.y))*px, bi = c == 0 ? .00006 : c == 1 ? .00016 : .0003*float(c), z = s.z - bi - sl*.75, zb = 0., nb = 0., R = c == 0 ? 15. : c == 1 ? 9. : 5.;
   for (int i = 0, m = 7 + min(uShN, 0); i < m; i++){ vec2 o = i == 0 ? vec2(0.) : vogel(i, 7., a)*R*px; float d = textureLod(uBlk, uv + o, 0.).r, q = z + dot(g, o) - sl*2.5; if (d < q){ zb += d; nb++; } }
-  float w = nb > 0. ? clamp((s.z - zb/nb)*uShK[c], px, px*R*1.6) : px, v = 0.; for (int i = 0; i < 4; i++){ float t = a + float(i)*1.5708; vec2 o = vec2(cos(t), sin(t))*w*(i < 2 ? .95 : .6); v += tap(vec3(uv + o, z + dot(g, o))); }
+  float mn = px*(c == 0 ? 2.2 : c == 1 ? 1.7 : 1.2), w = nb > 0. ? clamp((s.z - zb/nb)*uShK[c], mn, px*R*1.6) : mn, v = 0.; /* never sharper than the map can draw: at one texel a straight edge turns into stairs */ for (int i = 0; i < 4; i++){ float t = a + float(i)*1.5708; vec2 o = vec2(cos(t), sin(t))*w*(i < 2 ? .95 : .6); v += tap(vec3(uv + o, z + dot(g, o))); }
   if (nb == 0. || nb == 7. && v < .01 || v > 3.99 && w < px*3.) return v*.25;
   int n = w > px*4. ? SHADOW_TAPS*2 : SHADOW_TAPS; v = 0.; for (int i = 0; i < n; i++){ vec2 o = vogel(i, float(n), a)*w; v += tap(vec3(uv + o, z + dot(g, o))); } return v/float(n); }
 `;

@@ -1,6 +1,6 @@
 // What there is to hear: reads the state of the game once per picture and puts it in the units the synthesizer works in. Knows about the game, not about sound waves.
 import { P, M, OWN } from './dsp.js'; import { TAP } from './dsp.js'; import { air } from './place.js'; import { Echoes } from './echoes.js'; import { clamp, smooth, damp } from '../util.js'; import { wearing } from '../render/clothes.js'; import { G } from '../render/shaders.js'; import { LOCATIONS } from '../world.js';
-const LOG = 3600 /* a minute; the replay keeps less */, KIND = { box: 1, log: 2, wood: 2, tube: 3 }, kindOf = k => KIND[k] || 0, thick = R => !R ? .05 : R.kind === 'wood' ? .03 : R.r; // half its thickness, metres; a table is planks
+const LOG = 3600 /* a minute; the replay keeps less */, KIND = { box: 1, log: 2, wood: 2, tube: 3, rock: 4 }, kindOf = k => KIND[k] || 0, thick = R => !R ? .05 : R.kind === 'wood' ? .03 : R.r; // half its thickness, metres; a table is planks
 // how cold it usually is there on a winter day, degrees C: cold snow squeaks underfoot, warm snow does not
 const COLD = { mammoth: -4, laax: -5, whistler: -3, niseko: -8, thompson: -9, jackson: -8, baldface: -7, selector: -8, montana: -7, aspen: -7, livigno: -7, genting: -14, phoenix: -5, rosa: 0 };
 const CROWD = { x: 1, oly: .9, wild: .35 }; // how many people stand at the finish
