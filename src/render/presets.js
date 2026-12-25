@@ -61,4 +61,11 @@ const heli = {
   high: { wash: 10, washRes: 3 },
   ultra: { wash: 16, washRes: 2 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k] }]));
+// wind and falling snow. flakes: how many at most, roof: how fine the picture of what is in their way (0: they fall through roofs and trees)
+const gusts = {
+  low: { flakes: 12000, roof: 0 },
+  medium: { flakes: 32000, roof: 128 },
+  high: { flakes: 70000, roof: 256 },
+  ultra: { flakes: 110000, roof: 384 },
+};
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...gusts[k] }]));

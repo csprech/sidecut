@@ -104,7 +104,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   else if (k == 15){ float a = nz(vec2(u*.35, v*1.3)), rg = .5 + .5*sin(v*210. + a*9.), cr = smoothstep(.78, .86, nz(vec2(u*1.1, .3)))*smoothstep(.02, .09, v); alb = vC*(.62 + .30*rg + .35*(a - .3))*(1. - .6*cr); ro = .8; } // rings in the cut end of a trunk
   else if (k == 16){ float g1 = nz(vec2(u*.35, v*1.3)), g2 = nz(vec2(u*.8, v*4.1)); alb = vC*(.35 + 1.1*g2)*(.7 + .7*g1); ro = .95; N = normalize(N + near*(B*(g2 - .5)*1.9 + T*(g1 - .5)*.5)); }
   if (k == 11 || k == 12 || k == 16){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); } }
-  if (k == 13) sn = 1.;
+  if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
   #ifndef MIP
   if (al < .25 && uMs > .5){ if (al*4. <= ignB(gl_FragCoord.xy)) discard; al = .26; } // less than one of the four samples: some of the pixels get one, the rest none
   if (al < .99){ if (uMs < .5 || al < .02){ if (al <= ignB(gl_FragCoord.xy)) discard; al = 1.; } }
