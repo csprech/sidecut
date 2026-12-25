@@ -2,10 +2,10 @@
 import { LOCATIONS, LEVELS, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { FACTS } from './profiles.js'; import { h, svg, fit } from './ui.js'; import { RAD, unit, frame, project, dot } from './globe.js';
 import { KINDS3, kindOf, climateOf, whereIs, sunAt, sunLine, clockAt, coords, compass, dark, far } from './geo.js'; import { plotter } from './plotter.js';
 
-const metres = v => v.toLocaleString('en') + ' m', deg = v => v + '°', INK = [.039, .039, .039], PAPER = [.957, .957, .957], NS = 'http://www.w3.org/2000/svg';
+export const LETTERS = 'ABCDEFGHJKLM'; const metres = v => v.toLocaleString('en') + ' m', deg = v => v + '°', INK = [.039, .039, .039], PAPER = [.957, .957, .957], NS = 'http://www.w3.org/2000/svg';
 // the hill from the side, as high as it is long: what looks steep is steep. f: a run from profiles.js
 const ruler = new ResizeObserver(L => { for (const { target: e, contentRect: r } of L) e.style.setProperty('--px', Math.min(r.width / e.flat, r.height / e.high) || 0); });
-const section = f => {
+export const section = f => {
   const e = h('.sec'); if (!f) return e; const n = f.p.length - 1, lo = Math.min(...f.p); e.flat = Math.sqrt(Math.max(1, f.len ** 2 - f.drop ** 2)); e.high = Math.max(...f.p) - lo || 1; const bar = [500, 200, 100, 50, 20].find(q => q < e.flat * .42) || 10;
   e.append(svg(`<svg viewBox="0 0 ${e.flat.toFixed(0)} ${e.high}" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><polygon points="0,${e.high} ${f.p.map((v, i) => `${(i / n * e.flat).toFixed(0)},${e.high - v + lo}`).join(' ')} ${e.flat.toFixed(0)},${e.high}" fill="currentColor"/></svg>`), h('span.num', { style: { '--m': bar } }, bar + ' m')); ruler.observe(e); return e;
 };
@@ -13,7 +13,7 @@ export const pic = id => `url("./assets/img/${id}.webp")`;
 // everything the pages say about a place, worked out once
 export function about(id) {
   const L = LOCATIONS[id], F = FACTS[id] || {}, W = whereIs(id, L), [name, sub] = L.name.split(/, (.*)/), kind = kindOf(L), R = runsOf(L), runs = (R.length ? R.map((r, i) => ({ i, name: r.name, sub: r.sub })) : [{ i: 0, name: 'Top to bottom', sub: 'One long run down the fall line' }]).map(r => ({ ...r, no: String(r.i + 1), f: F.runs?.[r.name] || null })), f = runs.map(r => r.f).filter(Boolean);
-  return { id, L, name, sub: sub || '', kind, k: KINDS3.findIndex(q => q[0] === kind), ...W, at: unit(W.lat, W.lon), climate: climateOf(id, L), runs, drops: (L.drops || []).map((d, i) => ({ d, name: d.name, sub: d.note, no: 'ABCDEFGH'[i], f: F.drops?.[d.id] || null })), top: L.elev[0], drop: L.elev[0] - L.elev[1], mean: f.length ? Math.max(...f.map(q => q.mean)) : null, max: f.length ? Math.max(...f.map(q => q.max)) : null, west: W.lon / RAD < -25 && W.lon / RAD > -170 };
+  return { id, L, name, sub: sub || '', kind, k: KINDS3.findIndex(q => q[0] === kind), ...W, at: unit(W.lat, W.lon), climate: climateOf(id, L), runs, drops: (L.drops || []).map((d, i) => ({ d, name: d.name, sub: d.note, no: LETTERS[i], f: F.drops?.[d.id] || null })), top: L.elev[0], drop: L.elev[0] - L.elev[1], mean: f.length ? Math.max(...f.map(q => q.mean)) : null, max: f.length ? Math.max(...f.map(q => q.max)) : null, west: W.lon / RAD < -25 && W.lon / RAD > -170 };
 }
 const glyph = k => h('i.kd.k' + k, { 'aria-hidden': 'true' }), fact = (a, ...b) => h('div', {}, h('span', {}, a), h('b', {}, ...b)), parts = r => { const R = r.split(', '); return [r, R.slice(1).join(', '), R.at(-1), /Antarctic/.test(r) && 'Antarctica'].filter(Boolean); };
 // of several wordings the first one that is not cut off, each tried once more with tighter letters. L: [element, wordings, 0]
@@ -21,8 +21,8 @@ const squeeze = L => { const set = q => { q[0].textContent = q[1][q[2] >> 1]; q[
 
 // what the patterns of the map mean. The dots are those of steps() in chart.js
 const SCREEN = [[30, .8], [35, 1.3], [40, 1.8], [45, 2.3], [50, 9]], swatch = (id, inner) => svg(`<svg viewBox="0 0 24 14" width="24" height="14" preserveAspectRatio="xMinYMid slice" aria-hidden="true"><rect width="24" height="14"/>${inner(id)}</svg>`), fill = (id, w, h, turn, s) => `<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse" patternTransform="rotate(${turn})">${s}</pattern><rect class="p" width="24" height="14" fill="url(#${id})"/>`;
-const LEGEND = { line: ['Line', () => '<path d="M0 7H24"/>'], drop: ['Landing', () => '<path d="M0 7H24" stroke-dasharray="4 4"/>'], rock: ['Rock', id => fill(id, 4.2, 4.2, 45, '<path d="M1 0V4.2" style="stroke-width:1.1"/>')], water: ['Water', id => fill(id, 5, 5, 0, '<path d="M0 2.5H5" style="stroke-width:.8"/>')] };
-const legend = (steep, L) => steep ? SCREEN.map(([d, r]) => h('span.num', {}, swatch('scr' + d, r > 5 ? () => '<rect class="p" x=".5" y=".5" width="23" height="13" fill="var(--paper)" stroke="var(--ink)"/>' : id => fill(id, 5, 5, 45, `<circle cx="2.5" cy="2.5" r="${r}"/>`)), d + '°')) : L.map(k => h('span', {}, swatch('leg' + k, LEGEND[k][1]), LEGEND[k][0]));
+const LEGEND = { line: ['Line', () => '<path d="M0 7H24"/>'], drop: ['Landing', () => '<path d="M0 7H24" stroke-dasharray="4 4"/>'], wood: ['Trees', id => fill(id, 4, 4, 45, '<circle cx="2" cy="2" r="1"/>')], rock: ['Rock', id => fill(id, 4.2, 4.2, 45, '<path d="M1 0V4.2" style="stroke-width:1.1"/>')], water: ['Water', id => fill(id, 5, 5, 0, '<path d="M0 2.5H5" style="stroke-width:.8"/>')] };
+export const legend = (steep, L) => steep ? SCREEN.map(([d, r]) => h('span.num', {}, swatch('scr' + d, r > 5 ? () => '<rect class="p" x=".5" y=".5" width="23" height="13" fill="var(--paper)" stroke="var(--ink)"/>' : id => fill(id, 5, 5, 45, `<circle cx="2.5" cy="2.5" r="${r}"/>`)), d + '°')) : L.map(k => h('span', {}, swatch('leg' + k, LEGEND[k][1]), LEGEND[k][0]));
 
 // marks and small print in pictures grow with the type: 1 up to a window of about 1650 px
 const zoomed = () => Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 14);
@@ -34,6 +34,7 @@ export class Atlas {
     this.sized = new ResizeObserver(() => { this.lay = null; });
   }
   get app() { return this.ui.app; }
+  soon() { this.t0 ||= setTimeout(() => plotter.start(), 1400); } // the menu is there and has nothing to do: the globe gets ready for the first time it is wanted
   get live() { const s = this.ui.stack.at(-1); return !this.ui.modal && !!s && (s.name === 'locations' || s.name === 'place'); }
   get own() { const s = this.app.game.spec; return s && !s.custom && s.base.type === 'real' ? s.base.loc : null; } // where the rider is
   best(q) { let b = null; for (const r of q.runs) { const v = this.app.best(q.id, r); if (v && (!b || v > b[0])) b = [v, r.name]; } return b; }

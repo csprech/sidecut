@@ -22,7 +22,7 @@ class App {
   step(t) { $('load').querySelector('.step').textContent = t; }
   loaded() { this.scout.survey(); $('load').classList.add('gone'); this.loading = false; this.input.flush(); this.pace.last = 0; this.audio.load(); }
   // the first picture takes longest: the driver is still building shaders and everything goes up to the card. That belongs behind the loading screen, not after it
-  async first() { for (let i = 0; i < 2; i++) { this.game.frame(1 / 60, this.input.I); await new Promise(r => setTimeout(r)); } }
+  async first() { this.map.prime(); for (let i = 0; i < 2; i++) { this.game.frame(1 / 60, this.input.I); await new Promise(r => setTimeout(r)); } }
   async boot() {
     this.loader('Sidecut', TIPS[0]); const g = this.game, first = !this.opt.gfx.tuned; if (!TEST || Q.get('test') === 'ui') requestAnimationFrame(t => this.loop(t)); /* behind the loading screen it only learns how often this screen shows a picture */ await g.init(t => this.step(t), first && this.grade()); const R = await recall(); { const s = R?.spec || locSpec(this.opt.last), w = s.custom ? null : work.load(s.id); s.run = R?.run ?? this.opt.run; if (w) Object.assign(s, w); g.dug = !!w?.sculpt; await g.load(s, t => this.step(t)); } g.cam.view = this.opt.view % VIEWS.length; this.hud.load(g.T, g.run); if (first) await this.prove(); await this.first();
     if (TEST) { window.g = g; window.app = this; window.I = this.input.I; g.mode = 'ride'; if (Q.get('test') === 'ui') { g.mode = 'menu'; this.ui.open('home'); } } else this.ui.open('home'); this.loaded(); await R?.back(this); window.ok = true;
@@ -149,7 +149,7 @@ class App {
   }
   tick(dt) {
     const g = this.game, I = this.input.poll(dt); if (this.ui.active) this.ui.update(dt); else if (g.mode === 'ride') this.rideInput(I, dt); else if (g.mode === 'replay') this.replayInput(I, dt); else if (g.mode === 'map') this.map.input(I, dt); if (this.loading) return; this.ev.length = 0;
-    const active = g.mode === 'ride' && !this.ui.active; g.frame(dt, I); this.ui.late?.(); if (active && g.mode === 'ride') { const tr = g.out.trick, rv = g.out.review; if (tr) this.land(tr); if (rv) { this.hud.review(rv); g.out.review = null; } if (g.run && !this.finished && !this.les && g.on === 'board' && g.rider.mode === 'ground' && g.run.done(g.rider.p.x, g.rider.p.z)) this.finish(); if (g.on === 'board' && this.les?.update(g.rider, dt, this.ev, tr)) this.lessonDone(); if (g.on === 'board') { if (this.sum) this.sum.v = Math.max(this.sum.v, g.rider.speed); } this.hud.update(dt, I); g.out.trick = null; }
+    const active = g.mode === 'ride' && !this.ui.active; if (!this.ui.solid) g.frame(dt, I); this.ui.late?.(); if (active && g.mode === 'ride') { const tr = g.out.trick, rv = g.out.review; if (tr) this.land(tr); if (rv) { this.hud.review(rv); g.out.review = null; } if (g.run && !this.finished && !this.les && g.on === 'board' && g.rider.mode === 'ground' && g.run.done(g.rider.p.x, g.rider.p.z)) this.finish(); if (g.on === 'board' && this.les?.update(g.rider, dt, this.ev, tr)) this.lessonDone(); if (g.on === 'board') { if (this.sum) this.sum.v = Math.max(this.sum.v, g.rider.speed); } this.hud.update(dt, I); g.out.trick = null; }
     this.scout.tick(dt, active && g.mode === 'ride');
     this.input.riding = g.mode === 'ride' && g.on === 'board'; this.input.feel(active && this.input.riding ? g.rider : null, dt, g.T, g.rag); this.audio.frame(this, dt);
   }

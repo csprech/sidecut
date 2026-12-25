@@ -42,6 +42,7 @@ export class UI {
     inp.onKind = k => { relabel(inp); if (k !== 'key') { document.body.classList.add('nav-on'); if (this.active) this.ensure(); } };
   }
   get active() { return this.modal || this.stack.at(-1)?.el; }
+  get solid() { const s = this.stack.at(-1)?.name; return s === 'locations' || s === 'place'; } // nothing of the mountain can be seen behind these pages, so it is not drawn
 
   // ---- navigation
   open(name, arg) { const el = this[name](arg); el.classList.add('screen'); if (this.stack.length) this.stack.at(-1).el.hidden = true; this.stack.push({ name, arg, el }); this.root.append(el); this.focus(null); this.app.screen?.(name); return el; }
@@ -89,7 +90,7 @@ export class UI {
   // a line at the foot of the column that explains whatever is in focus or under the pointer
   tip(root, rest = '') { const p = h('p', { 'aria-live': 'polite' }, rest), on = e => { const t = e.target.closest?.('[data-tip]')?.dataset.tip; p.textContent = t || rest; }; root.addEventListener('focusin', on); root.addEventListener('mouseover', on); return p; }
   home() {
-    const A = this.app, S = A.game.spec, cur = S?.custom ? null : A.opt.last, n = Object.values(A.opt.lessons).filter(Boolean).length, cap = h('.cap'), index = h('.index');
+    this.atlas.soon(); const A = this.app, S = A.game.spec, cur = S?.custom ? null : A.opt.last, n = Object.values(A.opt.lessons).filter(Boolean).length, cap = h('.cap'), index = h('.index');
     const say = id => { const L = LOCATIONS[id]; cap.replaceChildren(...L ? [h('b', {}, L.name), h('span', {}, L.region), h('span.num', {}, `${metres(L.elev[0])} to ${metres(L.elev[1])}`)] : [h('b', {}, S.name), h('span', {}, 'Your mountain')]); }; say(cur);
     index.append(this.list([
       ['Drop in', S?.custom ? S.name : `${LOCATIONS[cur].name}, ${LOCATIONS[cur].region}`, () => A.ride()],

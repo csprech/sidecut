@@ -4,7 +4,8 @@ const next = f => typeof requestAnimationFrame === 'function' ? requestAnimation
 export class Work {
   constructor(say) { this.say = say; }
   take(m) { try { this[m.t]?.(m); } catch (e) { console.error(e); } }
-  start({ canvas, base }) { this.g = new Globe(canvas); this.map = new Chart(this.g.gl); this.base = base; this.g.load(base + 'world/').then(() => { this.again(); this.say({ t: 'ready' }); }, e => console.error(e)); }
+  start({ canvas, base }) { this.g = new Globe(canvas); this.base = base; this.g.load(base + 'world/').then(() => { this.again(); this.say({ t: 'ready' }); setTimeout(() => this.map, 60); }, e => console.error(e)); }
+  get map() { return this.m ||= new Chart(this.g.gl); } // its shader takes a while to build: after the globe, unless a map is asked for first
   again() { const m = this.now; if (m) this.take(m); }
   clear(m) { const gl = this.g.gl; this.g.size(m.w, m.h); gl.viewport(0, 0, m.w, m.h); gl.clearColor(...m.v.back, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
   globe(m) { this.now = m; this.g.size(m.w, m.h); this.g.draw(m.v); }
