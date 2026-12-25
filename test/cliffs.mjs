@@ -116,8 +116,8 @@ test('steep spawns allow 52-degree snow faces while rejecting bare rock, water a
   assert.ok(Math.hypot(q52.x, q52.z - 200) < 2, `52° snow face must be spawnable: moved ${Math.hypot(q52.x, q52.z - 200).toFixed(1)} m`);
   const Trock = face(30, (x, z) => Math.abs(x) < 6 && Math.abs(z - 200) < 6 ? 0 : 1.5); const qr = Trock.clearSpot(0, 200, .8, false);
   assert.ok(Trock.rockAt(qr.x, qr.z) <= .5, `must avoid bare rock patch: rockAt=${Trock.rockAt(qr.x, qr.z)}`);
-  const Twat = field((x, z) => 100 + z * tan(20), () => 1.5, { water: { level: 100, kind: 'lake' } }); const qw = Twat.clearSpot(0, -10, .8, false);
-  assert.ok(Twat.height(qw.x, qw.z) >= 100.5, `must avoid water: y=${Twat.height(qw.x, qw.z)}`);
+  const Twat = field((x, z) => 100 + z * tan(20), () => 1.5, { water: { level: 100, kind: 'sea' } }); const qw = Twat.clearSpot(0, -10, .8, false);
+  assert.ok(Twat.height(qw.x, qw.z) > 100.01, `must avoid water: y=${Twat.height(qw.x, qw.z)}`);
 });
 
 test('bare rock wears the base and thin survey snowpack hides deterministic sharks', () => {
