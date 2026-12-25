@@ -28,7 +28,7 @@ export default place => { const L = lines(park); return {
   name: 'Mt. Hood, Timberline', region: 'Oregon, USA', elev: [2227, 1814], level: 1, lat: 45.33, lon: -121.71, lines: L,
   blurb: 'Where snowboarding spends its summers. Wide salted lanes on the Palmer, a park between two gullies, natural halfpipes all the way down, and the old lodge at the bottom.',
   card: [0, -500, 180, 9, 25],
-  drops: [{ id: 'mile', name: 'Magic Mile', x: 226, z: 590, yaw: -4, note: 'Top of the lift' }, { id: 'palmer', name: 'Palmer', x: -28, z: 982, yaw: 0, note: 'By snow cat, above the park' }, { id: 'silcox', name: 'Silcox Hut', x: 92, z: 560, yaw: 0, note: 'Straight into the canyon' }],
+  drops: [{ id: 'mile', name: 'Magic Mile', x: 226, z: 590, yaw: -4, foot: 1, note: 'Top of the lift' }, { id: 'palmer', name: 'Palmer', x: -28, z: 982, yaw: 0, foot: 1, note: 'By snow cat, above the park' }, { id: 'silcox', name: 'Silcox Hut', x: 92, z: 560, yaw: 0, foot: 1, note: 'Straight into the canyon' }],
   runs: [
     { name: 'Magic Mile', sub: 'The groomed run beside the lift, down to the lodge', pts: [[226, 590], [214, 400], [186, 180], [160, -20], [138, -200], [146, -420], [160, -600], [146, -760], [112, -890]], hits: 3, w: 80 },
     { name: 'Mile Canyon', sub: 'A natural halfpipe: ride the floor, use the walls', pts: [[128, 640], [106, 483], [94, 366], [97, 248], [98, 170], [79, 72], [57, -12], [56, -104], [60, -223], [85, -338], [73, -457], [67, -576], [24, -686], [-49, -779], [-104, -890]], hits: 6, w: 90 },
