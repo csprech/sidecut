@@ -16,6 +16,17 @@ export function air(T, rh, p = 1, f = 8000) {
 // Behind an edge: d metres is how much longer the way around it is than the straight one, below zero there is a clear view. dB at frequency f (Maekawa, 1968, in the form of ISO 9613-2)
 export const edge = (d, f, c = 328) => { const N = 2 * d * f / c; return N <= -.12 ? 0 : N < 0 ? 4.8 * (1 + N / .12) : Math.min(25, 10 * Math.log10(3 + 20 * N)); };
 
+// The short version, for wide soft sounds at half the rate (the wind in the trees): only the delay and the shadow of the head
+export class Side {
+  constructor(sr) { this.sr = sr; this.x = new Float64Array(BL / 2); this.B = new Float64Array(64); this.w = 0; this.t = new Float64Array(6); this.c = new Float64Array(6); this.xl = this.xr = this.el = this.er = 0; this.speed(328); this.aim(0); this.c.set(this.t); }
+  speed(c) { this.cs = c; this.k = this.sr * HEAD / c; this.pa = (this.k - 1) / (this.k + 1); }
+  aim(x, two = false) { const t = this.t, k = this.k, q = 1 / (1 + k); x = clamp(x, -1, 1); if (two) { const l = 1 - .45 * x, r = 1 + .45 * x; t[0] = 6 + 6 * x; t[1] = 6 - 6 * x; t[2] = l; t[3] = -this.pa * l; t[4] = r; t[5] = -this.pa * r; return; } const a = shade(Math.acos(-x)) * k, b = shade(Math.acos(x)) * k; t[0] = wait(-x, this.cs) * this.sr; t[1] = wait(x, this.cs) * this.sr; t[2] = (1 + a) * q; t[3] = (1 - a) * q; t[4] = (1 + b) * q; t[5] = (1 - b) * q; }
+  run(L, R) {
+    const { x, B, c, t, pa } = this, H = BL / 2, w = this.w + 64; for (let i = 0; i < 6; i++) c[i] += (t[i] - c[i]) * .03; const [dl, dr, bl, cl, br, cr] = c; let { xl, xr, el, er } = this;
+    for (let j = 0; j < H; j++) { B[w + j & 63] = x[j]; let q = w + j - dl, i = q | 0, a = B[i & 63]; if (i < w + j) a += (B[i + 1 & 63] - a) * (q - i); q = w + j - dr; i = q | 0; let b = B[i & 63]; if (i < w + j) b += (B[i + 1 & 63] - b) * (q - i); el = bl * a + cl * xl + pa * el; xl = a; er = br * b + cr * xr + pa * er; xr = b; L[j] += el; R[j] += er; x[j] = 0; }
+    this.w = w + H & 63; this.xl = xl; this.xr = xr; this.el = el; this.er = er;
+  }
+}
 export class Place {
   constructor(sr, bits = 8) { const n = 1 << bits; this.sr = sr; this.n = n; this.B = new Float32Array(n); this.w = 0; this.x = new Float64Array(BL); this.c = new Float64Array(16); this.t = new Float64Array(16); this.new = true; this.e = this.quiet = 0; this.D = this.to = this.old = 0; this.mix = 1; this.cut = 0; this.clear(); this.speed(328); this.aim(0, 0, 1, 4); this.new = true; }
   clear() { this.l1 = this.l2 = this.s1 = this.s2 = this.sh = this.xl = this.xr = this.el = this.er = 0; this.B.fill(0); this.e = 0; }
