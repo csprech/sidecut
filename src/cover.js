@@ -1,6 +1,6 @@
 // What lies on the ground: bare rock or snow, and how deep. One answer for the physics, the picture, the marks and the spray.
 // Places with a real survey know the depth of their snow. Everywhere else it follows from the steepness, by the rule the ground shader used to keep to itself.
-import { clamp, lerp, smooth } from './util.js';
+import { clamp, lerp, smooth } from './util.js'; import { bareIn } from './blocks.js'; import { stoneOf } from './render/stone.js';
 const PW = 1024, PH = 2048, N = 512;
 
 // tileable fractal noise, 512 x 512, around one half. The shaders read the same numbers as a texture (uNoise)
@@ -33,10 +33,12 @@ export function cover(T, r) {
       R[k] = 255 * r * (1 - g) + .5; D[k] = Math.min(255, Math.max(q, g * .6) * 50 + .5);
     }
   }
+  T.stone = stoneOf(T); const M = T.rockW ||= new Float32Array(128 * 256); for (let j = Math.max(0, j0 >> 3); j < 256 && j * 8 <= j1; j++) for (let i = Math.max(0, i0 >> 3); i < 128 && i * 8 <= i1; i++) { let s = 0; for (let v = 0; v < 8; v++) for (let u = 0, k = (j * 8 + v) * PW + i * 8; u < 8; u++) s += R[k + u]; M[j * 128 + i] = s / 16320; } // the same, evened out over eight metres
 }
 // how bare the rock is at one spot, 0 to 1: the same lines as in the ground shader, so the edge the eye sees is the edge the board meets
 export function bareAt(T, x, z) {
-  const R = T.rock, u = x + PW / 2 - .5, v = z + PH / 2 - .5, X = Math.floor(u), Y = Math.floor(v); if (!R || X < -1 || Y < -1 || X >= PW || Y >= PH) return 0; const a = Math.max(0, Y) * PW, b = Math.min(PH - 1, Y + 1) * PW, c = Math.max(0, X), d = Math.min(PW - 1, X + 1), p = R[a + c], q = R[a + d], r = R[b + c], s = R[b + d]; if (p + q + r + s < 40) return 0; const m = p + (q - p) * (u - X); return smooth(.38, .62, (m + (r + (s - r) * (u - X) - m) * (v - Y)) / 255 + (ns(x * .13, z * .13) - .5) * .34 + (ns(x * .021 + .3, z * .021 + .3) - .5) * .2);
+  const R = T.rock, u = x + PW / 2 - .5, v = z + PH / 2 - .5, X = Math.floor(u), Y = Math.floor(v); if (!R || X < -1 || Y < -1 || X >= PW || Y >= PH) return 0; const a = Math.max(0, Y) * PW, b = Math.min(PH - 1, Y + 1) * PW, c = Math.max(0, X), d = Math.min(PW - 1, X + 1), p = R[a + c], q = R[a + d], r = R[b + c], s = R[b + d]; if (p + q + r + s < 40 && wideAt(T.rockW, x, z) < .03) return 0; const m = p + (q - p) * (u - X), rock = (m + (r + (s - r) * (u - X) - m) * (v - Y)) / 255, w = wideAt(T.rockW, x, z); return bareIn(T.stone, rock, w, x, T.ground(x, z), z, ns);
 }
+function wideAt(M, x, z) { const u = clamp((x + PW / 2) / 8 - .5, 0, 126.999), v = clamp((z + PH / 2) / 8 - .5, 0, 254.999), X = Math.floor(u), Y = Math.floor(v), k = Y * 128 + X, m = M[k] + (M[k + 1] - M[k]) * (u - X); return m + (M[k + 128] + (M[k + 129] - M[k + 128]) * (u - X) - m) * (v - Y); }
 // metres of snow straight down
 export function deepAt(T, x, z) { const D = T.snow, u = clamp(x + PW / 2 - .5, 0, PW - 1.001), v = clamp(z + PH / 2 - .5, 0, PH - 1.001), X = Math.floor(u), Y = Math.floor(v), k = Y * PW + X; if (!D) return 1.5; const m = D[k] + (D[k + 1] - D[k]) * (u - X); return (m + (D[k + PW] + (D[k + PW + 1] - D[k + PW]) * (u - X) - m) * (v - Y)) * .02; }

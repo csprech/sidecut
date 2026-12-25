@@ -32,6 +32,9 @@ def winter(g, c, P, storms=30, say=False):
         fast.fall(D, sl, hold, stick, tan(36), .4, rel); rel = np.maximum(rel, np.minimum(ke * blur(Q, 2.2 / c) ** .55 * np.clip(sl - tan(38), 0, 1), np.minimum(.4 * D, .1))); fast.slide(h, sl, fast.rank(h), c, rel, tan(33), 55., 2., Q, E); D = np.maximum(0, D - rel + blur(E, 2.6 / c)); S += Q
     if say: print('  storms %.0f s' % (time.time() - t0)); t0 = time.time()
     deep = sm(.6, 2.2, D); h = g + D; h = h * (1 - deep) + blur(h, 1.6 / c) * deep; D = np.maximum(0, h - g)
+    if o.get('shed'): s0, s1 = o['shed']; D *= 1 - .96 * sm(tan(s0), tan(s1), slope(blur(g + D, 1.2 / c), c))  # dry inland snow does not lie as steep as it sticks in a storm: it is blown and sluffed off the walls
+    for q in o.get('cones', []) if c <= 2 else []: D = cone(g, D, c, *q)
+    if o.get('shed') and c <= 2: h = g + D; D += np.minimum(fast.brim(h) - h, 1.6)  # and it lies level in the holes that leaves at the foot of a wall
     if wet > 0 and c <= 2: D = spines(g, D, c, wet, o, N, S)
     if say: print('  spines %.0f s' % (time.time() - t0))
     lips = []
@@ -42,17 +45,30 @@ def winter(g, c, P, storms=30, say=False):
 def cornices(g, D, c, ux, uz, far, o, N):
     """Roofs of snow over the lee edge of ridges and plateaus. A height field can only carry the roof and the step below it; what hangs over is drawn along the list that comes back: pts, the lip from one end to the other in metres of the game, out, the way it hangs, size, how far the snow reaches over the edge at every point."""
     h = g + D; b = blur(h, 3 / c); E, R = fast.edges(b, far, c, ux, uz); gz, gx = np.gradient(blur(b, 6 / c), c); E *= 1 - .6 * sm(tan(30), tan(48), np.abs(gz * ux - gx * uz))  # small ones on ribs that plunge down a face
-    most = min(5., o.get('cornice', 1) * (1.2 + .75 * o['depth'])); on = E > 0; w = np.maximum(blur(on.astype(np.float32), 6 / c), 1e-3); E = blur(E, 6 / c) / w * on; R = (blur(R * on, 6 / c) / w).astype(np.float32); L = (np.clip(E * 1.6 - .15, 0, 1) * most * np.clip(1 + .3 * N(9.), .4, 1.5) * (D > .25)).astype(np.float32)
-    H, W = g.shape; lab, n = label(maximum_filter((L > .7).astype(np.uint8), size=3), np.ones((3, 3))); r = fast.roof(h, L, R, c, ux, uz, most * 1.5); out = []
+    most = min(5., o.get('cornice', 1) * (1.2 + .75 * o['depth'])); on = E > 0; w = np.maximum(blur(on.astype(np.float32), 6 / c), 1e-3); E = blur(E, 6 / c) / w * on; R = (blur(R * on, 6 / c) / w).astype(np.float32); L = (np.clip(E * 1.6 - .15, 0, 1) * most * np.clip(1 + .3 * N(9.), .4, 1.5) * (D > .25)).astype(np.float32); H, W = g.shape
+    for x0, z0, r0, m in o.get('lips', []): d = np.hypot((np.arange(W) + .5 - W / 2) * c - x0, ((np.arange(H) + .5 - H / 2) * c)[:, None] - z0) / r0; L = np.maximum(L, m * np.sqrt(np.clip(1 - d * d, 0, 1)) * on).astype(np.float32)  # a cornice known for its size: middle, radius, reach
+    lab, n = label(maximum_filter((L > .7).astype(np.uint8), size=3), np.ones((3, 3))); r = fast.roof(h, L, R, c, ux, uz, most * 1.5); out = []
     ys, xs = np.nonzero(L > .7); k = lab[ys, xs]; x, z = (xs + .5 - W / 2) * c, (ys + .5 - H / 2) * c; t = np.round((x * -uz + z * ux) / 2.5).astype(int); o_ = np.lexsort((t, k)); keep = np.zeros(n + 1, bool)
     for q in np.split(o_, np.nonzero(np.diff(k[o_]))[0] + 1):
         P = []
+        if not len(q): continue
         for s in np.split(q, np.nonzero(np.diff(t[q]))[0] + 1): i = s[np.argmax(L[ys[s], xs[s]])]; P.append((x[i], z[i], L[ys[i], xs[i]]))
         if len(P) < 6: continue
         P = np.array(P); keep[k[q[0]]] = True; w = np.pad(P, ((2, 2), (0, 0)), 'edge'); P = (w[:-4] + 2 * w[1:-3] + 3 * w[2:-2] + 2 * w[3:-1] + w[4:]) / 9; a, e = P[:, 0] - ux * P[:, 2], P[:, 1] - uz * P[:, 2]; i, j = np.clip((a / c + W / 2).astype(int), 0, W - 1), np.clip((e / c + H / 2).astype(int), 0, H - 1)
         for run in np.split(np.arange(len(P)), np.nonzero(np.hypot(np.diff(a), np.diff(e)) > 9)[0] + 1):
             if len(run) > 5: out.append({'pts': [[round(float(a[m]), 1), round(float(r[max(0, j[m] - 1):j[m] + 2, max(0, i[m] - 1):i[m] + 2].max()), 1), round(float(e[m]), 1)] for m in run], 'out': [round(-ux, 3), round(-uz, 3)], 'size': [round(float(P[m, 2]), 1) for m in run]})
+    if o.get('lips'):
+        for q in out: n = len(q['size']); q['size'] = [round(min(v, 1.3) * min(1, .25 + .35 * min(i, n - 1 - i)), 2) for i, v in enumerate(q['size'])]  # the roof is in the ground already: what hangs from it is its thin edge, and that runs out at both ends
     return np.where(maximum_filter(keep[lab], size=int(2 * most * 1.5 / c) | 1), np.maximum(D, r - g), D), out
+
+def cone(g, D, c, x0, z0, y0, k):
+    """What falls through a slot in the rock lies below it as a cone: its tip at x0, z0 with the height y0, and from there k metres down for every metre of way, round corners too, until it meets the ground."""
+    H, W = g.shape; R = int(70 / c); i, j = int(x0 / c + W / 2), int(z0 / c + H / 2); s = np.s_[j - R:j + R, i - R:i + R]; h = (g + D)[s]; d = np.full_like(h, 1e6); d[R, R] = 0; steps = [(a, b) for a in range(-2, 3) for b in range(-2, 3) if math.gcd(a, b) == 1]
+    for n in range(3 * R):
+        e = d
+        for a, b in steps: v = np.roll(e, (a, b), (0, 1)) + math.hypot(a, b) * c; d = np.where((v < d) & (h < y0 - k * v), v, d)
+        if (d == e).all(): break
+    D = D.copy(); u = np.maximum(h, y0 - k * d); u = np.where(d < 1e6, blur(u, 1 / c), h); D[s] += np.maximum(0, u - h); return D
 
 def stripes(vx, vz, c, gap, N, carry):
     """Even stripes about `gap` metres apart along a field of directions, -1 in the runnels to 1 on the backs. Where the directions fan out new ones start in between. Noise is filtered again and again to one width and combed along the field until it holds still, the way sand ripples and other even patterns grow (Swift and Hohenberg 1977). carry: ribs of the ground, the backs settle on them."""

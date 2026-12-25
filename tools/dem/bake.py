@@ -16,6 +16,8 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
       flute  0 to 1, how much steep faces grow spines and runnels. Left out it follows from `stick`: none up to 58, all of them from 66. spine: metres from one to the next (15), spineh: their height (4)
       bridge, ice  for glaciers, see glacier.py
       The snow itself is made in snow.py.
+  "stand": true   trees stand where the 10 m land cover map has them (stand.py), not where a noise puts them
+  "couloirs": [{ "pts": [[x, z], ...], "w": 30, "d": 12 }]   optional: couloirs that maps and photographs show but a 30 m model has smeared. A channel w metres wide is laid along the points, its walls stand d metres over its floor. In metres of the field, from the top down
 
 play: 1024 x 2048 heights, one per metre, and the depth of the snow. mid: 1024 x 1024, 8 m. far: 512 x 512, 128 m. All of them hold metres above the sea.
 How they are packed: see save() and field() in src/world.js. In Python read them with load(id), in Node with place(id) of test/lib.mjs."""
@@ -48,7 +50,8 @@ def sea(h, P, x, z, c, res):  # the ground under water: shallow at the shore, de
         q = np.nan_to_num(grid(['cop30'], P['lat'], P['lon'], e[::4, ::4], n[::4, ::4], max(30, res))); q = map_coordinates(q, np.mgrid[:h.shape[0], :h.shape[1]] / 4., order=1, mode='nearest'); o = np.abs(q) < .3; w = (h < L + min(2, .25 + c * .02)) | o & (h < L + 6) | (distance_transform_edt(o) * c > 45)  # the arctic model has floes, waves and false slabs on the water, the 30 m model a flat sea
         w = specks(w, 60 if c < 4 else 24 if c < 60 else 3)
     else:  # a lake lies flat at its level. The valley below it is lower still and stays dry
-        w = binary_dilation(binary_erosion(np.abs(h - L) < .6, iterations=2), iterations=3) & (h < L + 1.2); l, k = label(w); w = l == 1 + np.argmax(np.bincount(l.ravel())[1:]) if k and res < 100 else np.zeros_like(w); rim = binary_dilation(w, iterations=3)
+        w = binary_dilation(binary_erosion(np.abs(h - L) < .6, iterations=2), iterations=3) & (h < L + 1.2); l, k = label(w); w = l == 1 + np.argmax(np.bincount(l.ravel())[1:]) if k and res < 100 else np.zeros_like(w); w &= w.sum() * c * c > 2e4 and float(np.std(h[w])) < .25  # a strip of hillside at the same height is no lake
+        rim = binary_dilation(w, iterations=3)
     if not w.any(): return h, w
     return np.where(w, L - np.minimum(9, .07 * distance_transform_edt(w) * c + .3), np.maximum(h, L + .1) if rim is None else np.where(rim, np.maximum(h, L + .1), h)), w
 def specks(w, n):  # without islands and puddles of less than n cells
@@ -62,6 +65,15 @@ def shore(h, P, x, z, c):  # what stands in the water of the arctic and antarcti
     if not o.any(): return h
     s = float(np.median(h[o])); w = o | (h < s + .5); from_ = distance_transform_edt(~w); w = from_ * c < 1.5 * c; back = distance_transform_edt(w); w = back * c > 1.5 * c; l, _ = label(~w); w |= np.bincount(l.ravel())[l] * c * c < 3000  # closes slits, drops islets
     d = distance_transform_edt(~w) * c; return np.where(w, L - .5, np.minimum(np.maximum(h - s + L, L + .3), L + .3 + k * d + 4 * np.maximum(0, d - 25)))
+
+def couloirs(g, P, x, z, beds):
+    """Known couloirs that the 30 m model smeared: the floor follows the ground along the line, always down (fall: at least this much, rise over run), the walls rise to both sides, and on the open side a rib holds it. beds: takes the floors, they are swept clean again after the rock has been made."""
+    for q in P.get('couloirs') or []:
+        p = np.array(q['pts'], float); w, d = q.get('w', 30), q.get('d', 12); l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); s = np.arange(0, l[-1], .5); X, Z = [blur(np.interp(s, l, p[:, k]), 20, mode='nearest') for k in (0, 1)]; i, j = np.round(X - x[0, 0]).astype(int), np.round(Z - z[0, 0]).astype(int)
+        u = q.get('fall', 0) * s; y = np.minimum.accumulate(blur(map_coordinates(g, [Z - z[0, 0], X - x[0, 0]], order=1), 30, mode='nearest') + u) - u; m = np.ones(g.shape, bool); m[j, i] = False; S = np.zeros(g.shape, int); S[j, i] = np.arange(len(s)); D, (a, b) = distance_transform_edt(m, return_indices=True); k = S[a, b]; e = sm(0, 50, s[k]) * sm(0, 90, s[-1] - s[k]) * sm(w / 2 + 60, w / 2 + 22, D); W = w * (1 + .25 * rough(g.shape, 1, 70, 11))
+        c = d * np.clip(.8 + .3 * rough(g.shape, 1, 34, 12) + .22 * rough(g.shape, 1, 11, 13), .2, 1.5); t = (D - W / 2) / 8; floor = blur(y[k], 3) - .55 * d; wall = c * sm(0, 1, t) * (1 - sm(1.15, 3.1, t) * .9); f = floor + .12 * d * np.minimum(1, 2 * D / W) ** 2 + wall
+        g = g + (np.where(t > 0, np.maximum(f, g + .4 * wall), np.minimum(f, g + d * .2)) - g) * e; beds.append((f - wall, e * sm(W / 2 + 2, W / 2 - 5, D)))
+    return g
 
 def level(P):  # the arctic and antarctic models count from the ellipsoid, not from the sea
     x, z = field(48, 48, 160); e, n = turn(P, x, z); out = {}
@@ -106,8 +118,11 @@ def load(id, k='play'):
 def bake(id, look=None):
     P = json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8')); P = {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **P}; off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
     x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(clean(heights(P, P['play'], x, z, 1, off), P), P, x, z, 1), P, x, z, 1, 1)
+    beds = []; g = couloirs(g, P, x, z, beds)
     if P.get('rock') is not False and (P['play'].split(',')[0] in ('cop30', 'tiles') or P.get('rock')): g0 = rock.refine(g, P); g = np.where(w, g, g0) if w is not None else g0
+    for f, q in beds: g = g + (f + .7 * np.tanh((g - f) * .4) - g) * q
     g = glacier.bridge(g, 1, P); h, D, lips = snow.winter(g, 1, P)
+    for _, q in beds: d = np.maximum(D, 1.3 * q); h = h + d - D; D = d  # a couloir keeps its snow where the open face beside it is bare: what comes down from the walls lies in it
     if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
     X, Z = field(1024, 1024, 8); m0 = shore(heights(P, P['mid'], X, Z, 8, off), P, X, Z, 8); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
     # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border
@@ -117,7 +132,9 @@ def bake(id, look=None):
     dry = 1 if mw is None or not mw.any() else sm(2, 9, distance_transform_edt(~mw)); m = m + np.clip(spline_filter(m, order=3, mode='nearest') - m, -5, 5) * dry
     X, Z = field(512, 512, 128); f0 = heights(P, P['far'], X, Z, 128, off); f, fw = sea(f0, P, X, Z, 128, 128); r = slice(256 - 32, 256 + 32); f[r, r] = means; f = f if fw is not None else np.maximum(f, -5)  # the tiles hold the sea bed too
     e = np.minimum(PW / 2 - np.abs(x), PH / 2 - np.abs(z)); k = (e < 70) & (e > -1); s = map_coordinates(m, [z[k] / 8 + 511.5, x[k] / 8 + 511.5], order=3, prefilter=False); h[k] = s + (h[k] - s) * sm(0, 70, e[k])  # and the fine shapes fade out toward the border
-    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; J = {'lat': P['lat'], 'lon': P['lon'], 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .0025, D), 'mid': save(f'{O}/{id}_mid.png', m, .02), 'far': save(f'{O}/{id}_far.png', f, .5), 'cornices': [q for q in lips if all(abs(a) < 506 and abs(b) < 1018 for a, _, b in q['pts'])]}; json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
+    h, D = h[PAD:-PAD, PAD:-PAD], D[PAD:-PAD, PAD:-PAD]; J = {'lat': P['lat'], 'lon': P['lon'], 'bearing': P['bearing'], 'water': P['water'], 'play': save(f'{O}/{id}_play.png', h, .0025, D), 'mid': save(f'{O}/{id}_mid.png', m, .02), 'far': save(f'{O}/{id}_far.png', f, .5), 'cornices': [q for q in lips if all(abs(a) < 506 and abs(b) < 1018 for a, _, b in q['pts'])]}
+    if P.get('stand'): from stand import stand; J['stand'] = stand(P)
+    json.dump(J, open(f'{O}/{id}.json', 'w', encoding='utf8', newline='\n'))
     s = steep(blur(h, 1), 1); print(f'{id}: {h.max():.0f} to {h.min():.0f} m, steeper than 35: {(s > 35).mean():.0%}, 45: {(s > 45).mean():.0%}, bare rock: {(D < .17).mean():.0%}, deepest snow {D.max():.1f} m, cornices: {len(J["cornices"])}')
     line = [round(float(np.median(h[j, 502:522]))) for j in np.clip(np.arange(1000, -1001, -100) + 1024, 0, 2047)]; print('middle line, z 1000 to -1000:', *line)
     if look:
