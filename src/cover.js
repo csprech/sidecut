@@ -27,7 +27,7 @@ export function cover(T, r) {
       if (own) { q = Math.max(0, own[k] * .02 + h[k] - B[k]); r = 1 - smooth(.04, .3, q); t = smooth(6, 40, e); }
       if (t < 1) { // too steep to hold snow
         const gx = (h[u + b] - h[u + a] + 4 * (h[o + b] - h[o + a]) + h[d + b] - h[d + a]) / 12, gz = (h[d + a] - h[u + a] + 4 * (h[d + i] - h[u + i]) + h[d + b] - h[u + b]) / 12, st = Math.sqrt(gx * gx + gz * gz) + (ns(x * .0031, z * .0031) - .5) * .5 - .5 * smooth(75, 22, Math.abs(x - px)), n2 = ns(x * .021 + .3, z * .021 + .3) - .5;
-        const full = most * (1 + n2 * .6) * (1 - smooth(.5, 1.07, st + n2 * .45)), hollow = clamp(((h[o + (i > 7 ? i - 8 : i)] + h[o + (i < PW - 8 ? i + 8 : i)] + h[U + i] + h[W + i]) / 4 - h[k]) * .7, -.5, .6); // thin where the ground bends out, deep where it bends in
+        const full = most * (1 + n2 * .6) * (1 - smooth(.5, 1.42, st + n2 * .283)), hollow = clamp(((h[o + (i > 7 ? i - 8 : i)] + h[o + (i < PW - 8 ? i + 8 : i)] + h[U + i] + h[W + i]) / 4 - h[k]) * .7, -.5, .6); // thin where the ground bends out, deep where it bends in
         r = lerp(clamp(.5 + (st + n2 * .283 - 1.08) * 1.2), r, t); q = lerp(Math.max(full * .2, full * (1 + hollow) + h[k] - B[k]), q, t);
       }
       R[k] = 255 * r * (1 - g) + .5; D[k] = Math.min(255, Math.max(q, g * .6) * 50 + .5);

@@ -22,7 +22,7 @@ export class Terrain{
  deep(x,z,h=this.wide(x,z)){const w=this.water;return w===null||w===undefined||h>=w||this.pool&&!this.pool(x,z)?0:w-h}
  // how bare the rock is here, 0 to 1, and how many metres of snow lie here, straight down (0 on rock and on boulders, a jump counts as snow)
  rockAt(x,z){return bareAt(this,x,z)}
- depthAt(x,z){const b=this.height(x,z)-this.ground(x,z);if(this.hit?.d.rock)return 0;return deepAt(this,x,z)*(1-bareAt(this,x,z))+b+(this.fresh||0)*.2}
+ depthAt(x,z){const b=this.height(x,z)-this.ground(x,z);if(this.hit?.d.rock)return 0;const r=bareAt(this,x,z);return (r>.5?0:deepAt(this,x,z)*(1-r))+b+(this.fresh||0)*.2}
  cover(r){cover(this,r)}
  surface(x,z,out){const y=this.height(x,z);/* sets hit for this exact spot */const i=clamp(Math.floor(x+PW/2),0,PW-1),j=clamp(Math.floor(z+PH/2),0,PH-1),k=(j*PW+i)*4,s=this.surf;out.groom=s[k]/255;out.powder=s[k+1]/255;out.ice=s[k+2]/255;if(this.hit){const d=this.hit.d;out.groom=d.soft?.1:1;out.powder=d.soft?Math.max(out.powder,.8):0;out.ice=d.pipe?.25:0;out.wall=!!this.hit.d.wall;out.rock=!!this.hit.d.rock}else{out.wall=false;out.rock=!!this.rock&&bareAt(this,x,z)>.5}if(this.fresh>0&&!out.rock){const f=this.fresh*(this.hit?.4:1);out.powder+=(1-out.powder)*f*(.5-.28*out.groom);out.ice*=1-f;out.groom*=1-f*.6}const inW=y===this.water&&this.deep(x,z,this.bed(x,z))>0;if(this.frozen&&inW){const sn=frozenSnow(x,z,this.spec?.env?.seed||0);out.water=0;out.groom=0;out.rock=false;out.powder=sn*.52;out.ice=lerp(.96,.18,sn)}else{out.water=inW?y-this.bed(x,z):0;if(out.water>0){out.groom=out.ice=0;out.powder=1;out.rock=false}}return out}
  setFeatures(list){this.defs=list;this.features=list.map(f=>compile(f,this));this.index()}
