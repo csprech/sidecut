@@ -107,7 +107,7 @@ function sculptRock(bucket, T, cx, cz, rx, rz, R, W, H, seed, beds, dipX, dipZ, 
   const xStart = oX.length;
   for (let j = 0; j < nR; j++) for (let i = 0; i < nA; i++) {
     const a = baseV + j * cols + i, b = a + cols;
-    oX.push(a, b, a + 1, a + 1, b, b + 1);
+    oX.push(a, a + 1, b, a + 1, b + 1, b); // facing up
   }
   // Accumulate area-weighted outward normals (guaranteed upward-biased on top, crisp around ledges)
   const e1 = V(), e2 = V(), fn = V();
