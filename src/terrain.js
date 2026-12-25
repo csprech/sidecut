@@ -1,7 +1,7 @@
 import {clamp,lerp,smooth,noise,fbm,ridged,bspline,rng,b64enc,b64dec} from './util.js';
 import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
-import {Woods,standAt, crowns} from './woods.js';import {scour} from './scour.js';import {pads} from './pad.js';
+import {Woods,standAt, crowns} from './woods.js';import {scour} from './scour.js';import {forms,formAt,skin} from './lay.js';import {pads} from './pad.js';
 import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
@@ -54,10 +54,10 @@ export class Terrain{
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=groomed?1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2):0;const s=k*4;
     this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){this.surf[s+1]*=smooth(.05,.9,own.snow[k]*.02)}}}
-  yield;if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;yield;if(spec.scour)scour(this,spec);yield;if(spec.houses||spec.mounds)drifts(this,spec);yield;this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);yield*this.grade();this.play.set(nat);yield*this.covers();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);yield;yield*coast(this,spec);yield;this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
+  yield;if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;yield;if(spec.scour)scour(this,spec);yield;if(spec.houses||spec.mounds)drifts(this,spec);yield;this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);yield*this.grade();yield*skin(this,spec);this.play.set(nat);yield*this.covers();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);yield;yield*coast(this,spec);yield;this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
   if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);if(spec.sculpt||spec.paint)yield*this.covers();yield;
-  this.setFeatures(spec.features||=[]);yield;yield*this.planting(spec)}
+  this.setFeatures(spec.features||=[]);yield;this.treeCells.clear();forms(this,spec);if(this.forms.length)this.setFeatures(spec.features);yield;yield*this.planting(spec)}
  *covers(){for(let j=0;j<PH;j+=64){this.cover([0,j,PW-1,j+63]);yield}}
  // built courses: strips graded into the hill, with cut and fill banks as wide as the height they have to make up
  *grade(){const L=this.lines,N=this.base,S=this.surf;if(!L.length)return;for(const l of L)if(l.y0===null)l.y0=this.midAt(l.x,l.z);
@@ -79,7 +79,7 @@ export class Terrain{
     q*=(1-smooth(760,930,Math.abs(px)+noise(pz*.01,3)*60))*(1-smooth(1360,1530,Math.abs(pz)+noise(px*.01,7)*60));if(this.lines.length)q*=smooth(5,22,this.lineEdge(px,pz));if(this.pistes)q*=smooth(3,15,offPiste(this,px,pz));if(inside)q=room(this,spec,px,pz,q);
     if(P&&inside){const v=P[(Math.floor(pz+PH/2)>>2)*(PW>>2)+(Math.floor(px+PW/2)>>2)];if(v)q=v===1?0:Math.max(q,(v-1)/254)}
     if(!inside&&seen<0&&!W.none)q=Math.max(q,W.at(px,pz)*smooth(-20,240,Math.max(Math.abs(px)-PW/2,Math.abs(pz)-PH/2)+noise(px*.008,pz*.008)*110))*(1-smooth(800,900,Math.abs(px)))*(1-smooth(1390,1500,Math.abs(pz))); // beyond the slopes nobody can ride into a tree, and the real wood is closed there
-    if(c>q||inside&&this.rockAt(px,pz)>.5||this.water!==null&&this.deep(px,pz,h-1.5)>0)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5)continue;
+    if(c>q||inside&&this.rockAt(px,pz)>.5||this.water!==null&&this.deep(px,pz,h-1.5)>0)continue;const sl=Math.abs(this.ground(px+3,pz)-h)+Math.abs(this.ground(px,pz+3)-h);if(sl>5.5||inside&&formAt(this,px,pz,1))continue;
     const near=this.near(px,pz);if(near&&near.some(o=>(px-o.x)**2+(pz-o.z)**2<(o.d.rail||o.d.off?o.R+3:2)**2&&this.inFeature(o,px,pz)))continue;
     const s=(5+d*d*13)*(T.size??1)*lerp(1,.45,smooth(line-220,line,h));this.trees.push({x:px,z:pz,y:h,s,r:a*6.28,k:Math.floor(b*4)})}}}yield;
   for(const o of this.features)if(o.f.t==='tree')this.trees.push({x:o.x,z:o.z,y:this.ground(o.x,o.z),s:o.p.s,r:o.id,k:o.id&3,f:o});
