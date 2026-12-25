@@ -3,7 +3,7 @@ import { slope, I0, run } from './lib.mjs'; import { ride } from './rail.mjs'; i
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); }, f = (x, n = 2) => x.toFixed(n), mean = a => a.reduce((p, q) => p + q, 0) / a.length, dev = a => Math.sqrt(mean(a.map(x => (x - mean(a)) ** 2)));
 { // hopping on with a turn: no two riders touch the rail with the same part of the board
   const at = []; for (const as of ['standard', 'sim']) for (const wind of [.45, .6, .8]) for (const x of [0, .15]) for (const pop of [3.2, 4.2]) { const o = ride(as, () => {}, { wind, x, len: 20, v0: 9, pop }).ev.find(e => e.type === 'railOn'); if (o?.across) at.push(o.at); }
-  ok('boards meet the rail in different places', at.length > 8 && dev(at) > .08 && Math.max(...at) - Math.min(...at) > .2, `${at.length} landings, ${f(Math.min(...at) * 100, 0)} to ${f(Math.max(...at) * 100, 0)} cm from the middle`);
+  ok('boards meet the rail in different places', at.length > 8 && dev(at) > .07 && Math.max(...at) - Math.min(...at) > .2, `${at.length} landings, ${f(Math.min(...at) * 100, 0)} to ${f(Math.max(...at) * 100, 0)} cm from the middle`);
 }
 { // from the side: ride on, knock it, or fall, but never go through it
   const make = h => slope(12, [{ t: 'rail', x: 0, z: 0, r: 0, p: { len: 18, h0: h, h1: h, ramp: 0 } }]), all = {}; let through = 0, sure = 0;

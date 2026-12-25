@@ -12,8 +12,8 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 
 | | Xbox | PlayStation | Keyboard | On snow | In the air |
 |---|---|---|---|---|---|
-| Left stick: feet and board | LS | LS | WASD | Lean, carve, press the nose or tail. On a rail: turn the board across | Lean a spin or flip. Above a rail: land across it |
-| Right stick: shoulders | RS | RS | Left, right arrows | Wind up, then throw the other way at the lip | Choose the grab. Once the hand is on the board: turn the board across. The way you picked the grab is its own tweak |
+| Left stick: feet and board | LS | LS | WASD | Lean, carve, press the nose or tail. On a rail: push your weight to either side, press the nose or tail | Lean a spin or flip. Above a rail: land across it |
+| Right stick: shoulders | RS | RS | Left, right arrows | Wind up, then throw the other way at the lip. On a rail: hold them over to bring the board round | Choose the grab. Once the hand is on the board: turn the board across. The way you picked the grab is its own tweak |
 | Right stick, up and down | RS | RS | Up, down arrows | Up, then throw down: backflip. Down, then throw up: frontflip. Diagonal: off axis | Choose the grab. Once the hand is on the board: up is a nosebone, down is a tailbone |
 | Right trigger | RT | R2 | Space | Compress, let go to ollie. Out of a nose press: nollie | Tuck to turn faster |
 | Left trigger | LT | L2 | Shift | Slide sideways, brake | |
@@ -28,13 +28,15 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 
 **Settings > Controls** shows both sticks live beside their curves. Each stick has its own sensitivity and curve. You can move every button and key, swap the sticks or the whole pad for left-handed use, press once for a grab instead of holding it, measure a worn stick or trigger, and set how strong the vibration is. Button names follow the controller you hold.
 
+**Vibration** is for your balance. The heavy motor is the tail of the board and the light one the nose, so on a rail you feel where your weight sits. You feel each joint in the steel go by, quicker the faster you ride, and a box, wood and a log each have their own grain. When you tip, pulses come on the side you are falling to, and they come quicker the less time is left. Two even beats before the end of a rail count you in, the third would be the moment to pop. In the air there is nothing, so that the landing counts. Xbox pads in Chrome and Edge also use the motors in the triggers for the two sides.
+
 **After a try**, a small panel under the trick name shows what your sticks did beside a clean version: when you threw and how far, when you let go of the trigger, and how you came down. The one thing to change is marked. Settings > Riding turns it off or shows it only when something went wrong. The lessons measure what they teach in the same way.
 
 **Tricks** are named by how you threw them, not only by how they turned: a diagonal throw backward is a rodeo, forward a misty, and more turns than that a cork. The score has height, difficulty, style (how long you held the grab, and how far you tweaked it) and landing. The text says why a landing was not clean. In a contest run, a repeated trick counts for less.
 
 ## Cameras and replay
 
-While you ride there are five cameras: Follow, Filmer (closer and lower), Wide, Helmet and Drone. Settings > Camera sets distance, height, shake, lean and field of view.
+While you ride there are five cameras: Follow, Filmer (closer and lower), Wide, Helmet and Drone. Settings > Camera sets distance, height, shake, lean and field of view. Shake is how much a knock moves the picture: a landing pushes it down, a rail knocks it to the side it came from, an avalanche comes through the ground. At 0 nothing moves it. If your system is set to less motion, shake and lean start at 0. Before a jump or a rail the camera steps to the side, so that you can see where you are going.
 
 The replay keeps the last twenty seconds and starts just before your last trick. It is filmed by cameras on tripods beside the run, one for each jump and rail, placed where the lip, the flight and the landing can all be seen. You can change to a camera that rides along, the drone, the helmet, or one you turn yourself. The time line shows where each trick is.
 
@@ -69,9 +71,32 @@ Press X to step off. If you are moving, the rider brakes first. Press X again to
 
 **Snowmobile.** RT drives, LT brakes and reverses, LS steers and tips the nose in the air. Trees and heavy landings throw you off.
 
+## The mountains
+
+**Choose a mountain** opens a globe with every place on it, or an index you can sort by drop, steepness or level. Each place has a page with a contour map, its lines with length, drop and steepness, and its helicopter landings. Pick a line and you start at its top. Pick a landing and the helicopter puts you down there.
+
+| Big mountain | What it is |
+|---|---|
+| Mt. Hood, Timberline, Oregon | The easy one: groomed runs under the Palmer and the Magic Mile, a park between two gullies, a superpipe, natural halfpipes down to the lodge |
+| Haines, Takhinsha Mountains, Alaska | Ribs and gullies side by side, 900 m down to the glacier |
+| Bec des Rosses, Verbier, Switzerland | The face of the freeride finals: 570 m at up to 60 degrees |
+| Maniitsoq, West Greenland | 1,200 m from the gneiss towers to a fjord with ice in it |
+| Aoraki, Liebig Range, New Zealand | Couloirs and flutes above a glacier lake |
+| Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
+
+The ground of the five new places comes from national surveys at one height per metre, and the mountains round them from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
+
+**Helicopter.** It stands beside you with the rotor turning. Push the left stick forward or press A to drop in, or wait and watch it leave over the edge. Where no machine can stand it hovers, and you jump. At the bottom of a place without lifts it picks you up again. A skips the flight.
+
+**Cliffs and steeps.** Look before you jump: the landing decides. Steep powder takes a lot out of a long fall, a flat landing takes nothing. On steep snow you slide on after a fall until something stops you. Hold LT to dig in.
+
+**Snow slides.** Loose snow runs down beside your turns on steep faces, and it can take you along. In Simulation a wind slab can break as well: ride off to the side. RB opens the airbag. **Settings > Riding > Snow slides** turns this off or up.
+
+**Freeride.** The five new mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
+
 ## Contest courses
 
-**Choose a mountain** has eight contest venues next to the six parks. Pick one, then pick an event.
+Eight of the places are contest venues. Pick one, then pick an event.
 
 | Place | Events |
 |---|---|
@@ -93,7 +118,7 @@ Cross the finish and your score is the average of your best tricks on that run, 
 The rider weighs 76 kg, and the board only does what that weight makes it do.
 
 - **Turning.** Hold the left stick all the way over and the board comes round hard: 90 degrees takes 1.2 s at 29 km/h, 1.5 s at 43 km/h and 2.4 s at 79 km/h. A hard turn costs speed. Half stick is a long carve that keeps it. The body has to tip into the turn before the edge can pull, so changing edges takes about a third of a second. The turn presses you into your knees, and when you let it go the board springs back and you are light for a moment: that is the time to change edges or pop. On the keyboard, tap or briefly hold A or D to carve, and keep holding for a hard turn.
-- **Rails.** You have to jump onto them. Ride into the end of one and it stops the board, not you. The knees take the hit, the board bends over the steel, and you hear and feel the contact. On the rail the left stick is your feet: all the way to one side lays the board across, let go and it comes back straight, a light touch keeps your balance, and up or down presses the nose or tail. Hold it over while you are still in the air and you land sideways. The right stick is your shoulders: a full throw turns you round to the other foot, and a wind-up and throw as you pop spins you off. The orange ring inside the left-stick circle shows where your weight is. Push too far and you go over.
+- **Rails.** You have to jump onto them. Ride into the end of one and it stops the board, not you. The knees take the hit, the board bends over the steel, and you hear and feel the contact. You ride on from where you land: under the middle of the board or under the nose, straight, across or anything between. The balance is yours. On steel your weight slowly tips to one side, and the left stick pushes it back. It is a push and not a place, so let go before you are over the middle. Up or down presses the nose or tail, and the harder you press, the less you have left to balance with. The right stick is your shoulders: held all the way over they bring the board round under you, slowly, to open a slide or close it. A wind-up and throw as you pop spins you off, as far as you threw. To land across the rail, turn with your shoulders before you get there, or hold the left stick over while you are above it. The orange ring inside the left-stick circle shows where your weight is.
 - **Spins and flips.** The game looks at the whole throw: where the stick started, where it went and how fast. From the middle out is a small throw, from edge to edge is a full one. Only the throw at the lip counts. The wind-up before it does nothing on its own, and neither does the stick springing back. It may come a little early or late. Direction sets the axis: sideways spins, up or down flips, diagonal corks. Off a 14 m jump at 37 km/h, letting go of a full wind-up is a 180, a throw from the middle is a 360 and a full throw is a 720. On Chill and Standard the rider then does what a rider does, tucking or opening up a little so that it comes round by the landing. If there is not enough air for a flip, they do not go for it, and the game says so. On Simulation what you throw is what you get.
 - **Snow.** What is under you matters. Groomed snow holds best. On ice the edge lets go early and braking takes more than twice as far. Hard snow chatters when you ask too much of it. In deep powder the board sinks until it is going fast enough to float, so keep your weight off the nose: press back a little, never forward. A crust carries you while you are light on it and breaks when you press. Slush brakes and gives way. The colder or warmer the day, the harder or wetter the groomed runs.
 - **In the air.** Nothing pushes you round up there. The spin you leave the lip with is the spin you have. Tucking makes it faster and opening up makes it slower, and the air holds you back more the bigger you make yourself. Wind from the side carries you off the line, a headwind makes you come up short.
@@ -117,11 +142,11 @@ Start with **Learn to ride**. The thirteen lessons go from edging to corks, and 
 
 ## Difficulty
 
-Settings > Riding has three assist levels. Chill forgives bad angles, hard landings and rough timing, and aims your jump at the rail. Standard is the default: it helps a little less, and you can slide off the side of a rail. Simulation corrects almost nothing for you. **Spins and flips** and **Rails** can each be set to another level than the rest.
+Settings > Riding has three assist levels. Chill forgives bad angles, hard landings and rough timing, and aims your jump at the rail. Standard is the default: it helps a little less, and you can slide off the side of a rail. Simulation corrects almost nothing for you. On a rail Chill keeps you up unless you push yourself off, on Standard you tip off in about a second and a half if you do nothing, and in Simulation sooner. **Spins and flips** and **Rails** can each be set to another level than the rest.
 
 ## Building
 
-**Build a mountain** starts from a blank slope, a template or one of the fourteen real places. You can:
+**Build a mountain** starts from a blank slope, a template or one of the real places. You can:
 
 - place jumps, hips, rollers, pipes, spines, rails, boxes, logs, rocks and trees, and change their dimensions
 - raise, lower, smooth, flatten and roughen the snow, and paint powder, ice and groomed runs
@@ -151,20 +176,24 @@ The bounced light is a real-time approximation. It is not ray tracing.
 
 The sound is worked out while you ride, from the same numbers that move the board. There is no music and no loop.
 
-- **Snow.** Edge angle, load, slip, speed, hardness and depth set how loud and how bright it is. A clean carve hisses, a skid roars, ice scrapes and chatters, powder rushes softly, and in the air the board is silent. A flat board hums over fresh corduroy.
-- **Contacts.** Board, rails, body and helmet are things that ring. A landing is as heavy as the speed you come down with, sharp on hard snow and dull in powder. Steel rings after you, a box and a log do not, and the note of a rail changes with where you stand on it.
-- **Air.** Wind grows about 13 dB each time the airspeed doubles, comes from the side the air comes from, and is duller under a hood or a helmet. It drops away at the top of a big jump.
-- **Places.** Trees on each side, trunks that rush past, birds in calm weather, chairs rattling over lift towers, echoes from the slopes and pipe walls, and people at the finish who cheer a landing and gasp at a fall. A storm swallows whatever is far away. Boots squeak when the snow is colder than about 5 degrees below zero.
+- **Snow.** Edge angle, load, slip, speed, hardness and depth set how loud and how bright it is. A clean carve hisses, a skid roars, ice scrapes and chatters, powder rushes softly, and in the air the board is silent. Fresh corduroy buzzes with your speed. Crust hisses while it holds and breaks in plates. Spring snow is low and wet, stones scratch through a thin cover, and water sprays and splashes.
+- **Contacts.** Board, rails, body and helmet are things that ring. A landing is as heavy as the speed you come down with, sharp on hard snow and dull in powder.
+- **Rails.** A steel rail has the notes of its length, its legs and its wall. Which of them answer depends on where you are on it, how hard you press and how much of the board lies on it: flat it is dull, across it or on one end it rings. A big pipe booms, a box is dull, a log knocks. The rail rings on behind you, where you left it.
+- **Air.** Wind grows about 13 dB each time the airspeed doubles and is duller under a hood or a helmet. The ear that faces it hears least, the one in the lee hears more and lower. It is weaker behind a ridge, between trees and when you crouch, and drops away at the top of a big jump.
+- **Two ears.** Nose and tail, your clothes, the rail, the snowmobile, the helicopter, the lift, people, waves on the shore and avalanches all sound from where they are, with the delay between the ears, the shadow of the head and the colour of the outer ear. Air takes the highs from far sounds, more or less by temperature and humidity. Behind a ridge or a house a sound comes over the edge, and duller.
+- **The mountain answers.** Rays over the terrain find the walls around you. A cliff across the valley gives a landing back after the right time and from its side, pipes and couloirs flutter, fresh snow and forests swallow, and an open bowl gives nothing back.
+- **Places.** Trees on each side, trunks that rush past, birds in calm weather, chairs rattling over lift towers, and people at the finish who cheer a landing and gasp at a fall. A storm swallows whatever is far away. Boots squeak when the snow is colder than about 5 degrees below zero.
+- **Mix.** Blows, steel and falls are heard first: wind and snow give way to them for a moment. Nothing else is turned up or down, and the peaks stay under -1 dB.
 - **Replays** play the ride again from where the camera is, with distance, delay and pitch.
 
-Settings > Sound has a volume for everything and one each for the board, the wind, the surroundings and the interface.
+Settings > Sound has a choice between headphones and speakers, a volume for everything and one each for the board, the wind, the surroundings and the interface. Low graphics use a simpler sound with one place for the whole board.
 
-`src/audio/dsp.js` makes the sound and knows nothing about the game, `src/audio/listen.js` reads the game, and `src/audio.js` joins them in an audio thread. `tools/sound/pack.py` builds `assets/sound` from field recordings, all CC0 and listed in `assets/sound/README.txt`.
+`src/audio/dsp.js` makes the sound and knows nothing about the game, `src/audio/place.js` brings each sound to the two ears, `src/audio/echoes.js` finds the walls, what lies behind a ridge and the shore, `src/audio/listen.js` reads the game, and `src/audio.js` joins them in an audio thread. `tools/sound/pack.py` builds `assets/sound` from field recordings, all CC0 and listed in `assets/sound/README.txt`.
 
 ## Tests
 
-- `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, peaks, clicks and processor time
-- `npm test`: physics, features and full runs on every mountain, how each kind of snow holds, brakes and glides, that nothing in the air changes your spin, how hard you can land, the follow camera and the replay cameras, stick curves and timing, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, that marks in the snow stay where they were made, that loose cloth flutters, floats and drops without going through the body, and sound
+- `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, level and delay between the ears, echoes by distance, the notes of rails by length, peaks, clicks and processor time
+- `npm test`: physics, features and full runs on every mountain, how each kind of snow holds, brakes and glides, that nothing in the air changes your spin, how hard you can land, the follow camera and the replay cameras, stick curves and timing, what the vibration tells you with closed eyes, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, that marks in the snow stay where they were made, that loose cloth flutters, floats and drops without going through the body, and sound
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile, `test/settings.mjs` the control settings, the panel after a try and the replay
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
 - `npm run test:line`: rides every jump at the speed riders naturally reach
@@ -178,7 +207,7 @@ Settings > Sound has a volume for everything and one each for the board, the win
 ## Matching real riders
 
 `node tools/angles.mjs` prints the rider's joint angles in plain riding, to compare with angles measured from footage. `node tools/feet.mjs out.png slash` takes close pictures of the boots and bindings during a move. `node tools/grabs.mjs out.png` puts every grab on one sheet, seen from the toe side and the heel side. `node tools/rail.mjs shots/s slide` takes close pictures of a rail ride (`5050`, `slide`, `pop90`, `onto`). `node tools/close.mjs <ffmpeg> out.jpg nose` lays one move out frame by frame (`ollie`, `nollie`, `nose`, `tail`, `butterL`, `nosepress`, `tailslide`, `side`, `end`, and off a jump `indy`, `method`, `backflip`, `frontflip`, `cork9`, `spin5` and more), to hold against reference video.
- `node tools/reel.mjs <ffmpeg> out.mp4` films the same moves with sound, captions and the sticks. `node tools/wear.mjs <ffmpeg> out.jpg 0,4` takes pictures of the outfits. `node tools/feel.mjs` prints turning, landing and ollie numbers. `node tools/figures.mjs` puts the riding next to real figures (glide, turns, braking, pops, spins, wind, landings, halfpipe) on every kind of snow; the sources are at the end of the file. `node tools/perf.mjs` times frames for each place, weather and quality.
+ `node tools/reel.mjs <ffmpeg> out.mp4` films the same moves with sound, captions and the sticks. `node tools/wear.mjs <ffmpeg> out.jpg 0,4` takes pictures of the outfits. `node tools/feel.mjs` prints turning, landing and ollie numbers. `node tools/figures.mjs` puts the riding next to real figures (glide, turns, braking, pops, spins, wind, landings, halfpipe) on every kind of snow; the sources are at the end of the file. `node tools/hands.mjs out.svg tip` draws what the motors in the pad do next to what the rider does (`steel`, `box`, `kink`, `log`, `tip`, `snow`, `jump`). `node tools/perf.mjs` times frames for each place, weather and quality.
 
 `node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/snow.mjs out.png all` shows every kind of snow alone from 1, 5, 20 and 100 m. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 
@@ -188,4 +217,4 @@ The game loads `assets/rider/rider.png`, a data file stored as a picture: bones,
 
 ## Credits
 
-Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.

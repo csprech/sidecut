@@ -10,8 +10,8 @@ export class HeliSound {
     this.del = new Float32Array(256); this.di = 0; this.itd = 0; this.dop = 1; this.fc = 8000; this.gn = 0; this.ld = 1; this.sl = 0; this.wg = 0;
   }
   reset() { this.lp1 = this.lp2 = this.sw1 = this.sw2 = this.ws1 = this.ws2 = this.bvi1 = this.bvi2 = this.dc = 0; this.del.fill(0); this.env = 0; }
-  // p: Synth parameter array, idx: index of P.heliSpin (followed by heliLoad, heliSlap, heliDist, heliRad, heliAz, heliAgl)
-  run(p, idx, dt, fs, wn, aL, aR, send) {
+  // p: Synth parameter array, idx: index of P.heliSpin (followed by heliLoad, heliSlap, heliDist, heliRad, heliAz, heliAgl). at: the place (place.js) that brings it to the ears; without one it is panned here
+  run(p, idx, dt, fs, wn, aL, aR, send, at) {
     const spin = clamp(p[idx], 0, 1.3), dist = Math.max(2, p[idx + 3]);
     const want = spin > .05 && dist < 1600 ? smooth(.05, .25, spin) : 0;
     this.env += (want - this.env) * (1 - Math.exp(-dt / .04));
@@ -64,6 +64,7 @@ export class HeliSound {
       const clean = raw - dc;
       lp1 += (clean - lp1) * lpK; lp2 += (lp1 - lp2) * lpK;
       const sig = lp2 * g;
+      if (at) { at.x[j] += sig; send[j] += sig * .75; continue; }
       // Short stereo ITD delay + cardioid azimuth panning + valley reverb send
       del[di & 255] = sig;
       const dL = 16 + itd, dR = 16 - itd;
