@@ -38,8 +38,8 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   float fresh = uWx.x, groom = sf.r*smoothstep(.95, .6, slope), wild = 1. - sf.r;
   if (d < 900.){ // long low drifts, 10 to 30 m, lying across the wind, plus alpine flutes/spines down steep faces
     vec2 wp = RW*P.xz*vec2(.046, .017) + 2.; float h0 = ns(wp); vec2 dr = vec2(ns(wp + vec2(.014, 0.)) - h0, ns(wp + vec2(0., .014)) - h0)/.014*vec2(.046, .017); N = normalize(N - vec3(dr*RW, 0.).xzy*(.30 - .22*sf.r)*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d)));
-    float spk = wild*smoothstep(.58, .92, slope)*(1. - rk*.85)*smoothstep(540., 90., d);
-    if (spk > .01){ vec2 fd = normalize(g + 1e-4), ac = vec2(-fd.y, fd.x); float fL = (ns((P.xz + ac*1.2 + fd*1.8)*.042 + .27) + ns((P.xz + ac*1.2 - fd*1.8)*.042 + .27))*.5, fR = (ns((P.xz - ac*1.2 + fd*1.8)*.042 + .27) + ns((P.xz - ac*1.2 - fd*1.8)*.042 + .27))*.5; N = normalize(N + vec3(ac.x, 0., ac.y)*((fL - fR)*1.75*spk)); } }
+    float spk = wild*smoothstep(.95, 1.4, slope)*(1. - rk*.85)*smoothstep(540., 90., d)*smoothstep(.34, .62, n1*.55 + n2*.45); /* only where it is truly steep: on 35 degrees the repeat of the noise shows as rows of dots */
+    if (spk > .01){ vec2 fd = normalize(g + 1e-4), ac = vec2(-fd.y, fd.x), wq = P.xz + (vec2(n1, n2) - .5)*vec2(60., 11.); float fL = (ns((wq + ac*1.2 + fd*3.)*.042 + .27) + ns((wq + ac*1.2 - fd*3.)*.042 + .27))*.5, fR = (ns((wq - ac*1.2 + fd*3.)*.042 + .27) + ns((wq - ac*1.2 - fd*3.)*.042 + .27))*.5; N = normalize(N + vec3(ac.x, 0., ac.y)*((fL - fR)*1.75*spk)); } }
   vec3 Gn = N, tint = vec3(1.); if (d < 420. && rk < .99){ // the surface itself. On the run: what the groomer left, worn away where people ride. Beside it: what wind and sun made of the last snowfall
     vec2 q = vec2(P.x - path, P.z); vec3 wr = wornAt(q); float worn = wr.x, z1 = wr.y, z2 = wr.z, old = 1. - fresh, lap = 0., fade = smoothstep(420., 200., d);
     #if SNOW_MARCH > 0
