@@ -5,10 +5,10 @@ import { clamp, lerp, smooth, damp } from './util.js';
 // waist bend, side, twist; head nod, side, turn; then each arm forward, out, elbow; then each leg forward, out, knee (radians, as in ragdoll.js)
 const pose = (w, h, a, l) => [w, 0, 0, h, 0, 0, ...a, ...a, ...l, ...l];
 export const STAR = pose(.06, .10, [.40, 1.42, .22], [.30, .40, .40]); // awake and rolling: long arms, long legs
-const HEEL = pose(.50, .52, [.02, .72, .75], [.50, .30, 1.14]), // on the back, board below: chin up to see the board, elbows in the snow, heel edge in
+const HEEL = pose(.50, .52, [.02, .72, .75], [.40, .30, .78]), // on the back, board below: chin up to see the board, elbows in the snow, heel edge in
   TOE = pose(-.04, -.42, [.55, .62, 1.55], [.22, .28, .34]), // on the front, board below: hands pressed into the snow beside the chest, toe edge in
   UPB = pose(.40, .50, [.10, 1.36, .18], [1.42, .30, 1.02]), UPF = pose(-.06, -.36, [1.75, .95, .30], [-.06, .28, 1.62]), // board above: feet off the snow, arms wide
-  SIT = pose(.62, .16, [.34, .50, .80], [.52, .30, 1.16]), KNEEL = pose(-.10, -.46, [.80, .50, .95], [.26, .28, .40]); // stopped: the board holds him, he leans back on it or pushes his chest up
+  SIT = pose(.62, .16, [.34, .50, .80], [.60, .30, 1.10]), KNEEL = pose(-.10, -.46, [.80, .50, .95], [.26, .28, .40]); // stopped: the board holds him, he leans back on it or pushes his chest up
 export class Arrest {
   constructor() { this.pose = STAR.slice(); this.reset(); }
   // on: 0-1, how much of the pose is his own doing. wide: 0-1, spread out against the tumbling. dig: 0-1, the edge is in. lift: 0-1, arms drag and the board is up. steer: -1 to 1, which side presses harder. up: seconds since he came to a stop
