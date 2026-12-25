@@ -5,6 +5,7 @@ Reads tools/dem/places/<id>.json and writes assets/dem/<id>_play.png, _mid.png, 
   "bearing": 215,                 compass direction of the way down (-Z in the game)
   "play": "arctic", "mid": "arctic,cop30", "far": "cop30,tiles",   sources, see dem.py
   "water": 0,                     height of the sea or lake, or null
+  "shore": 1.1,                   optional, for the arctic and antarctic models: false lumps on the water go, and the land rises from it no steeper than this (rise per metre) in its first 25 m
   "snow": { "depth": 2.6, "stick": 57, "bury": 2.5, "wind": 235 } }
       depth  metres of settled snow on gentle ground
       stick  degrees: steeper than this, snow does not stay. About 50 in a dry inland climate, 55 in the Alps, 60 and more in coastal Alaska
@@ -43,6 +44,14 @@ def sea(h, P, x, z, c, res):  # the ground under water: shallow at the shore, de
     if not w.any(): return h, w
     return np.where(w, L - np.minimum(9, .07 * distance_transform_edt(w) * c + .3), np.maximum(h, L + .1)), w
 
+def shore(h, P, x, z, c):  # what stands in the water of the arctic and antarctic models but not in the 30 m model is ice, waves or a bad match of two pictures
+    k = P.get('shore'); L = P.get('water')
+    if not k or L is None: return h
+    e, n = turn(P, x, z); q = np.nan_to_num(grid(['cop30'], P['lat'], P['lon'], e[::4, ::4], n[::4, ::4], max(30, c))); q = map_coordinates(q, np.mgrid[:h.shape[0], :h.shape[1]] / 4., order=1, mode='nearest'); o = np.abs(q) < .3
+    if not o.any(): return h
+    s = float(np.median(h[o])); w = o | (h < s + .5); from_ = distance_transform_edt(~w); w = from_ * c < 1.5 * c; back = distance_transform_edt(w); w = back * c > 1.5 * c  # closes slits
+    d = distance_transform_edt(~w) * c; return np.where(w, L - .5, np.minimum(np.maximum(h - s + L, L + .3), L + .3 + k * d + 4 * np.maximum(0, d - 25)))
+
 def level(P):  # the arctic and antarctic models count from the ellipsoid, not from the sea
     x, z = field(48, 48, 160); e, n = turn(P, x, z); out = {}
     for s in ('arctic', 'rema'):
@@ -69,9 +78,9 @@ def save(f, h, step=None, blue=None):
 
 def bake(id, look=None):
     P = json.load(open(os.path.join(HERE, 'places', id + '.json'), encoding='utf8')); P = {'play': 'cop30', 'mid': 'cop30', 'far': 'cop30,tiles', 'water': None, **P}; off = level(P); O = os.path.join(ROOT, 'assets', 'dem')
-    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(heights(P, P['play'], x, z, 1, off), P, x, z, 1, 1); h, D = winter(g, 1, P)
+    x, z = field(PW + 2 * PAD, PH + 2 * PAD, 1); g, w = sea(shore(heights(P, P['play'], x, z, 1, off), P, x, z, 1), P, x, z, 1, 1); h, D = winter(g, 1, P)
     if w is not None: h = np.where(w, g, h); D = np.where(w, 0, D)
-    X, Z = field(1024, 1024, 8); m0 = heights(P, P['mid'], X, Z, 8, off); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
+    X, Z = field(1024, 1024, 8); m0 = shore(heights(P, P['mid'], X, Z, 8, off), P, X, Z, 8); m, mw = sea(m0, P, X, Z, 8, 8); ms, _ = winter(m, 8, P); m = np.where(mw, m, ms) if mw is not None else ms
     # the 8 m field takes over the detailed one where they overlap, so that no step shows at the border
     q = np.pad(blur(h, 2.6), 0)[4::8, 4::8]; r0, c0 = 512 - (PH + 2 * PAD) // 16, 512 - (PW + 2 * PAD) // 16; dif = np.zeros_like(m); dif[r0:r0 + q.shape[0], c0:c0 + q.shape[1]] = q - m[r0:r0 + q.shape[0], c0:c0 + q.shape[1]]; inn = np.zeros(m.shape, bool); inn[r0 + 2:r0 + q.shape[0] - 2, c0 + 2:c0 + q.shape[1] - 2] = True
     d, i = distance_transform_edt(~inn, return_indices=True); m = m + dif[tuple(i)] * np.exp(-d * 8 / 110)
