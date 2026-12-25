@@ -26,9 +26,11 @@ export class Footing {
   }
 }
 // ---------------------------------------------------------------- the stance
-// Three ways to stand, all inside what was measured. Relaxed: hands loose, shoulders a little open. Aggressive: low and wide, chest down and turned to the nose, ready for the next hit. Technical: tall and quiet, back upright,
-// shoulders in line with the board. low: hips lower, m. fold: back further over, rad. open: shoulders toward the nose, rad. raise, bend: arms, degrees. knees: pushed apart. firm: how tightly the body is held
-export const STYLES = [{ low: 0, fold: 0, open: 0, raise: 0, bend: 0, knees: 0, firm: 1 }, { low: .055, fold: .10, open: .13, raise: 11, bend: 10, knees: .10, firm: 1.18 }, { low: -.035, fold: -.10, open: -.17, raise: -3, bend: -12, knees: -.05, firm: 1.3 }];
+// Three ways to stand, all inside what was measured. Relaxed, as surfers ride: arms long and loose, the back hand trailing behind the hip, everything a moment late, slow to stand up again after a landing. Aggressive, as in a
+// boardercross: low and wide, chest down and turned to the nose, elbows bent, both hands up in front, quick, tucked up tight in the air. Technical, as on a carving course: tall and quiet, back upright, shoulders in line with the
+// board, one hand over the nose and one over the tail. low: hips lower, m. fold: back further over, rad. open: shoulders toward the nose, rad. raise, bend: arms, degrees. knees: pushed apart. firm: how tightly the body is held
+// front, back: how far those arms are ahead of the chest, rad. quick: how fast the hands follow. slow: how long it takes to stand up after a landing. tuck: how compact in the air. free: how high the free arm goes in a grab, degrees
+export const STYLES = [{ low: 0, fold: -.02, open: .06, raise: -2, bend: -12, knees: 0, firm: .92, front: .05, back: -.40, quick: .84, slow: 1.3, tuck: -.25, free: -14 }, { low: .06, fold: .13, open: .17, raise: 14, bend: 17, knees: .13, firm: 1.2, front: .12, back: .34, quick: 1.25, slow: .85, tuck: .5, free: 12 }, { low: -.04, fold: -.12, open: -.22, raise: 5, bend: -24, knees: -.06, firm: 1.4, front: -.62, back: -.50, quick: 1, slow: 1, tuck: 0, free: 2 }];
 // How far the hips are below the body's centre of mass, m: a hand's breadth when upright, little when folded over. The physics say where the mass is; the hips follow from that
 export const hipDrop = cr => lerp(.09, .05, smooth(.2, 1, cr));
 // How far the shin leans over the toes against the board, radians, for a hip that is `w` away from the ankle. fd, fu: which way the boot points and which way is up for it

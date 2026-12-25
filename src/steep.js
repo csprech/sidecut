@@ -24,7 +24,7 @@ export class Steep {
     // hop: the board lifted off the snow while it is brought round, m. reach: 0-1, the hand on the hill side comes down to the snow. slash: 0-1, the board is pushed out sideways. glance: 0-1, a look back up the hill. chop: how fast the legs are working, m/s
     this.hop = this.reach = this.slash = this.glance = 0; this.low = this.fold = this.ahead = this.raise = this.coming = this.knees = this.calm = this.sit = this.aft = this.hole = this.roll = this.hand = this.chest = 0;
   }
-  step(R, dt, at, trav) {
+  step(R, dt, at, trav, tuck = 0) {
     const rnd = this.rnd, L0 = R.landT ?? 9, { v, f, n, sf } = R, sp = R.speed, air = R.mode === 'air', snow = R.mode === 'ground', pw = sf.powder || 0; if (!this.on || dt <= 0) { this.v.copy(v); this.ny = n.y; this.on = true; }
     // --- which way the body feels heavy: gravity, and whatever holds the board back. Deep snow drags at the feet, so the weight has to stay behind them; a board that runs free leaves the rider square to the slope
     S.copy(v).sub(this.v).divideScalar(Math.max(dt, 1e-3)); S.y += G; this.v.copy(v); const a = S.length(), wd = .0047 * sp * sp, dir = Math.sign(v.dot(f)) || 1; if (snow && a < 45 && R.landT > .12) { const along = S.dot(f); this.wind = damp(this.wind, -dir * wd, 4, dt); this.pull = damp(this.pull, clamp(along + dir * wd, -4.2, 4.2), 3.2, dt); } else { this.pull = damp(this.pull, 0, 3, dt); this.wind = damp(this.wind, 0, 3, dt); }
@@ -36,8 +36,8 @@ export class Steep {
     if (air) this.T0 = Math.max(this.T0, R.airT + R.tLand);
     if (!air && this.was) { this.big = snow ? smooth(.52, 1.0, R.landImpact) * smooth(.5, 1, this.T0) : 0; this.soft = pw * smooth(.3, 1, R.landImpact); this.touch = this.big > .85 ? 1 : this.big > .55 && rnd() < .3 ? .8 : 0; } this.was = air;
     if (air) {
-      const V = this.vary, rate = Math.abs(R.L.dot(R.u)) / (R.Is || 2.3), over = Math.sqrt(Math.max(0, R.w.lengthSq() - R.w.dot(R.u) ** 2)), plain = smooth(1.9, 1.1, over) * (1 - R.grabAmt), long = smooth(.55, 1.15, this.T0), C = this.cliff, up = smooth(.05 + .03 * V[0], .36 + .07 * V[0], R.airT) * smooth(.18, .50 + .05 * V[1], R.tLand);
-      const most = lerp(.42, 1, C) * long * lerp(1, .5, smooth(1.6, 4, rate)) * plain * (1 + .14 * V[1]) * clamp(1.25 - R.crouch * 1.3); this.knees = clamp(Math.min(spring(this.sK, most * up, 13, .9, dt), smooth(.03, .24, R.tLand) * 1.1), 0, 1.15);
+      const V = this.vary, rate = Math.abs(R.L.dot(R.u)) / (R.Is || 2.3), over = Math.sqrt(Math.max(0, R.w.lengthSq() - R.w.dot(R.u) ** 2)), plain = smooth(1.9, 1.1, over) * (1 - R.grabAmt), long = smooth(.55, 1.15, this.T0), C = this.cliff, hump = Math.sin(Math.PI * clamp(R.airT / Math.max(.3, R.airT + R.tLand))), up = smooth(.05 + .03 * V[0], .36 + .07 * V[0], R.airT) * smooth(.18, .50 + .05 * V[1], R.tLand) * lerp(.35 + .75 * hump, 1, C); // off a cliff he stays balled up all the way, over a jump the knees come up to the top of the flight and go down again
+      const most = lerp(.42 + .30 * smooth(.35, .6, R.airT), 1, C) * (1 + .35 * tuck) * long * lerp(1, .5, smooth(1.6, 4, rate)) * plain * (1 + lerp(.34, .14, C) * V[1]) * clamp(1.25 - R.crouch * 1.3); this.knees = clamp(Math.min(spring(this.sK, most * up, 13, .9, dt), smooth(.03, .24, R.tLand) * 1.1), 0, 1.15);
       this.calm = damp(this.calm, C * long * plain * smooth(3, 1.4, rate), 7, dt); this.wheel += dt * 5.6; this.roll = this.calm * smooth(.75, 1.5, R.airT) * smooth(.3, .6, R.tLand) * (.6 + .4 * V[2]); // on a long way down the arms begin to paddle
     } else { this.knees = damp(this.knees, 0, 40, dt); this.sK[0] = this.knees; this.sK[1] = 0; this.calm = damp(this.calm, 0, 5, dt); this.roll = damp(this.roll, 0, 9, dt); }
     // --- fast, steep and deep: lower and further over, hands in front
