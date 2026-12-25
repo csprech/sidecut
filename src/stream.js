@@ -23,7 +23,7 @@ export class Stream {
     // how long after its moment the next picture is here: that is how far back in time he has to be shown
     const W = this.wait, gap = clamp(t - p.t, 0, .2); W.push(now - t + (p.o.still ? .04 : gap)); if (W.length > 90) W.shift();
   }
-  get want() { const W = this.wait; if (W.length < 4) return clamp((W.length ? Math.max(...W) : .1) + .03, .05, 1); const s = W.slice().sort((a, b) => a - b); return clamp(s[Math.floor((s.length - 1) * .985)] + .004, .045, 1.2); }
+  get want() { const W = this.wait; if (W.length < 4) return clamp((W.length ? Math.max(...W) : .1) + .03, .05, 1); const s = W.slice().sort((a, b) => a - b), q = k => s[Math.floor((s.length - 1) * k)], usual = q(.5); return clamp(Math.min(q(.985), usual + (q(.9) - usual) * 4 + .06) + .004, .045, 1.2); } // a single long pause over there, when a page stutters, is no reason to show him late for seconds after
   tangent(i, m) { // how fast every number changes at picture i, from the pictures beside it; with none after it yet, from the one before
     const L = this.L, c = L[i], a = L[i - 1], d = L[i + 1], bad = (x, y) => !x || !y || x.o.cut !== y.o.cut || x.o.world !== y.o.world; if (bad(a, c) && bad(c, d)) { m.fill(0); return; }
     if (bad(c, d) || d.t - c.t > .25) { if (bad(a, c)) m.fill(0); else { const k = 1 / (c.t - a.t); for (let j = 0; j < ROW; j++) m[j] = (c.r[j] - a.r[j]) * k; } return; } if (bad(a, c) || c.t - a.t > .25) { const k = 1 / (d.t - c.t); for (let j = 0; j < ROW; j++) m[j] = (d.r[j] - c.r[j]) * k; return; }
@@ -31,7 +31,7 @@ export class Stream {
   }
   // now: the room's time. Fills this.row; true while there is somebody to show
   seek(now, dt) {
-    const L = this.L; this.cut = false; this.landed = 0; if (!L.length) return false; const want = this.want, e = want - this.D; this.D += Math.abs(e) > .6 ? e : clamp(e, -.03 * dt, (e > .08 ? .25 : .1) * dt); if (this.T === null) this.D = want; let T = now - this.D; if (this.T !== null && T < this.T) T = this.T; // time never runs backwards
+    const L = this.L; this.cut = false; this.landed = 0; if (!L.length) return false; const want = this.want, e = want - this.D; this.D += Math.abs(e) > .6 ? e : clamp(e, (e < -.2 ? -.15 : -.03) * dt, (e > .08 ? .25 : .1) * dt); if (this.T === null) this.D = want; let T = now - this.D; if (this.T !== null && T < this.T) T = this.T; // time never runs backwards
     if (this.T === null || T - this.T > 2) { this.jump(L[0]); if (T < L[0].t) { this.T = L[0].t; this.show(L[0]); return true; } } const was = this.T ?? T; this.T = T; const run = Math.max(0, T - was);
     let i = L.length - 1; while (i > 0 && L[i].t > T) i--; const b = L[i], c = L[i + 1]; if (this.a && this.a.o.cut !== b.o.cut) this.jump(b); if (T < b.t) { this.show(b); return true; }
     if (!c) { this.beyond(b, i, run, T); return true; }
