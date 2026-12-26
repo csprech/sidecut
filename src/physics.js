@@ -1,7 +1,7 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, run, plough, spent, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js'; import { ahead, REACH } from './roll.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, run, ease, plough, spent, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js'; import { ahead, REACH } from './roll.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
 const HALF_X = 512, HALF_Z = 1024, LAST = 700;
@@ -399,7 +399,7 @@ export class Rider {
     _b.set(0, -G, 0).addScaledVector(_a, -.5 * rho * cda * _a.length() / MASS);
     const mu = lerp(.075, .031, su.wax) * sn.glide * (1 + sn.wet * .01 * Math.max(0, sp - 6)) * (1 + 1.15 * S.wear) + pr * .012; let drag = mu * G * clamp(S.load, 0, 5); /* pressed into a bend at three times your weight, the snow holds you back three times as hard; rock scratches slow the base */
     // Loose snow: slow, the board sinks and ploughs. With speed it planes near the top. Weight over the tail lifts the nose out, weight over the nose drives it under
-    { const w = S.press * S.sw, d = sn.deep * (1 - on), to = d * (run(sp, S.snowD) + .28 * Math.exp(-sp * sp / 25) * smooth(.3, 1.5, sp)) * (1 + .8 * clamp(w) - .22 * clamp(-w)) * clamp(.5 + .5 * S.nl, .5, 1.6); S.sink = damp(S.sink, to, to > S.sink ? 9 : 4, dt); if (S.sink > .002) drag += S.sink * (G * clamp(S.nl, 0, 3) / 3.4 + .049 * sp * sp) * (1 + 1.1 * clamp(w) * smooth(.1, .3, d)); if (thru > .02) drag += thru * (1.1 + .06 * sp); drag += plough(d * smooth(.05, .5, S.snowD), S.sideA, sp); }
+    { const w = S.press * S.sw, d = sn.deep * (1 - on), to = d * (run(sp, S.snowD) + .28 * Math.exp(-sp * sp / 25) * smooth(.3, 1.5, sp)) * (1 + .8 * clamp(w) - .22 * clamp(-w)) * clamp(.5 + .5 * S.nl, .5, 1.6); S.sink = damp(S.sink, to, to > S.sink ? 9 : 4, dt); if (S.sink > .002) drag += S.sink * (G * clamp(S.nl, 0, 3) / 3.4 * ease(sp, S.snowD) + .049 * sp * sp) * (1 + 1.1 * clamp(w) * smooth(.1, .3, d)); if (thru > .02) drag += thru * (1.1 + .06 * sp); drag += plough(d * smooth(.05, .5, S.snowD), S.sideA, sp); }
     if (S.dive > .02) { const a = Math.min(slog(S.dive, sp, sp > .5 ? vl / sp : 0) * (1 + 2.5 * smooth(.08, .5, -S.pit * Math.sign(vf))), sp * 40), k = a * dt * .3 / Math.max(1, sp); /* nose first it digs in */ drag += a; S.wad = a; S.lrv += vl * k; } else S.wad = 0;
     if (sf.wall) drag = .25;
     { const rk = sf.rock ? 1 : T.rockAt(p.x, p.z); if (rk > .3) S.wear = clamp(S.wear + rockWear(sp, S.load, rk, dt));

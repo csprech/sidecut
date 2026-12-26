@@ -16,8 +16,10 @@ export const bear = U => lerp(1.1, .85, smooth(.15, .7, U.deep));
 // What ploughing through deep snow costs along the slope, m/s2: legs and board push through it, across the way they go twice as wide
 export const slog = (z, sp, side) => .13 * z * sp * sp * (1 + 2.2 * side * side);
 // How deep a board runs in loose snow at speed sp, as a part of what it would sink in: it planes, but only as far as the snow gives lift. Snow that is packed underneath (d: metres of it) carries sooner than a metre of cold powder.
-// Wu et al. 2006 (planing on compressible snow): fresh powder lets the air out and gives little lift. In a metre of it a board here runs 17 cm deep, on 40 cm over a packed bed 6 to 10; slow, it would sink further than it does here, but nobody wants to be stuck in every dip
-export const run = (sp, d) => lerp(lerp(.24, .15, smooth(7, 19, sp)), lerp(.29, .40, smooth(5, 15, sp)), smooth(.35, 1.3, d));
+// Wu et al. 2006 (planing on compressible snow): fresh powder lets the air out and gives little lift. In a metre of it a board here runs 17 cm deep, on 40 cm over a packed bed 6 to 10
+export const run = (sp, d) => lerp(lerp(.24, .15, smooth(7, 19, sp)), lerp(.44, .39, smooth(7, 24, sp)), smooth(.35, 1.3, d));
+// What the depth costs a slow board is eased, or everybody would be stuck in every dip and on every run-out: the part of the drag that is there at any speed
+export const ease = (sp, d) => 1 - .45 * smooth(.35, 1.3, d) * smooth(13, 5, sp);
 // A turn in loose snow is made by throwing snow aside, and the board has to meet it at an angle to do so: some of that push holds the rider back. deep: how loose (0 to .42), lat: push to the side, m/s2
 export const plough = (deep, lat, sp) => .22 * smooth(.02, .4, deep) * Math.abs(lat) * smooth(2, 6, sp);
 // After a hard landing the legs stay deep for a while: how much of them is still gone, 0 to 1, for a speed of vn into the slope
