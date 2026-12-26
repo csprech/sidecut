@@ -1,0 +1,30 @@
+/* The page phones and tablets get instead of the game (src/phone.js). Same rules as the menus: one grotesk in capitals, black, white, hairlines. */
+html.on-phone, html.on-phone body { height: auto; overflow: visible; background: var(--ink); -webkit-text-size-adjust: 100%; }
+html.on-phone { font-size: 16px; --m: max(16px, env(safe-area-inset-left)); }
+html.on-phone body { color: var(--paper); user-select: auto; }
+html.on-phone :is(#gl, #ui, #fade, #load) { display: none; }
+.phonepage h1, .phonepage h2, .phonepage h3 { font-weight: 700; letter-spacing: -.035em; line-height: .92; }
+.phonepage p { line-height: 1.35; }
+.pp-top { position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+.pp-top .pp-pic { flex: 1 1 0; min-height: 12.5rem; position: relative; overflow: hidden; }
+.pp-top .pp-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; }
+.pp-top h1 { position: absolute; left: calc(var(--m) - .05em); top: calc(env(safe-area-inset-top) + 16px); font-size: 23.5vw; line-height: .78; letter-spacing: -.05em; color: #fff; }
+.pp-say { padding: 22px var(--m) 26px; display: grid; gap: 14px; }
+.pp-say h2 { font-size: clamp(2rem, 10vw, 3.4rem); text-wrap: balance; }
+.pp-do { display: grid; gap: 8px; margin-top: 4px; }
+.pp-do button { font: 700 1.05rem/1 "Heros", "Helvetica Neue", Helvetica, Arial, sans-serif; text-transform: uppercase; min-height: 54px; padding: 0 16px; border: 1px solid var(--paper); border-radius: 0; background: none; color: var(--paper); text-align: left; cursor: pointer; }
+.pp-do button.first { background: var(--paper); color: var(--ink); }
+.pp-do button:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
+.pp-do output { min-height: 1.35em; color: #b5b5b5; overflow-wrap: anywhere; }
+.pp-list { background: var(--paper); color: var(--ink); padding: 34px var(--m) 40px; }
+.pp-list > h2 { font-size: clamp(2rem, 10vw, 3.4rem); margin-bottom: 26px; }
+.pp-list ol { list-style: none; padding: 0; display: grid; gap: 34px; }
+.pp-list li { border-top: 1px solid var(--ink); padding-top: 12px; }
+.pp-list h3 { font-size: clamp(1.6rem, 7.4vw, 2.2rem); margin-bottom: 12px; }
+.pp-list img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: var(--hold); }
+.pp-list p { margin-top: 12px; max-width: 34em; }
+.pp-end { padding: 34px var(--m) calc(34px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+.pp-end h2 { font-size: clamp(2rem, 10vw, 3.4rem); }
+@media (min-width: 700px) { .pp-list ol { grid-template-columns: 1fr 1fr; gap: 34px 20px; } .pp-top h1 { font-size: 20vw; } .pp-do { grid-template-columns: 1fr 1fr; } .pp-do output { grid-column: 1 / -1; } }
+@media (orientation: landscape) and (max-height: 560px) { .pp-top { flex-direction: row; } .pp-top .pp-pic { min-height: 0; } .pp-top .pp-pic img { object-position: 50% 20%; } .pp-top h1 { font-size: 11.5vw; } .pp-say { flex: 1 1 0; align-content: center; padding-right: max(16px, env(safe-area-inset-right)); } .pp-say h2 { font-size: 1.9rem; } }
+@media (max-height: 620px) and (orientation: portrait) { .pp-top .pp-pic img { object-position: 50% 30%; } .pp-say { padding: 16px var(--m) 18px; gap: 10px; } .pp-say h2 { font-size: 1.8rem; } .pp-say p { font-size: .94rem; line-height: 1.25; } .pp-do button { min-height: 48px; } }
