@@ -50,9 +50,9 @@ const sled = {
 // sliding snow. dust: its cloud is worked out at this fraction of the picture's width (0: none, a few puffs instead), clods: how many pieces of it can roll about
 const slides = {
   low: { dust: 0, clods: 80 },
-  medium: { dust: 5, clods: 200 },
-  high: { dust: 4, clods: 420 },
-  ultra: { dust: 3, clods: 700 },
+  medium: { dust: 5, clods: 260 },
+  high: { dust: 4, clods: 620 },
+  ultra: { dust: 3, clods: 950 },
 };
 // helicopter wash
 const heli = {

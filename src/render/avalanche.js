@@ -99,7 +99,7 @@ export class SlideView {
   frame(S, dt, wind, see, body, bag = 0) {
     this.tick++; this.plates.frame(S, dt); if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
     if (S.scars.length) { for (const q of S.scars) { this.g.stamps.bury(q.x, q.z, q.r); this.g.addStamp(q.x, q.z, q.dx, q.dz, q.r, q.r * .85, q.dep, q.rim, 0, 0, q.deb, q.pack, q.dx, q.dz, q.skid); } S.scars.length = 0; }
-    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, 2, 1.25, .7 + .3 * (b.r * 97 % 1), 1); S.blocks.length = 0; }
+    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, b.kind || 2, 1.25, .7 + .3 * (b.r * 97 % 1), 1); S.blocks.length = 0; }
     if (S.lines.length) { let k = 0; for (const q of S.lines) if (S.now >= q.t) this.g.addStamp(q.x, q.z, q.dx, q.dz, q.l, .011, .055, 0, 0, 0, 0, 0); else S.lines[k++] = q; S.lines.length = k; } // small cracks that run out from the board
     if (bag > .01 && body?.P?.neck) { const P = body.P, u = this._bu.copy(P.chestU).normalize(), f = this._bf.copy(P.chestF).normalize(), r = this._br.crossVectors(u, f).normalize(); f.crossVectors(r, u).normalize(); this._bm.makeBasis(r, u, f); this.bag.position.copy(P.neck).addScaledVector(u, -.12); this.bag.quaternion.setFromRotationMatrix(this._bm); const s = .25 + .75 * clamp(bag); this.bag.scale.setScalar(s); this.bag.visible = true; } else this.bag.visible = false;
     const n = S.n, F = this.flat, B = F.at.array; for (const q of this.sets) q.n = 0; if (n) {
