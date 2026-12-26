@@ -86,6 +86,10 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   c = applyFog(c, P); if (uBrushOn > .5){ float bd = length(P.xz - uBrush.xy)/uBrush.z; float ring = smoothstep(.035, .0, abs(bd - 1.)) + smoothstep(1., 0., bd)*.12; c = mix(c, vec3(9., 2.4, .3), ring*.75); }
   gl_FragColor = vec4(c, 1.); }`;
 
+// The ground's shader takes the driver longer than all others: 10 s where the game has never run. So it is asked for before anything else, through a stand-in, and is ready when the rest is. Throw the stand-in away once the ground itself has been built
+export function groundSoon(r, cam) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); g.setAttribute('iNode', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); const m = material({ vert: VERT, frag: FRAG }), s = new THREE.Scene(), t = rt(4, 4), was = r.getRenderTarget(); s.add(new THREE.Mesh(g, m)); r.setRenderTarget(t); r.compile(s, cam); r.setRenderTarget(was); return () => { m.dispose(); g.dispose(); t.dispose(); };
+}
 export class Ground {
   constructor(renderer, scene) {
     this.r = renderer; this.bounds = this.tree = new Quads(ROOT, MAXN, EDGE); this.lodK = 2.6; this.leaf = 16; this.detail = 1; this.frame = 0;
