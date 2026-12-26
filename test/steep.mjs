@@ -6,7 +6,7 @@ const lay = (T, g, p) => { const old = T.surface.bind(T); T.surface = (x, z, o) 
 const go = (T, z, h, v, secs, ctl) => { const R = new Rider(T), ev = [], I = I0(); R.assist = ASSIST.standard; R.reset(0, z, h); R.v.copy(R.f).multiplyScalar(v); for (let i = 0; i < secs * 60 && R.mode !== 'bail'; i++) { Object.assign(I, I0()); if (ctl?.(I, R, i / 60) === false) break; R.step(I, 1 / 60); ev.push(...R.events); R.events.length = 0; } return { R, ev }; };
 
 test('small rolls are ridden, not jumped: the legs take them, and a rider who wants to jump still does', () => {
-  const roll = lay(field((x, z) => 2000 + z * tan(25) + .4 * Math.sin(z / 24 * Math.PI * 2)), .2, .5); // waves of 80 cm, 24 m apart
+  const roll = lay(field((x, z) => 2000 + z * tan(25) + .5 * Math.sin(z / 18 * Math.PI * 2)), .2, .5); // waves of a metre, 18 m apart: before the legs learnt to look ahead he was in the air for 28 % of it
   const air = pop => { let up = 0, n = 0; go(roll, 700, 0, 13, 12, (I, R, t) => { if (pop) I.rt = t % 2 < 1.6 ? 1 : 0; if (R.speed > 17) I.lt = .5; n++; up += R.mode === 'air'; }); return up / n; };
   const still = air(false), wish = air(true); assert.ok(still < .06, `in the air ${(still * 100).toFixed(0)} % of the time without a jump`); assert.ok(wish > .15, `a jump is still a jump: ${(wish * 100).toFixed(0)} %`);
 });
