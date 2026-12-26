@@ -143,7 +143,7 @@ export class Rider {
     if (!(dt > 1e-6)) return; this.t += dt; if (this.mode === 'bail') return; this.slides?.tick(dt, this);
     this.railCd -= dt; this.sketch = Math.max(0, this.sketch - dt); this.landT += dt;
     this.legs(I, dt); this.hit = 0;
-    if (this.mode === 'ground') this.ground(I, dt); else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
+    if (this.mode === 'ground') { this.ground(I, dt); this.slides?.carried(this, dt); } else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
     this.speed = this.v.length(); if (this.mode !== 'bail') this.collide();
     if (!isFinite(this.p.x + this.p.y + this.v.x + this.L.x + this.q.x)) this.reset(0, 1000);
   }
@@ -333,7 +333,7 @@ export class Rider {
 
   // ------------------------------------------------------------------ snow
   ground(I, dt) {
-    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow); if (S.slides?.n && S.slides.push(S, dt)) return S.bail(S.slides.why); if ((sf.water > .02 || S.wet) && wade(S, I, dt)) return;
+    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow); if (S.slides?.raised && S.slides.push(S, dt)) return S.bail(S.slides.why); if ((sf.water > .02 || S.wet) && wade(S, I, dt)) return;
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > (I.lt > .3 ? .8 : .35) * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1; /* braking, the board swings a little past square and back: that is not riding switch */
     const slide = I.lt;

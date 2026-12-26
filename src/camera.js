@@ -89,7 +89,7 @@ export class FollowCam {
     else if (e.type === 'clank') { if (v < 1.2) return; if (e.dx === undefined) J.hit(at, P, { y: -.22 * v, p: -.034 * v }); else { const x = right(e.dx, e.dz), z = ahead(e.dx, e.dz); J.hit(at, P, { x: x * .42 * v, z: z * .30 * v, y: -.06 * v, r: -x * .085 * v, w: x * .05 * v, p: z < 0 ? -.03 * v : 0 }); } }
     else if (e.type === 'pop') J.hit(null, null, { z: -.62 * v, y: -.10 * v }); // he is off, and the camera has to catch up
     else if (e.type === 'slab') J.hit(at, P, { y: -2.4 * clamp(.5 + (e.crown || 0)), p: -.5, r: right(e.x - P.x, e.z - P.z) > 0 ? .25 : -.25 }, 60, 160);
-    else if (e.type === 'whumpf') J.hit(at, P, { y: -1.3, p: -.22 }, 40, 160);
+    else if (e.type === 'whumpf' || e.type === 'cracks') J.hit(at, P, { y: e.type === 'cracks' ? -.6 : -1.3, p: e.type === 'cracks' ? -.1 : -.22 }, 40, 160);
     else if (e.type === 'bail') J.hit(at, P, { y: -1.5, p: -.30, z: .8 });
   }
   setFov(f, dt, k = 3) { f = clamp(f * this.fovK, 24, 118); this.fov = this.snap ? f : damp(this.fov, f, k, dt); if (Math.abs(this.cam.fov - this.fov) > .01) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); } }

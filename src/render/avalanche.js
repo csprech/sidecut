@@ -2,7 +2,7 @@
 //   its surface: two pictures of lumps, each carried along by the snow under it for a moment and faded while it jumps back (N. Max and B. Becker, Flow Visualization Using Moving Textures, 1995), drawn out along the way it goes
 import * as THREE from 'three';
 import { G, material, use, fsq, pass, rt } from './shaders.js'; import { GROUND_H, uWide } from './wide.js'; import { SNOWMAP, SNOWLOOK, TRACKS } from './snow.js';
-import { TS, BX, MAXT } from '../avalanche.js'; import { Dust } from './dust.js'; import { Clods } from './clods.js';
+import { TS, BX, MAXT } from '../avalanche.js'; import { Dust } from './dust.js'; import { Clods } from './clods.js'; import { PlateView } from './plates.js';
 import { clamp } from '../util.js';
 const PW = 1024, PH = 2048, N2 = TS * TS, RIM = 3, CELL = TS + 2 * RIM, COLS = 36, AW = COLS * CELL, AH = Math.ceil(MAXT / COLS) * CELL; // one picture holds all tiles that move, each with a rim of its neighbours so it can be read smoothly
 export const LUMP = 6.4; // m, how wide the picture of lumps is
@@ -29,7 +29,7 @@ ${GROUND_H}${FLOW}${RIDE(u => `textureLod(t, ${u}, 3.6)`)}${HEAP}
 
 export class SlideView {
   constructor(e, ground, sky) {
-    this.dust = new Dust(e, sky); this.clods = new Clods(e); this.e = e; this.r = e.r; this.g = ground; this.n = 0; this.tick = 0; this.last = -1;
+    this.dust = new Dust(e, sky); this.clods = new Clods(e); this.plates = new PlateView(e, ground); this.e = e; this.r = e.r; this.g = ground; this.n = 0; this.tick = 0; this.last = -1;
     this.A = new Float32Array(AW * AH * 4); const tex = this.tex = new THREE.DataTexture(this.A, AW, AH, THREE.RGBAFormat, THREE.FloatType); tex.internalFormat = 'RGBA32F'; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
     const U = this.u = { uFlow: { value: tex }, uAcc: { value: 0 }, uLump: { value: null }, uClod: { value: null }, uT: { value: 0 } };
     // two sheets of the same tiles, fine near the lens and coarse far away
@@ -97,9 +97,10 @@ export class SlideView {
   }
   // once per picture, before anything is drawn. S: what slides now, or what slid then in a replay. dt: time that passed. wind, see: how it blows and where the rider is
   frame(S, dt, wind, see, body, bag = 0) {
-    this.tick++; if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
+    this.tick++; this.plates.frame(S, dt); if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
     if (S.scars.length) { for (const q of S.scars) { this.g.stamps.bury(q.x, q.z, q.r); this.g.addStamp(q.x, q.z, q.dx, q.dz, q.r, q.r * .85, q.dep, q.rim, 0, 0, q.deb, q.pack, q.dx, q.dz, q.skid); } S.scars.length = 0; }
-    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, 2, b.sx, b.sy, b.sz, b.yaw); S.blocks.length = 0; }
+    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, 0, 1.1, .85, 1); S.blocks.length = 0; }
+    if (S.lines.length) { let k = 0; for (const q of S.lines) if (S.now >= q.t) this.g.addStamp(q.x, q.z, q.dx, q.dz, q.l, .011, .055, 0, 0, 0, 0, 0); else S.lines[k++] = q; S.lines.length = k; } // small cracks that run out from the board
     if (bag > .01 && body?.P?.neck) { const P = body.P, u = this._bu.copy(P.chestU).normalize(), f = this._bf.copy(P.chestF).normalize(), r = this._br.crossVectors(u, f).normalize(); f.crossVectors(r, u).normalize(); this._bm.makeBasis(r, u, f); this.bag.position.copy(P.neck).addScaledVector(u, -.12); this.bag.quaternion.setFromRotationMatrix(this._bm); const s = .25 + .75 * clamp(bag); this.bag.scale.setScalar(s); this.bag.visible = true; } else this.bag.visible = false;
     const n = S.n, F = this.flat, B = F.at.array; for (const q of this.sets) q.n = 0; if (n) {
       if (S.ver !== this.last) { this.last = S.ver; this.pack(S); } this.u.uAcc.value = Math.min(S.acc, 1 / 60); this.u.uT.value = (this.u.uT.value + dt) % 1e4; this.uDt.value = dt; const c = this.e.cam.position, T = this.g.T;
@@ -109,5 +110,5 @@ export class SlideView {
     for (const q of this.sets) { q.g.instanceCount = q.n; q.mesh.visible = q.mo.visible = q.n > 0; if (q.n) { q.at.clearUpdateRanges(); q.at.addUpdateRange(0, q.n * 4); q.at.needsUpdate = true; } }
     if (n || this.clods.n) this.clods.frame(S, this.g.T, dt); if (n || this.dust.live) this.dust.frame(S, dt, (t, O) => this.splat(t, O), wind, see);
   }
-  clear() { this.clods.clear(); this.dust.off(); this.bag.visible = false; }
+  clear() { this.clods.clear(); this.plates.mesh.visible = this.plates.mo.visible = false; this.dust.off(); this.bag.visible = false; }
 }

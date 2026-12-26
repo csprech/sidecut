@@ -95,10 +95,12 @@ class App {
   event(e, R) {
     this.audio.event(e, R); this.ev.push(e); const r = this.input; if (this.sum) { if (e.type === 'land') this.sum.air = Math.max(this.sum.air, e.air); else if (e.type === 'bail') this.sum.falls++; }
     if (e.type === 'land' && e.air > .5) this.advise(R); if (e.type === 'wet' && !(this.dunk > 0) && !this.fell) { this.dunk = 1.2; const k = { sea: 'In the sea', fjord: 'In the fjord', lake: 'In the lake' }[this.game.spec.water?.kind || 'sea']; this.hud.msg(k, `The water stopped you. Back to ${this.spot}.`, 60); } r.hx.event(e, R); if (e.type === 'land' || e.type === 'railOn' || e.type === 'bail') r.letGo();
-    if (e.type === 'whumpf') this.hud.msg('Whumpf', 'Weak snowpack underneath', 2.6);
-    else if (e.type === 'slab') this.hud.msg('Slab release', 'Ride off the side, out of the track. {rb} pulls airbag if caught.', 4.5);
+    if (e.type === 'whumpf') this.hud.msg('Whumpf', 'The snow dropped a little under you. There is a weak layer below.', 3);
+    else if (e.type === 'cracks') this.hud.msg('The snow is cracking', 'It sounds hollow. One more hard landing or slash here can set it off.', 3.4);
+    else if (e.type === 'slab') this.hud.msg('Slab release', `${{ landing: 'Your landing broke it loose. ', slash: 'Your slash broke it loose. ' }[e.by] || ''}Ride out to the side. {rb} pulls the airbag.`, 4.5);
+    else if (e.type === 'slabOut') this.hud.msg('You rode out of it', '', 2.2);
     else if (e.type === 'airbag') this.hud.msg('Airbag deployed', 'Keeps you high in the slide', 3.2);
-    else if (e.type === 'bail') { const sl = this.game.T.slides.feel.d > .04 || /sluff|avalanche/.test(e.why || ''); this.hud.msg(e.why, sl ? (this.game.bagT > 0 ? `Airbag deployed. {y} goes back to ${this.spot}` : `{rb} pulls airbag, {y} goes back to ${this.spot}`) : this.testing ? `{a} gets up, {y} goes back to ${this.spot}, {b} opens the editor` : `{a} gets up, {y} goes back to ${this.spot}`, 60, false, sl ? '' : coach(e.why, e.res)); }
+    else if (e.type === 'bail') { const sl = this.game.T.slides.feel.d > .04 || /sluff|avalanche|slab/.test(e.why || ''); this.hud.msg(e.why, sl ? (this.game.bagT > 0 ? `Airbag deployed. {y} goes back to ${this.spot}` : `{rb} pulls airbag, {y} goes back to ${this.spot}`) : this.testing ? `{a} gets up, {y} goes back to ${this.spot}, {b} opens the editor` : `{a} gets up, {y} goes back to ${this.spot}`, 60, false, sl ? '' : coach(e.why, e.res)); }
   }
   // after a jump where the throw came to nothing: why. Not every time
   advise(R) { const t = unthrown(R), now = performance.now(); if (!t || now - (this.said || -1e9) < 9000 || this.les?.done) return; const n = this.tips ||= {}; if ((n[t] = (n[t] || 0) + 1) > (this.les ? 9 : 4)) return; this.said = now; this.hud.msg('', t, 4); }
