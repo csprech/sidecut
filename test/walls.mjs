@@ -40,3 +40,10 @@ test('the edge of rock follows the blocks: the same place gives the same answer,
 test('real blocks are laid out on steep rock only', () => {
   const t = cragTiles(field((x, z) => 2000 + (z > 0 ? 30 : z > -12 ? (z + 12) * 2.5 : 0) + z * .2, (x, z) => z < 2 && z > -14 ? 0 : 1.5)); assert.ok(t.n > 100, `${t.n} squares on a wall 30 m high`); for (let i = 0; i < t.n; i++) assert.ok(Math.abs(t.c[i * 4 + 2] + 6) < 14, `on the wall: z ${t.c[i * 4 + 2]}`); assert.equal(cragTiles(field((x, z) => 2000 + z * .3)).n, 0);
 });
+
+test('every stone under thin snow that can catch the board is drawn, and no other', async () => {
+  const { Tips } = await import('../src/render/tips.js'), { sharkAt } = await import('../src/cliff.js'), T = field((x, z) => 2000 + z * .4, (x) => x < 0 ? .16 : 1.5), t = Object.create(Tips.prototype); t.T = T; let n = 0, deep = 0;
+  for (let j = -3; j < 3; j++) for (let i = -4; i < 4; i++) { const q = t.square(i, j); if (i >= 0) { deep += q.length; continue; } const seen = new Set(); for (let k = 0; k < q.length; k += 10) { const cx = Math.floor(q[k] / 1.6), cz = Math.floor(q[k + 2] / 1.6); seen.add(cx + ',' + cz); n++; assert.ok(Math.abs(q[k + 1] - T.ground(q[k], q[k + 2])) < .05, 'it stands on the ground'); assert.ok(q[k + 5] > .01 && q[k + 5] < .4); }
+    for (let b = 0; b < 10; b++) for (let a = 0; a < 10; a++) { const cx = i * 10 + a, cz = j * 10 + b, x = (cx + .5) * 1.6, z = (cz + .5) * 1.6, sf = T.surface(x, z, {}); T.hit = null; assert.equal(!!sharkAt(T, x, z, sf, .3, 2.5, 12), seen.has(cx + ',' + cz), `${x} ${z}`); } }
+  assert.ok(n > 60, `${n} stones`); assert.equal(deep, 0, 'none where the snow is deep');
+});
