@@ -18,7 +18,7 @@ You need [Node.js](https://nodejs.org) on your computer, which you have if you p
 node server/deploy/send.mjs root@203.0.113.5 ride.example.com
 ```
 
-It packs the game (about 90 MB), copies it over, installs what it needs, starts it, and tells you the address. It asks for the server's password if you use one.
+It packs the game (about 110 MB), copies it over, installs what it needs, starts it, and tells you the address. It asks for the server's password if you use one.
 
 **A new version of the game?** Run the same line again. If the new one does not start, the old one is put back. Friends who are riding at that moment see that the server is starting again and open a new room.
 
