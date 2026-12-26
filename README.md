@@ -102,7 +102,7 @@ The ground of most of these places comes from laser or satellite surveys with a 
 
 **Cliffs and steeps.** Look before you jump: the landing decides. Steep powder takes a lot out of a long fall, a flat landing takes nothing. On steep snow you slide on after a fall until something stops you. Hold LT to dig in.
 
-**Snow slides.** Loose snow runs down beside your turns on steep faces, and it can take you along. In Simulation a wind slab can break as well: ride off to the side. RB opens the airbag. **Settings > Riding > Snow slides** turns this off or up.
+**Snow slides.** Loose snow runs down beside your turns on steep faces, and it can take you along. In Simulation a wind slab can break as well, mostly on steep slopes the wind has loaded and after a hard landing or slash. Small cracks and a hollow thump are the warning. Ride off to the side. RB opens the airbag. **Settings > Riding > Snow slides** turns this off or up.
 
 **Freeride.** These mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
 

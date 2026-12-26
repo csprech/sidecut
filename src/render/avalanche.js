@@ -2,7 +2,7 @@
 //   its surface: two pictures of lumps, each carried along by the snow under it for a moment and faded while it jumps back (N. Max and B. Becker, Flow Visualization Using Moving Textures, 1995), drawn out along the way it goes
 import * as THREE from 'three';
 import { G, material, use, fsq, pass, rt } from './shaders.js'; import { GROUND_H, uWide } from './wide.js'; import { SNOWMAP, SNOWLOOK, TRACKS } from './snow.js';
-import { TS, BX, MAXT } from '../avalanche.js'; import { Dust } from './dust.js'; import { Clods } from './clods.js';
+import { TS, BX, MAXT } from '../avalanche.js'; import { Dust } from './dust.js'; import { Clods } from './clods.js'; import { PlateView } from './plates.js';
 import { clamp } from '../util.js';
 const PW = 1024, PH = 2048, N2 = TS * TS, RIM = 3, CELL = TS + 2 * RIM, COLS = 36, AW = COLS * CELL, AH = Math.ceil(MAXT / COLS) * CELL; // one picture holds all tiles that move, each with a rim of its neighbours so it can be read smoothly
 export const LUMP = 6.4; // m, how wide the picture of lumps is
@@ -29,7 +29,7 @@ ${GROUND_H}${FLOW}${RIDE(u => `textureLod(t, ${u}, 3.6)`)}${HEAP}
 
 export class SlideView {
   constructor(e, ground, sky) {
-    this.dust = new Dust(e, sky); this.clods = new Clods(e); this.e = e; this.r = e.r; this.g = ground; this.n = 0; this.tick = 0; this.last = -1;
+    this.dust = new Dust(e, sky); this.clods = new Clods(e); this.plates = new PlateView(e, ground); this.e = e; this.r = e.r; this.g = ground; this.n = 0; this.tick = 0; this.last = -1;
     this.A = new Float32Array(AW * AH * 4); const tex = this.tex = new THREE.DataTexture(this.A, AW, AH, THREE.RGBAFormat, THREE.FloatType); tex.internalFormat = 'RGBA32F'; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
     const U = this.u = { uFlow: { value: tex }, uAcc: { value: 0 }, uLump: { value: null }, uClod: { value: null }, uT: { value: 0 } };
     // two sheets of the same tiles, fine near the lens and coarse far away
@@ -50,7 +50,7 @@ export class SlideView {
     bg.visible = false; bg.frustumCulled = false; e.scene.add(bg); this.bag = bg; this._bm = new THREE.Matrix4(); this._br = new THREE.Vector3(); this._bf = new THREE.Vector3(); this._bu = new THREE.Vector3();
   }
   splat(t, O) { const r = this.r, c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); this.uO.value.copy(O); r.setClearColor(0, 0); r.setRenderTarget(t); r.clear(true, false, false); r.setClearColor(c, a); if (this.flat.g.instanceCount) r.render(this.top, this.eye); }
-  quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; }
+  quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; this.most = q.plates ?? 508; }
   get parts() { return [[this.top, this.eye, this.dust.src]]; }
   sheet(defines) {
     return material({ defines, alphaToCoverage: true, uniforms: { ...use('uPlayH', 'uPlayN', 'uFine', 'uFineO', 'uTrack', 'uTrackO', 'uTrkF', 'uMidH', 'uSkirt'), uWideH: uWide.uWideH, ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
@@ -62,9 +62,9 @@ export class SlideView {
         vec2 a = dir*max(fa, .008*sp), c = cr*max(fc, .0014*sp); float big = smoothstep(.03, .30, h); gX = dx; gY = dy;
         vec3 D = deep(P.xz, v, big, run, a, c); D.yz *= mix(.42, .80, big); float top = h*2.2 + D.x - mix(.07, .02, big); float al = smoothstep(0., .045, top)*(1. - smoothstep(.05, .13, -trkH(trkL(P.xz, max(fa, fc))) - h)); /* the board cuts through a thin slide: his trench stays open, and his legs are seen in it */ if (al < .03){ gl_FragColor = vec4(0.); return; }
         vec2 g = texture2D(uPlayN, playUV(P.xz)).rg + vG; vec3 Nm = normalize(vec3(-g.x, 1., -g.y)), N = normalize(vec3(-g.x - D.y, 1., -g.y - D.z));
-        float sv = sunVis(P, Nm)*turn(Nm); vec3 amb = snowAmb(P, Nm, N); Snow s; s.s = D.yz; s.g = vec2(0.); s.pack = s.dep = s.hard = 0.; s.grain = .5; s.fluff = s.dim = s.glaze = 1.; float low = smoothstep(.0, .13, D.x); s.ao = mix(mix(.93, .74, big), 1.04, low); s.sh = mix(mix(vec3(.93, .94, .96), vec3(.74, .76, .80), big), vec3(1.), low); // between the lumps of a deep slide it is dim. A thin one is the colour of the snow it runs over
+        float sv = sunVis(P, Nm)*turn(Nm); vec3 amb = snowAmb(P, Nm, N); Snow s; s.s = D.yz; s.g = vec2(0.); s.pack = s.dep = s.hard = 0.; s.grain = .5; s.fluff = s.dim = s.glaze = 1.; float low = smoothstep(.0, .13, D.x); s.ao = mix(mix(.95, .84, big), 1.04, low); s.sh = mix(mix(vec3(.95, .96, .97), vec3(.83, .85, .88), big), vec3(1.), low); // between the lumps of a deep slide it is dim. A thin one is the colour of the snow it runs over
         #if SNOW_MARCH > 3
-        if (d < 60.){ vec3 L = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); float hl = length(L.xy), tn = max(L.z, .05)/max(hl, .02), thick = 0., j = ign(); if (hl > .02) for (int i = 0; i < 3; i++){ float r = (float(i) + j)*.09 + .02; thick += .09*sat((deep(P.xz + L.xy/hl*r, v, big, run, a, c).x - D.x - r*tn)/(.02 + .35*r)); } float T = 1./(1. + thick/mix(.12, .045, big)); T = mix(1., T, smoothstep(60., 30., d)); s.sh *= T + (1. - T)*mix(vec3(.62, .65, .70), vec3(.40, .41, .42), big); }
+        if (d < 60.){ vec3 L = vec3(uSun.xz - Nm.xz*dot(uSun, Nm)/max(Nm.y, .3), dot(uSun, Nm)); float hl = length(L.xy), tn = max(L.z, .05)/max(hl, .02), thick = 0., j = ign(); if (hl > .02) for (int i = 0; i < 3; i++){ float r = (float(i) + j)*.09 + .02; thick += .09*sat((deep(P.xz + L.xy/hl*r, v, big, run, a, c).x - D.x - r*tn)/(.02 + .35*r)); } float T = 1./(1. + thick/mix(.12, .045, big)); T = mix(1., T, smoothstep(60., 30., d)); s.sh *= T + (1. - T)*mix(vec3(.68, .71, .75), vec3(.52, .54, .58), big); }
         #endif
         vec3 Hh = normalize(V + uSun), col = snowShade(P, N, N, Nm, V, d, sv, amb, s, vec3(.972, .980, .988), 0., P.xz, vec3(Hh.xz/max(Hh.y, .05) - N.xz/max(N.y, .2), 1.)); gl_FragColor = vec4(applyFog(col, P), al); }` });
   }
@@ -97,9 +97,10 @@ export class SlideView {
   }
   // once per picture, before anything is drawn. S: what slides now, or what slid then in a replay. dt: time that passed. wind, see: how it blows and where the rider is
   frame(S, dt, wind, see, body, bag = 0) {
-    this.tick++; if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
+    this.tick++; S.plates.most = this.most; this.plates.frame(S, dt); if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
     if (S.scars.length) { for (const q of S.scars) { this.g.stamps.bury(q.x, q.z, q.r); this.g.addStamp(q.x, q.z, q.dx, q.dz, q.r, q.r * .85, q.dep, q.rim, 0, 0, q.deb, q.pack, q.dx, q.dz, q.skid); } S.scars.length = 0; }
-    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, 2, b.sx, b.sy, b.sz, b.yaw); S.blocks.length = 0; }
+    if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, b.kind || 2, 1.25, .7 + .3 * (b.r * 97 % 1), 1); S.blocks.length = 0; }
+    if (S.lines.length) { let k = 0; for (const q of S.lines) if (S.now >= q.t) this.g.addStamp(q.x, q.z, q.dx, q.dz, q.l, .011, .055, 0, 0, 0, 0, 0); else S.lines[k++] = q; S.lines.length = k; } // small cracks that run out from the board
     if (bag > .01 && body?.P?.neck) { const P = body.P, u = this._bu.copy(P.chestU).normalize(), f = this._bf.copy(P.chestF).normalize(), r = this._br.crossVectors(u, f).normalize(); f.crossVectors(r, u).normalize(); this._bm.makeBasis(r, u, f); this.bag.position.copy(P.neck).addScaledVector(u, -.12); this.bag.quaternion.setFromRotationMatrix(this._bm); const s = .25 + .75 * clamp(bag); this.bag.scale.setScalar(s); this.bag.visible = true; } else this.bag.visible = false;
     const n = S.n, F = this.flat, B = F.at.array; for (const q of this.sets) q.n = 0; if (n) {
       if (S.ver !== this.last) { this.last = S.ver; this.pack(S); } this.u.uAcc.value = Math.min(S.acc, 1 / 60); this.u.uT.value = (this.u.uT.value + dt) % 1e4; this.uDt.value = dt; const c = this.e.cam.position, T = this.g.T;
@@ -109,5 +110,5 @@ export class SlideView {
     for (const q of this.sets) { q.g.instanceCount = q.n; q.mesh.visible = q.mo.visible = q.n > 0; if (q.n) { q.at.clearUpdateRanges(); q.at.addUpdateRange(0, q.n * 4); q.at.needsUpdate = true; } }
     if (n || this.clods.n) this.clods.frame(S, this.g.T, dt); if (n || this.dust.live) this.dust.frame(S, dt, (t, O) => this.splat(t, O), wind, see);
   }
-  clear() { this.clods.clear(); this.dust.off(); this.bag.visible = false; }
+  clear() { this.clods.clear(); this.plates.mesh.visible = this.plates.mo.visible = false; this.dust.off(); this.bag.visible = false; }
 }

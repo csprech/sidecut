@@ -145,7 +145,7 @@ export class Rider {
     if (!(dt > 1e-6)) return; this.t += dt; if (this.mode === 'bail') return; this.slides?.tick(dt, this);
     this.railCd -= dt; this.sketch = Math.max(0, this.sketch - dt); this.landT += dt;
     this.legs(I, dt); this.hit = 0;
-    if (this.mode === 'ground') this.ground(I, dt); else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
+    if (this.mode === 'ground') { this.ground(I, dt); this.slides?.carried?.(this, dt); } else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
     this.speed = this.v.length(); if (this.mode !== 'bail') this.collide();
     if (!isFinite(this.p.x + this.p.y + this.v.x + this.L.x + this.q.x)) this.reset(0, 1000);
   }
@@ -335,7 +335,7 @@ export class Rider {
 
   // ------------------------------------------------------------------ snow
   ground(I, dt) {
-    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow); if (S.slides?.n && S.slides.push(S, dt)) return S.bail(S.slides.why); if ((sf.water > .02 || S.wet) && wade(S, I, dt)) return;
+    const S = this, { v, n, f, r, p } = S, A = S.assist, su = S.setup, sf = S.ter.surface(p.x, p.z, S.sf), sn = S.snow = snowAt(S.ter, sf, S.snow); if (S.slides?.raised && S.slides.push(S, dt)) return S.bail(S.slides.why); if ((sf.water > .02 || S.wet) && wade(S, I, dt)) return;
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > (I.lt > .3 ? .8 : .35) * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1; /* braking, the board swings a little past square and back: that is not riding switch */
     const slide = I.lt;
@@ -438,7 +438,7 @@ export class Rider {
         const hit = S.ter.hit?.d; p.y = y0; p.addScaledVector(v, -dt * 1.5); n.copy(n0); const hz = S.away(n); S.held = S.t - S.heldT < .02 ? S.held + 1 : 0; S.heldT = S.t; S.along(hz.x, hz.z, 0); if (S.held > 12) { hz.set(-v.x, 0, -v.z).normalize(); S.held = -30; } /* wedged between two banks: back out once, then try again */ const into = -v.dot(hz);
         if (into > (hit?.soft ? 9.5 : 5)) return S.bail(hit?.rock ? 'Hit a rock' : 'Hit a wall'); /* a snow pillow gives, a wall does not */ if (into > 0) { v.addScaledVector(hz, into * 1.25); v.multiplyScalar(1 - clamp(into * .7 / Math.max(1, sp), 0, .5)); /* it scrapes past, and loses what the scraping costs */ if (into > .8) { S.sketch = Math.max(S.sketch, .2 + into * .1); S.emit('slap', { v: 1 + into, end: 0 }); } } S.basis(); return;
       }
-      const vn = v.dot(n); S.jolt = S.jolt * Math.exp(-dt / .05) + Math.max(0, -vn); if (vn < -1) S.into = S.ter.hit?.d.rock ? 'Hit a rock' : n.y < .8 ? 'Hit a wall' : 'Hit a bank'; // rode straight into something steep: what the legs cannot take of it throws the rider, see legs()
+      const vn = v.dot(n); S.jolt = S.jolt * Math.exp(-dt / .05) + Math.max(0, -vn); if (vn < -1) S.into = S.ter.hit?.d.rock ? 'Hit a rock' : S.slides?.plates?.moving && S.slides.feel.plate >= 0 ? 'Tripped over a slab plate' : n.y < .8 ? 'Hit a wall' : 'Hit a bank'; // rode straight into something steep: what the legs cannot take of it throws the rider, see legs()
       if (vn < 0) { const s0 = v.length(); v.addScaledVector(n, -vn); const s1 = v.length(); if (-vn < .35 * s0 && s1 > .01) v.multiplyScalar(lerp(1, s0 / s1, .985)); S.hit = -vn; S.gl = damp(S.gl, clamp(-vn / dt / G, 0, 9), 26, dt); }
       else S.gl = damp(S.gl, 0, 26, dt);
       { const most = Math.max(3, sp * .3) * dt; if (pen > most + .01) { p.y += most; S.leg = Math.max(LOW, S.leg - most); S.crouch = bent(S.leg); } else if (sp < .35 && !S.push) p.addScaledVector(n, pen * n.y); /* lifted straight up it would creep up the hill */ else p.y = h; } // up over a step the base ploughs through the edge of it, it does not appear on top

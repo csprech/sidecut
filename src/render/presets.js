@@ -47,12 +47,12 @@ const sled = {
   high: { sledLevels: [0, 1, 2], sledFar: [7, 28], sledBlur: 1 },
   ultra: { sledLevels: [0, 1, 2], sledFar: [11, 38], sledBlur: 1 },
 };
-// sliding snow. dust: its cloud is worked out at this fraction of the picture's width (0: none, a few puffs instead), clods: how many pieces of it can roll about
+// sliding snow. dust: its cloud is worked out at this fraction of the picture's width (0: none, a few puffs instead), clods: how many pieces of it can roll about, plates: into how many blocks a slab may break
 const slides = {
-  low: { dust: 0, clods: 80 },
-  medium: { dust: 5, clods: 200 },
-  high: { dust: 4, clods: 420 },
-  ultra: { dust: 3, clods: 700 },
+  low: { dust: 0, clods: 80, plates: 230 },
+  medium: { dust: 5, clods: 260, plates: 360 },
+  high: { dust: 4, clods: 620, plates: 460 },
+  ultra: { dust: 3, clods: 950, plates: 508 },
 };
 // helicopter wash
 const heli = {

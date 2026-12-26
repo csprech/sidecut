@@ -71,26 +71,32 @@ function runoutTerrain(gully = 0) {
   S.soften(0); ok(Math.abs(T.play[sampleIdx] - yBeforeTop) < 1e-4 && T.surf[sampleIdx * 4 + 1] === pwBeforeTop, 'soften(0) restores original height and powder');
 }
 
-// 3. Slab hazard, anticrack fracture propagation, crown drop, and blocks
+// 3. The slab: where it can break, that nothing shows before it moves, plates that slide, break, and lie as blocks
 {
-  const T = powSlope(38); const S = T.slides; S.mode = 'real'; S.fresh = .18;
-  T.wind = 0; T.windZ = -9; // lee aspect (downhill is -Z)
-  const hLee = S.slabAt(512, 1124);
-  T.wind = 0; T.windZ = 9; // windward aspect
-  const hWind = S.slabAt(512, 1124);
-  ok(hLee && hWind && hLee.lee > .95 && hWind.lee < .05 && hLee.weak > hWind.weak * 1.4, `lee loading raises slab hazard: lee=${hLee?.weak.toFixed(2)} vs windward=${hWind?.weak.toFixed(2)}`);
+  const T = powSlope(38); const S = T.slides, P = S.plates; S.mode = 'real'; S.fresh = .18; const cj = 1110; let ci = 0; for (let i = 640; i < 720 && !ci; i++) if (S.slabAt(i, cj)?.layer > .9) ci = i; const cx = ci - 512, cz = cj - 1024; // where the weak layer is: it lies in pockets
+  ok(ci > 0 && S.slabAt(ci, cj).layer > .9 && [...Array(100)].some((_, i) => S.slabAt(300 + i * 4, cj)?.layer === 0), 'the weak layer lies in pockets: there are places with it and places without');
+  T.wind = 0; T.windZ = -9; const hLee = S.slabAt(ci, cj); T.windZ = 9; const hWind = S.slabAt(ci, cj); // downhill is -z
+  ok(hLee.lee > .95 && hWind.lee < .05 && hLee.weak > hWind.weak * 1.4, `lee loading raises slab hazard: lee=${hLee?.weak.toFixed(2)} vs windward=${hWind?.weak.toFixed(2)}`);
+  T.windZ = -9; const y0 = T.play[cj * 1024 + ci], pts = [...Array(500)].map((_, i) => [cx + ((i * 37) % 70 - 35), cz + ((i * 53) % 70 - 45)]), h0 = pts.map(q => T.height(...q)), s0 = pts.map(q => T.surface(...q, {}).powder), y1 = T.height(cx, cz);
+  const fired = S.triggerSlab(cx, cz, { by: 'landing' }); ok(fired && S.events.some(e => e.type === 'slab' && e.by === 'landing' && e.crown > .2), 'a slab lets go and says what set it off');
+  let n = 0; while (P.jobs.length && n < 40) { S.tick(STEP); n++; } const mv = () => P.P.filter(p => !p.fixed), worst = Math.max(...pts.map((q, i) => Math.abs(T.height(...q) - h0[i]))), sf = Math.max(...pts.map((q, i) => Math.abs(T.surface(...q, {}).powder - s0[i])));
+  ok(n < 16 && mv().length > 12 && worst < .005 && sf < .02, `cut into ${mv().length} plates within ${n} steps, and one stands as high and in the same snow as before: ${(worst * 1000).toFixed(1)} mm`);
+  ok(mv().every(p => p.size > 2 && p.size < 7 && p.D > .15 && p.D < .9) && T.play[cj * 1024 + ci] < y0 - .2, `plates ${Math.min(...mv().map(p => p.size)).toFixed(1)} to ${Math.max(...mv().map(p => p.size)).toFixed(1)} m wide, ${mv()[0].D.toFixed(2)} m thick; the bed lies free under them`);
+  let v1 = 0, lean = 0, jump = 0, sunk = 0, gone = 0, small = 0, blocksEarly = 0; const med = a => a.sort((x, y) => x - y)[a.length >> 1] || 0, was = new Map();
+  for (let i = 0; i < 60 * 14; i++) { S.tick(STEP); if (i === 58) v1 = med(mv().map(p => Math.hypot(p.vx, p.vz))); if (i < 90) blocksEarly = Math.max(blocksEarly, S.blocks.length); S.blocks.length = S.scars.length = 0; for (const p of mv()) { if (p.size > 2) lean = Math.max(lean, Math.hypot(p.lx, p.lz)); const o = was.get(p); if (o !== undefined) jump = Math.max(jump, Math.abs(p.y - o) - Math.hypot(p.vx, p.vz) * STEP * 1.6); was.set(p, p.y); sunk = Math.max(sunk, T.ground(p.x, p.z) + p.D * .55 - p.y); } if (i === 420) small = med(mv().map(p => p.size)); }
+  ok(v1 > .3 && v1 < 2.5 && blocksEarly === 0, `it starts slowly, as plates: ${v1.toFixed(1)} m/s after a second, and nothing is thrown up`);
+  ok(lean < .55 && jump < .08 && sunk < .3, `no plate of two metres stands up (${(Math.atan(lean) * 57.3).toFixed(0)} degrees at most), none jumps (${jump.toFixed(3)} m) or sinks into the ground (${sunk.toFixed(2)} m)`);
+  ok(small > .4 && small < 2 && S.n > 0, `after seven seconds the plates are blocks of ${small.toFixed(2)} m in flowing snow`);
+  ok(Math.abs(T.height(cx, cz) - (y1 - hLee.thick)) < .25, 'where it broke one now stands on the bed, a slab lower');
+  const Tr = runoutTerrain(), Sr = Tr.slides, Pr = Sr.plates; Sr.mode = 'real'; ok(Sr.triggerSlab(0, 62, { thick: .5 }), 'a slab above a runout'); for (let i = 0; i < 60 * 60 && Sr.busy; i++) { Sr.tick(STEP); Sr.blocks.length = Sr.scars.length = 0; } const rest = Pr.P.filter(p => !p.fixed), at = rest.map(p => p.y); for (let i = 0; i < 300; i++) Sr.tick(STEP); ok(!Sr.busy && rest.length > 5 && Pr.P.filter(p => !p.fixed).length === rest.length && rest.every((p, i) => p.y === at[i]), `it comes to rest below, and ${rest.length} blocks stay lying there`);
+  Sr.soften(.45); ok(Pr.n === 0 && !Sr.raised, 'a new start clears the blocks');
+  const Tc = powSlope(38), Rc = new Rider(Tc); Rc.slides = Tc.slides; Rc.assist = ASSIST.chill; Tc.slides.rule({ slides: 'real', assist: 'chill' }, null); ok(Tc.slides.mode === 'loose', 'with all assists on no slab ever breaks');
+  // quiet riding does not set it off, a slash is warned first, and going on after the warning sets it off
+  const ride = (carve, land) => { const T = powSlope(38), S = T.slides; T.wind = 0; T.windZ = -9; S.mode = 'real'; S.fresh = .1; const R = { mode: 'ground', speed: 9, landT: 9, landImpact: 0, carveG: carve, slip: 0, sink: 0, n: new THREE.Vector3(0, Math.cos(38 / 57.3), -Math.sin(38 / 57.3)), p: new THREE.Vector3(cx, 0, cz), v: new THREE.Vector3(0, 0, -9), sf: { groom: 0, powder: .95 } }; const E = []; for (let i = 0; i < 300; i++) { S.now += STEP; S.feels(R, land && i % 100 === 40 ? land : 0); for (const e of S.events) E.push(e.type); S.events.length = 0; if (E.includes('slab')) break; } return E; };
+  const quiet = ride(.3, 0), hard = ride(1.5, 0), big = ride(.2, 1.3); ok(quiet.length === 0 && hard[0] === 'cracks' && hard.at(-1) === 'slab' && big[0] === 'slab', `riding quietly: ${quiet.join(',') || 'nothing'}; slashing on: ${hard.join(', ')}; a very hard landing: ${big.join(',')}`);
+}
 
-  T.wind = 0; T.windZ = -9;
-  const y0 = T.play[1124 * 1024 + 512];
-  const fired = S.triggerSlab(0, 100);
-  ok(fired && S.cracks.length === 1 && S.events.some(e => e.type === 'slab'), 'triggerSlab starts propagating crack and emits slab event');
-  for (let i = 0; i < 90; i++) S.tick(STEP); // 1.5 s propagation + flow
-  let minDz = 0, slabTiles = 0;
-  for (const [, o] of S.undo) for (let q = 0; q < 256; q++) if (o.dz[q] < minDz) minDz = o.dz[q];
-  for (let q = 0; q < S.n; q++) if (S.slabT[S.live[q]]) slabTiles++;
-  ok(S.broken.size > 150 && minDz < -.25 && slabTiles > 2 && S.blocks.length > 5, `slab fractures ${S.broken.size} m2, crown drop ${(-minDz).toFixed(2)} m, ${S.blocks.length} blocks, ${slabTiles} slab tiles`);
-  ok(T.play[1124 * 1024 + 512] < y0 - .2, 'crown drop commits to ground heightfield');
-
+{
   // Organic rider trigger on real Haines 1 m DEM
   const Th = real('haines', { env: { wind: 7 } }); Th.slides = new Slides(Th); Th.slides.mode = 'real'; Th.slides.fresh = .2;
   let spot = null;
@@ -100,7 +106,7 @@ function runoutTerrain(gully = 0) {
     const Rh = new Rider(Th); Rh.slides = Th.slides; Rh.assist = ASSIST.sim; Rh.reset(spot.x, spot.z, 0); Rh.v.set(0, 0, -10); Rh.speed = 10;
     Rh.landT = .01; Rh.landImpact = 1.1; Rh.sink = .1; Th.slides.was = 9;
     Th.slides.board(Rh, STEP);
-    ok(Th.slides.events.some(e => e.type === 'slab' || e.type === 'whumpf'), `heavy landing on Haines slab pocket triggers ${Th.slides.events.map(e => e.type).join(',')}`);
+    ok(Th.slides.events.some(e => e.type === 'slab' || e.type === 'cracks'), `heavy landing on Haines slab pocket triggers ${Th.slides.events.map(e => e.type).join(',')}`);
   }
 }
 
@@ -111,19 +117,19 @@ function runoutTerrain(gully = 0) {
   for (let i = 0; i < 120; i++) S.tick(STEP); // build deep fast avalanche front
   const R = new Rider(T); R.slides = S; R.assist = ASSIST.sim; R.reset(0, 96, 0); R.v.set(0, 0, -1);
   let pushed = false, bailed = false, why = '';
-  for (let i = 0; i < 720; i++) {
-    R.sub({ ...I0(), lt: 1 }, DT);
-    if (S.feel.a > .15) pushed = true;
+  let secs = 0, first = 0; for (let i = 0; i < 9 / DT; i++) {
+    R.sub({ ...I0(), lt: 1 }, DT); if (i % Math.round(STEP / DT) === 0) S.scars.length = S.blocks.length = 0;
+    if (S.feel.plate >= 0 && R.speed > 1.5) pushed = true; if (pushed && !first) first = i * DT; secs = i * DT;
     if (R.mode === 'bail') { bailed = true; why = R.why; break; }
   }
-  ok(pushed && bailed && /avalanche/.test(why), `avalanche pushes and sweeps rider off feet: "${why}"`);
+  ok(pushed && bailed && /avalanche|slab/.test(why), `whoever only stands on it is carried off (after ${first.toFixed(1)} s) and goes down after ${secs.toFixed(1)} s: "${why}"`);
 
   // Compare ragdoll carry with and without airbag in identical settling avalanche inside a gully terrain trap
   const simCarry = withBag => {
     const Tr = runoutTerrain(1), Sr = Tr.slides; Sr.mode = 'real'; Sr.fresh = .22; Tr.wind = 0; Tr.windZ = -9;
     const Rr = new Rider(Tr); Rr.slides = Sr; Rr.assist = ASSIST.sim; Rr.reset(0, 32, 0); Rr.v.set(0, 0, -4);
     const B = new Body(); B.update(Rr, STEP);
-    Sr.triggerSlab(0, 58, { maxCells: 650, maxR: 34 });
+    Sr.triggerSlab(0, 58);
     for (let i = 0; i < 70; i++) Sr.tick(STEP);
     const rag = new Ragdoll(); rag.start(B, Rr, Sr.floor()); rag.bag = withBag ? 1 : 0; rag.wet = 0;
     const z0 = rag.x[0].z;

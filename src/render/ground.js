@@ -20,7 +20,7 @@ ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r =
   if (uWater.w > .5 && h < uWater.x) h -= (uWater.x - h)*min(d*.002, 40.); // far away the floor of the sea sinks, or it would shimmer through
   vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y + 1024.)/2048., (w.x + 512.)/1024.), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
 
-const FRAG = /* glsl */`
+export const FRAG = /* glsl */`
 varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf, uWindM, uGustT; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind; uniform vec4 uWater, uGust;
 ${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}${WIDE_F}
 float ns(vec2 p){ return texture2D(uNoise, p).r; }

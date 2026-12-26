@@ -34,6 +34,7 @@ export class Haptics {
     else if (e.type === 'crack') this.play({ w: clamp(e.v * .3), ms: 40, hold: .1 });
     else if (e.type === 'fold') this.play({ s: clamp(e.v * .14), ms: 90, hold: .2 });
     else if (e.type === 'whumpf') this.play({ s: .65, w: .12, ms: 220, hold: .35 });
+    else if (e.type === 'cracks') this.play({ s: .34, w: .3, ms: 130, hold: .3 });
     else if (e.type === 'slab') this.play({ s: .95, w: .55, ms: 380, hold: .45 });
     else if (e.type === 'airbag') this.play({ s: .55, w: .75, ms: 200, hold: .25 });
     else if (e.type === 'bail') { this.play({ s: 1, w: .8, ms: 260, hold: .4 }); this.tumble = 1.6; }
