@@ -7,7 +7,7 @@ export const REACH = 3; // how fast the legs can push an unloaded board down aft
 // Looks along the way the rider goes. S.need: how far the snow is about to fall away from under a board that is let go here, m. S.fold: how long the legs should be for what comes, m (0: nothing to do).
 // Nothing of it on ground that was shaped for jumping: there the legs do what the player does. tall, low: the longest and the shortest the legs get
 export function ahead(S, I, tall, low) {
-  S.need = 0; S.fold = 0; const T = S.ter, { p, v, n } = S, sp = S.speed; if (sp < 3 || I.rt > .12 || S.popT > 0 || Math.abs(S.press) > .3) return;
+  S.need = 0; S.fold = 0; const T = S.ter, { p, v, n } = S, sp = S.speed; S.snowD = T.depthAt ? T.depthAt(p.x, p.z) : 0; if (sp < 3 || I.rt > .12 || S.popT > 0 || Math.abs(S.press) > .3) return;
   for (let i = 0; i < N; i++) { H[i] = T.height(p.x + v.x * DT * i, p.z + v.z * DT * i); const d = T.hit?.d; if (d && !d.soft && !d.rock) return; }
   let fold = tall; for (let j = 0; j < 7; j++) { // let go at point j, a rider flies on the way the snow has sent him. How far under him is the snow before it comes back up?
     const y = H[j], w = j ? (H[j] - H[j - 1]) / DT : (v.y + (H[1] - H[0]) / DT) / 2; let gap = 0, back = false; for (let k = j + 1; k < N; k++) { const t = (k - j) * DT, g = (y + w * t - G * t * t / 2 - H[k]) * n.y; if (g > gap) gap = g; else if (gap > .03 && g < gap * .4) { back = true; break; } }
