@@ -75,7 +75,7 @@ export class Rider {
   emit(type, d = {}) { this.events.push({ type, t: this.t, ...d }); }
 
   reset(x, z, heading) {
-    const T = this.ter; this.t = 0; this.acc = 0; this.dive = 0; this.f.set(0, 0, 0);
+    const T = this.ter; this.t = 0; this.acc = 0; this.dive = 0; this.powder = null; this.powderBed?.restart(); this.f.set(0, 0, 0);
     this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.normal(this.p, this.n.set(0, 1, 0));
     if (heading === undefined) { this.f.set(this.n.x, 0, this.n.z); if (this.f.lengthSq() < 1e-5) this.f.set(0, 0, -1); }
     else this.f.set(Math.sin(heading), 0, -Math.cos(heading));
@@ -142,7 +142,7 @@ export class Rider {
     if (I.grab || I.alt) this.grip = true; else if (this.grip) { if (Math.hypot(I.rx, I.ry) < .35 || this.mode !== 'air' && this.landT > .25) this.grip = false; else I = { ...I, rx: 0, ry: 0 }; } // a stick that picked a grab is not a pair of shoulders until it has been let go
     const n = Math.max(1, Math.round(dt / DT)); for (let k = 0; k < n; k++) this.sub(I, dt / n); } // whole steps per frame, so motion never judders
   sub(I, dt = DT) {
-    if (!(dt > 1e-6)) return; this.t += dt; if (this.mode === 'bail') return; this.slides?.tick(dt, this);
+    if (!(dt > 1e-6)) return; this.t += dt; this.powder = null; if (this.mode === 'bail') return; this.slides?.tick(dt, this);
     this.railCd -= dt; this.sketch = Math.max(0, this.sketch - dt); this.landT += dt;
     this.legs(I, dt); this.hit = 0;
     if (this.mode === 'ground') { this.ground(I, dt); this.slides?.carried?.(this, dt); } else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
@@ -402,7 +402,21 @@ export class Rider {
     _b.set(0, -G, 0).addScaledVector(_a, -.5 * rho * cda * _a.length() / MASS);
     const mu = lerp(.075, .031, su.wax) * sn.glide * (1 + sn.wet * .01 * Math.max(0, sp - 6)) * (1 + 1.15 * S.wear) + pr * .012; let drag = mu * G * clamp(S.load, 0, 5); /* pressed into a bend at three times your weight, the snow holds you back three times as hard; rock scratches slow the base */
     // Loose snow: slow, the board sinks and ploughs. With speed it planes near the top. Weight over the tail lifts the nose out, weight over the nose drives it under
-    { const w = S.press * S.sw, d = sn.deep * (1 - on), to = d * (run(sp, S.snowD) + .28 * Math.exp(-sp * sp / 25) * smooth(.3, 1.5, sp)) * (1 + .8 * clamp(w) - .22 * clamp(-w)) * clamp(.5 + .5 * S.nl, .5, 1.6); S.sink = damp(S.sink, to, to > S.sink ? 9 : 4, dt); if (S.sink > .002) drag += S.sink * (G * clamp(S.nl, 0, 3) / 3.4 * ease(sp, S.snowD) + .049 * sp * sp) * (1 + 1.1 * clamp(w) * smooth(.1, .3, d)); if (thru > .02) drag += thru * (1.1 + .06 * sp); drag += plough(d * smooth(.05, .5, S.snowD), S.sideA, sp); }
+    {
+      const w = S.press * S.sw, d = sn.deep * (1 - on);
+      const q = S.powder = S.powderBed?.contact(S, sp, d, dt, slide > .3 || S.push ? 0 : I.ly);
+      // The tow curves replace part of the old press response. Keep the low-speed
+      // terms so that starting on flat ground and crossing hardpack stay predictable.
+      const tip = 1 + .8 * clamp(w) - .22 * clamp(-w);
+      const trim = q ? lerp(tip, 1 + .35 * (tip - 1), q.gain) * q.sinkScale : tip;
+      const to = d * (run(sp, S.snowD) + .28 * Math.exp(-sp * sp / 25) * smooth(.3, 1.5, sp)) * trim * clamp(.5 + .5 * S.nl, .5, 1.6);
+      S.sink = damp(S.sink, to, to > S.sink ? 9 : 4, dt);
+      const digging = 1 + 1.1 * clamp(w) * smooth(.1, .3, d);
+      const resistance = q ? lerp(digging, 1 + .3 * (digging - 1), q.gain) * q.dragScale : digging;
+      if (S.sink > .002) drag += S.sink * (G * clamp(S.nl, 0, 3) / 3.4 * ease(sp, S.snowD) + .049 * sp * sp) * resistance;
+      if (thru > .02) drag += thru * (1.1 + .06 * sp);
+      drag += plough(d * smooth(.05, .5, S.snowD), S.sideA, sp) * (q ? 1 - .55 * q.pack + .3 * q.bank : 1);
+    }
     if (S.dive > .02) { const a = Math.min(slog(S.dive, sp, sp > .5 ? vl / sp : 0) * (1 + 2.5 * smooth(.08, .5, -S.pit * Math.sign(vf))), sp * 40), k = a * dt * .3 / Math.max(1, sp); /* nose first it digs in */ drag += a; S.wad = a; S.lrv += vl * k; } else S.wad = 0;
     if (S.landT < 1.6) drag += 7.5 * smooth(.30, .62, Math.hypot(S.lf, S.lr)) * smooth(2, 6, sp); /* a hand, a hip or the end of the board ploughs along until the body is back over it */
     if (sf.wall) drag = .25;

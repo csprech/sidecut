@@ -60,6 +60,11 @@ export class Haptics {
     else if (mode === 'ground') {
       const pw = R.sf?.powder || 0, ice = R.sf?.ice || 0, hard = clamp(.4 + ice - pw * 1.6), sp = clamp(R.speed / 14), E = smooth(.12, .55, Math.abs(R.edge)), skid = smooth(1.1, 4.5, Math.abs(R.slip)), g = clamp(((R.load || 1) - 1.4) / 1.6), W = this.weight(R), e = E * hard * sp * (1 - skid) * grain;
       w = hard * sp * (E * .17 * grain * (1 - skid) + skid * .12) * (1 + .5 * ice); s = g * E * sp * .16 * (1 - .6 * ice); if (R.edge > 0) r = e * .30; else l = e * .30; // the edge that holds is felt under the finger on its side, the pull of a turn in the heavy motor
+      if (R.powder) {
+        const q = R.powder, push = sp * q.gain * (.035 * q.flow + .085 * q.bank + .06 * skid * q.flow);
+        s += push * (1 - .5 * W);
+        w += push * (.55 + .5 * W) + .06 * sp * q.pack * grain;
+      }
       if (skid > .15 && hard > .25) { const c = skid * hard * sp * (.35 + .4 * ice); if (this.flip) { fs = c * .55 * (1 - .7 * ice); fw = c * lerp(.3, .75, ice); } } // the edge lets go and bites again, over and over: chatter. On ice it is thin and high, on packed snow it comes from below
       if (Math.abs(R.press) > .4) { const a = .34 * clamp(Math.abs(W)) ** 1.4; if (W > 0) w = Math.max(w, a); else s = Math.max(s, a); }
       const fl = T?.slides?.feel; if (fl?.d > .02) { const k = clamp(fl.a * .55 + fl.d * .7); s = Math.max(s, k * .45); w = Math.max(w, k * .25 * grain); }
