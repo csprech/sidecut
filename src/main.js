@@ -104,6 +104,7 @@ class App {
   advise(R) { const t = unthrown(R), now = performance.now(); if (!t || now - (this.said || -1e9) < 9000 || this.les?.done) return; const n = this.tips ||= {}; if ((n[t] = (n[t] || 0) + 1) > (this.les ? 9 : 4)) return; this.said = now; this.hud.msg('', t, 4); }
   get spot() { return this.game.marker ? 'your spawn point' : this.game.run ? 'the start' : 'the top'; }
   land(t) {
+    if (t.more) { const q = this.score?.at(-1); if (q) Object.assign(q, { name: t.name, total: t.total }); return this.hud.trick(t, this.game.out.line || [t]); } // the same trick, with what the feet did after it
     this.score?.push({ name: t.name, total: t.total, air: t.amp > 0 }); const o = this.opt, b = o.book[t.name] ||= { n: 0, best: 0 }, S = o.style; b.n++; const pb = t.total > b.best && b.n > 1; b.best = Math.max(b.best, t.total); if (t.rail) S.rail++; else if (/Butter|Press/.test(t.name)) S.butter++; else { if (t.rot >= 180) S.spin++; if (/Cork|Rodeo|Misty|Flip|flip|Wildcat|Tamedog|Off-axis/.test(t.name)) S.flip++; if (t.g?.length) S.grab++; } if (/^(Switch|Cab|Half Cab)/.test(t.name)) S.switch++; saveOpt(o);
     this.hud.trick(pb ? { ...t, land: t.land + ', your best yet' } : t, this.game.out.line || [t]);
   }
