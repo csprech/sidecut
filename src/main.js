@@ -97,7 +97,7 @@ class App {
     if (e.type === 'land' && e.air > .5) this.advise(R); if (e.type === 'wet' && !(this.dunk > 0) && !this.fell) { this.dunk = 1.2; const k = { sea: 'In the sea', fjord: 'In the fjord', lake: 'In the lake' }[this.game.spec.water?.kind || 'sea']; this.hud.msg(k, `The water stopped you. Back to ${this.spot}.`, 60); } r.hx.event(e, R); if (e.type === 'land' || e.type === 'railOn' || e.type === 'bail') r.letGo();
     if (e.type === 'whumpf') this.hud.msg('Whumpf', 'The snow dropped a little under you. There is a weak layer below.', 3);
     else if (e.type === 'cracks') this.hud.msg('The snow is cracking', 'It sounds hollow. One more hard landing or slash here can set it off.', 3.4);
-    else if (e.type === 'slab') this.hud.msg('Slab release', `${{ landing: 'Your landing broke it loose. ', slash: 'Your slash broke it loose. ' }[e.by] || ''}Ride out to the side. {rb} pulls the airbag.`, 4.5);
+    else if (e.type === 'slab') this.hud.msg('Slab release', `${{ landing: 'Your landing broke it loose. ', slash: 'Your slash broke it loose. ' }[e.by] || ''}Ride out to the side. {rb} pulls the airbag.`, 3.6);
     else if (e.type === 'slabOut') this.hud.msg('You rode out of it', '', 2.2);
     else if (e.type === 'airbag') this.hud.msg('Airbag deployed', 'Keeps you high in the slide', 3.2);
     else if (e.type === 'bail') { const sl = this.game.T.slides.feel.d > .04 || /sluff|avalanche|slab/.test(e.why || ''); this.hud.msg(e.why, sl ? (this.game.bagT > 0 ? `Airbag deployed. {y} goes back to ${this.spot}` : `{rb} pulls airbag, {y} goes back to ${this.spot}`) : this.testing ? `{a} gets up, {y} goes back to ${this.spot}, {b} opens the editor` : `{a} gets up, {y} goes back to ${this.spot}`, 60, false, sl ? '' : coach(e.why, e.res)); }
@@ -121,10 +121,10 @@ class App {
     if (g.on === 'board') { this.still = g.rider.speed < .6 && g.rider.mode === 'ground' ? this.still + dt : Math.min(this.still, 0); if (this.still > 3 && !this.les && !this.tipped) { this.tipped = true; this.hud.msg('', '{x} steps off your board, so you can walk around and shovel a jump. {down} opens the mountain map.', 7); } }
     const c = (p.take('right') ? 1 : 0) - (p.take('left') ? 1 : 0); if (c) { g.cam.view = this.opt.view = (g.cam.view + c + VIEWS.length) % VIEWS.length; g.cam.snap = true; g.e.cut = true; saveOpt(this.opt); this.hud.msg('', VIEWS[g.cam.view].name + ' camera', 1.4); }
     const a = p.take('a'); if (a && this.les?.done) { const i = this.les.i + 1; if (i < LESSONS.length) this.lesson(i); else { this.endLesson(); this.hud.clearMsg(); } return; }
-    { const sl = g.T.slides, caught = R.mode === 'bail' && (g.rag.wet > .04 || /sluff|avalanche/.test(R.why || ''));
-      if (g.bagT <= 0 && (caught || R.mode === 'ground' && (sl.feel.d > .08 || sl.feel.swept > .35)) && (I.grab || p.take('rb'))) g.pullBag();
+    { const sl = g.T.slides, caught = R.mode === 'bail' && (g.rag.wet > .04 || /sluff|avalanche|slab/.test(R.why || ''));
+      if (g.bagT <= 0 && (caught || R.mode === 'ground' && (sl.feel.d > .08 || sl.feel.swept > .35 || sl.feel.plate >= 0)) && (I.grab || p.take('rb'))) g.pullBag();
       if (R.mode !== 'bail') { this.wantUp = false; this.slideSettled = false; }
-      else { const moving = caught && g.rag.speed > .9 && sl.at(g.rag.x[0].x, g.rag.x[0].z).h > .06;
+      else { const moving = caught && g.rag.speed > .9 && (sl.plates.moving > 0 || sl.at(g.rag.x[0].x, g.rag.x[0].z).h > .06);
         if (caught && !moving && g.bailT > .9 && !this.slideSettled) { this.slideSettled = true; this.hud.msg(g.buried > .25 ? `Buried ${g.buried.toFixed(1)} m` : g.bagT > 0 ? 'On the surface' : 'Slide stopped', g.buried > .25 ? `{a} digs out, {y} goes back to ${this.spot}` : `{a} gets up, {y} goes back to ${this.spot}`, 60); }
         if (a) this.wantUp = true; /* pressed too early still counts: you get up as soon as you can */ if (this.wantUp && g.bailT > .7 && (!moving || g.bailT > 1.8)) { this.wantUp = false; g.recover(); return; } } }
     this.edge(dt);
