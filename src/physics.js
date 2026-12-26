@@ -61,6 +61,8 @@ const SPIN = 15.5, FLIP = 24; // the most a full throw of the shoulders gives: a
 const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, PUSH = .30 /* how far a full stick can shove the feet out from under the weight, m */, LUG = { box: 3.2, wood: 2.4, log: 2 } /* how fast shoulders held over bring the board round after them, rad/s */, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), UP = new V3(0, 1, 0), _q = new Q(), _m = new Matrix4(), _qf = new Q(), _u = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _r = new V3(), _t = new V3(), _v = new V3(), _l = new V3(), FLY = { up: 0, head: 0, turn: 0, per: 1, r: [0, 0, 0] }, J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
+// how far a board has to be on edge for this part of all the snow can hold, radians: the other way round of eng in ground()
+const bite = (sn, k) => sn.from + (sn.to - sn.from) * (.5 - Math.sin(Math.asin(1 - 2 * clamp(k)) / 3));
 // The rider as rods, for running into things: part, the speed in m/s that puts you down when it hits, how much of the knock the whole rider feels, thickness
 const LIMBS = [['board', 3.5, 1, .02], ['shin', 3.2, 1, .065], ['shin', 3.2, 1, .065], ['thigh', 3.6, 1, .085], ['thigh', 3.6, 1, .085], ['trunk', 4.2, 1, .16], ['head', 2.8, .6, .125], ['arm', 9, .22, .05], ['arm', 9, .22, .05]], _A = [0, 0, 0], _B = [0, 0, 0];
 
@@ -95,7 +97,7 @@ export class Rider {
       // latG: how hard the snow really pushes sideways, g, + toward the rider's right
       latG: 0,
       // sideA: the same, m/s2, as the legs feel it. nl: how much of the weight presses the board into the snow, g. know: the edge hold the rider reckons with. chat: how hard the edge is skipping, 0-1. sink: how deep the board runs in loose snow, m. thru: broken through a crust, 0-1
-      sideA: 0, nl: 1, know: 0, chat: 0, chatP: 0, sink: 0, thru: 0,
+      sideA: 0, nl: 1, know: 0, wash: 0, rtS: 0, chat: 0, chatP: 0, sink: 0, thru: 0,
       // lean: how far the body is tipped over into the turn, radians, + toward the rider's right, and how fast that changes
       lean: 0, leanV: 0, fore: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. swung: how much of a swing is used up. clear: how long the legs may be to get over an edge
@@ -154,9 +156,9 @@ export class Rider {
     const want = Math.max(S.mode === 'rail' ? .34 + .12 * Math.abs(Math.sin(S.ryw)) + .34 * Math.exp(-S.railT * 2.6) : .18, I.rt * .95, /* on steel the knees stay soft: they swallow the hit, then stay a little bent */ S.mode === 'air' ? S.grabAmt * .9 : .5 * Math.abs(S.bend)) + (S.mode === 'ground' ? clamp((Math.hypot(S.gl, S.sideA / G) - 1) * .10, 0, .3) : 0);
     if (rel > .25 && S.crouch > .32 && S.popT <= 0 && S.mode !== 'air') {
       S.nol = Math.abs(S.press) > .24 ? Math.sign(S.press) * S.sw : S.mode === 'rail' && Math.abs(S.sup) > .28 ? Math.sign(S.sup) * S.sw : -.45; // jump out of a press or nose/tail contact and it goes off that end, otherwise a touch off the tail
-      S.popT = .32; S.popAcc = 0; S.popV = Math.pow(clamp((S.crouch - .18) / .75), .85) * (2.45 + S.setup.flex * .6) * (1 + .12 * Math.abs(S.press)) * lerp(1, .5, S.mode === 'ground' && S.speed > 2 ? Math.max(smooth(.05, .3, S.v.y / S.speed), smooth(1.4, 2.4, S.dig)) : 0); /* legs already holding up two riders' worth of weight have less left to jump with */ S.legV = Math.max(S.legV, S.popV * .5); S.popA = ((S.popV * 1.25) ** 2 - S.legV ** 2) / (2 * Math.max(.05, .90 - S.leg)); S.emit('pop', { v: S.popV });
+      S.popT = .32; S.popAcc = 0; S.popV = Math.pow(clamp((S.crouch - .18) / .75), .6) * (2.45 + S.setup.flex * .6) * (1 + .12 * Math.abs(S.press)) * lerp(1, .5, S.mode === 'ground' && S.speed > 2 ? Math.max(smooth(.05, .3, S.v.y / S.speed), smooth(1.4, 2.4, S.dig)) : 0); /* legs already holding up two riders' worth of weight have less left to jump with */ S.legV = Math.max(S.legV, S.popV * .5); S.popA = ((S.popV * 1.25) ** 2 - S.legV ** 2) / (2 * Math.max(.05, .90 - S.leg)); S.emit('pop', { v: S.popV });
     }
-    else if (rel > .25 && S.crouch > .32 && S.mode === 'air' && S.airT < S.assist.pop && S.tkRt > .3 && !S.latePop) { const k = .46 * smooth(S.assist.pop * 1.6, S.assist.pop * .4, S.airT), v = Math.pow(clamp((S.crouch - .18) / .75), .85) * (2.45 + S.setup.flex * .6) * k * BODY; S.latePop = true; S.v.addScaledVector(S.tn, v); S.legV = Math.max(S.legV, v); S.predict(); S.air0 = S.airT + S.tLand; S.emit('pop', { v }); } // a thumb that comes off the trigger just after the lip: the tail was still on it
+    else if (rel > .25 && S.crouch > .32 && S.mode === 'air' && S.airT < S.assist.pop && S.tkRt > .3 && !S.latePop) { const k = .46 * smooth(S.assist.pop * 1.6, S.assist.pop * .4, S.airT), v = Math.pow(clamp((S.crouch - .18) / .75), .6) * (2.45 + S.setup.flex * .6) * k * BODY; S.latePop = true; S.v.addScaledVector(S.tn, v); S.legV = Math.max(S.legV, v); S.predict(); S.air0 = S.airT + S.tLand; S.emit('pop', { v }); } // a thumb that comes off the trigger just after the lip: the tail was still on it
     const c0 = S.crouch;
     if (S.mode === 'air') { const k = want > S.crouch ? 15 : 7; S.crouchV += ((want - S.crouch) * k * k * .5 - S.crouchV * k * 1.45) * dt; S.crouch = clamp(S.crouch + S.crouchV * dt, 0, 1.05); }
     else { // muscles hold up what they are used to holding, give way under a blow, and take their time to stand up again
@@ -344,9 +346,10 @@ export class Rider {
     if (sn.crust > .02) { const was = S.thru, to = smooth(1.02, 1.4, S.nl * (1 + .8 * Math.abs(S.edge))); S.thru = damp(S.thru, to, to > S.thru ? 22 : 3, dt); if (was < .5 && S.thru >= .5) { S.pitV -= S.sw * .8; S.emit('crack', { v: S.nl * sn.crust }); } } else S.thru = 0;
     const thru = sn.crust * S.thru, on = sn.crust * (1 - S.thru), hold = sn.hold * G * Math.max(.3, 1 + (su.edge - .25 * S.wear - .75) * (.38 + .9 * sn.chatter)) * (1 - .4 * thru), Nf = clamp(S.nl, 0, 3), Nh = clamp(S.nl, .55, 1.5);
     S.know = S.know ? damp(S.know, hold, hold < S.know ? lerp(1.2, 6, A.save) : 3, dt) : hold; // a rider leans for the snow of a moment ago. Where it turns to ice without warning, that is too much
+    S.wash = damp(S.wash, .3 * smooth(.1, 1.2, Math.abs(S.slip) - Math.max(.25, hold / 40 + .06)), 9, dt); // an edge that begins to slide is felt under the feet, and they ask a little less of it until it bites again
     // Up to three quarters of the stick is a carve: the harder the lean the tighter the line, as far as the edge holds. Beyond that the back foot pushes the tail out and the turn becomes a slash: much sharper, and it costs speed
     const lean = I.lx * S.sw, am = Math.abs(lean), lx = Math.sign(lean) * Math.min(1, Math.pow(am / .8, 1.2)), slash = S.slash = damp(S.slash, slide > .05 || pr > .3 ? 0 : smooth(.80, 1, am) * smooth(2, 5, sp), 9, dt);
-    const kmax = Math.min(1 / lerp(2.3, su.sidecut * .68, smooth(3.5, 9, sp)), Math.max(3, S.know * A.edgeMax * (1 + .3 * sn.chatter * smooth(.72, 1, am)) * Nh - G * r.y * Math.sign(lx) * (r.y * lx > 0 ? .9 : .6) - 1.1) / Math.max(1, sp * sp)); /* turning up the hill the edge also has to hold you against gravity, turning down it gravity helps. A good rider keeps a little in hand */ S.kappa = lx * kmax * (1 - slide) * (1 - pr * .9);
+    const kmax = Math.min(1 / lerp(2.3, su.sidecut * .68, smooth(3.5, 9, sp)), Math.max(3, S.know * A.edgeMax * (1 - S.wash * (1 - slash)) * (1 + .3 * sn.chatter * smooth(.72, 1, am)) * Nh - G * r.y * Math.sign(lx) * (r.y * lx > 0 ? .9 : .6) - 1.1) / Math.max(1, sp * sp)); /* turning up the hill the edge also has to hold you against gravity, turning down it gravity helps. A good rider keeps a little in hand */ S.kappa = lx * kmax * (1 - slide) * (1 - pr * .9);
     // A turn needs the body inside it. Seventy-six kilos do not tip over at once, and no faster than they would lift off the board; until they are over, the board can only turn as hard as the lean holds
     { const to = Math.atan(sp * sp * S.kappa / G), w = 13, mx = 3.2 + .5 * A.save; S.leanV = clamp(S.leanV + clamp((to - S.lean) * w * w - S.leanV * 1.7 * w, -44, 44) * dt, -mx, mx); S.lean = clamp(S.lean + S.leanV * dt, -1.25, 1.25); const s = Math.sign(S.kappa), can = G * Math.max(.18, Math.tan(clamp(S.lean * s, -1.1, 1.2)) + .42) / Math.max(1, sp * sp); if (Math.abs(S.kappa) > can) S.kappa = s * can; }
     const incl = Math.atan(sp * sp * Math.abs(S.kappa) / G);
@@ -354,7 +357,7 @@ export class Rider {
     const lim = edgeLim(n.y), auto = -clamp((-G * r.y * lerp(.085, .135, smooth(.90, .58, n.y)) + vl * .16) * (1 - pr), -lim, lim);
     // Sliding sideways, leaning down the hill would dig in the edge that trips you. A rider feels that coming and swings the board round first
     const trip = lx * vl > 0 && slide < .05 && pr < .3 ? smooth(.45, 1, Math.atan2(Math.abs(vl), Math.abs(vf))) * smooth(.8, 2.2, Math.abs(vl)) * A.save : 0;
-    let et = lx * (1 - slide) * (.25 + incl * .80); if (Math.abs(lx) < .3 || slide > .05) et = lerp(et, slide > .05 ? auto / (Math.abs(auto) + .04) * Math.max(Math.abs(auto) * (1 + slide * .5), slide * Math.min(lerp(.68, 1.05, smooth(.90, .58, n.y)), Math.max(sn.to * 1.08, lim * .95))) : auto, slide > .05 ? 1 : 1 - Math.abs(lx) / .3); if (trip) et = lerp(et, auto * .5, trip); // let go of the brake and the edge comes off the snow: the board swings back under the rider and he runs on the way he was going, or with the stick held to one side it comes round as far as a turn that way begins. On a steep face nobody lets go of the edge
+    let et = lx * (1 - slide) * (.25 + incl * .80); if (Math.abs(lx) < .3 || slide > .05) et = lerp(et, slide > .05 ? auto / (Math.abs(auto) + .04) * Math.max(Math.abs(auto) * (1 + slide * .5), slide * Math.min(lerp(.68, 1.05, smooth(.90, .58, n.y)), Math.max(sn.to * 1.08, lim * .95))) : auto, slide > .05 ? 1 : 1 - Math.abs(lx) / .3); if (lx && slide < .05) { const a = (sp * sp * S.kappa + G * r.y) * Math.sign(lx); if (a > 0) et = Math.sign(lx) * Math.max(et * Math.sign(lx), Math.min(sn.to, bite(sn, 1.25 * a / hold)) * Math.min(1, am / .08)); } /* the feet tip the board far enough for the snow to hold what the turn asks: a little on a groomed run, a lot more on ice */ if (trip) et = lerp(et, auto * .5, trip); // let go of the brake and the edge comes off the snow: the board swings back under the rider and he runs on the way he was going, or with the stick held to one side it comes round as far as a turn that way begins. On a steep face nobody lets go of the edge
     const off = Math.atan2(vl, Math.abs(vf)) + Math.sign(lean) * smooth(.15, .6, am) * 24 * DEG; if (slide > .05) S.swing = 1; else if (S.swing) S.swing = sp < 1.6 || pr > .3 ? 0 : Math.max(0, S.swing - 10 * smooth(.14, .03, Math.abs(off)) * dt); const back = slide > .05 ? 0 : S.swing * smooth(1.6, 3.4, sp) * smooth(.74, .86, n.y); if (back) et = lerp(et, auto * .2, back); et *= 1 - pr * .85; if (pr > .3) et -= clamp(vl * .05, -.14, .14); // sideways on one end, the edge in front stays up
     S.edgeV += ((et - S.edge) * 155 - S.edgeV * 21.5) * dt; /* it is a whole body that has to come over from one side to the other */ S.edge = clamp(S.edge + S.edgeV * dt, -1.15, 1.15);
     const E = Math.abs(S.edge), eng = smooth(sn.from, sn.to, E);
@@ -373,7 +376,7 @@ export class Rider {
       if (eng < .6 && pr < .3 && sp > 1.5 && Math.abs(slipA) < 1.35) want -= slipA * S.sw * lerp(2.6, .6, Math.abs(lean)); // a flat board straightens out
       if (trip > .01) { want -= slipA * S.sw * 5 * trip; k = Math.max(k, 10 * trip); } if (back) { want = lerp(want, clamp(-off * S.sw * 7, -5.5, 5.5), back); k = Math.max(k, 18 * back); }
     }
-    let pf = 1; if (S.push && slide < .1 && sp < 5) { // standing sideways and pushing off, the front foot swings to where you look first, and on a steep hill that end drops into the fall line
+    let pf = 1; if (S.push && slide < .1 && sp < 5 && S.shy <= 0) { // standing sideways and pushing off, the front foot swings to where you look first, and on a steep hill that end drops into the fall line
       const st = smooth(.97, .88, n.y), l = Math.hypot(n.x, n.z) || 1, d = wrap(Math.atan2(lerp(S.camF.x, n.x / l, st), -lerp(S.camF.z, n.z / l, st)) - Math.atan2(f.x * S.sw, -f.z * S.sw)), w = smooth(.3, .6, Math.abs(d)) * smooth(5, 3, sp) * (1 - Math.min(1, Math.abs(I.lx) * 1.4)); want = lerp(want, -Math.sign(d) * Math.min(3.2, Math.abs(d) * 3), w); k = lerp(k, 13, w); pf = lerp(1, clamp(Math.cos(d), .2, 1), w);
     }
     let trail = 0; if (pr > .3) { // butter: one end is down. A throw from the snow carries the board round and the tip drags it to a stop; turned shoulders steer the tip into a slow spin
@@ -392,7 +395,7 @@ export class Rider {
     f.applyAxisAngle(n, S.yawRate * dt + trail); S.turned += S.yawRate * dt + trail; S.basis(); vf = v.dot(f);
 
     // --- drag, base friction, thin air & ridge wind, rock wear & hidden sharks
-    const cda = lerp(.66, .38, clamp(S.crouch * 1.1)), T = S.ter, rho = airDensity(p.y); if (!T.air && --S.windT <= 0) { S.windT = 8; S.windK = windExposure(T, p.x, p.z); } _a.copy(v); _a.x -= T.air?.x ?? (T.wind || 0) * .6 * S.windK; _a.z -= T.air?.z ?? (T.windZ || 0) * .6 * S.windK; /* T.air: the gusts of wind.js, as they reach the rider */
+    const cda = lerp(.60, .33, clamp(S.crouch * 1.1)), T = S.ter, rho = airDensity(p.y); if (!T.air && --S.windT <= 0) { S.windT = 8; S.windK = windExposure(T, p.x, p.z); } _a.copy(v); _a.x -= T.air?.x ?? (T.wind || 0) * .6 * S.windK; _a.z -= T.air?.z ?? (T.windZ || 0) * .6 * S.windK; /* T.air: the gusts of wind.js, as they reach the rider */
     _b.set(0, -G, 0).addScaledVector(_a, -.5 * rho * cda * _a.length() / MASS);
     const mu = lerp(.075, .031, su.wax) * sn.glide * (1 + sn.wet * .01 * Math.max(0, sp - 6)) * (1 + 1.15 * S.wear) + pr * .012; let drag = mu * G * clamp(S.load, 0, 5); /* pressed into a bend at three times your weight, the snow holds you back three times as hard; rock scratches slow the base */
     // Loose snow: slow, the board sinks and ploughs. With speed it planes near the top. Weight over the tail lifts the nose out, weight over the nose drives it under
@@ -408,8 +411,8 @@ export class Rider {
     v.addScaledVector(_b, dt);
 
     // --- edge friction: holds while the edge tracks, then drops to a kinetic skid once it lets go
-    vl = v.dot(r); const lead = S.edge * vl > 0 && Math.abs(vl) > .35, kin = slide > .05 ? lerp(1.1, sn.skid * G * lerp(.27, .84, slide), eng) : lerp(1.1, lerp(sn.skid * G * .77, hold * .92, slash), eng);
-    let cap = lerp(1.2 + sn.deep * 4, hold, eng); cap = kin + (Math.max(cap, kin) - kin) * Math.exp(-Math.max(0, Math.abs(vl) - .25) / sn.brittle); cap = pr > .3 ? .9 * Nf : steepCap(sn, hold, kin, cap, n.y, slide, vl, eng, Nf); if (sf.rock) cap *= .4; { const l = Math.max(back, slide > .05 && pr < .3 ? smooth(.05, .3, slide) * smooth(1.0, .5, Math.abs(slipA)) * smooth(2, 5, sp) * smooth(.74, .86, n.y) : 0); if (l) cap *= 1 - .75 * l; } // whoever swings the board round makes it light first, on the way across and on the way back: it turns under him and does not carve him off his line
+    vl = v.dot(r); const lead = S.edge * vl > 0 && Math.abs(vl) > .35, kin = slide > .05 ? lerp(1.1, sn.skid * G * lerp(.27, .84, slide), eng) : lerp(1.1, lerp(sn.skid * G * .77, hold * .92, smooth(0, .3, slash)), eng);
+    let cap = lerp(1.2 + sn.deep * 4, hold, eng); cap = kin + (Math.max(cap, kin) - kin) * Math.exp(-Math.max(0, Math.abs(vl) - Math.max(.25, hold * Nf / 40 + .06)) / sn.brittle); cap = pr > .3 ? .9 * Nf : steepCap(sn, hold, kin, cap, n.y, slide, vl, eng, Nf); if (sf.rock) cap *= .4; { const l = Math.max(back, slide > .05 && pr < .3 ? smooth(.05, .3, slide) * smooth(1.0, .5, Math.abs(slipA)) * smooth(2, 5, sp) * smooth(.74, .86, n.y) : 0); if (l) cap *= 1 - .75 * l; } // whoever swings the board round makes it light first, on the way across and on the way back: it turns under him and does not carve him off his line
     // Past the limit on hard snow an edge does not slide, it skips: it bites, springs loose and bites again, ten to twenty times a second
     S.chat = damp(S.chat, sn.chatter * smooth(.45, 1.7, Math.abs(vl)) * smooth(3, 8, sp) * eng * clamp(S.nl), 12, dt); if (S.chat > .02) { S.chatP = (S.chatP + dt * (8 + 1.5 * Math.min(9, Math.abs(vl)))) % 1; const bite = Math.sin(S.chatP * 2 * Math.PI); cap *= 1 + .5 * S.chat * bite; S.bnV += S.chat * bite * 34 * dt; S.btV -= S.chat * bite * 34 * dt; }
     const dv = clamp(-vl * Math.min(1, lerp(240, 40, smooth(.2, .5, sp)) * dt), -cap * dt, cap * dt); /* standing still it stands still */ v.addScaledVector(r, dv);
@@ -421,8 +424,8 @@ export class Rider {
       S.popAcc = Math.max(0, S.legV * BODY); S.popT -= dt; S.popped = S.t; if (S.popT <= 0 || S.leg >= .90) { if (n.y < .8 && v.y > 1 && S.stays()) S.popT = S.popAcc = 0; /* standing up in the bend of a wall: that is a pump, not a jump */ else return S.takeoff(I); }
     }
     // pumping: extending against the extra load of a transition does real work
-    const curv = Math.max(0, S.gl - n.y) * G;
-    if (curv > 1.5 && sp > 2 && S.crouchRate < 0) v.addScaledVector(_c.copy(v).normalize(), clamp(curv * -S.crouchRate * .4 / sp, 0, 14) * dt);
+    // What the legs give is their push times the way they go: standing up in a dip, where you are heavy, and folding over a crest, where you are light, both drive you on. Moved the wrong way round on purpose, they take it away again
+    { const curv = (S.gl - n.y) * G, up = -S.crouchRate * FOLD, by = (I.rt - S.rtS) * 9; S.rtS = damp(S.rtS, I.rt, 9, dt); if (sp > 2 && S.landT > .4 && !(S.dive > .02)) { const own = smooth(.4, 1.6, Math.abs(by)) * (by * up < 0 ? 1 : 0), P = curv * up * BODY, k = curv > 1.5 && up > 0 ? Math.max(1, own) : own * (P < 0 ? .5 : 1); if (k) v.addScaledVector(_c.copy(v).normalize(), clamp(P * k / sp, -3, 12) * dt); } else if (curv > 1.5 && sp > 2 && up > 0) v.addScaledVector(_c.copy(v).normalize(), clamp(curv * up / sp, 0, 14) * dt); }
 
     // --- integrate and resolve against the snow
     const y0 = p.y, n0 = _d.copy(n); p.addScaledVector(v, dt); const h = S.normal(p, n), pen = h - p.y;
@@ -813,7 +816,7 @@ export class Rider {
   // pushing along with one foot out and up against something: turn the board along it, to the side it already points to, and get past
   along(nx, nz, side) {
     const S = this, w = S.sw, gx = S.f.x * w, gz = S.f.z * w, k = gz * nx - gx * nz, q = Math.hypot(nx, nz), lx = Math.abs(S.shyX) > .3 ? S.shyX : 0; if (!S.push || S.speed > 2.5 || q < .45 || gx * nx + gz * nz > .1 * q) return;
-    if (S.shy <= 0 || S.t - S.shyT > 1.5) { S.shyT = S.t; S.shyS = lx && Math.abs(k) < .4 ? -Math.sign(lx) : Math.abs(k) > .12 ? Math.sign(k) : Math.sign(side) || 1; } /* one way round for a moment, then look again */ const s = S.shyS; S.shyA = Math.atan2((-nz * s + nx * .25) * w, -(nx * s + nz * .25) * w); S.shy = .8;
+    if (S.shy <= 0 || S.t - S.shyT > 4) { S.shyT = S.t; S.shyS = lx && Math.abs(k) < .4 ? -Math.sign(lx) : Math.abs(k) > .12 ? Math.sign(k) : Math.sign(side) || 1; } /* one way round for a moment, then look again */ const s = S.shyS, o = .25 + .6 * Math.min(1.5, S.t - S.shyT); /* still up against it after a moment: further away from it, or it goes round and round a post */ S.shyA = Math.atan2((-nz * s + nx * o) * w, -(nx * s + nz * o) * w); S.shy = .8;
   }
   // Solid things and the rider's own body: board, shins, thighs, trunk, head and arms, each a rod with a thickness. A knock pushes that part away and turns the rest round it; too hard a knock and you are down.
   // What the base of the board does on steel is not decided here but in meet and checkRail.
