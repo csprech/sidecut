@@ -13,7 +13,7 @@ export const TAPS = 8, TAP = 7; // echoes, seven numbers each from P.tap on: sec
 export const P = Object.fromEntries(NAMES.map((k, i) => [k, i])); P.co = P.tap + TAPS * TAP; export const NP = P.co + CO * CN; // the friends around you come last (company.js)
 export const OWN = P.gale; // everything before this one belongs to the rider and is kept for the replay; the rest depends on the camera and the place
 export const M = { none: 0, ground: 1, air: 2, rail: 3, fall: 4, foot: 5, sled: 6 };
-export const K = Object.fromEntries('pop land slap railOn railOff clank fall body helmet step cut scoop pat strap tick beep tone puff thump cheer gasp bird whoop tower pass crash claps breath whump creak crack bag crust splash scrape fold snap drop mate'.split(' ').map((k, i) => [k, i + 1])), NE = 8;
+export const K = Object.fromEntries('pop land slap railOn railOff clank fall body helmet step cut scoop pat strap tick beep tone puff thump cheer gasp bird whoop tower pass crash claps breath whump creak crack bag crust splash scrape fold snap drop mate map'.split(' ').map((k, i) => [k, i + 1])), NE = 8;
 const PLATE = [[62, .30, .20], [98, .28, .32], [147, .24, .5], [205, .20, .8], [262, .17, 1.05], [345, .15, 1.2], [452, .12, 1.3], [610, .10, 1.25], [830, .075, 1], [1130, .055, .7]], BOX = [[92, .10, .5], [168, .09, .8], [243, .08, 1], [334, .07, .95], [466, .055, .8], [640, .045, .65], [905, .035, .5], [1290, .026, .34], [1830, .02, .2]], LOG = [[118, .07, .7], [214, .06, 1], [327, .05, 1], [488, .04, .8], [702, .032, .6], [1040, .024, .4], [1490, .018, .24]];
 const GUST = [.28, .085, .03], DEEP = [.62, .42, .34], WARD = [-6.5, -5.5, -3.5], LEE = [-1, 1, 6]; // wind at an ear, rumble, roar and hiss: how fast and how deep it flickers, dB for an ear that faces the wind, dB taken from one that is turned away
 
@@ -170,6 +170,8 @@ export class Synth {
     else if (k === K.scoop) { this.play('scoop', amp(-27), { lp: lerp(12000, 6000, soft) }); this.puff(420, 170, .5, .3, amp(-34), .05, 0, .35); this.kick(this.body, 30, .22, .42); }
     else if (k === K.pat) { this.play('pat', amp(-27), { rate: .9 }); this.kick(this.body, 12, .3); }
     else if (k === K.strap) { this.play('strap', amp(-31), { pick: 1, vary: .05 }); this.play('strap', amp(-32), { pick: 2, wait: .42 }); }
+    else if (k === K.map) { const d = Math.max(.3, b || 1.6), q = 2; if (a) { this.puff(190, 900, .8, d * 1.25, amp(-24), d * .62, q); this.puff(700, 4600, 1.1, d * 1.2, amp(-32), d * .7, q); this.tone(52, 88, d * 1.1, .05, 0, 0, q); /* arrived: a soft low knock, and two quiet notes when the map is there */ this.tone(104, 78, .22, .10, 0, 0, q, d * .86); this.tone(392, 392, .9, .016, 0, 0, q, d * .86); this.tone(587, 587, 1.1, .013, 0, 0, q, d * .86 + .09); }
+      else { this.tone(587, 587, .5, .010, 0, 0, q); this.puff(4200, 520, 1.1, d * 1.1, amp(-35), d * .22, q); this.puff(1100, 150, .8, d * 1.2, amp(-27), d * .45, q); this.tone(92, 46, .34, .13, 0, 0, q, d * .9); } } // the mountain map: air that rises with the climb, and falls on the way down
     else if (k === K.tick) { this.puff(2600, 1700, 1.4, .02, .022 * (a || 1), .001, 2); this.uiK += .05 * (a || 1); }
     else if (k === K.beep) { const q = this.spot(d, e, f), D = this.away(q); this.tone(a, a, b, amp(-22 - 18 * smooth(5, 90, D)) * (c || 1), 1, .35, q, D / this.c); }
     else if (k === K.tone) this.tone(a, b || a, c, d * .55, 0, 0, 2);
