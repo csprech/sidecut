@@ -5,7 +5,7 @@ export default place => ({
   name: 'Trollaskagi', region: 'Eyjafjordur, Iceland', elev: [885, 25], level: 3, lat: 66.11, lon: -18.29, blurb: 'Volcanic basalt ridges rising straight out of the North Atlantic, just south of the Arctic Circle. The helicopter sets you down on the wind-scoured crest for nine hundred metres of ocean-view turns all the way to the sea cliffs.',
   card: [160, 650, -28, -16, 22], stand: { x: -40, z: -870 },
   drops: [
-    { id: 'crest', name: 'High crest', x: 36, z: 995, yaw: -15, note: 'Helicopter, on the 884 m summit ridge above the basalt ribs' },
+    { id: 'crest', name: 'High crest', x: 44, z: 1007, yaw: -15, note: 'Helicopter, on the 884 m summit ridge above the basalt ribs' },
     { id: 'summit', name: 'Summit ridge', x: -120, z: 975, yaw: 0, note: 'Helicopter, broad snow above the twin chutes' },
     { id: 'north', name: 'North shoulder', x: -355, z: 870, yaw: 10, note: 'Helicopter, open north flank overlooking Eyjafjordur' },
     { id: 'cirque', name: 'South shoulder', x: 330, z: 712, yaw: 0, note: 'Helicopter, on the lip of the basalt cirque' },
