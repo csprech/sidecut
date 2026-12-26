@@ -8,7 +8,7 @@ export function nameAir(r, goofy, into) { // r.spin > 0 is counter-clockwise (le
   let oop = false; if (pipe && !r.inv && rot) { oop = r.spin * r.turn < 0; rot += oop ? -180 : 180; if (oop && !rot) parts.push('Air to Fakie'); }
   // a regular rider turning left opens the chest downhill = frontside; mirrored for goofy and again for switch
   let fs = r.spin > 0; if (goofy) fs = !fs; if (swIn) fs = !fs;
-  const fl = Math.abs(r.flip), ro = Math.abs(r.roll), flipOnly = r.inv > 0 && Math.hypot(r.flip, r.roll) > 235 * r.inv && rot <= 360 * r.inv + 60 && Math.max(fl, ro) > 215 * r.inv;
+  const fl = Math.abs(r.flip), ro = Math.abs(r.roll), flipOnly = r.inv > 0 && Math.hypot(r.flip, r.roll) > 235 * r.inv && rot <= 360 * r.inv + 60 && Math.max(fl, ro) > 215 * r.inv && !(rot >= 360 && r.thr?.a < 1.1); // thrown as much round as over it stays a cork, however many flips come of it
   if (flipOnly) { if (swIn) parts.push('Switch'); parts.push((MULT[r.inv] || '') + (fl >= ro ? (r.flip < 0 ? 'Tamedog' : 'Wildcat') : ((r.roll > 0) !== goofy) !== swIn ? 'Frontflip' : 'Backflip')); }
   else if (rot >= 180) {
     if (acrossOut && !r.inv && rot >= 270 && r.railOut.dir && r.spin * r.railOut.dir < 0) parts.push('Pretzel');
