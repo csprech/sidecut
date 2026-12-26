@@ -6,7 +6,7 @@ import { BS, ROCKS, material, use } from './shaders.js'; import { BLOCKS } from 
 import { PW, PH } from '../terrain.js';
 const SIZE = 8, STEEP = .85, MAX = 1600, MARGIN = 26;
 
-const SHAPE = /* glsl */`uniform highp sampler2D uPlayH; uniform sampler2D uPlayN, uNoise; uniform vec3 uCam; uniform vec4 uRockP, uRockS; uniform float uReach; uniform vec3 uMan; attribute vec4 iA; varying vec3 vR, vB, vN, vF; varying vec4 vK; varying float vHit;
+const SHAPE = /* glsl */`uniform highp sampler2D uPlayH; uniform sampler2D uPlayN, uNoise; uniform vec3 uCam; uniform vec4 uRockP, uRockS; uniform float uReach; attribute vec4 iA; varying vec3 vR, vB, vN, vF; varying vec4 vK; varying float vHit;
 ${BS}${BLOCKS}
 float sat1(float x){ return clamp(x, 0., 1.); }
 vec2 cU(vec2 p){ return (p + vec2(512., 1024.))/vec2(1024., 2048.); }
@@ -18,14 +18,16 @@ void main(){ vec2 g = position.xy*${SIZE}.; float e = position.z*${SIZE}., R = a
   if (abs(up) > e*.55) up = s2 > e*1.8 ? (floor(q.y/s2 + .5) - q.y/s2)*s2 - .04 : 9.; if (abs(up) < e*.55){ y += up; q += vec3(.18, 1., -.12)*up; }
   for (int i = 0; i < 2; i++){ float h = bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.)) - y, m = dot(textureLod(uPlayN, cU(p), 0.).rg, k); p -= k*clamp(h/max(m, .6), -1., 1.); }
   B = vec3(p.x, bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.)), p.y); vec2 c = cU(p), w = vec2(9./1024., 9./2048.); vec4 n0 = textureLod(uPlayN, c, 0.), n1 = textureLod(uPlayN, c, 1.6), n3 = textureLod(uPlayN, c, 3.); float slope = length(n1.rg), d = distance(B, uCam), edge = min(508. - abs(p.x), 1020. - abs(p.y));
-  vN = normalize(vec3(-n1.r, 1., -n1.g)); float bw = bkBare(n0.b, n3.b, q, textureLod(uNoise, B.xz*.021 + .3, 0.).r, w3, 0.), rk = smoothstep(.40, .60, bw)*smoothstep(2., 12., edge), hi = smoothstep(.8, 1.7, slope)*smoothstep(uReach, uReach*.6, d)*smoothstep(1.2, 4.5, d)*smoothstep(1.2, 4., distance(B, uMan)); // round the rider it lies on the wall he really rides on, or his legs would be inside the rock
+  vN = normalize(vec3(-n1.r, 1., -n1.g)); float bw = bkBare(n0.b, n3.b, q, textureLod(uNoise, B.xz*.021 + .3, 0.).r, w3, 0.), rk = smoothstep(.40, .60, bw)*smoothstep(2., 12., edge), hi = smoothstep(.8, 1.7, slope)*smoothstep(uReach, uReach*.6, d);
   // how the skin leans here, evened out over the squares beside it: snow and light follow this
   vec3 T1 = normalize(vec3(n1.g, 0., -n1.r) + 1e-5), T2 = cross(vN, T1); vec2 j1 = bkA(), j2 = j1*.56 + vec2(-j1.y, j1.x)*.83; mat3 M = mat3(vec3(j1.x, uRockS.z, j2.x), vec3(.18, 1., -.12), vec3(j1.y, uRockS.w, j2.y)); vec3 d1 = M*T1*e, d2 = M*T2*e; hi *= rk*mix(.15, 1., smoothstep(.5, .85, bw));
   // how high the wall is that this belongs to. Big blocks stand out metres: right on a face, but a step of rock between two fields of snow would turn into a row of teeth
   vec2 up1 = n1.rg/max(slope, .05)*3.; float tall = textureLod(uPlayH, cU(p + up1), 0.).r - textureLod(uPlayH, cU(p - up1), 0.).r - 4.5, big = max(sat1((tall - 9.)/9.), sat1(tall/9. + .6*smoothstep(.5, .95, n3.b))*smoothstep(.15, .6, n3.b)); vec2 m = vec2(big, fine*mix(.55, 1., big));
-  float a1 = rise(q + d1, S, m), b1 = rise(q - d1, S, m), a2 = rise(q + d2, S, m), b2_ = rise(q - d2, S, m), out0 = rise(q, S, m)*.4 + (a1 + b1 + a2 + b2_)*.15; vF = normalize(vN - (T1*(a1 - b1) + T2*(a2 - b2_))/(2.*e)*hi); // corners are worn: the height is shared with the spots beside it
+  // how far a block may stand out, in metres. Where a board can ride (up to 57 degrees) it is the thickness of two fingers, and only on walls nobody stands on do ledges come out. It depends on the place alone: a block that shrank as the rider came near looked as if it sank into the ground
+  float room = mix(.05, mix(1.2, 3., big), smoothstep(mix(1.75, 1.55, big), mix(3.2, 2.5, big), slope));
+  float a1 = rise(q + d1, S, m), b1 = rise(q - d1, S, m), a2 = rise(q + d2, S, m), b2_ = rise(q - d2, S, m), out0 = rise(q, S, m)*.4 + (a1 + b1 + a2 + b2_)*.15; float keep = exp(-out0*hi/room); out0 = room*(1. - keep); vF = normalize(vN - (T1*(a1 - b1) + T2*(a2 - b2_))/(2.*e)*hi*keep); // corners are worn: the height is shared with the spots beside it
   vK = vec4(rk, smoothstep(.006, .034, (textureLod(uPlayN, c + vec2(w.x, 0.), 1.).r - textureLod(uPlayN, c - vec2(w.x, 0.), 1.).r + textureLod(uPlayN, c + vec2(0., w.y), 1.).g - textureLod(uPlayN, c - vec2(0., w.y), 1.).g)/18.)*smoothstep(.6, 1., slope), g);
-  vB = B - uCam; vR = vB + normalize(vec3(-mix(n1.rg, n3.rg, .5), 1.).xzy)*mix(-.6, mix(.02, .10, smoothstep(1.2, 4., distance(B, uMan))) + out0*hi, smoothstep(.3, .7, rk)); vec4 e4 = viewMatrix*vec4(vR + uCam, 1.); e4.xyz *= 1. + ax*.06/max(length(e4.xyz), .5); vHit = hit > .5 ? 1. : -1e4; vec4 cl = projectionMatrix*e4; float cw = max(abs(cl.w), 1.); gl_Position = hit > .5 ? cl : vec4(cl.xy, cw*2., cw); }`; // at corners squares of both kinds cover the same wall: one kind lies a hand's width behind, or they would flicker through each other
+  vB = B - uCam; vR = vB + normalize(vec3(-mix(n1.rg, n3.rg, .5), 1.).xzy)*mix(-.6, .04 + out0, smoothstep(.3, .7, rk)); vec4 e4 = viewMatrix*vec4(vR + uCam, 1.); e4.xyz *= 1. + ax*.06/max(length(e4.xyz), .5); vHit = hit > .5 ? 1. : -1e4; vec4 cl = projectionMatrix*e4; float cw = max(abs(cl.w), 1.); gl_Position = hit > .5 ? cl : vec4(cl.xy, cw*2., cw); }`; // at corners squares of both kinds cover the same wall: one kind lies a hand's width behind, or they would flicker through each other
 // where a wall jumps back behind an edge, the skin would be drawn across the gap. Such triangles are far longer than the square they belong to, and are left out. b is measured from the camera, or the steps of the numbers high above the sea show
 const GAP = /* glsl */`bool gap(vec3 b, vec2 g){ vec3 x = dFdx(b), y = dFdy(b); vec2 u = dFdx(g), v = dFdy(g); float D = abs(u.x*v.y - u.y*v.x); return length(cross(x, y)) > 2.6*max(D, 1e-9); }`;
 const LOOK = /* glsl */`varying vec3 vR, vB, vN, vF; varying vec4 vK; varying float vHit;
@@ -50,12 +52,12 @@ export function cragTiles(T) {
 
 export class Crags {
   constructor(engine) {
-    this.e = engine; this.reach = 0; this.tiles = { n: 0 }; const reach = this.uReach = { value: 140 }, U = { ...use('uPlayH', 'uPlayN', 'uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW'), uReach: reach, uMan: this.uMan = { value: new THREE.Vector3(0, -1e4, 0) } };
+    this.e = engine; this.reach = 0; this.tiles = { n: 0 }; const reach = this.uReach = { value: 140 }, U = { ...use('uPlayH', 'uPlayN', 'uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW'), uReach: reach };
     this.mat = material({ vert: SHAPE, frag: LOOK, side: THREE.FrontSide, uniforms: U }); this.dep = new THREE.ShaderMaterial({ vertexShader: SHAPE, fragmentShader: `varying vec3 vB; varying vec4 vK; varying float vHit; ${GAP} void main(){ if (vHit < .5 || gap(vB, vK.zw)) discard; gl_FragColor = vec4(1.); }`, uniforms: { ...U, ...use('uNoise', 'uCam') }, side: THREE.DoubleSide });
     // squares with cells of 20, 33, 50 and 80 cm, by distance, each once for the picture and once for the shadows, which also need what stands behind you
     const still = new THREE.Matrix4(); this.sets = [40, 24, 16, 10].map(n => { const [pos, ix] = grid(n), mk = () => { const g = new THREE.InstancedBufferGeometry(), b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', pos); g.setIndex(ix); g.setAttribute('iA', b); g.instanceCount = 0; return { g, b, n: 0 }; }, see = mk(), cast = mk();
       const m = new THREE.Mesh(see.g, this.mat); m.frustumCulled = false; m.renderOrder = -6; m.visible = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; engine.scene.add(m); const sh = { geometry: cast.g, matrixWorld: still, visible: false }; engine.caster(sh, this.dep, 1); return { see, cast, m, sh }; });
-    engine.early.push((dt, focus) => { if (focus) this.uMan.value.copy(focus); this.pick(); }); this.fr = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.ball = new THREE.Sphere();
+    engine.early.push(() => this.pick()); this.fr = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.ball = new THREE.Sphere();
   }
   setQuality(k) { this.reach = 130 * k; this.close = 11 * k; this.fine = 30 * k; this.mid = 66 * k; this.uReach.value = Math.max(1, this.reach); }
   load(T) { this.tiles = this.reach ? cragTiles(T) : { n: 0 }; }
