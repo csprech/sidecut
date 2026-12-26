@@ -14,7 +14,7 @@ export class Keep {
   reset() { this.at.L.on = this.at.R.on = false; this.at.L.h = this.at.R.h = 0; }
   body(P, s, jw, pw, face) { // what is in the way: two rods for the trunk, which is wider than it is deep, the thighs, the shins, and the head
     const R = this.rods, sg = s === 'L' ? 1 : -1; up.subVectors(P.neck, P.pelvis).normalize(); cl.crossVectors(P.chestU, P.chestF); const wide = lerp(.125, .150, jw), leg = lerp(.082, .108, pw); let i = 0;
-    for (const k of [1, -1]) { const q = R[i++]; q[0].copy(P.pelvis).addScaledVector(up, .02).addScaledVector(cl, k * .045); q[1].copy(P.neck).addScaledVector(up, -.16).addScaledVector(cl, k * .055); q[2] = k === sg ? wide : wide * .9; }
+    for (const k of [1, -1]) { const q = R[i++]; q[0].copy(P.pelvis).addScaledVector(up, -.05).addScaledVector(cl, k * .060); q[1].copy(P.neck).addScaledVector(up, -.16).addScaledVector(cl, k * .055); q[2] = k === sg ? wide : wide * .9; }
     for (const k of ['L', 'R']) { let q = R[i++]; q[0].copy(P['hi' + k]).lerp(P['kn' + k], .12); q[1].copy(P['kn' + k]); q[2] = leg; q = R[i++]; q[0].copy(P['kn' + k]); q[1].copy(P['an' + k]); q[2] = leg * .95; }
     const h = R[i]; h[0].copy(P.neck).lerp(P.crown, .30); h[1].copy(P.neck).lerp(P.crown, .72); h[2] = face ? -1 : .125; // a hand that has work to do at the goggles may touch them
   }
