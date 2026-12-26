@@ -6,6 +6,7 @@ import { clamp, lerp, smooth } from '../util.js'; import { wearing, BODY, FABRIC
 import { png16 } from '../world.js'; import { J, H } from '../pose.js'; import { BONES, BI, Rig } from '../skeleton.js'; import { Cloth, spot, AROUND, TALL } from './cloth.js'; import { Stuck } from './stuck.js'; import { BOARDS, BOARD, boardGeo, bindings } from './boardMesh.js';
 export { BOARDS }; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+import { finishGear } from './gear.js';
 let KIT = null; // the unpacked file, stored as a lossless picture: every part with its quads, weights and shapes
 const COARSE = { slim: 1, wide: 1, short: 1, long: 1 };
 class Piece { // garments: the first n0 points are a coarse net, the others lie between those (`up`: between which)
@@ -35,7 +36,7 @@ export async function loadRider() {
   if (KIT) return KIT; const [buf, face] = await Promise.all([png16('./assets/rider/rider.png').then(p => p.a.buffer), new THREE.TextureLoader().loadAsync('./assets/rider/head.webp')]); face.colorSpace = THREE.SRGBColorSpace; face.flipY = false; face.anisotropy = 8;
   const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), parts = {}; for (const [k, p] of Object.entries(h.parts)) parts[k] = new Piece(p, buf, 4 + n);
   for (const k of ['jacket', 'pants']) { const p = parts[k], Q = p.quads, s = new Float32Array(p.n), c = new Uint8Array(p.n); for (const i of Q) c[i] += 2; for (let b = 0; b < 4; b++) { const a = p.ao.subarray(b * p.n, (b + 1) * p.n); s.fill(0); for (let i = 0; i < Q.length; i++) s[Q[i]] += a[Q[i - i % 4 + (i + 1) % 4]] + a[Q[i - i % 4 + (i + 3) % 4]]; for (let i = 0; i < p.n; i++) if (c[i]) a[i] = Math.max(a[i], s[i] / c[i] * .85); } } // a fold that goes through itself had points without any light, which looked like holes
-  if (h.bones.join() !== BONES.join()) throw Error('the rider file belongs to another skeleton'); return KIT = { parts, face, poses: h.poses };
+  if (h.bones.join() !== BONES.join()) throw Error('the rider file belongs to another skeleton'); finishGear(parts); return KIT = { parts, face, poses: h.poses };
 }
 // Puts a garment into one of the poses it was draped in: where every point is, and the frame the cloth has there (the shader has the same sum)
 function posed(P, d, p, M, n) {
@@ -75,12 +76,23 @@ export class RiderMesh {
     this.e = engine; this.rig = new Rig(); this.t = -1; this.cloth = new Cloth(); this.air = [0, 0, 0]; this.stuck = new Stuck(); this.lung = 0; this.puffed = 0; this.was = V(1e9); this.mix = Array.from({ length: 5 }, () => [1, 0, 0, 0]);
     const ct = this.ct = new THREE.DataTexture(new Uint16Array(AROUND * TALL * 4), AROUND, TALL, THREE.RGBAFormat, THREE.HalfFloatType); ct.wrapS = THREE.RepeatWrapping; ct.minFilter = ct.magFilter = THREE.LinearFilter; ct.needsUpdate = true;
     const f = like ? { texture: like.u.uWeave.value } : new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 }), fm = like ? null : fsq(FABRIC, {});
-    this.u = { uB: { value: this.rig.M }, uSnow: { value: this.stuck.a }, uLeg: { value: new THREE.Vector4() }, uArm: { value: V() }, uHem: { value: .8 }, uFace: { value: KIT.face }, uC: { value: Array.from({ length: 11 }, () => V()) }, uC2: { value: V() }, uWear: { value: new THREE.Vector4() }, uFab: { value: new THREE.Vector4() }, uWord: { value: like ? like.u.uWord.value : wordmark() }, uCloth: { value: ct }, uThigh: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uWeave: { value: f.texture }, uFlap: { value: 0 }, uDust: { value: 0 }, uCold: { value: .5 }, uFill: { value: .3 }, uTime: G.uTime, uMidH: G.uMidH }; const mat = defines => material({ ...BODY, frag: veil(BODY.frag), defines, side: THREE.DoubleSide, uniforms: this.u }); this.mats = [[{ SEWN: 1 }, { GEAR: 1 }].map(mat), mat({ SEWN: 1, GEAR: 1 })]; // cloth and gear apart, which is quicker to draw; and in one go for Low, which is quicker to hand over
+    this.u = { uCuff: { value: false }, uB: { value: this.rig.M }, uSnow: { value: this.stuck.a }, uLeg: { value: new THREE.Vector4() }, uArm: { value: V() }, uHem: { value: .8 }, uFace: { value: KIT.face }, uC: { value: Array.from({ length: 11 }, () => V()) }, uC2: { value: V() }, uWear: { value: new THREE.Vector4() }, uFab: { value: new THREE.Vector4() }, uWord: { value: like ? like.u.uWord.value : wordmark() }, uCloth: { value: ct }, uThigh: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uWeave: { value: f.texture }, uFlap: { value: 0 }, uDust: { value: 0 }, uCold: { value: .5 }, uFill: { value: .3 }, uTime: G.uTime, uMidH: G.uMidH }; const mat = defines => material({ ...BODY, frag: veil(BODY.frag), defines, side: THREE.DoubleSide, uniforms: this.u }); this.mats = [[{ SEWN: 1 }, { GEAR: 1 }].map(mat), mat({ SEWN: 1, GEAR: 1 })]; // cloth and gear apart, which is quicker to draw; and in one go for Low, which is quicker to hand over
     this.dep = new THREE.ShaderMaterial({ defines: { CAST: 1 }, vertexShader: BODY.vert, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: this.u, side: THREE.DoubleSide }); this.body = new THREE.Mesh(new THREE.BufferGeometry(), this.mats[0]); this.body.frustumCulled = false; engine.scene.add(this.body); this.bc = engine.caster(this.body, this.dep, 2);
-    this.bu = { uBend: { value: V() }, uA: { value: V() }, uBB: { value: V() }, uCC: { value: V() }, uKind: { value: 0 }, uCake: { value: .45 }, uWord: this.u.uWord }; this.bmat = material({ ...BOARD, frag: veil(BOARD.frag), uniforms: this.bu }); this.board = new THREE.Mesh(new THREE.BufferGeometry(), this.bmat); this.board.frustumCulled = false; this.board.matrixAutoUpdate = false; engine.scene.add(this.board);
+    this.bu = { uArt: { value: null }, uCustom: { value: false }, uFill: this.u.uFill, uBend: { value: V() }, uA: { value: V() }, uBB: { value: V() }, uCC: { value: V() }, uKind: { value: 0 }, uCake: { value: .45 }, uWord: this.u.uWord }; this.bmat = material({ ...BOARD, frag: veil(BOARD.frag), uniforms: this.bu }); this.board = new THREE.Mesh(new THREE.BufferGeometry(), this.bmat); this.board.frustumCulled = false; this.board.matrixAutoUpdate = false; engine.scene.add(this.board);
     this.bdep = new THREE.ShaderMaterial({ vertexShader: BOARD.vert, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: this.bu, side: THREE.DoubleSide }); this.dc = engine.caster(this.board, this.bdep, 2); this.v = {}; for (const k of NAMES) this.v[k] = V(); this.worn = setup;
     const r = engine.r, build = (m, s) => r.compile(m, engine.cam, s); this.begin = () => { this.begin = null; this.style(this.worn); r.setRenderTarget(fm ? f : engine.main); if (fm) build(new THREE.Mesh(new THREE.BufferGeometry(), fm), engine.scene); build(this.body, engine.scene); build(this.board, engine.scene); build(this.bc.m, engine.shadowScene); build(this.dc.m, engine.shadowScene); r.setRenderTarget(null); }; queueMicrotask(() => this.begin?.()); // dressed once the graphics settings are known, and the driver builds the shaders while the mountain loads
     if (fm) this.weave = () => { pass(r, fm, f); r.setRenderTarget(null); fm.dispose(); this.weave = null; };
+  }
+  boardArt(canvas) {
+    const u = this.bu;
+    u.uArt.value?.dispose();
+    u.uCustom.value = !!canvas;
+    u.uArt.value = null;
+    if (!canvas) return;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    u.uArt.value = tex;
   }
   style(s) {
     this.worn = s; const w = wearing(s), fine = this.fine = this.e.q.cloth !== 0, cut = [w.jw, w.jl, w.pw, w.pl, w.top, w.head, w.hands, w.pack, w.mask, fine].join(); if (cut !== this.cut) { this.cut = cut; this.sculpt(w, fine); this.mat = this.body.material = this.mats[fine ? 0 : 1]; } w.c.forEach((h, i) => this.u.uC.value[i]?.copy(lin(h))); this.u.uC.value[10].copy(lin('#17181b')); this.u.uWear.value.set(w.top, w.pat, w.legs, w.head); this.u.uFab.value.set(w.top === 2 ? 2 : w.shell, w.cloth, w.mask, w.pack); this.u.uC2.value.copy(lin(w.c2)); const b = BOARDS[s.boardGfx] || BOARDS[4]; this.bu.uA.value.copy(lin(b.a)); this.bu.uBB.value.copy(lin(b.b)); this.bu.uCC.value.copy(lin(b.c)); this.bu.uKind.value = b.k;

@@ -1,4 +1,6 @@
 // Menus. Plain DOM over the live scene, fully usable with a controller, a keyboard or a mouse.
+import { boardStudio } from './boardStudio.js';
+import { equip } from './boardArt.js';
 import { KINDS } from './weather.js'; import { LOCATIONS, TEMPLATES, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { PRESETS } from './render/engine.js'; import { BOARDS } from './render/riderMesh.js'; import { OUTFITS, PACKS, TOPS, HEADS, HANDS, PATS, MASKS, SIZES, CUTS, sizes, wearing } from './render/clothes.js'; import { GRABS, GRABS2, defaultSetup } from './physics.js';
 import { LESSONS } from './lessons.js'; import { Atlas } from './atlas.js'; import { mountains, decode, copy, saveOpt } from './store.js'; import { controlsPage } from './controls.js'; import { VIEWS, quiet } from './camera.js'; import { advise } from './bench.js'; import { tourPage } from './tourpage.js'; import { STOPS } from './tour.js'; import { WHOLE, LEVELS as LEVEL } from './savings.js';
 
@@ -42,14 +44,14 @@ export class UI {
     inp.onKind = k => { relabel(inp); if (k !== 'key') { document.body.classList.add('nav-on'); if (this.active) this.ensure(); } };
   }
   get active() { return this.modal || this.stack.at(-1)?.el; }
-  get solid() { const s = this.stack.at(-1)?.name; return s === 'locations' || s === 'place'; } // nothing of the mountain can be seen behind these pages, so it is not drawn
+  get solid() { const s = this.stack.at(-1)?.name; return s === 'studio' || s === 'locations' || s === 'place'; } // nothing of the mountain can be seen behind these pages, so it is not drawn
 
   // ---- navigation
   open(name, arg) { const el = this[name](arg); el.classList.add('screen'); if (this.stack.length) this.stack.at(-1).el.hidden = true; this.stack.push({ name, arg, el }); this.root.append(el); this.focus(null); this.app.screen?.(name); return el; }
   refresh() { const s = this.stack.at(-1); if (!s) return; const top = s.el.scrollTop, i = this.items().indexOf(this.f), el = this[s.name](s.arg); el.classList.add('screen'); s.el.replaceWith(el); s.el = el; el.scrollTop = top; const it = this.items(); this.focus(it[Math.min(Math.max(0, i), it.length - 1)] || null, true); }
   back() {
     if (this.modal) { this.modal.remove(); this.modal = null; this.app.audio.tick(); this.focus(this.prevF?.isConnected ? this.prevF : null, true); return; }
-    const s = this.stack.at(-1); if (!s) return; if (this.stack.length === 1) { this.app.backFrom(s.name); return; }
+    const s = this.stack.at(-1); if (!s || s.el.beforeBack?.() === false) return; if (this.stack.length === 1) { this.app.backFrom(s.name); return; }
     this.stack.pop(); s.el.remove(); const t = this.stack.at(-1); t.el.hidden = false; this.fpsTick = this.late = null; this.app.audio.tick(); this.refresh(); this.app.screen?.(t.name);
   }
   clear() { for (const s of this.stack) s.el.remove(); this.stack = []; this.modal?.remove(); this.modal = null; this.f = null; this.fpsTick = this.late = null; document.activeElement?.blur?.(); }
@@ -125,14 +127,25 @@ export class UI {
       h('.rh', {}, 'Got a code from someone?'), h('div', { style: { display: 'grid', gap: '1rem', marginTop: '1rem', maxWidth: '56rem' } }, code, h('.row', {}, h('button.btn', { onclick: act(async () => { const s = await decode(code.value); if (!await mountains.save(s)) throw new Error('There is no room left in this browser. Delete a mountain and try again.'); this.refresh(); this.toast(s.name + ' added to your mountains.'); }) }, 'Add to my mountains'))));
   }
   showCode(c) { this.dialog('Mountain code', h('textarea', { value: c, readOnly: true, onfocus: e => e.target.select() }), [['Close']]); }
+  studio() { return boardStudio(this); }
   rider() {
     const A = this.app, o = A.opt.setup, sync = () => { A.game.setup(); saveOpt(A.opt); }, set = k => v => { o[k] = v; sync(); }, S = (k, label, small, min, max, step, fmt) => row(label, small, slider(() => o[k] ?? defaultSetup[k], set(k), min, max, step, fmt)), pct = v => Math.round(v * 100) + '%';
     const PAL = [null, '#b8321d', '#c98a1e', '#d6c23a', '#3f6b2f', '#1f4a40', '#2c6f8f', '#24405f', '#5b3a8c', '#a8456b', '#e4e1d8', '#7a7f86', '#3b2d24', '#17181b'], NM = ['From outfit', 'Rust', 'Ochre', 'Yellow', 'Moss', 'Spruce', 'Lake', 'Navy', 'Purple', 'Berry', 'Off-white', 'Grey', 'Brown', 'Black'];
-    const tint = i => pick(() => o.tint?.[i] ?? null, v => { o.tint = { ...(o.tint || {}), [i]: v }; const c = [...OUTFITS[o.outfit].c]; for (const k in o.tint) if (o.tint[k]) c[k] = o.tint[k]; o.colors = Object.values(o.tint).some(Boolean) ? c : null; sync(); }, PAL.map((c, i) => [c, c ? [sw(c), ' ' + NM[i]] : NM[0]])), jacket = tint(0), pants = tint(1), part = (k, names) => pick(() => wearing(o)[k], v => { o.wear = { ...(o.wear || {}), [k]: v }; sync(); }, names.map((n, i) => [i, n])), top = part('top', TOPS), head = part('head', HEADS), hands = part('hands', HANDS), pat = part('pat', PATS), pack = part('pack', PACKS), mask = part('mask', MASKS);
+    const tint = i => pick(() => o.tint?.[i] ?? null, v => { o.tint = { ...(o.tint || {}), [i]: v }; const c = [...OUTFITS[o.outfit].c]; for (const k in o.tint) if (o.tint[k]) c[k] = o.tint[k]; o.colors = Object.values(o.tint).some(Boolean) ? c : null; sync(); }, PAL.map((c, i) => [c, c ? [sw(c), ' ' + NM[i]] : NM[0]])), jacket = tint(0), pants = tint(1), boots = tint(2), lens = tint(5), part = (k, names) => pick(() => wearing(o)[k], v => { o.wear = { ...(o.wear || {}), [k]: v }; sync(); }, names.map((n, i) => [i, n])), top = part('top', TOPS), head = part('head', HEADS), hands = part('hands', HANDS), pat = part('pat', PATS), pack = part('pack', PACKS), mask = part('mask', MASKS);
     const same = c => SIZES.every(([k]) => Math.abs(sizes(o)[k] - c[k]) < .005), cut = pick(() => CUTS.findIndex(c => same(c[1])), i => { o.size = { ...CUTS[i][1] }; sync(); for (const b of bars) b.sync(); }, CUTS.map((c, i) => [i, c[0]])), bars = SIZES.map(([k, , a, b]) => slider(() => sizes(o)[k], v => { o.size = { ...sizes(o), [k]: v }; cut.sync(); clearTimeout(this.szT); this.szT = setTimeout(sync, 40); }, 0, 1, .01, v => v < .04 ? a : v > .96 ? b : Math.round(v * 100) + '%'));
-    const box = h('.index'); box.append(...this.header('Rider', null), h('div', {},
-      sec('Fit', row('Outfit', null, pick(() => o.outfit, v => { o.colors = null; o.tint = null; o.wear = null; o.outfit = v; sync(); for (const c of [jacket, pants, top, head, hands, pat, pack, mask]) c.sync(); }, OUTFITS.map((f, i) => [i, [sw(f.c[0]), sw(f.c[1]), ' ' + f.name]]))), row('Cut', 'Sets the four sliders below', cut), ...SIZES.map(([, name], i) => row(name, null, bars[i]))), sec('Clothes', row('Top', null, top), row('Pattern', null, pat), row('Jacket', null, jacket), row('Pants', null, pants), row('Head', 'Contests always use a helmet', head), row('Neck warmer', null, mask), row('Hands', null, hands), row('Pack', 'Left at the start in contests', pack)),
-      sec('Board', row('Stance', 'Regular leads with the left foot, goofy with the right', pick(() => o.goofy, set('goofy'), [[false, 'Regular'], [true, 'Goofy']])), row('Style', 'How the rider stands. Rides the same', pick(() => o.style || 0, set('style'), [[0, 'Relaxed'], [1, 'Aggressive'], [2, 'Technical']])), row('Graphic', null, pick(() => o.boardGfx, set('boardGfx'), BOARDS.map((b, i) => [i, [sw(b.a), sw(b.b), ' ' + b.name]]))),
+    const views = h('.row.gearViews', {}, ['Full rider', 'Goggles', 'Boots', 'Bindings'].map((name, i) =>
+      h('button.btn.sm', { 'aria-pressed': String(i === 0), onclick: e => {
+        A.game.inspectGear = i ? name : null;
+        for (const b of views.children) b.setAttribute('aria-pressed', b === e.currentTarget);
+      } }, name)));
+    const artLabel = h('span', {}, A.game.mesh.design?.name || 'Add your artwork');
+    const stock = v => {
+      if (A.game.mesh.design) { equip(A.game.mesh, null); artLabel.textContent = 'Add your artwork'; }
+      set('boardGfx')(v);
+    };
+    const box = h('.index'); box.append(...this.header('Rider', null), h('button.studioLink', { onclick: () => this.open('studio') }, 'Board studio', artLabel, '↗'), views, h('div', {},
+      sec('Fit', row('Outfit', null, pick(() => o.outfit, v => { o.colors = null; o.tint = null; o.wear = null; o.outfit = v; sync(); for (const c of [jacket, pants, boots, lens, top, head, hands, pat, pack, mask]) c.sync(); }, OUTFITS.map((f, i) => [i, [sw(f.c[0]), sw(f.c[1]), ' ' + f.name]]))), row('Cut', 'Sets the four sliders below', cut), ...SIZES.map(([, name], i) => row(name, null, bars[i]))), sec('Clothes', row('Top', null, top), row('Pattern', null, pat), row('Jacket', null, jacket), row('Pants', null, pants), row('Head', 'Contests always use a helmet', head), row('Neck warmer', null, mask), row('Goggle lens', null, lens), row('Boots', null, boots), row('Hands', null, hands), row('Pack', 'Left at the start in contests', pack)),
+      sec('Board', row('Stance', 'Regular leads with the left foot, goofy with the right', pick(() => o.goofy, set('goofy'), [[false, 'Regular'], [true, 'Goofy']])), row('Style', 'How the rider stands. Rides the same', pick(() => o.style || 0, set('style'), [[0, 'Relaxed'], [1, 'Aggressive'], [2, 'Technical']])), row('Graphic', null, pick(() => A.game.mesh.design ? -1 : o.boardGfx, stock, BOARDS.map((b, i) => [i, [sw(b.a), sw(b.b), ' ' + b.name]]))),
       S('flex', 'Flex', 'Soft presses easily. Stiff pops harder.', 0, 1, .05, v => v < .3 ? 'Soft' : v < .65 ? 'Medium' : 'Stiff'), S('sidecut', 'Sidecut radius', 'Shorter turns tighter', 6, 11, .1, v => v.toFixed(1) + ' m'), S('edge', 'Edge sharpness', 'Holds better on ice', 0, 1, .05, pct), S('wax', 'Wax', 'More glide', 0, 1, .05, pct), S('angF', 'Front binding', null, -6, 30, 1, v => v + '°'), S('angB', 'Back binding', null, -24, 15, 1, v => v + '°')))); box.querySelector('.bar > div').append(this.tip(box, 'Clothes do not change how the board rides.')); return h('.home.rd', {}, box, h('.stage'));
   }
   weather(done) {

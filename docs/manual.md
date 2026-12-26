@@ -125,6 +125,18 @@ The rider is a rigged human model, and the jacket, trousers and hood were cut an
 
 **Rider and board** in the main menu has eleven outfits. **Cut** picks regular, baggy or extra baggy, and four sliders set jacket fit, jacket length, trouser fit and trouser length to anything in between. Then change any part: shell, anorak or hoodie with bibs; plain, check, camo or two-tone; helmet, beanie or hood; mitts or gloves; neck warmer up or down; a backpack or none; and the colours and board graphic. In a contest the rider always wears a helmet and leaves the pack at the start. Clothes do not change how the board rides.
 
+Use **Goggles**, **Boots** and **Bindings** for close-ups. The boot view lifts the cuffs so you can see the cable dials. Change the lens tint or boot colour under **Clothes**.
+
+### Board studio
+
+Open **Rider and board → Board studio**. Start with the sample or pick **New** for a blank board. Click **Top** or **Base** and choose a PNG, JPEG or WebP file up to 16 MB. You can also drop an image onto either face. For a full bleed design, try a 384 × 1971 px portrait canvas with the nose at the top. Keep text away from the edges. **Show bindings** previews the footprint of your current stance on the top without printing it.
+
+Drag the image to position it. **Fit** shows the entire image rectangle, **Fill** covers the face, and **Rotate 90°** turns the image and recentres it. The board outline trims the print. Transparent areas show the background colour. Use **Copy to base** or **Copy to top** to replace the other side with the current one.
+
+**Save and equip** updates the design in this browser and puts it on your board. **Save a copy** creates a separate design and equips it. Pick a stock graphic under **Board** to take custom art off. Other players in a room see your stock graphic. Your computer keeps the artwork in browser storage, so export a backup before clearing site data or changing computers.
+
+**Export** downloads an editable `.sidecut-board` file. It includes both full images, even outside the crop. Share only artwork you have permission to share. A friend can pick **Import board**, edit their own copy and choose **Save and equip**. Version 1 holds a name and two raster images with placement and background settings. There are no scripts, external resources or changes to the ride.
+
 ## Riding together
 
 At [playsidecut.com](https://playsidecut.com) friends can ride the same mountain with you, and so they can on a small server of your own: [server/README.md](../server/README.md) says how, step by step. On a page from such a server the menu has one more entry, **Ride together**; everywhere else the game stays as it is and asks nobody for anything.
