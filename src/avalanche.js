@@ -106,8 +106,8 @@ export class Slides {
     if (!this.binds(i, j)) return null; const c = j * PW + i, T = this.T, P = T.play, R = 5, W = R * PW, gx = (P[c + R] - P[c - R]) / 2 / R, gz = (P[c + W] - P[c - W]) / 2 / R, sl = Math.hypot(gx, gz) || 1e-3, pw = T.surf[c * 4 + 1] / 255 + this.fresh * .45;
     const wx = T.wind || 0, wz = T.windZ || 0, wl = Math.hypot(wx, wz), ux = wl > .4 ? wx / wl : .78, uz = wl > .4 ? wz / wl : .62, lee = clamp(.5 + .5 * (-gx * ux - gz * uz) / sl), patch = noise(i * .017 + 3.1, j * .017 + 7.7) * .75 + noise(i * .05 + 11.4, j * .05 + 2.3) * .25; // the lee slope looks the way the wind blows
     const di = Math.round(-gx / sl * 6), dj = Math.round(-gz / sl * 6), bulge = clamp((2 * P[c] - P[c + dj * PW + di] - P[c - dj * PW - di]) / 36 * 10, -1, 1); let thin = 0; if (T.rock) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5], [3, 3], [-3, 3], [3, -3], [-3, -3]]) if (T.rock[c + b * PW + a] > 128) thin += .25;
-    const angle = smooth(.62, .74, sl) * (1 - smooth(1.02, 1.28, sl)), load = .35 + .55 * smooth(.35, .85, lee) + this.fresh * .5, form = 1 + .35 * bulge + .25 * Math.min(1, thin), thick = clamp((.24 + .42 * smooth(.3, .9, lee) + .34 * this.fresh) * (.7 + .6 * patch) * clamp(.6 + .5 * pw, .6, 1.1), .22, .8);
-    return { c, gx, gz, sl, lee, bulge, thin, thick, patch, layer: smooth(.42, .62, patch), weak: angle * load * form * smooth(.42, .62, patch) * smooth(.18, .5, pw) };
+    const angle = smooth(.62, .74, sl) * (1 - smooth(1.02, 1.28, sl)), load = .5 + .45 * smooth(.35, .85, lee) + this.fresh * .5, form = 1 + .35 * bulge + .25 * Math.min(1, thin), thick = clamp((.24 + .42 * smooth(.3, .9, lee) + .34 * this.fresh) * (.7 + .6 * patch) * clamp(.6 + .5 * pw, .6, 1.1), .22, .8);
+    return { c, gx, gz, sl, lee, bulge, thin, thick, patch, layer: smooth(.24, .46, patch), weak: angle * load * form * smooth(.24, .46, patch) * smooth(.18, .5, pw) };
   }
   // Lets a slab go at a place. o: half, up, down: how far it reaches, m
   triggerSlab(x, z, o = {}) {
@@ -133,8 +133,8 @@ export class Slides {
     const p = R.p, i = Math.floor(p.x + PW / 2), j = Math.floor(p.z + PH / 2), slash = clamp((R.carveG - .35) * .75 + Math.abs(R.slip) * .07, 0, 1); if (land < .15 && (slash < .15 || this.now - this.felt < .08)) return; this.felt = this.now;
     const flat = R.n.y > .891; if (flat) { // up to 27 degrees nothing can slide, but the same layer can settle with a thump
       if (this.now - this.whumpfT < 25 || land < .3 && slash < .5 || R.sf.groom > .3 || R.sf.powder < .3 || R.sf.rock) return; if (noise(i * .017 + 3.1, j * .017 + 7.7) * .75 + noise(i * .05 + 11.4, j * .05 + 2.3) * .25 < .58) return; this.whumpfT = this.now; this.events.push({ type: 'whumpf', x: p.x, z: p.z, crown: .4 }); return; }
-    const h = this.slabAt(i, j); if (!h) return; const push = Math.max(land * 1.15, slash * .72) * h.weak; if (push > (this.told && this.now - this.told > 1.2 ? .42 : .80)) { if (this.triggerSlab(p.x, p.z, { by: land * 1.15 > slash * .72 ? 'landing' : 'slash' })) return; }
-    if (push > .24 && this.now - this.whumpfT > 5) { this.whumpfT = this.told = this.now; this.shoot(p.x, p.z, h, .7 + push); this.events.push({ type: 'cracks', x: p.x, z: p.z, crown: h.thick }); }
+    const h = this.slabAt(i, j); if (!h) return; const push = Math.max(land * 1.15, slash * .72) * h.weak; if (push > (this.told && this.now - this.told > 1.2 ? .32 : .66)) { if (this.triggerSlab(p.x, p.z, { by: land * 1.15 > slash * .72 ? 'landing' : 'slash' })) return; }
+    if (push > .20 && this.now - this.whumpfT > 5) { this.whumpfT = this.told = this.now; this.shoot(p.x, p.z, h, .7 + push); this.events.push({ type: 'cracks', x: p.x, z: p.z, crown: h.thick }); }
   }
   // the loose layer lets go within r metres of a point. k: how much of it
   shake(x, z, r, k, vx, vz) {
