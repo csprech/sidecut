@@ -1,0 +1,11 @@
+// Who may do how much. Addresses are only kept in memory, as a number that cannot be turned back, and forgotten after ten minutes.
+import crypto from 'node:crypto'; import net from 'node:net';
+export class Bucket { constructor(rate, burst, now) { this.r = rate; this.b = this.n = burst; this.t = now; } take(k, now) { this.n = Math.min(this.b, this.n + (now - this.t) * this.r); this.t = now; if (this.n < k) return false; this.n -= k; return true; } } // so much a second, and so much at once
+const SALT = crypto.randomBytes(16), near = a => a === '::1' || /^127\./.test(a) || /^10\./.test(a) || /^192\.168\./.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a) || /^f[cd]/i.test(a), plain = a => String(a || '').replace(/^::ffff:/i, '');
+export function address(q, proxy) { let a = plain(q.socket.remoteAddress); if (proxy && near(a)) { const last = String(q.headers['x-forwarded-for'] || '').split(',').at(-1).trim(); if (net.isIP(last)) a = plain(last); } /* the last one is what our own proxy saw; everything before it anyone can write */ if (net.isIPv6(a)) { const [h, t = ''] = a.split('::'), H = h ? h.split(':') : [], L = t ? t.split(':') : [], all = a.includes('::') ? [...H, ...Array(Math.max(0, 8 - H.length - L.length)).fill('0'), ...L] : H; a = all.slice(0, 4).map(x => x.padStart(4, '0')).join(':'); } /* one house has a whole network of these */ return crypto.createHash('sha256').update(SALT).update(a.toLowerCase()).digest('base64url').slice(0, 16); }
+export class Guests {
+  constructor(k = 1) { this.k = k; this.M = new Map(); }
+  of(a, now) { let g = this.M.get(a); if (!g) { if (this.M.size >= 20000) this.room(); const k = this.k; this.M.set(a, g = { files: new Bucket(80 * k, 1500 * k, now), knocks: new Bucket(.5 * k, 20 * k, now), wrong: new Bucket(.1 * k, 8 * k, now), rooms: new Bucket(.02 * k, 6 * k, now), on: 0, busy: 0, seen: now, key: a }); } g.seen = now; return g; }
+  sweep(now, old = 600) { for (const [a, g] of this.M) if (!g.on && !g.busy && now - g.seen > old) this.M.delete(a); }
+  room() { let n = 0; for (const [a, g] of this.M) if (!g.on && !g.busy) { this.M.delete(a); if (++n >= 2000) return; } } // somebody comes from thousands of addresses: those known longest are forgotten, so that this list cannot grow
+}

@@ -129,6 +129,16 @@ Cross the finish and your score is the average of your best tricks on that run, 
 
 **What is real and what is ours.** The mountains come from survey elevation. Slopestyle length and drop match the published figures at Livigno, Phoenix Park and Rosa Khutor. The size of each jump, and which rail sits where, are our reading of course previews and reports, not copied from build plans. The slope under each course is graded, as it is in real life. The three backcountry runs are in the right area, but their exact lines are approximate and we placed every feature.
 
+## Riding together
+
+Put the game on a small server of your own and friends can ride the same mountain with you. `server/README.md` says how, step by step. On a page from such a server the menu has one more entry, **Ride together**; everywhere else the game stays as it is and asks nobody for anything.
+
+One of you opens a room and sends the link, or reads out its code of eight characters. Whoever opens the link lands on the same mountain, in the same weather, at the same hour. The host chooses the mountain, and everybody comes along. When the host leaves, the next one takes over. Jumps you shovel are there for the others, also for those who come later.
+
+You see your friends as they are: their clothes and board, their tracks, their falls, on foot, with the shovel or on the snowmobile, and you hear them from where they are. A name stands over each head, and an arrow at the edge of the picture points to whoever you cannot see. Nobody bumps into anybody. In the list of riders you can ride to a friend, watch him through his own camera, mute him or hide him. While you ride, the keys 1 to 4, or the left stick pressed and then a direction on the d-pad, say NICE, WAIT, FOLLOW ME and DROPPING.
+
+The host can start a **jam**, where everybody rides the same line for some minutes or runs and the best score counts, or a **race** with one start and gaps on the way. A pause never stops the others: your own rider comes to a stand while your menu is open.
+
 ## Weight
 
 The rider weighs 76 kg, and the board only does what that weight makes it do.
@@ -219,6 +229,7 @@ Settings > Sound has a choice between headphones and speakers, a volume for ever
 
 - `node test/sound.mjs`: measures the sound: loudness, brightness, decay, delay and pitch at a distance, level and delay between the ears, echoes by distance, the side a forest is on, the notes of rails by length, peaks, clicks and processor time
 - `npm test`: physics, features and full runs on every mountain, how each kind of snow holds, brakes and glides, that nothing in the air changes your spin, how hard you can land, the follow camera and the replay cameras, stick curves and timing, what the vibration tells you with closed eyes, trick names and scores, the advice after a try, how the rider's body moves and crashes, that the hand is on the board in every grab, that rails neither pull nor spin you, that marks in the snow stay where they were made, that the wind speeds up over ridges, shelters behind them and in woods, travels in gusts and lifts snow off crests and laden trees, that loose cloth flutters, floats and drops without going through the body, and sound
+- `node test/wire.mjs` and `node test/server.mjs` (part of `npm test`): what riders send each other, over good and bad lines, and the server with sixteen made-up riders and everything a stranger might try. `node test/together.mjs` (part of `npm run test:play`): three real pages in one room. The server's one library has to be there: `npm ci --prefix server`
 - `npm run test:play`: plays the game in headless Chrome with a simulated controller, keyboard and mouse. `test/off.mjs` and `test/pad.mjs` cover walking, shovelling, the map and the snowmobile, `test/settings.mjs` the control settings, the panel after a try and the replay
 - `npm run test:courses`: rides every contest jump at natural speed, then every backcountry run and halfpipe
 - `npm run test:line`: rides every jump at the speed riders naturally reach

@@ -17,10 +17,12 @@ let timer; export function saveOpt(o) { clearTimeout(timer); timer = setTimeout(
 
 // ---- mountains: stored in the same compressed form that is shared
 const pump = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
+// a code from somebody else may be a few letters that become a gigabyte: more than any mountain needs is not unpacked
+async function unpump(u8, most = 24e6) { const r = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), L = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > most) { r.cancel().catch(() => {}); throw Error('too large'); } L.push(value); } return new Uint8Array(await new Blob(L).arrayBuffer()); }
 export async function encode(spec) { return 'SIDECUT1.' + b64enc(await pump(new TextEncoder().encode(JSON.stringify({ ...spec, layout: undefined, id: undefined })), new CompressionStream('deflate-raw'))); }
 export async function decode(code) {
   const m = /^SIDECUT1\.([A-Za-z0-9+/=]+)$/.exec(String(code).replace(/\s+/g, '')); if (!m) throw new Error('That is not a Sidecut mountain code.'); let s;
-  try { s = JSON.parse(new TextDecoder().decode(await pump(b64dec(m[1]), new DecompressionStream('deflate-raw')))); } catch { throw new Error('This code is incomplete or damaged. Copy the whole code and try again.'); } return clean(s);
+  try { s = JSON.parse(new TextDecoder().decode(await unpump(b64dec(m[1])))); } catch { throw new Error('This code is incomplete or damaged. Copy the whole code and try again.'); } return clean(s);
 }
 const num = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d;
 const feats = L => (Array.isArray(L) ? L : []).slice(0, 600).filter(f => f && Object.hasOwn(CATALOG, f.t)).map(f => ({ t: f.t, x: num(f.x, -505, 505, 0), z: num(f.z, -1018, 1018, 0), r: num(f.r, -100, 100, 0), p: Object.fromEntries(CATALOG[f.t].params.map(p => [p.k, num(f.p?.[p.k], p.min, p.max, p.def)])), ...(f.dug ? { dug: 1 } : {}) }));

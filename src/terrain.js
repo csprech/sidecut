@@ -119,6 +119,6 @@ export class Terrain{
  applyPaint(p){if(p.a)unrle(p.a,(k,v)=>{if(v===65535)return;(this.mask||(this.mask=new Uint8Array(PW*PH/4)))[k]=1;const i=(k%512)*2,j=Math.floor(k/512)*2;for(let b=0;b<2;b++)for(let a=0;a<2;a++){const q=((j+b)*PW+i+a)*4;this.surf[q]=(v&15)*17;this.surf[q+1]=(v>>4&15)*17;this.surf[q+2]=(v>>8&15)*17}},true);if(p.t)this.paintTrees=unpackBytes(b64dec(p.t),(PW>>2)*(PH>>2));}
 }
 function rle(n,f){const o=[];let k=0;while(k<n){const v=f(k);let r=1;while(k+r<n&&r<65535&&f(k+r)===v)r++;o.push(r,v&65535);k+=r}return b64enc(new Uint8Array(new Uint16Array(o).buffer))}
-function unrle(s,f,uns){const a=new Uint16Array(b64dec(s).buffer);let k=0;for(let i=0;i<a.length;i+=2){let v=a[i+1];if(!uns&&v>32767)v-=65536;if(v||uns)for(let r=0;r<a[i];r++)f(k+r,v);k+=a[i]}}
+function unrle(s,f,uns){const a=new Uint16Array(b64dec(s).buffer);let k=0;for(let i=0;i<a.length&&k<PW*PH;i+=2){let v=a[i+1];if(!uns&&v>32767)v-=65536;if(v||uns)for(let r=0;r<a[i]&&k+r<PW*PH;r++)f(k+r,v);k+=a[i]}}
 function packBytes(a){const o=[];let k=0;while(k<a.length){let r=1;while(k+r<a.length&&r<255&&a[k+r]===a[k])r++;o.push(r,a[k]);k+=r}return new Uint8Array(o)}
 function unpackBytes(a,n){const o=new Uint8Array(n);let k=0;for(let i=0;i<a.length;i+=2){o.fill(a[i+1],k,k+a[i]);k+=a[i]}return o}

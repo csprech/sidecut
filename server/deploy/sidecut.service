@@ -1,0 +1,42 @@
+[Unit]
+Description=Sidecut, the game and its rooms
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sidecut
+Group=sidecut
+WorkingDirectory=/opt/sidecut/current/server
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=8080 TRUST_PROXY=1
+EnvironmentFile=-/etc/sidecut.env
+ExecStart=/opt/sidecut/node/bin/node --max-old-space-size=256 server.mjs
+Restart=always
+RestartSec=2
+TimeoutStopSec=8
+MemoryMax=600M
+TasksMax=64
+LimitNOFILE=8192
+# it may read its own files and talk to the network, and nothing else
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

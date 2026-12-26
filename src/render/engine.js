@@ -4,7 +4,7 @@ import { G, use, fsq, pass, rt, setDefines, material, warm, spin as turn } from 
 import { clamp } from '../util.js'; import { Temporal } from './temporal.js'; import { Photo, aperture } from './photo.js'; import { Lens } from './lens.js'; import { GpuClock } from '../gpuClock.js';
 
 import { SoftShadow } from './shadow.js'; import { SSGI, INDIRECT } from './ssgi.js'; import { PRESETS } from './presets.js'; export { PRESETS };
-const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
+export const RAD = [11, 42, 165, 560], RANGE = [140, 300, 800, 2000];
 
 // what the shaders are built for. Known before the first one is made, none has to be built twice
 export const shape = q => { const d = { SHADOW_TAPS: q.taps, SNOW_MARCH: q.march || 0, SAMPLES: q.msaa }; if (q.glints) d.GLINTS = 1; if (q.soft) d.SOFT = 1; if (q.up) d.MIP = (Math.log2(q.up) - (q.mip ?? 0)).toFixed(2); setDefines(d); };
