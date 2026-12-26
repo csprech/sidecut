@@ -106,6 +106,10 @@ The ground of most of these places comes from laser or satellite surveys with a 
 
 **Freeride.** These mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
 
+**Falls** cost twenty points and more, but the run goes on: get up and ride, the rest still counts. There is no countdown; the run begins when you leave the gate. In the scouting view you can let your best run on this face ride along (off at first): it moves as you moved, in other clothes, and leaves no track.
+
+**Freeride tour**, on the first page: six faces from Kamchatka to the Bec des Rosses, seven invented riders, two runs at each stop of which the better one counts, and the best four of six stops in the table. The others' marks are real: every run was ridden by the test rider in the game's own physics and marked by the same judges, and their lines can be looked at while scouting. The season is kept in your browser. When the riding, the judges or one of these faces change, ride them again with `node tools/rivals.mjs`.
+
 ## Contest courses
 
 Eight of the places are contest venues. Pick one, then pick an event.
@@ -158,7 +162,7 @@ The rider is a rigged human model, and the jacket, trousers and hood were cut an
 
 ## Lessons
 
-Start with **Learn to ride**. The thirteen lessons go from edging to corks, and end in the halfpipe at Genting.
+Start with **Learn to ride**. The sixteen lessons go from edging to corks and the halfpipe at Genting, and end on a volcano in Kamchatka with three for steep ground: sideslip and stop, the jump turn, and a cliff with the snow you set loose coming after you.
 
 ## Difficulty
 

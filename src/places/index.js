@@ -16,5 +16,6 @@ import annapurna from './annapurna.js';
 import rishiri from './rishiri.js';
 import aoraki from './aoraki.js';
 import antarctica from './antarctica.js';
+import { gateOf } from '../gates.js';
 const ALL = { haines, corbets, palisades, timberline, meadows, portillo, verbier, chamonix, lofoten, iceland, greenland, toubkal, kamchatka, annapurna, rishiri, aoraki, antarctica };
-export const PLACES = place => Object.fromEntries(Object.entries(ALL).map(([id, f]) => [id, f(place)]).filter(q => q[1]).map(([id, L]) => [id, { set: 'big', own: true, ...L }]));
+export const PLACES = place => Object.fromEntries(Object.entries(ALL).map(([id, f]) => [id, f(place)]).filter(q => q[1]).map(([id, L]) => [id, { set: 'big', own: true, gate: gateOf(id, L), ...L }]));
