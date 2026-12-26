@@ -1,12 +1,12 @@
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
-import { clamp } from './util.js'; import { unpng, heights } from './dem.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
+import { clamp } from './util.js'; import { unpack } from './unpack.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
 export const heading = (T, z) => { const j = clamp(Math.round(z + 1024), 7, 2040), X = T.pathX; return Math.atan2(X[j - 6] - X[j + 6], 12); };
 // place([type, z, offset from centre line, params, extra turn in degrees])
 const place = list => T => list.map(([t, z, u, p = {}, turn = 0]) => { const a = heading(T, z), x = T.pathX[clamp(Math.round(z + 1024), 0, 2047)]; return { t, x: +(x + u * Math.cos(a)).toFixed(2), z: +(z + u * Math.sin(a)).toFixed(2), r: +(a + turn * Math.PI / 180).toFixed(4), p }; });
 
 export const LOCATIONS = {
   mammoth: {
-    name: 'Mammoth Mountain', region: 'California, USA', elev: [3149, 2713], level: 1, blurb: 'Sierra sun and a long, sculpted park. The place to learn the sticks: rollers, small tables, then the pro line.',
+    name: 'Mammoth Mountain', own: true, region: 'California, USA', elev: [3149, 2713], level: 1, blurb: 'Sierra sun and a long, sculpted park. The place to learn the sticks: rollers, small tables, then the pro line.',
     lat: 37.64, spec: {
       groom: { width: 58, smooth: 46, x0: 0 }, rough: .9, powder: .45, ice: .1, trees: { density: .32, line: 2960, size: 1.05 }, markers: false, lift: { x: 76 }, spawn: { z: 992 },
       env: { hour: 9.3, cloud: .12, haze: .7, wind: 1.5, snow: 0, seed: .13 },
@@ -15,7 +15,7 @@ export const LOCATIONS = {
         ['kicker', 790, -13, J(1.2, 19, 12, 15, 6)], ['rail', 792, 5, { len: 8, h0: .5, h1: .5 }], ['rainbow', 790, 13, { len: 7, h0: .35, rise: .8, w: .3 }],
         ['kicker', 690, -13, J(1.8, 24, 14, 17, 6)], ['kink', 700, 6, { len: 12, h0: 1.3, h1: .4, w: .3 }], ['cannon', 694, 15, { len: 6, h0: .3, h1: 1.6 }],
         ['sign', 632, 24, { d: 2 }], ['kicker', 560, -10, J(2.4, 23, 27, 22, 7)], ['curve', 580, 13, { len: 12, bend: 21, h0: .5, w: .3 }], ['hip', 470, 14, { h: 2.6, ang: 36, len: 22 }],
-        ['kicker', 400, -10, J(3, 28, 19, 22, 8)], ['stepup', 300, 13, { h: 2.4, ang: 40, gap: 6, top: 3, w: 6 }], ['kicker', 215, -9, J(3.6, 34, 9.5, 23, 8)], ['quarter', 120, 16, { h: 3.4, ang: 74, w: 11 }],
+        ['kicker', 400, -10, J(3, 28, 19, 22, 8)], ['stepup', 300, 13, { h: 2.4, ang: 40, gap: 6, top: 3, w: 6 }], ['kicker', 215, -9, J(2.7, 32, 8, 23, 8)], ['quarter', 120, 16, { h: 3.4, ang: 74, w: 11 }],
         ['roller', 40, 0, { h: 1.3, len: 17, n: 4, w: 22 }], ['spine', -90, -8, { h: 2.2, ang: 52, len: 26 }], ['wallride', -100, 12, { h: 2.6, ang: 58, len: 8 }], ['kicker', -230, -8, J(3.6, 30, 19, 24, 8)], ['table', -230, 12, {}],
         ['log', -330, 10, { len: 10, h0: .4, h1: .7 }], ['kicker', -420, -6, J(2.6, 27, 21, 23, 7)], ['kicker', -540, -6, J(3.6, 35, 13, 23, 8)], ['quarter', -700, 0, { h: 5, ang: 80, w: 20 }],
       ]),
@@ -53,7 +53,7 @@ export const LOCATIONS = {
     },
   },
   thompson: {
-    name: 'Thompson Pass', region: 'Chugach, Alaska', elev: [1583, 692], level: 3, blurb: 'No groomers, no lifts, no signs. A heli drop onto a 900 m Chugach face. Read the terrain.',
+    name: 'Thompson Pass', own: true, region: 'Chugach, Alaska', elev: [1583, 692], level: 3, blurb: 'No groomers, no lifts, no signs. A heli drop onto a 900 m Chugach face. Read the terrain.',
     drops: [{ id: 'summit', name: 'Summit', x: -2.2, z: 1004, yaw: 0, note: 'A dug bench under the top. The whole face lies below.' }, { id: 'knob', name: 'The Knob', x: 223, z: 716, yaw: -34, note: 'A lone knob on the right-hand rib, steep on three sides.' }, { id: 'balcony', name: 'Balcony', x: 112, z: 689, yaw: 11, note: 'A flat shoulder over the steepest wall.' }],
     lat: 61.14, spec: {
       groom: { width: 0, smooth: 40, x0: 0 }, rough: 2.3, powder: .85, ice: .04, trees: { density: 0, line: 300, size: 1 }, spawn: { z: 1004 },
@@ -62,7 +62,7 @@ export const LOCATIONS = {
     },
   },
   jackson: {
-    name: 'Jackson Hole', region: 'Wyoming, USA', elev: [2897, 2074], level: 3, blurb: 'Steep Teton fall line with rock drops, glades and very little room for hesitation.',
+    name: 'Jackson Hole', own: true, region: 'Wyoming, USA', elev: [2897, 2074], level: 3, blurb: 'Steep Teton fall line with rock drops, glades and very little room for hesitation.',
     lat: 43.6, spec: {
       groom: { width: 0, smooth: 44, x0: 0 }, rough: 1.9, powder: .72, ice: .08, trees: { density: .4, line: 2900, size: 1.1 }, spawn: { z: 1004 },
       env: { hour: 14.9, cloud: .2, haze: .8, wind: 2, snow: 0, valley: .35, seed: .21 },
@@ -85,11 +85,13 @@ export const TEMPLATES = [
   { name: 'Pipe yard', blurb: 'Two halfpipes side by side for long sessions.', spec: () => G0({ base: { type: 'gen', seed: 14, steep: 17, ridges: .5, bumps: .1, bowl: .3 }, groom: { width: 110, smooth: 40, x0: 0 }, layout: place([['pipe', 940, -24, { h: 6.7, w: 20, len: 200 }], ['pipe', 940, 24, { h: 4, w: 16, len: 200, ang: 74 }]]) }) },
 ];
 
-export const png16 = async url => unpng(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+export const png16 = url => unpack(String(url));
 let meta, rings; const cache = new Map();
 // the real land out to 98 km, for places that have the file (tools/dem/ring.py), if it was made for this very spot
-const ringAt = async (id, m) => { rings ||= await (await fetch('./assets/dem/rings.json')).json().catch(() => []); if (!rings.includes(id)) return null; const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
-export async function loadBase(id) {
-  if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
-  const f = async k => heights(await png16(`./assets/dem/${id}_${k}.png`), m[k]), [mid, far, play, ring, wood] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringAt(id, m), m.trees ? png16(`./assets/dem/${id}_trees.png`) : null]), r = { mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+const ringAt = async (id, m) => { const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
+// asked for twice it is fetched once: the start of the game asks early, while it is still building everything else
+export function loadBase(id) { if (!cache.has(id)) { if (cache.size > 2) cache.delete(cache.keys().next().value); const p = fetchBase(id); cache.set(id, p); p.catch(() => { cache.delete(id); meta = null; }); } return cache.get(id); }
+async function fetchBase(id) {
+  const own = LOCATIONS[id]?.own, [m, ringed] = await Promise.all([own ? fetch(`./assets/dem/${id}.json`).then(r => r.json()) : (meta ||= fetch('./assets/dem/meta.json').then(r => r.json())).then(q => q[id]), rings ||= fetch('./assets/dem/rings.json').then(r => r.json()).catch(() => [])]);
+  const f = k => unpack(`./assets/dem/${id}_${k}.png`, m[k]), [mid, far, play, ring, wood, skirt] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringed.includes(id) ? ringAt(id, m) : null, m.trees ? png16(`./assets/dem/${id}_trees.png`) : null, m.skirt ? f('skirt') : null]), r = { skirt, mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); return r;
 }

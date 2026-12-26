@@ -105,6 +105,15 @@ vec4 mirror(vec3 P, vec3 R, float sg, float t, out float old){ old = 0.; float l
   #endif
   c = s.a < .99 ? applyFog(land(X), X) : vec3(0.); old = s.a; return vec4(mix(c, s.rgb, s.a), k); }
 #endif
+// one lump of ice in every square of size s, or none: a slab with straight sides, no two alike. x: how much of the dot it fills, y: white on top, dark and wet at the edge. Too far away to see one of them it is as much white as they would be together
+float h11(vec2 c, float k){ return fract(sin(dot(c, vec2(127.1, 311.7)) + k)*43758.5453); }
+vec2 bits(vec2 p, float s, float fill, float px){ if (fill <= 0.) return vec2(0.); vec2 g = p/s, c = floor(g); float far = smoothstep(.18, .7, px/s), one = 0., top = 1.; if (far < 1. && h11(c, 0.) < fill){ float a = h11(c, 1.)*6.283, R = .17 + .27*h11(c, 2.)*h11(c, 3.) + .05, e = max(px/s, .015); vec2 q = g - c - .5 - (vec2(h11(c, 4.), h11(c, 5.)) - .5)*(.92 - 2.*R); q = vec2(cos(a)*q.x - sin(a)*q.y, sin(a)*q.x + cos(a)*q.y); q.y *= 1. + .9*h11(c, 6.); float m = max(max(abs(q.x), abs(q.y)), max(dot(q, vec2(.8, .6)), dot(q, vec2(-.5, .87)))*(1. + .35*h11(c, 7.))); one = smoothstep(R + e*.5, R - e*.5, m); top = smoothstep(R, R - .06 - e, m)*(.6 + .4*h11(c, 8.)); } return vec2(mix(one, fill*.27, far), mix(top, .75, far)); }
+uniform vec4 uBerg[8]; uniform float uBergs;
+#if STEPS > 0
+// // middle, half width, height; flat ones have a negative width
+// icebergs are not in the height maps. The ray passes each one at some distance from its middle, and there it is as high as its outline
+vec4 bergs(vec3 P, vec3 R, float sg, vec3 lit, vec3 amb){ float l = max(length(R.xz), .02), tr = R.y/l, near = 1e6; vec2 D = R.xz/l; vec4 o = vec4(0.); for (int i = 0; i < 8; i++){ if (float(i) >= uBergs) break; vec4 b = uBerg[i]; float r = abs(b.z); vec2 q = b.xy - P.xz; float al = dot(q, D), la = (q.x*D.y - q.y*D.x)/r; if (al < 0. || abs(la) > 1.15) continue; float t = max(al - r*.8, .5), top = b.z < 0. ? 1. - .35*la*la*la*la : (1. - .75*abs(la + .25))*.95, soft = 1.9*sg + .002, k = smoothstep(-soft, soft, b.w*top/t - tr)*smoothstep(1. + soft*t/r, 1. - soft*t/r - .04, abs(la)); if (k > .01 && t < near){ near = t; float up = tr*t/b.w; o = vec4(mix(vec3(.38, .62, .74), vec3(.80, .87, .91), smoothstep(.1, .8, up))*(lit*sat(.3 - dot(D, uSun.xz)*.9) + amb), k); } } return o; }
+#endif
 float erfcc(float x){ return 2.*exp(-x*x)/(2.319*x + sqrt(4. + 1.52*x*x)); }
 float hidden(float c, float s2){ float v = c/sqrt(max(1. - c*c, 1e-5)*2.*s2); return v > 3. ? 0. : max(0., (exp(-v*v) - v*1.7724539*erfcc(v))/(2.*v*1.7724539)); } // waves standing in front of each other
 void main(){ vec3 P = vP, r = P - uCam; float d = length(r); r /= d; if (d > ${(REACH * .95).toFixed(1)}){ d = min((uCam.y - uLevel)/max(-r.y, 1e-5), 130000.); P = uCam + r*d; } vec3 V = -r;
@@ -114,7 +123,7 @@ void main(){ vec3 P = vP, r = P - uCam; float d = length(r); r /= d; if (d > ${(
   float dep = uLevel - floorAt(P.xz), off = shoreAt(dep); // depth, and from the even slope of the floor the metres to the shore (up to 124)
   // gusts: dark paws that run with the wind, and lanes along it. Close to land the water is calmer
   vec2 w = vec2(dot(P.xz, uDown), dot(P.xz, vec2(-uDown.y, uDown.x))), wo = vec2(dot(uWindO, uDown), dot(uWindO, vec2(-uDown.y, uDown.x))), wg = w - wo*.8; float g1 = ns(wg*vec2(.00052, .00125) + .2), g2 = ns(wg*vec2(.0021, .0056) + .7), g3 = ns(w*vec2(.00033, .0061) + vec2(uTime*.0004, .4));
-  float brash = uWater.z > .12 ? smoothstep(.78 - uWater.z*.42, .92 - uWater.z*.35, ns(P.xz*.0048 + .15)*.6 + ns(P.xz*.021 + .5)*.4)*smoothstep(2400., 220., d) : 0.; // grease & brash ice damps capillary chop in icy fjords
+  float brash = uWater.z > .12 ? sat((ns(vec2(w.x*.0009, w.y*.0023) + .15)*.45 + ns(vec2(w.x*.0041 + w.y*.0013, w.y*.0097 - w.x*.0007) + .5)*.35 + ns(vec2(w.x*.023 - w.y*.009, w.y*.041 + w.x*.006) + .2)*.20 - .74 + uWater.z*.36)*5.)*smoothstep(4200., 900., d) : 0.; // grease & brash ice damps capillary chop in icy fjords
   float gust = clamp(1. + (g1 - .5)*2.6 + (g2 - .5)*1.7 + (g3 - .5)*1.0, .12, 1.9)*mix(.45, 1., smoothstep(0., 90., off))*(1. - brash*.72), U = uSea.x*gust, still = smoothstep(.3, 2.6, U), mss = .0004*(1. - still) + still*(.003 + .00508*U), g = sqrt(mss/uSea.y);
   // surf: lines that run to the shore and break in water as deep as they are high
   vec4 b = vec4(0.); float reach = 19.*uSurf.x + .6, zone = 0.; vec2 s = vec2(0.);
@@ -136,12 +145,13 @@ void main(){ vec3 P = vP, r = P - uCam; float d = length(r); r /= d; if (d > ${(
   // light that comes back out of the water, from the deep and from the floor
   vec3 E = uSunCol*red*max(uSun.y, 0.)/PI*sv*.95 + uUp*.93, tr = exp(-uFade*max(dep*uDrop + hh, 0.)*(1. + 1./max(V.y*.6 + .45, .5))); vec2 bp = P.xz + r.xz/max(V.y + .45, .5)*min(dep, 2.)*.8; vec3 bed = uBed*(.35 + 1.3*ns(bp*.31))*(.45 + 1.1*ns(bp*.047 + .4)); vec3 body = E*.54*mix(uDeep, bed, tr);
   body += uSunCol*red*sv*uDeep*1.6*pow(sat(dot(-V.xz, normalize(uSun.xz + 1e-4))*.5 + .5), 3.)*sat(hh*1.2)*(1. - F); // a low sun shines through the crests
+  if (uBergs > 0. && d < 900.) for (int i = 0; i < 8; i++){ if (float(i) >= uBergs) break; float q = length(P.xz - uBerg[i].xy)/abs(uBerg[i].z); if (q < 1.4) body = mix(body, E*vec3(.03, .25, .31), smoothstep(1.4, .9, q)*.5); } // the foot of an iceberg shines up through the water
   // the sun's glitter: how many facets point the right way
   vec3 H = normalize(V + uSun); vec2 z = -H.xz/max(H.y, .05) - s, zz = vec2(dot(z, uDown), dot(z, vec2(-uDown.y, uDown.x))); vec2 vv = max(v, 2.5e-5)*vec2(.58, .42); float pr = exp(-.5*min(dot(zz*zz, 1./vv), 160.))/(6.2831853*sqrt(vv.x*vv.y)), fh = .02 + .98*pow(1. - sat(dot(V, H)), 5.), nl = max(dot(N, uSun), .012);
   vec3 sun = uSunCol*red*sv*min(fh*pr/(4.*max(nv, .02)*H.y*H.y*H.y*H.y*(1. + hidden(nv, v*.5) + hidden(nl, v*.5))), 60.)*step(0., uSun.y);
   float old = 0.;
   #if STEPS > 0
-  vec4 m = mirror(P, R, 2.*sg + .0008, max(2., off < 100. ? off*.7 : 50.), old);
+  vec4 m = mirror(P, R, 2.*sg + .0008, max(2., off < 100. ? off*.7 : 50.), old); if (uBergs > 0.){ vec4 k = bergs(P, R, 2.*sg + .0008, uSunCol*red*sv/PI, uUp); m = vec4(mix(m.rgb*m.a, k.rgb, k.a)/max(mix(m.a, 1., k.a), 1e-4), mix(m.a, 1., k.a)); }
   #else
   vec4 m = vec4(0.);
   #endif
@@ -156,14 +166,18 @@ void main(){ vec3 P = vP, r = P - uCam; float d = length(r); r /= d; if (d > ${(
   #endif
   much = max(much, own); if (much > .02){ vec2 fp = P.xz + s*.5 + (vec2(ns(P.xz*.037), ns(P.zx*.037 + .4)) - .5)*3.; float net = max(texture(uWave, vec3(fp/8.3, 3.) BIAS).r, .8*texture(uWave, vec3(vec2(fp.x*.8 + fp.y*.6, fp.y*.8 - fp.x*.6)/3.1, 3.) BIAS).r); foam = mix(smoothstep(1. - much, 1.32 - much*.75, net)*(.55 + .45*much), much*.5, smoothstep(50., 190., d)); }
   vec3 c = body*(1. - F) + sun*(1. - m.a) + sky*F*(1. - m.a) + m.rgb*F*m.a; c = mix(c, E*vec3(.80, .83, .84)*(.82 + .36*sat(hh + .5)), foam);
-  if (brash > .02){ float sl = smoothstep(.38, .72, ns(P.xz*.28)*.6 + ns(P.xz*.85 + .3)*.4)*brash; c = mix(c, E*vec3(.74, .82, .87), sl*.58); }
+  if (brash > .01){ float px = d*.0011/max(V.y, .05); vec2 q = P.xz + s*.3, a = bits(q, 2.9, brash*.9 - .22, px), e;
+    #ifndef FAST
+    e = bits(mat2(.8, .6, -.6, .8)*q, 1.15, brash*1.1 - .08, px); if (e.x > a.x) a = e; e = bits(mat2(.28, .96, -.96, .28)*q, .43, brash*1.25, px); if (e.x > a.x) a = e;
+    #endif
+    c = mix(c, E*mix(vec3(.30, .46, .53), vec3(.80, .86, .90), a.y), a.x); } // broken ice, big pieces where it is packed and only crumbs at the edge of a field
   c = applyFog(c, P); gl_FragColor = vec4(c, .75); }`; // alpha tells the pass that adds up frames that this surface changes all the time
 
 export class Water {
   constructor(e) {
     this.e = e; this.waves = new Waves(e.r); this.tank = new Ripples(e.r); const a = [], ix = [], S = 192, far = 12, rings = [0, .35]; while (rings.at(-1) < REACH) { const r = rings.at(-1); rings.push(r + Math.max(r < 1.6 ? .3 : .07, r * (r < 70 ? .032 : .115))); } rings[rings.length - 1] = REACH; const R = rings.length - 1; for (let j = 0; j <= R + far; j++) for (let i = 0; i < S; i++) a.push(i / S * Math.PI * 2, rings[Math.min(j, R)], Math.max(0, j - R) / far); for (let j = 0; j < R + far; j++) for (let i = 0; i < S; i++) { const p = j * S + i, q = j * S + (i + 1) % S; ix.push(p, q, p + S, q, q + S, p + S); }
     this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); this.geo.setIndex(ix); const n = v => ({ value: v });
-    this.u = { uLevel: n(0), uFar: n(1e5), uTop: n(1000), uCap: n(.01), uDrop: n(1), uTile: this.waves.tile, uSea: n(V4(3, .02, 0, 0)), uDeep: n(V3()), uFade: n(V3()), uBed: n(V3()), uDown: n(V2()), uWave: this.waves.tex, uHist: n(null), uAux: n(null), uWas: n(new THREE.Matrix4()), uKeep: n(0), uPool: n(null), uFoam: this.waves.foamT, uTank: this.tank.tex, uTankO: this.tank.at, uSurf: n(V4(.1, 2, 2, 0)), ...use('uPlayH', 'uMidH', 'uFarH', 'uFarN', 'uTreeLine', 'uForest', 'uWater') };
+    this.u = { uLevel: n(0), uFar: n(1e5), uTop: n(1000), uCap: n(.01), uDrop: n(1), uTile: this.waves.tile, uSea: n(V4(3, .02, 0, 0)), uDeep: n(V3()), uFade: n(V3()), uBed: n(V3()), uDown: n(V2()), uWave: this.waves.tex, uHist: n(null), uAux: n(null), uWas: n(new THREE.Matrix4()), uKeep: n(0), uPool: n(null), uFoam: this.waves.foamT, uTank: this.tank.tex, uTankO: this.tank.at, uSurf: n(V4(.1, 2, 2, 0)), uBerg: n(Array.from({ length: 8 }, () => V4())), uBergs: n(0), ...use('uPlayH', 'uMidH', 'uFarH', 'uFarN', 'uTreeLine', 'uForest', 'uWater') };
     this.mesh = new THREE.Mesh(this.geo); this.mesh.frustumCulled = false; this.mesh.renderOrder = -4; this.mesh.visible = false; this.mesh.userData.still = true; this.on = false; this.ice = new IceField(e, this.geo, this.u); this.watch(e.r.getContext()); e.early.push(dt => this.tick(dt));
   }
   // Asks the graphics card whether a single dot of the water got into the picture. While none does, the waves are not worked out. The answer comes a picture or two later, and after a cut nobody waits for it
@@ -191,6 +205,7 @@ export class Water {
     this.dt = dt; const e = this.e, u = this.u;
     if (this.T?.frozen) { u.uFar.value = Math.sqrt(REACH * REACH + 2 * ROUND * Math.max(2, e.cam.position.y - u.uLevel.value)); return; }
     if (!this.on) return; const run = this.look(); this.tank.tick(dt); const W = G.uWind.value, U = Math.hypot(W.x, W.y), kind = this.kind; u.uFar.value = Math.sqrt(REACH * REACH + 2 * ROUND * Math.max(2, e.cam.position.y - u.uLevel.value));
+    if (this.T.bergs?.length) { const c = e.cam.position, big = b => (b.h * 2 + b.r) / Math.hypot(b.x - c.x, b.z - c.z); if (this.mirrored !== this.T || !(this.wait-- > 0)) { this.mirrored = this.T; this.wait = 20; this.top = [...this.T.bergs].sort((a, b) => big(b) - big(a)).slice(0, 8); this.top.forEach((b, i) => u.uBerg.value[i].set(b.x, b.z, (b.rx + b.rz) * .48 * (b.kind === 'spire' ? 1 : -1), b.h)); } u.uBergs.value = this.top.length; } else u.uBergs.value = 0; // the eight that stand tallest in the picture are mirrored
     if (this.q.memory) { u.uKeep.value = !e.cut && e.tm.seen && e.auxOk ? 1 : 0; u.uHist.value = e.hist[0].texture; u.uAux.value = e.aux[1].texture; u.uWas.value.copy(e.tm.vp); }
     const fresh = this.dir === null; if (fresh) { this.dir = Math.atan2(W.y, W.x); u.uDown.value.set(Math.cos(this.dir), Math.sin(this.dir)); this.waves.cast(this.dir); this.U = U; }
     else if (!run || (dt === 0 && this.lastT === G.uTime.value)) return;
@@ -223,7 +238,7 @@ vec4 cobble(vec2 p){ vec2 i = floor(p), f = p - i, m = vec2(0.); float a = 9., b
 vec3 shore(vec3 c, float rk, float bare, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
   vec2 q = abs(P.xz - uPond.xy); if (q.x > uPond.z || q.y > uPond.w) return c; float y = P.y - uWater.x, n = ns(P.xz*.041)*.7 + ns(P.xz*.19 + .3)*.3, k = mix(smoothstep(.14, -.14, y/uWater.y - (.62 + (n - .5)*1.1)), bare > -.5 && uWater.w > .5 ? rk : smoothstep(.14, -.14, y/uWater.y - (.72 + (n - .5)*2.4)), smoothstep(.70, .86, Nm.y)); if (k < .004) return c;
   float wet = smoothstep(uWater.y*.95 + .15, uWater.y*.25, y + (n - .5)*.5), flt = smoothstep(.78, .94, Nm.y)*smoothstep(70., 30., d), ao = 1.; vec3 N = Nm, r;
-  if (flt < 1.) r = rockLit(P, Nm, V, d, sv, amb, -2.); if (flt > 0.){ vec4 a = cobble(P.xz*1.35 + n), e = cobble(P.xz*4.7 + 9.); float big = smoothstep(.38, .52, a.w)*smoothstep(.02, .10, a.z); vec4 z = mix(e, a, big); ao = mix(.38, 1., smoothstep(.0, .26, z.z)); N = normalize(Nm + vec3(-z.x, 0., -z.y)*mix(.9, 1.25, big)); vec3 alb = mix(vec3(.10, .098, .094), vec3(.30, .285, .265), fract(z.w*7.3))*uRockTint*mix(1., .85, big); r = mix(r, lit(P, N, V, alb, .8, vec3(.03), ao, sv, amb*.95, .02), flt); }
+  r = rkO; if (flt > 0.){ vec4 a = cobble(P.xz*1.35 + n), e = cobble(P.xz*4.7 + 9.); float big = smoothstep(.38, .52, a.w)*smoothstep(.02, .10, a.z); vec4 z = mix(e, a, big); ao = mix(.38, 1., smoothstep(.0, .26, z.z)); N = normalize(Nm + vec3(-z.x, 0., -z.y)*mix(.9, 1.25, big)); vec3 alb = mix(vec3(.10, .098, .094), vec3(.30, .285, .265), fract(z.w*7.3))*uRockTint*mix(1., .85, big); r = mix(r, lit(P, N, V, alb, .8, vec3(.03), ao, sv, amb*.95, .02), flt); }
   r *= mix(1., .40, wet); vec3 R = reflect(-V, N), H = normalize(V + uSun); float F = .02 + .98*pow(1. - sat(dot(N, V)), 5.); r += wet*ao*(skyLod(normalize(vec3(R.x, abs(R.y) + .05, R.z)), 3.6)*F*.8 + uSunCol*gRed*sv*F*D_ggx(sat(dot(N, H)), .16)*.25*sat(dot(N, uSun)*4.)); // a film of water on the stones
   if (uWater.z > .01){ float g = smoothstep(.62 - uWater.z*.5, .72 - uWater.z*.42, n + .16*sat(1. - abs(y/uWater.y - .55)*1.6)), e = ns(P.xz*.63 + P.y*.4); vec3 M = normalize(Nm + vec3(e - .5, 0., ns(P.zx*.51) - .5)*.9); r = mix(r, lit(P, M, V, mix(vec3(.36, .50, .58), vec3(.72, .80, .84), smoothstep(.35, .7, e)), .22, vec3(.02), 1., sv, amb, .3), g*.9); }
   return mix(c, r, k)*(1. - .45*k*(1. - k)*smoothstep(120., 20., d)); }

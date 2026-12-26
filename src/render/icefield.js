@@ -4,46 +4,30 @@
 import * as THREE from 'three';
 import { G, use, material } from './shaders.js';
 import { TRACKS } from './snow.js';
-import { clamp, lerp } from '../util.js';
+import { clamp } from '../util.js';
+import { bergGeo } from './berg.js';
 
+const SORTS = { tab: 2, spire: 3, growler: 2 }; // shapes of each kind
 const V4 = (...a) => new THREE.Vector4(...a);
 // x: glacier/crevasse strength (0 off), yz: flow direction (cos, sin), w: min elevation (metres)
 G.uGlacier = { value: V4(0, 0, -1, -1e5) };
 
-// ---- Glacier ice & transverse crevasse shading for ground.js (ZERO extra texture samplers — uses only uNoise + uGlacier)
+// ---- glacier ice for the ground material. ab: how deep in a crevasse the spot lies (crevasse.js writes it where trees write the shade under their crowns; 0 outside), rk: how much of it is rock
+// Snow turns to firn and firn to ice as it is buried: white with a grey line for every summer near the rim, then bluer the deeper it goes, because ice swallows red light a hundred times faster than blue (S. Warren, R. Brandt 2008)
 export const GLACIER = /* glsl */`uniform vec4 uGlacier;
-vec3 glacier(vec3 c, float rk, float ice, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
-  float slope = length(Nm.xz)/max(Nm.y, .12);
-  float band = smoothstep(uGlacier.w - 40., uGlacier.w + 80., P.y)*(1. - rk*.85);
-  if (band < .01) return c;
-  vec2 fl = vec2(dot(P.xz, uGlacier.yz), dot(P.xz, vec2(-uGlacier.z, uGlacier.y)));
-  float w1 = (ns(P.xz*.0047 + .13) - .5)*22., w2 = (ns(P.xz*.019 + .71) - .5)*5.5;
-  // transverse tension crevasses open where glacier ice bends over convexities / moderate-to-steep slopes
-  float zone = smoothstep(.18, .48, slope)*smoothstep(1.35, .75, slope)*smoothstep(.38, .66, ns(P.xz*.0029 + .41) + uGlacier.x*.25);
-  float u = (fl.x + w1 + w2)*.058, id = floor(u), f = fract(u) - .5;
-  float broken = smoothstep(.32, .68, ns(vec2(fl.y*.009 + id*.37, id*.17)));
-  float gap = abs(f)/max(.04 + .08*broken, .02), slot = (1. - smoothstep(.25, 1.0, gap))*broken*zone*band*uGlacier.x;
-  float lip = smoothstep(1.45, .85, gap)*smoothstep(.35, .85, gap)*broken*zone*band*uGlacier.x;
-  // exposed compressed blue glacier ice: bare ice patches, crevasse walls, and ablated serac faces
-  float blue = clamp(max(ice*smoothstep(.25, .75, ice + uGlacier.x*.35), smoothstep(.46, .74, ns(P.xz*.013 + P.y*.006) + slope*.22)*uGlacier.x*.65)*(1. - rk), 0., 1.)*band;
-  if (blue > .01){
-    float rib = ns(vec2(fl.x*.24, fl.y*.08 + P.y*.15)), cup = ns(P.xz*.72 + .3);
-    vec3 Ng = normalize(Nm + vec3(rib - .5, 0., cup - .5)*.32*smoothstep(160., 25., d));
-    vec3 H = normalize(V + uSun), R = reflect(-V, Ng);
-    float nl = max(dot(Ng, uSun), 0.), nv = max(dot(Ng, V), .02), F = .018 + .982*pow(1. - nv, 5.);
-    vec3 iceAlb = mix(vec3(.20, .48, .66), vec3(.56, .76, .85), smoothstep(.28, .78, rib));
-    vec3 sss = uSunCol*gRed*sv*vec3(.12, .44, .62)*(.25 + .75*pow(sat(dot(-V, uSun)), 3.))*.32;
-    vec3 gCol = iceAlb*(uSunCol*gRed*sv*nl/PI*.85 + amb*.95) + sss + uSunCol*gRed*sv*F*D_ggx(sat(dot(Ng, H)), .14)*.35*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .04, R.z), 2.4)*F*.72;
-    c = mix(c, gCol, blue*.78);
-  }
-  if (lip > .01) c *= 1. + lip*.14; // sun-caught snow bridge edge
-  if (slot > .01){
-    float core = smoothstep(.15, .85, slot);
-    vec3 abyss = mix(vec3(.12, .38, .56), vec3(.018, .095, .185), core)*(amb*.9 + uSunCol*gRed*sv*.12*(1. - core));
-    c = mix(c, abyss, smoothstep(.02, .55, slot)*.92);
-  }
-  return c;
-}
+vec3 glacier(vec3 c, float rk, float ab, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
+  float slope = length(Nm.xz)/max(Nm.y, .05), dm = max(0., ab*255. - 40.)*.0651, in1 = smoothstep(.12, .30, ab), high = smoothstep(uGlacier.w - 40., uGlacier.w + 80., P.y);
+  float n1 = ns(P.xz*.0061 + .13), n2 = ns(P.xz*.043 + P.y*.031), wall = max(in1, smoothstep(1.32, 1.62, slope + (n1 - .5)*.7 + (n2 - .5)*.35)*uGlacier.x*high)*(1. - rk); if (wall < .01) return c;
+  vec2 al = vec2(-Nm.z, Nm.x)/max(length(Nm.xz), .02); float run = smoothstep(-.35, .35, abs(al.x) - abs(al.y) + (ign() - .5)*.5) > .5 ? P.x : P.z + 37., fine = smoothstep(120., 20., d); // along the wall
+  float y = P.y + (ns(P.xz*.023) - .5)*.7 + (ns(vec2(run*.007, .37)) - .5)*1.2, yr = y*.72, line = ns(vec2(.31, floor(yr)*.0731 + .02)), f = fract(yr), dirt = smoothstep(.10, .0, abs(f - .5) - .02*line)*smoothstep(.42, .62, line)*mix(.35, 1., fine); // a summer's dust, one line for every 1.4 m of old snow
+  float deep = in1 > .01 ? smoothstep(.6, 9.5, dm) : smoothstep(.30, .70, ns(P.xz*.0093 + P.y*.013 + .4)*.7 + ns(vec2(run*.03, P.y*.06))*.4), flute = ns(vec2(run*.37, P.y*.045)), chip = ns(vec2(run*.83 + P.y*.21, P.y*.71)); // blue where the ice has just broken off, white where the sun has crumbled it
+  vec3 N = normalize(Nm + vec3(al.x, 0., al.y)*(flute - .5)*.9*mix(.4, 1., fine) + (vec3(chip, ns(vec2(run*.61, P.y*.93)), ns(P.xz*.93)) - .5)*.55*fine);
+  vec3 alb = mix(vec3(.83, .885, .925), mix(vec3(.46, .70, .82), vec3(.20, .47, .68), smoothstep(.35, 1., deep + (flute - .5)*.6)), clamp(deep*1.25 + (chip - .5)*.35, 0., 1.)); alb *= 1. - .22*dirt*(1. - .8*deep);
+  float nl = max(dot(N, uSun), 0.), nv = max(dot(N, V), .05), F = .018 + .5*pow(1. - nv, 5.), open = in1 > .01 ? mix(1., 1./(1. + dm*.42), in1) : 1.; vec3 R = reflect(-V, N), H = normalize(V + uSun), sun = uSunCol*gRed*sv;
+  // light that went into the ice next door and comes out here has lost its red. It is what makes the shade in a crevasse glow
+  vec3 glow = (uSunCol*gRed*max(uSun.y, 0.)/PI*.5 + amb)*vec3(.045, .20, .34)*(in1 > .01 ? 1.8*smoothstep(0., 2., dm)/(1. + dm*.12 + dm*dm*.035) : .9*deep);
+  vec3 g = alb*(sun*(nl*.8 + .10)/PI + amb*open) + glow + sun*F*D_ggx(sat(dot(N, H)), .16)*.35*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .05, R.z), 3.)*F*.6*open;
+  return mix(c, g, wall)*(1. - .28*smoothstep(.05, .14, ab)*(1. - in1)); }
 `;
 
 // ---- Frozen Lake Shader (reuses Water's radial mesh, clipped by uPool)
@@ -71,14 +55,12 @@ vec4 mirror(vec3 P, vec3 R, float sg, float t){ float l = max(length(R.xz), .02)
   for (int i = 0; i < STEPS; i++){ float n = t*GROW + 3., H = rise(P.xz + D*n), a = H/n; if (a > best){ best = a; tb = n; } if (th < 0. && H > tr*n){ float q = max(tr*t - was, 0.); th = mix(t, n, q/(q + H - tr*n + 1e-3)); } if (best - tr > 2.5*sg && th > 0. || tr*n > uTop) break; t = n; was = H; if (n > 32000.) break; }
   float k = smoothstep(-1.9*sg - .001, 1.9*sg + .001, best - tr); if (k < .004) return vec4(0.); vec3 X = th > 0. ? vec3(P.xz + D*th, uLevel + tr*th).xzy : vec3(P.xz + D*tb, uLevel + best*tb).xzy; return vec4(applyFog(land(X), X), k); }
 #endif
-vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz)*q.zy); }
-// Voronoi edge distance: x = distance to crack seam, y = cell id
-vec2 crack(vec2 p){ vec2 i = floor(p), f = p - i; float a = 9., b = 9., id = 0.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 o = vec2(float(x), float(y)), h = h2(i + o), r = o + .15 + .7*h - f; float d = dot(r, r); if (d < a){ b = a; a = d; id = h.x; } else if (d < b) b = d; }
-  return vec2(sqrt(b) - sqrt(a), id); }
-// Trapped air/methane bubbles suspended inside the ice slab
-float bubbles(vec2 p){ vec2 i = floor(p), f = p - i, h = h2(i); float r = length(f - (.2 + .6*h)); return smoothstep(.14*h.y + .03, .01, r)*step(.66, h.x); }
-
+// Cracks. Every family runs one way, wavers, starts and stops. A crack is a wall standing in the ice: looking down at a slant you see it as a pale ribbon that goes down from the line at the top (the ray through the ice either passes it within the thickness of the ice or does not).
+// p: metres, dir: across the cracks, gap: metres between them, wide: of the line at the top, thick: of the ice, slip: how far the ray in the ice goes sideways for every metre down. x: the line, y: the ribbon, z: how deep the ray meets it
+vec3 cracks(vec2 p, vec2 dir, float gap, float wide, float thick, vec2 slip, float px){
+  vec2 al = vec2(-dir.y, dir.x); float v = dot(p, al), u = dot(p, dir) + (ns(vec2(v*.004, .31) + gap*.013) - .5)*gap*2.4 + (ns(vec2(v*.031, floor(dot(p, dir)/gap*.25)*.37 + gap*.07)) - .5)*gap*.38 + (ns(vec2(v*.19, gap*.03)) - .5)*min(gap*.10, .7), q = u/gap, id = floor(q), at = (id + .5 + (fract(sin(id*91.7 + gap)*4375.5) - .5)*.7)*gap - u; // metres to the crack of this strip
+  float on = smoothstep(.50, .56, ns(vec2(v/gap*.021 + id*.173, id*.317 + gap*.11))), w = wide*(.35 + 1.3*ns(vec2(v*.17, id*.53))), l = on*clamp((w + px)/max(px, w) - 0., 0., 1.)*smoothstep(w*.5 + px, max(w*.5 - px, 0.), abs(at))*min(1., w/px + .10);
+  float go = dot(slip, dir), t = at/(abs(go) > 1e-3 ? go : 1e-3), r = on*step(0., t)*smoothstep(thick, thick*.25, t)*smoothstep(.02, .20, abs(go)); return vec3(l, r, t); }
 void main(){
   vec3 P = vP, r = P - uCam; float d = length(r); r /= d;
   if (d > ${(REACH * .95).toFixed(1)}){ d = min((uCam.y - uLevel)/max(-r.y, 1e-5), 130000.); P = uCam + r*d; }
@@ -86,81 +68,33 @@ void main(){
   #ifdef LAKE
   if (max(abs(P.x), abs(P.z)) < 4000. ? textureLod(uPool, P.xz/8192. + .5, 0.).r < .4 : textureLod(uPool, P.xz/65536. + .5, 0.).g < .4) discard;
   #endif
-  float dep = max(0., uLevel - floorAt(P.xz));
-  // windblown snow drifts aligned with prevailing wind (matching frozenSnow in src/ice.js)
-  vec2 wp = vec2(P.x*.8 - P.z*.6, P.x*.6 + P.z*.8);
-  float s0 = uSeed*.17, d1 = ns(wp*vec2(.0038, .0105) + s0), d2 = ns(wp*vec2(.0125, .038) + .41), d3 = ns(wp*vec2(.042, .11) + .73);
-  float snow = smoothstep(.43, .67, d1*.60 + d2*.29 + d3*.11);
-  // shallow bank ice is frosted and snow-bridged so the shore seam melts naturally
-  float shoreFrost = smoothstep(.85, .02, dep);
-  snow = max(snow, shoreFrost*.86);
-
-  // refracted view ray inside ice slab (n = 1.31)
-  vec3 refr = refract(-V, vec3(0., 1., 0.), 1./1.31);
-  vec2 slip = refr.xz/max(-refr.y, .25);
-  float detail = smoothstep(260., 28., d);
-  vec2 warp = (vec2(ns(P.xz*.021), ns(P.zx*.021 + .37)) - .5)*2.4;
-
-  // Multi-layer parallax internal pressure cracks & suspended bubbles
-  vec2 c0 = crack((P.xz + warp)*.062); // major sweeping thermal fractures (~16 m cells)
-  float major0 = smoothstep(.048, .003, c0.x);
-  float deepCrack = 0., subBubble = 0., fineCrack = 0.;
+  float dep = max(0., uLevel - floorAt(P.xz)), px = d*.0011/max(V.y, .06), near = smoothstep(70., 12., d);
+  // drifts lie along the wind and are frozen on. The numbers are those of frozenSnow() in src/ice.js; close by the edge is eaten out finer
+  vec2 wp = vec2(P.x*.8 - P.z*.6, P.x*.6 + P.z*.8); float s0 = uSeed*.17, d1 = ns(wp*vec2(.0013, .0036) + s0), d2 = ns(vec2(wp.x*.0057 + wp.y*.0016, wp.y*.0171 - wp.x*.0009) + .41), d3 = ns(wp*vec2(.042, .11) + .73), e1 = ns(wp*vec2(.13, .47) + .2), e2 = ns(wp*vec2(.71, 1.9) + .6);
+  float bank = smoothstep(.55, .03, dep + (d2 - .5)*.5), f = max(d1*.55 + d2*.29 + d3*.16, bank*.72) + ((e1 - .5)*.055 + (e2 - .5)*.03)*smoothstep(400., 60., d), snow = smoothstep(.505, .565, f), dust = smoothstep(.40, .54, f)*(.18 + .5*smoothstep(.42, .62, e1))*.55;
+  vec4 tk = d < 120. ? trkL(P.xz, max(.06, d*.003)) : vec4(0.); float scrape = sat(tk.r*24. + tk.b*.85 + tk.a*.45)*(1. - snow); // an edge on bare ice leaves white grooves
+  // what is in the ice
+  vec3 q = refract(-V, vec3(0., 1., 0.), 1./1.31); vec2 slip = q.xz/max(-q.y, .3); float thick = .55;
+  vec3 k1 = cracks(P.xz, vec2(.94, .34), 47., .16, thick, slip, px), k2 = cracks(P.xz, vec2(-.42, .907), 21., .035, thick, slip, px), k3 = vec3(0.), k4 = k3; float bub = 0., old = smoothstep(.35, .62, ns(P.xz*.0071 + .8)); // old: windows of clear black ice between ice that froze from slush and is grey
   #ifndef FAST
-  if (detail > .01){
-    vec2 p1 = P.xz + slip*.16, p2 = P.xz + slip*.38;
-    vec2 c1 = crack((p1 + warp)*.062), c2 = crack((p2 + warp)*.062);
-    deepCrack = (smoothstep(.055, .005, c1.x)*.75 + smoothstep(.065, .008, c2.x)*.55)*detail;
-    vec2 fm = crack((P.xz + warp*.25)*.34);
-    fineCrack = smoothstep(.052, .006, fm.x)*detail*smoothstep(95., 14., d);
-    float bDen = mix(1., .38, smoothstep(.4, 4.5, dep));
-    subBubble = (bubbles(p1*2.4)*.7 + bubbles(p2*1.7 + 3.1)*.55)*bDen*smoothstep(60., 8., d);
-  }
+  if (d < 220.) k3 = cracks(P.xz, vec2(.55, -.835), 7.3, .014, thick, slip, px)*smoothstep(220., 120., d); if (d < 60.) k4 = cracks(P.xz, vec2(.17, .985), 1.9, .004, .16, slip, px)*smoothstep(60., 25., d);
+  // gas from the bottom freezes in as flat white discs, one above the other
+  if (d < 45.) for (int i = 0; i < 4; i++){ float t = .06 + .12*float(i); vec2 g = (P.xz + slip*t)*1.9, c = floor(g), h = vec2(hash1(c), hash1(c + 5.3)), z = g - c - .25 - .5*h; float cl = smoothstep(.50, .66, ns(c*.043 + .15)), R = (.03 + .15*fract(h.x*7.1)*fract(h.x*3.3))*(.6 + .5*fract(h.y*3.7 + float(i)*.37)); bub = max(bub, cl*step(.45, fract(h.y*5.3 + h.x))*smoothstep(R, R*.72, length(z)*(1. + .9*(ns(g*.9 + h) - .5)))*exp(-t*2.6)*smoothstep(45., 20., d)); }
   #endif
-
-  // Live board/ski tracks: white frosty edge-scrape on bare ice, carved groove on snow patches
-  vec4 tk = d < 120. ? trkL(P.xz, max(.06, d*.003)) : vec4(0.);
-  float scrape = sat(tk.r*24. + tk.b*.85 + tk.a*.45)*(1. - snow*.8);
-
-  // Micro-surface normal: frost ripples + crack lip bevel + subtle skate/wind scratches
-  float nA = ns(P.xz*.31), nB = ns(P.xz*.31 + vec2(.006, 0.)), nC = ns(P.xz*.31 + vec2(0., .006));
-  vec2 gIce = vec2(nB - nA, nC - nA)*28.*mix(.35, 1., shoreFrost);
-  vec3 N = normalize(vec3(-gIce.x, 1., -gIce.y));
-  float sv = sunVis(P, vec3(0., 1., 0.)); vec3 amb = giAt(P).rgb;
-
-  // Bare black ice body: abyssal dark blue-teal over deep water, frosted turquoise near shallow bank
-  vec3 deepIce = mix(vec3(.010, .028, .046), vec3(.14, .28, .36), exp(-dep*.55));
-  // internal parallax fractures glow cyan-blue deeper down, frosty white right at the surface
-  vec3 crackCol = mix(vec3(.20, .48, .66), vec3(.78, .88, .94), major0*.75);
-  vec3 iceBase = deepIce + vec3(.08, .22, .32)*deepCrack*.85 + crackCol*(major0*.52 + fineCrack*.28) + vec3(.72, .84, .90)*subBubble*.45;
-  iceBase = mix(iceBase, vec3(.74, .82, .88), clamp(scrape*.75 + shoreFrost*.45, 0., .88));
-
-  // Specular glint & Fresnel reflection on the ice
-  float rough = clamp(mix(.065, .24, smoothstep(.2, .85, nA)*.45 + major0*.35 + scrape*.65 + shoreFrost*.5), .05, .42);
-  vec3 H = normalize(V + uSun), R = reflect(-V, N); R.y = max(abs(R.y), .012); R = normalize(R);
-  float nv = max(dot(N, V), .02), nl = max(dot(N, uSun), 0.), F = .018 + .982*pow(1. - nv, 5.);
-  vec3 E = uSunCol*gRed*sv*nl/PI + amb*.92;
-  vec3 spec = uSunCol*gRed*sv*F*D_ggx(sat(dot(N, H)), max(rough*rough, .004))*.28*sat(nl*4.);
+  float line = max(max(k1.x, k2.x), max(k3.x, k4.x)), rib = 0.; { vec3 k[4]; k[0] = k1; k[1] = k2; k[2] = k3; k[3] = k4; for (int i = 0; i < 4; i++) if (k[i].y > 0.){ vec2 X = P.xz + slip*k[i].z; rib = max(rib, k[i].y*(.10 + .55*smoothstep(.38, .75, ns(vec2(X.x + X.y, k[i].z*2.2)*.33 + float(i)*.3)))*exp(-k[i].z*2.2)); } } rib *= near*.9 + .1; // the face of a crack is shells and feathers: some of it shines, some lets you through
+  vec2 g = (vec2(ns(P.xz*.043 + .1), ns(P.xz*.043 + .6)) - .5)*.010 + (vec2(ns(P.xz*.9), ns(P.xz*.9 + .5)) - .5)*.018*near*(1. + 3.*scrape); vec3 N = normalize(vec3(g.x, 1., g.y)); float sv = sunVis(P, vec3(0., 1., 0.)); vec3 amb = giAt(P).rgb, E = uSunCol*gRed*sv*max(uSun.y, 0.)/PI + amb*.95;
+  vec3 clear = mix(vec3(.0045, .016, .021), vec3(.055, .085, .080), exp(-dep*1.1)), body = mix(clear, vec3(.115, .170, .190), (1. - old)*(.35 + .65*ns(P.xz*.11))*.8); body = mix(body, vec3(.42, .56, .62), rib*.55); body = mix(body, vec3(.66, .74, .78), clamp(bub*.6 + line*.62, 0., .9)); body = mix(body, vec3(.72, .79, .84), scrape*.8);
+  float rough = clamp(.035 + .10*(1. - old)*ns(P.xz*.37) + .3*scrape + .16*dust + .1*line, .035, .42), nv = max(dot(N, V), .02), F = (.018 + .982*pow(1. - nv, 5.))/(1. + 6.*rough*rough*8.); vec3 R = reflect(-V, N), H = normalize(V + uSun); R.y = max(abs(R.y), .012); R = normalize(R);
   #if STEPS > 0
-  vec4 m = mirror(P, R, rough*.45 + .004, max(4., dep*3. + 8.));
+  vec4 m = mirror(P, R, rough*.30 + .002, max(4., dep*3. + 8.));
   #else
   vec4 m = vec4(0.);
   #endif
-  vec3 env = mix(skyLod(R, 1. + rough*6.5), m.rgb, m.a*(1. - rough*.6));
-  // sunlit ice-slab subsurface bounce along pressure cracks
-  vec3 sss = uSunCol*gRed*sv*vec3(.12, .42, .58)*(major0 + deepCrack*.7)*(.15 + .45*pow(sat(dot(-V, uSun)), 2.5));
-  vec3 cIce = iceBase*E*(1. - F*.65) + env*F*(1. - scrape*.6) + spec*(1. - m.a*.85) + sss;
-
-  // Windblown snow drifts over the ice (with snowLit so they seamlessly match the surrounding snowpack)
-  vec3 c = cIce;
-  if (snow > .005){
-    float sN1 = ns(wp*vec2(.09, .24)), sN2 = ns(wp*vec2(.09, .24) + vec2(.008, 0.)), sN3 = ns(wp*vec2(.09, .24) + vec2(0., .008));
-    vec3 Nsn = normalize(vec3((sN1 - sN2)*12., 1., (sN1 - sN3)*12.));
-    float sAo = clamp(1. - tk.r*4.5, .65, 1.);
-    vec3 cSnow = snowLit(P, Nsn, vec3(0., 1., 0.), V, d, sv, amb, sAo, .85, vec3(.985, .995, 1.));
-    c = mix(cIce, cSnow, snow);
-  }
-  c = applyFog(c, P);
-  gl_FragColor = vec4(c, 1.); // static surface: full temporal stability
+  float al = max(rough*rough, .003); vec3 cIce = body*E*(1. - F) + mix(skyLod(R, 1. + rough*9.), m.rgb, m.a)*F + uSunCol*gRed*sv*min(F*D_ggx(sat(dot(N, H)), al)*.25/max(nv, .1), 9.)*(1. - m.a);
+  cIce = mix(cIce, E*vec3(.80, .84, .88), dust*(1. - scrape)); vec3 c = cIce;
+  if (snow > .005){ vec2 e = vec2(.0045, 0.), z = vec2(ns(wp*vec2(.13, .47) + .2 + e) - e1, ns(wp*vec2(.13, .47) + .2 + e.yx) - e1)*vec2(.13, .47)/.0045*.10 + vec2(ns(wp*vec2(.042, .11) + .73 + e) - d3, ns(wp*vec2(.042, .11) + .73 + e.yx) - d3)*vec2(.042, .11)/.0045*.35; z *= smoothstep(500., 80., d)*(1. - .7*bank); vec2 w = vec2(z.x*.8 + z.y*.6, -z.x*.6 + z.y*.8);
+    float ao = clamp(1. - tk.r*4.5, .65, 1.); vec3 Ns = normalize(vec3(-w.x, 1., -w.y)); c = mix(cIce, snowLit(P, Ns, vec3(0., 1., 0.), V, d, sv, amb, ao, .85, vec3(.985, .995, 1.)), snow); }
+  gl_FragColor = vec4(applyFog(c, P), 1.); // it lies still, so the frames may add up for as long as they like
 }`;
 
 // ---- Procedural Iceberg & Sea Ice Floe Geometries (non-indexed for crisp faceted glacial planes)
@@ -200,63 +134,7 @@ function buildHull(rings, sides, capTop, jitter, shapeFn) {
   return g;
 }
 
-// 1. Tabular iceberg: flat snow mesa, fluted calved vertical walls, wave-cut waterline notch, submerged turquoise foot
-function tabGeo() {
-  const rings = [
-    { y: -.58, r: .84, cap: 0, cav: .6 }, // deep keel
-    { y: -.14, r: 1.13, cap: 0, cav: .75 }, // submerged turquoise foot
-    { y: .03, r: .92, cap: 0, cav: .95 }, // wave-cut waterline notch
-    { y: .19, r: 1.02, cap: 0, cav: .35 }, // overhang lip
-    { y: .58, r: 1.00, cap: 0, cav: .15 }, // vertical fluted wall
-    { y: .93, r: .98, cap: .5, cav: 0 }, // cornice edge
-    { y: 1.00, r: .82, cap: 1, cav: 0 }, // snow mesa margin
-  ];
-  return buildHull(rings, 16, () => [0, 1.01, 0, 1, 0], 1, (R, P, ri, si) => {
-    const flute = ri === 3 || ri === 4 ? (si & 1 ? .035 : -.03) : 0;
-    const mesa = ri >= 5 ? .025 * Math.sin(P.a * 2 + .8) : 0;
-    return { r: R.r + flute, y: R.y + mesa };
-  });
-}
-
-// 2. Sculpted / pinnacled calved iceberg: dramatic asymmetric twin ridges, carved blue saddle, sharp fracture facets
-function spireGeo() {
-  const rings = [
-    { y: -.60, r: .82, cap: 0, cav: .65 },
-    { y: -.15, r: 1.10, cap: 0, cav: .75 },
-    { y: .03, r: .91, cap: 0, cav: .92 },
-    { y: .22, r: .94, cap: 0, cav: .35 },
-    { y: .52, r: .68, cap: .15, cav: .25 },
-    { y: .82, r: .34, cap: .45, cav: .10 },
-  ];
-  return buildHull(rings, 14, () => [-.12, 1.0, .05, .75, 0], 1.15, (R, P, ri) => {
-    if (ri <= 2) return null;
-    // asymmetric twin-peak silhouette: main spire on -x, secondary ridge on +x, deep carved saddle in between
-    const main = Math.exp(-((P.c + .7) ** 2 + (P.s - .15) ** 2) * 1.4);
-    const side = Math.exp(-((P.c - .75) ** 2 + (P.s + .2) ** 2) * 1.8) * .68;
-    const saddle = Math.exp(-(P.c * P.c) * 4.5);
-    const lift = (ri - 2) / 3;
-    const y = R.y * (.52 + .62 * Math.max(main, side) - .24 * saddle * lift);
-    const r = R.r * (.85 + .22 * Math.max(main, side) - .14 * saddle * lift);
-    return { r, y, cav: clamp(R.cav + saddle * .55 * lift) };
-  });
-}
-
-// 3. Growler / bergy bit: low wave-sculpted faceted ice chunk
-function growlerGeo() {
-  const rings = [
-    { y: -.72, r: .80, cap: 0, cav: .6 },
-    { y: -.14, r: 1.08, cap: 0, cav: .75 },
-    { y: .05, r: .92, cap: 0, cav: .82 },
-    { y: .45, r: .84, cap: .25, cav: .20 },
-    { y: .86, r: .46, cap: .85, cav: .05 },
-  ];
-  return buildHull(rings, 11, () => [.06, 1.0, -.04, .9, 0], 1.25, (R, P, ri) => {
-    if (ri < 3) return null;
-    return { y: R.y * (.85 + .22 * Math.cos(P.a - .6)) };
-  });
-}
-
-// 4. Sea ice floe / pancake ice: flat polygonal slab with raised frost rim and deep underwater keel
+// Sea ice floe / pancake ice: flat polygonal slab with raised frost rim and deep underwater keel
 function floeGeo() {
   const rings = [
     { y: -1.8, r: .88, cap: 0, cav: .7 }, // deep underwater keel so waves never expose a gap
@@ -321,8 +199,8 @@ void main(){
   float rough = mix(mix(.24, .12, deepBlue), .06, wet), F = .018 + .982*pow(1. - nv, 5.);
   // forward & wrap subsurface scatter through sunlit glacial ridges
   float thin = (1. - cav*.6)*smoothstep(2.5, -.1, h*.12 + cav);
-  vec3 sss = uSunCol*gRed*sv*vec3(.14, .56, .74)*(.22*sat((dot(N, uSun) + .45)/1.45) + .55*pow(sat(dot(-V, uSun)), 3.2))*thin;
-  vec3 iceC = iceAlb*(uSunCol*gRed*sv*nl/PI*.92 + amb*.96) + sss + uSunCol*gRed*sv*F*D_ggx(sat(dot(Nf, H)), max(rough*rough, .005))*.32*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .04, R.z), 1. + rough*6.)*F*.82;
+  vec3 sss = uSunCol*gRed*sv*vec3(.14, .56, .74)*(.15*sat((dot(N, uSun) + .45)/1.45) + .55*pow(sat(dot(-V, uSun)), 3.2))*thin;
+  vec3 iceC = iceAlb*(uSunCol*gRed*sv*nl/PI*.82 + amb*.92) + sss + uSunCol*gRed*sv*F*D_ggx(sat(dot(Nf, H)), max(rough*rough, .005))*.32*sat(nl*4.) + skyLod(vec3(R.x, abs(R.y) + .04, R.z), 1. + rough*6.)*F*.82;
 
   // snow cap lit with snowLit for exact match with mountain snow
   vec3 c = iceC;
@@ -349,7 +227,7 @@ export class IceField {
     this.frozenMesh = new THREE.Mesh(sheetGeo);
     this.frozenMesh.frustumCulled = false; this.frozenMesh.renderOrder = -4; this.frozenMesh.visible = false; this.frozenMesh.userData.still = true;
     // procedural instanced meshes for icebergs (tabular, spire, growler) and sea ice floes
-    this.geos = { tab: tabGeo(), spire: spireGeo(), growler: growlerGeo(), floe: floeGeo() };
+    this.geos = { floe: floeGeo() }; for (const [k, n] of Object.entries(SORTS)) for (let i = 0; i < n; i++) this.geos[k + i] = bergGeo(k, i + 1);
     this.mat = material({ vert: BERG_V(false), frag: BERG_F, uniforms: { uLevel: waterU.uLevel, uSurf: waterU.uSurf, uFade: waterU.uFade }, side: THREE.FrontSide });
     this.depMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;\n' + BERG_V(true), fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: { uLevel: waterU.uLevel, uSurf: waterU.uSurf, uTime: G.uTime }, side: THREE.FrontSide });
     this.meshes = {}; this.casters = [];
@@ -388,7 +266,7 @@ export class IceField {
       pos[o] = b.x; pos[o + 1] = b.z; pos[o + 2] = b.yaw; pos[o + 3] = b.seed;
       dim[o] = b.rx; dim[o + 1] = b.h; dim[o + 2] = b.rz; dim[o + 3] = kindId;
     }
-    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4));
+    g.dispose(); g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4));
     g.setAttribute('iDim', new THREE.InstancedBufferAttribute(dim, 4));
     g.instanceCount = n; m.visible = true;
     if (!m.parent) this.e.scene.add(m);
@@ -396,7 +274,7 @@ export class IceField {
   apply(T, spec) {
     this.T = T; this.spec = spec; this.clearCasters();
     // Glacier / crevasse shading uniform (0 on non-glacier mountains)
-    const W = spec?.water, gl = spec?.glacier ?? W?.glacier;
+    const W = spec?.water, gl = spec?.glacier ?? W?.glacier ?? (T.crevasses?.length ? .6 : 0);
     if (gl) {
       const amt = typeof gl === 'object' ? clamp(gl.amount ?? .85) : clamp(Number(gl) || .85);
       const ang = typeof gl === 'object' ? (gl.dir ?? 0) : 0;
@@ -412,12 +290,10 @@ export class IceField {
     // Icebergs & sea ice floes
     const B = T.bergs || [], F = T.floes || [];
     const floeN = Math.round(F.length * this.q.floeK);
-    this.fill('tab', B.filter(b => b.kind === 'tab'), 3);
-    this.fill('spire', B.filter(b => b.kind === 'spire'), 2);
-    this.fill('growler', B.filter(b => b.kind === 'growler'), 1);
+    for (const [k, n] of Object.entries(SORTS)) for (let i = 0; i < n; i++) this.fill(k + i, B.filter(b => b.kind === k && (b.seed * 97 | 0) % n === i), k === 'tab' ? 3 : k === 'spire' ? 2 : 1);
     this.fill('floe', floeN < F.length ? F.slice(0, floeN) : F, 0);
     if (this.q.cast) {
-      for (const k of ['tab', 'spire', 'growler']) if (this.meshes[k].visible) this.casters.push(this.e.caster(this.meshes[k], this.depMat, 2));
+      for (const k in this.meshes) if (k !== 'floe' && this.meshes[k].visible) this.casters.push(this.e.caster(this.meshes[k], this.depMat, 2));
     }
   }
 }

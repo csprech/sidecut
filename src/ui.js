@@ -1,6 +1,6 @@
 // Menus. Plain DOM over the live scene, fully usable with a controller, a keyboard or a mouse.
 import { KINDS } from './weather.js'; import { LOCATIONS, TEMPLATES, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { PRESETS } from './render/engine.js'; import { BOARDS } from './render/riderMesh.js'; import { OUTFITS, PACKS, TOPS, HEADS, HANDS, PATS, MASKS, SIZES, CUTS, sizes, wearing } from './render/clothes.js'; import { GRABS, GRABS2, defaultSetup } from './physics.js';
-import { LESSONS } from './lessons.js'; import { Atlas } from './atlas.js'; import { mountains, decode, copy, saveOpt } from './store.js'; import { controlsPage } from './controls.js'; import { VIEWS, quiet } from './camera.js'; import { advise } from './bench.js'; import { WHOLE, LEVELS as LEVEL } from './savings.js';
+import { LESSONS } from './lessons.js'; import { Atlas } from './atlas.js'; import { mountains, decode, copy, saveOpt } from './store.js'; import { controlsPage } from './controls.js'; import { VIEWS, quiet } from './camera.js'; import { advise } from './bench.js'; import { tourPage } from './tourpage.js'; import { STOPS } from './tour.js'; import { WHOLE, LEVELS as LEVEL } from './savings.js';
 
 export function h(tag, props, ...kids) {
   const [t, ...cls] = tag.split('.'), e = document.createElement(t || 'div'); if (cls.length) e.className = cls.join(' ');
@@ -95,7 +95,8 @@ export class UI {
     index.append(this.list([
       ['Drop in', S?.custom ? S.name : `${LOCATIONS[cur].name}, ${LOCATIONS[cur].region}`, () => A.ride()],
       ['Choose a mountain', `${Object.keys(LOCATIONS).length} real places, from park laps to Olympic courses`, () => this.open('locations')],
-      A.room.entry(), ['Build a mountain', 'Shape terrain, place jumps and rails, share it', () => this.open('build')],
+      A.room.entry(), ['Freeride tour', `${A.tour.over ? 'The season is over' : `Stop ${A.tour.at + 1} of ${STOPS.length}`}. Six big faces, seven others, one table`, () => this.open('tour')],
+      ['Build a mountain', 'Shape terrain, place jumps and rails, share it', () => this.open('build')],
       ['Learn to ride', n ? `${n} of ${LESSONS.length} lessons done` : `${LESSONS.length} short lessons, the controls and the trick book`, () => this.open('learn')],
       ['Rider and board', 'Clothes, fit, stance and how the board feels', () => this.open('rider')], ['Settings', 'Graphics, weather, controls and sound', () => this.open('settings')]]), h('.note', {}, this.tip(index, 'Real mountains, real weight. Two sticks: one leans, one winds up the spin.'), this.hint([['a', 'Select']])));
     const stage = h('.stage', {}, split('Side', cap, 'cut', 1.55), h('.thumbs', {}, Object.entries(LOCATIONS).map(([id, L]) => h('button' + (id === cur ? '.on' : ''), { 'aria-label': L.name, style: { backgroundImage: `url("./assets/img/${id}.webp")` }, onclick: () => this.atlas.open(id), onfocus: () => say(id), onmouseenter: () => say(id), onblur: () => say(cur), onmouseleave: () => say(cur) }))));
@@ -106,6 +107,7 @@ export class UI {
   // the mountain pages are in atlas.js
   get atlas() { return this.atl ||= new Atlas(this); }
   locations() { return this.atlas.world(); }
+  tour() { return tourPage(this); }
   place(id) { return this.atlas.place(id); }
   // pick another event at the venue you are in
   events(id, here) {
@@ -151,7 +153,7 @@ export class UI {
           cust('Indirect light detail', 'Fine bounce light and contact shading. Bounce light from the snow itself is always on.', ['ssgi'], [[0, 'Off'], [8, 'High'], [14, 'Ultra']]), cust('Terrain detail', null, ['lod', 'leaf'], [[1.7, 'Low', [1.7, 16]], [2.1, 'Medium', [2.1, 16]], [2.6, 'High', [2.6, 16]], [3.4, 'Ultra', [3.4, 8]]]),
           cust('Trees', 'How far away trees keep full detail', ['trees'], [[.45, 'Low'], [.7, 'Medium'], [1, 'High'], [1.5, 'Ultra']]), cust('Snow particles', null, ['particles'], [[0, 'Off'], [.3, 'Low'], [.6, 'Medium'], [1, 'High'], [1.6, 'Ultra']]), cust('Anti-aliasing', 'MSAA keeps fast outlines clean, with or without upscaling', ['msaa'], [[0, 'Basic'], [4, 'MSAA 4×']]), cust('Snow sparkle', null, ['glints'], ONOFF.map(([v, l]) => [+v, l])),
           cust('Upscaling', 'Draws fewer pixels and rebuilds the full picture. Native draws them all.', ['up'], [[0, 'Off'], [1, 'Native'], [.77, 'Ultra quality'], [.67, 'Quality'], [.58, 'Balanced'], [.5, 'Performance']]), /* image settings go on this line */
-          /* light settings go on this line */
+          row('Camera grain', 'The faint noise of a small camera. It grows as the light fades.', pick(() => gx.grain !== false, put(gx, 'grain', () => A.game.quality()), ONOFF)), /* light settings go on this line */
           /* snow settings go on this line */
           /* world settings go on this line */
           /* rider settings go on this line */
@@ -203,7 +205,7 @@ export class UI {
   pause() {
     const A = this.app, g = A.game; const L = LOCATIONS[g.spec.custom ? '' : g.spec.base.loc], fact = (a, b) => h('div', {}, h('span', {}, a), h('b.num', {}, b)), at = g.here; return h('.pause.ink', {}, big(g.spec.name), h('.bar', {}, this.list([
       ['Resume', null, () => A.resume()], A.room.entry(), A.testing && ['Back to the editor', null, () => A.edit(null)], A.les && ['Leave lesson', null, () => { A.endLesson(); A.resume(); }], !A.les && ['Mountain map', 'Pick a spawn point or start anywhere', () => { A.resume(); A.map.open(); }],
-      A.scout.can && !A.les && ['Look at the face', 'From below or from the air. Mark your line, see the ones you rode', () => { A.resume(); A.scout.open(); }], !A.les && ['Save spawn point here', null, () => { A.resume(); A.spawnHere(); }], !A.les && !A.testing && g.runs.length > 1 && ['Switch event', g.run.name, () => this.events(g.spec.base.loc, true)], [g.run ? 'Go to the start' : 'Go to the top', null, () => { A.resume(); g.drop(g.spawn); }], g.repLen > .6 && ['Watch replay', null, () => A.replay()],
+      A.scout.can && !A.les && ['Look at the face', 'From below or from the air. Mark your line, see the ones you rode', () => { A.resume(); A.scout.open(); }], A.scout.tr && ['Freeride tour', 'The stops and the table', () => this.open('tour')], !A.les && ['Save spawn point here', null, () => { A.resume(); A.spawnHere(); }], !A.les && !A.testing && g.runs.length > 1 && ['Switch event', g.run.name, () => this.events(g.spec.base.loc, true)], [g.run ? 'Go to the start' : 'Go to the top', null, () => { A.resume(); g.drop(g.spawn); }], g.repLen > .6 && ['Watch replay', null, () => A.replay()],
       !A.testing && ['Edit this mountain', null, () => A.edit(g.spec.custom ? g.spec : A.fork(g.spec))], A.worked && ['Clear my digging', null, () => this.dialog('Remove everything you shovelled here?', h('p', {}, 'The snow goes back to how it was. Your spawn points stay.'), [['Keep it'], ['Remove', () => { A.clearWork(); }, 'danger']])], ['Weather', g.wx.text, () => this.dialog('Weather', this.weather(), [['Done']])], ['Learn to ride', null, () => this.open('learn')], ['Rider and board', null, () => this.open('rider')], ['Settings', null, () => this.open('settings')], ['Quit to menu', null, () => A.quit()]]), h('.facts', {}, L && fact('Region', L.region.split(',')[0]), g.run && fact('Event', g.run.name), fact('Height', metres(Math.round(g.T.height(at.x, at.z)))), L && fact('Below you', metres(Math.max(0, Math.round(g.T.height(at.x, at.z) - L.elev[1])))), g.spawns.length > 0 && fact('Spawn points', String(g.spawns.length)), A.scout.facts(fact))));
   }
 }

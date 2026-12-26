@@ -69,7 +69,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   // marks. Most of the mountain has none: one coarse look settles that
   vec4 T0 = vec4(0.), Tm = trkL(w, .18); wM = Tm.r + Tm.g + Tm.b > 1e-5 ? 1. : 0.;
   if (wM > 0.){ vec2 a = M*gX, b = M*gY; float e = max(mix(uTrackO.w*uTrackO.z, uFineO.w*uFineO.z, inMap(w, uFineO)), .5*fp); T0 = trk(w, a, b); o.s = (vec2(trkH(trk(w + vec2(e, 0.), a, b)) - trkH(trk(w - vec2(e, 0.), a, b)), trkH(trk(w + vec2(0., e), a, b)) - trkH(trk(w - vec2(0., e), a, b)))/(2.*e))*M; h0 = trkH(T0); lm = h0 - trkH(Tm); deb = max(deb*(1. - T0.a*.75), T0.b*mix(1., .15, smoothstep(.002, .010, T0.r)*smoothstep(.09, .05, T0.r))); } // pieces lie beside a mark, not on the floor that was just scraped
-  float left = 1. - sat(T0.a*.9 + T0.r*22.), lt = 0.; wT = k.tracks*left; wS = k.skied*left; wW = k.wind*left; wP = k.pow*left; wC = k.crust*left; wSel = k.sel; o.fluff = 1. - .7*T0.a;
+  float wall = 1./(1. + 1.6*dot(o.s, o.s)); /* on the steep side of a trench the small shapes, laid out from above, would be drawn out into teeth */ float left = 1. - sat(T0.a*.9 + T0.r*22.), lt = 0.; wT = k.tracks*left; wS = k.skied*left; wW = k.wind*left; wP = k.pow*left; wC = k.crust*left; wSel = k.sel; o.fluff = 1. - .7*T0.a;
   // (the walk toward the sun below follows the stronger of the two copies only)
   #if SNOW_MARCH == 0
   k.sel = k.sel.x >= k.sel.y ? vec2(1., 0.) : vec2(0., 1.); // weak machines: one copy at a time
@@ -100,17 +100,17 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
   float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03; wR = 0.;
-  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.24, .45, n)*(1. - .85*seam);
+  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.13, .42, n)*(1. - .85*seam);
     ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a - sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55, k.lane*way*.045*c*smoothstep(8., 30., d)); h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
     o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
-  if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
+  if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v*wall; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
   // grains, twice: as they are, and as the clumps you see from a few steps away
   float soft = 1. - .75*o.hard - .35*T0.a; o.grain = .5; if (d < 60.){ vec4 g = d < 16. ? tile(p, gX, gY, T_grain, L_grain) : vec4(0., 0., 0., .5); vec2 g2 = vec2(0.);
     #if SNOW_MARCH > 0
     mat2 R = RA*.27; g2 = tile(R*p + .4, R*gX, R*gY, T_grain, L_grain).xy*R*.75;
     #endif
-    o.g = (g.xy*.8*smoothstep(16., 8., d) + g2)*soft*smoothstep(60., 14., d); o.grain = mix(g.w, .5, 1. - soft); }
+    o.g = (g.xy*.8*smoothstep(16., 8., d) + g2)*soft*wall*smoothstep(60., 14., d); o.grain = mix(g.w, .5, 1. - soft); }
   // hollows see less sky, but the light bounces about in them, so they never go black
   o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, mix(.5, .72, smoothstep(.5, .8, uCloud)), 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
   #if SNOW_MARCH > 0

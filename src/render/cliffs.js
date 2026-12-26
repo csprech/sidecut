@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G, use, material, ROCKS } from './shaders.js';
 import { plainDepth } from './build.js'; import { SNOWMAP, SNOWLOOK, snowMaps } from './snow.js';
-import { stoneOf } from './stone.js'; import { Crags } from './crags.js'; import { findCornices, buildCornices, onPiece } from './cornice.js';
+import { stoneOf } from './stone.js'; import { Crags } from './crags.js'; import { Tips } from './tips.js'; import { findCornices, buildCornices, onPiece } from './cornice.js';
 import { PW, PH } from '../terrain.js';
 import { clamp, lerp, smooth, noise, rng } from '../util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -196,6 +196,7 @@ export class Cliffs {
     this.rockMat = material({ ...CLIFF_MAT, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') });
     this.corniceMat = material({ ...CORNICE_MAT, uniforms: snowMaps() });
     this.crags = new Crags(engine); // real blocks on the walls near the camera
+    this.tips = new Tips(engine); // stones that reach through thin snow
     this.rockChunks = [];
     this.cornices = [];
     this.onCorniceBreak = null; // optional hook for lane `slides`: (piece, impactPos) => void
@@ -216,7 +217,7 @@ export class Cliffs {
     const d = q?.cliffs ?? 1, co = q?.cornices ?? 1;
     const changed = d !== this.density;
     this.density = d;
-    this.crags.setQuality(d); if (changed && this.T) this.crags.load(this.T);
+    this.crags.setQuality(d); this.tips.setQuality(d); if (changed && this.T) this.crags.load(this.T);
     this.cornicesOn = co;
     for (const c of this.edges) c.m.visible = co > 0;
     if (changed && this.T) this.rebuildRocks(this.T);
@@ -241,7 +242,7 @@ export class Cliffs {
   load(T) {
     this.T = T;
     this.rebuildRocks(T);
-    this.crags.load(T);
+    this.crags.load(T); this.tips.load(T);
     for (const c of this.edges) { this.e.scene.remove(c.m); this.e.uncast(c.cast); c.m.geometry.dispose(); } this.still();
     const { parts, pieces } = buildCornices(findCornices(T), T); this.cornices = pieces;
     this.edges = parts.map(g => { const m = new THREE.Mesh(g, this.corniceMat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; m.visible = this.cornicesOn > 0; this.e.scene.add(m); return { m, cast: this.e.caster(m, this.dep, 2), whole: g.index.array.slice() }; });

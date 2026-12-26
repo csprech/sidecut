@@ -7,7 +7,7 @@ const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0)
 export const G = {
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
-  uPlayH: { value: null }, uMidH: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
+  uPlayH: { value: null }, uMidH: { value: null }, uSkirt: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
   uSurf: { value: null }, uGI: { value: null }, uPath: { value: null },
   uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 }, uBlk: { value: null }, uShK: { value: V4() }, uShG: { value: V4() }, uJit: { value: 0 }, uIce: { value: 0 }, uUp: { value: V3() }, uLow: { value: V3() },
   uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
@@ -96,7 +96,7 @@ vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(
 // everything but the sun itself, on snow that lies along Nm and whose grain points to N
 // (under cloud real snow shows almost no shape, but a rider has to read the slope: there every tilt and hollow counts for more than it does in nature)
 vec3 snowAmb(vec3 P, vec3 Nm, vec3 N){ vec3 a, c; float w = inW(P.xz), dull = smoothstep(.5, .8, uCloud); if (w > 0.){ vec2 u = playUV(P.xz); vec4 r = fieldQ(u, vec2(0.)), g = fieldQ(u, vec2(1., 0.)), b = fieldQ(u, vec2(0., 1.)), k = vec4(1., 2.*Nm), m = vec4(1., 2.*N); vec3 lo = vec3(r.x, g.x, b.x)*.1; a = max(vec3(dot(r, k), dot(g, k), dot(b, k)), lo); c = max(vec3(dot(r, m), dot(g, m), dot(b, m)), lo); if (dull > 0.){ vec3 f = vec3(r.x + 2.*r.z, g.x + 2.*g.z, b.x + 2.*b.z); vec3 k0 = a/max(f, lo); vec2 s = normalize(uSun.xz + 1e-4); f = clamp(k0, .80, 1.15)*mix(1., clamp(gF.b*1.08, .5, 1.05), .3)*clamp(1. + .28*dot(Nm.xz, s), .86, 1.14)/k0; f = mix(vec3(1.), f, dull); a *= f; c *= f*(1. + .75*dull*dot(N.xz - Nm.xz, s)); } if (dull < 1.) c *= clamp(1. + 1.6*(1. - dull)*dot(N.xz - Nm.xz, normalize(uSun.xz + 1e-4)), .6, 1.4); /* a blue sky is brightest round the sun, also where a ridge hides it: that shows the shape of snow in the shade */ } // a sheet of cloud glows more on the side where the sun is
-  if (w < 1.){ vec3 o = giOut(P).rgb; a = w > 0. ? mix(o, a, w) : o; o *= clamp(shAmb(N)/max(shAmb(Nm), vec3(1e-4)), vec3(.4), vec3(1.6)); c = w > 0. ? mix(o, c, w) : o; } vec3 q = clamp(c/a, vec3(.4), vec3(1.7)); return a*max(mix(q*sqrt(q), q*q, dull)*clamp(1. + (N.y - Nm.y)*mix(.95, 1.1, dull), .5, mix(1.12, 1., dull)), .62*dull); }
+  if (w < 1.){ vec3 o = giOut(P).rgb; a = w > 0. ? mix(o, a, w) : o; o *= clamp(shAmb(N)/max(shAmb(Nm), vec3(1e-4)), vec3(.4), vec3(1.6)); c = w > 0. ? mix(o, c, w) : o; } vec3 q = clamp(c/a, vec3(.4), vec3(1.7)); vec3 F = max(mix(q*sqrt(q), q*q, dull)*clamp(1. + (N.y - Nm.y)*mix(.95, 1.1, dull), .5, mix(1.12, 1., dull)), .62*dull); float l = log2(max(F.g, .02)); return a*F*exp2(l/(1. + abs(l)/mix(.80, 1.6, dull)) - l); } // small tilts count in full, steep ones less and less: light goes round inside snow, so the back of a lump in the shade is never black
 // light from all round on something that stands on the snow: the field near the ground, and higher up the open sky above and the lit snow below
 vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(N), sun = uSunCol*max(uSun.y, 0.)/PI*gCl;
   if (!inPlay(P.xz)){ vec4 g = giOut(P); return sk*mix(.35, 1., g.a)*up + .84*(sun*.8 + g.rgb)*(1. - up)*.8; }
@@ -139,16 +139,25 @@ vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float
 export const ROCKS = /* glsl */`
 uniform sampler2D uRock, uRockN; uniform vec3 uRockTint, uRockA, uRockB; uniform vec4 uRockP, uRockS, uRockW;
 ${BLOCKS}${DRAWN}
-void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if (k < .004) return; vec3 a = texture2D(uRockN, P.zy*s).rgb*2. - 1., b = texture2D(uRockN, P.xz*s + .37).rgb*2. - 1., c = texture2D(uRockN, P.xy*s + .71).rgb*2. - 1.; g += k*(vec3(0., a.y, a.x)*w.x + vec3(b.x, 0., b.y)*w.y + vec3(c.x, c.y, 0.)*w.z); float t = dot(texture2D(uRock, P.zy*s).rgb*w.x + texture2D(uRock, P.xz*s + .37).rgb*w.y + texture2D(uRock, P.xy*s + .71).rgb*w.z, vec3(.33)); l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
-vec4 rkB = vec4(0.); // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1
+vec3 rkX, rkY; // how the spot moves from pixel to pixel. Given by hand, so that a side which does not count is not read at all
+void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if (k < .004) return; vec3 X = rkX*s, Y = rkY*s, n; float t = 0.; vec2 u;
+  if (w.x > 0.){ u = P.zy*s; n = textureGrad(uRockN, u, X.zy, Y.zy).rgb*2. - 1.; g += k*w.x*vec3(0., n.y, n.x); t += w.x*dot(textureGrad(uRock, u, X.zy, Y.zy).rgb, vec3(.33)); }
+  if (w.y > 0.){ u = P.xz*s + .37; n = textureGrad(uRockN, u, X.xz, Y.xz).rgb*2. - 1.; g += k*w.y*vec3(n.x, 0., n.y); t += w.y*dot(textureGrad(uRock, u, X.xz, Y.xz).rgb, vec3(.33)); }
+  if (w.z > 0.){ u = P.xy*s + .71; n = textureGrad(uRockN, u, X.xy, Y.xy).rgb*2. - 1.; g += k*w.z*vec3(n.x, n.y, 0.); t += w.z*dot(textureGrad(uRock, u, X.xy, Y.xy).rgb, vec3(.33)); }
+  l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
+vec3 rkO = vec3(0.); // what rockLit found last, without the snow that lies on it
+vec4 rkB = vec4(0.); vec3 rkF = vec3(0.); float rkK = 1.; // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1; the way the small triangle itself faces; how little it was pulled out of shape. On the side of a block the spot on the wall hardly moves while the rock goes on for metres: there nothing may be drawn by that spot
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, float gully){
   float jK = clamp(1.55/max(uRockP.z, .60), .70, 1.65);
-  vec3 w = pow(abs(Nm), vec3(5.)); w /= w.x + w.y + w.z; vec3 g = vec3(0.); float l = 1.;
+  vec3 w = pow(abs(rkB.w > .5 ? rkF : Nm), vec3(5.)); w = max(w/(w.x + w.y + w.z) - .05, 0.); w /= w.x + w.y + w.z; rkX = dFdx(P); rkY = dFdy(P); vec3 g = vec3(0.); float l = 1.;
+  #ifdef MIP
+  rkX *= exp2(MIP); rkY *= exp2(MIP);
+  #endif
   rockTri(P, w, 2.1*jK, .58*smoothstep(18., 3., d), g, l); rockTri(P, w, .62*jK, .58*smoothstep(60., 9., d), g, l); rockTri(P, w, .085, .7*smoothstep(1500., 250., d), g, l); rockTri(P, w, .0135, .6*smoothstep(9000., 1500., d), g, l); rockTri(P, w, .0026, .8*smoothstep(150., 900., d), g, l);
-  vec3 B = mix(P, rkB.xyz, rkB.w); float n = texture2D(uNoise, B.xz*.031 + B.y*.017).r, n2 = texture2D(uNoise, B.xz*.0071 + B.y*.009 + .41).r, n3 = texture2D(uNoise, B.xz*.083 - B.y*.047 + .19).r, st = smoothstep(.94, .60, Nm.y), ex = length(dFdx(P)), ey = length(dFdy(P)), px = .4*(max(ex, ey) + sqrt(ex*ey));
-  Crag c = Crag(0., 1., 0., 0., 0., vec3(0.)); vec3 q = bkAt(B, n, n3), S = bkSize(); bkDraw(q, S, px, rkB.w, c); bkDraw(q, S*BK2, px, rkB.w, c); vec2 bed = bkHash(vec3(floor(q.y/S.y), floor(q.y/S.y/BK2.y), 3.)).xy - .5;
+  vec3 B = rkB.w > .5 && rkK > .02 ? rkB.xyz : P; float n = texture2D(uNoise, B.xz*.031 + B.y*.017).r, n2 = texture2D(uNoise, B.xz*.0071 + B.y*.009 + .41).r, n3 = texture2D(uNoise, B.xz*.083 - B.y*.047 + .19).r, st = smoothstep(.94, .60, Nm.y), ex = length(dFdx(P)), ey = length(dFdy(P)), px = .4*(max(ex, ey) + sqrt(ex*ey));
+  Crag c = Crag(0., 1., 0., 0., 0., vec3(0.)); vec3 q = bkAt(B, n, n3), S = bkSize(); bkDraw(q, S, px, rkB.w, c); bkDraw(q, S*BK2, px, rkB.w, c); c.g *= rkK; c.cav = mix(1., c.cav, rkK); c.led *= rkK; c.edge *= rkK; vec2 bed = bkHash(vec3(floor(q.y/S.y), floor(q.y/S.y/BK2.y), 3.)).xy - .5;
   #ifdef GLINTS
-  if (d < 26.){ Crag e = Crag(0., 1., 0., 0., 0., vec3(0.)); float k = smoothstep(26., 10., d); bkDraw(q, S*BK2*.24, px, 0., e); c.g += e.g*.7*k; c.cav *= mix(1., e.cav, .55*k); c.tone += e.tone*.5*k; }
+  if (d < 26.){ Crag e = Crag(0., 1., 0., 0., 0., vec3(0.)); float k = smoothstep(26., 10., d); bkDraw(rkB.w > .5 ? bkAt(P, n, n3) : q, S*BK2*.24, px, 0., e); c.g += e.g*.7*k; c.cav *= mix(1., e.cav, .55*k); c.tone += e.tone*.5*k; }
   #endif
   vec2 ja = bkA(), jb = ja*.56 + vec2(-ja.y, ja.x)*.83; vec3 bg = (vec3(ja.x, .18, ja.y)*c.g.x + vec3(uRockS.z, 1., uRockS.w)*c.g.y + vec3(jb.x, -.12, jb.y)*c.g.z)*mix(.35, 1., st); float cav = sat(.40 + l*.52)*c.cav, led = c.led*st*smoothstep(.40, .56, n3*.6 + n*.4 + c.tone*.12 + .04), bTone = clamp(.5 + c.tone*.42 + (bed.x*.62 + bed.y*.40)*uRockP.x + bed.y*.22*uRockP.w, 0., 1.);
   // meltwater streaks, thin ice, and rime
@@ -169,9 +178,9 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, 
   alb = mix(alb, alb*vec3(1.08, 1.06, .78), warm*.30);
   float rough = clamp(uRockS.y - uRockP.w*.08*sat(l - .6), .42, .92); vec3 f0 = vec3(.036);
   if (streak > .01 || gIce > .01){ float wet = max(streak, gIce); alb = mix(alb*mix(1., .54, wet), vec3(.50, .64, .74), gIce*.46); rough = mix(rough, .10, wet); f0 = mix(f0, vec3(.052, .068, .086), wet); }
-  // snow lies on ledges and on what is flat enough, never in cracks and on wet streaks
-  float sn = smoothstep(.0, .12, Ns.y - (cover > -.15 ? .74 : .78) + (n - .5)*.30 + (n3 - .5)*.24 + cover - streak*.32)*smoothstep(.25, .6, c.cav + Ns.y - .5); sn = max(max(sn, led*step(-1., cover)), rime*.42);
-  vec3 o = lit(P, N, V, alb, rough, f0, cav, sv*mix(.40, 1., cav), amb*.92, .02);
+  // snow lies on ledges and on what is flat enough, first in the dents of the stone, never in cracks and on wet streaks
+  float sn = smoothstep(.0, .12, Ns.y - (cover > -.15 ? .74 : .78) + (n - .5)*.30 + (n3 - .5)*.24 + cover - streak*.32 + clamp(.8 - l, -.8, .5)*.30)*smoothstep(.25, .6, c.cav + Ns.y - .5); sn = max(max(sn, led*step(-1., cover)), rime*.42);
+  vec3 o = lit(P, N, V, alb, rough, f0, cav, sv*mix(.40, 1., cav), amb*.92, .02); rkO = o;
   if (sn > .003) o = mix(o, snowLit(P, normalize(mix(N, normalize(Ns + vec3(0., .55*led, 0.)), .75)), Nm, V, d, sv, amb, mix(1., .88, rime)*mix(1., c.cav, .5), .65, mix(vec3(1.), vec3(.93, .97, 1.), rime*.5)), sn); return o; }
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){ return rockLit(P, Nm, V, d, sv, amb, cover, 0.); }
 `;

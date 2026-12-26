@@ -52,25 +52,25 @@ const P = 'pillow', K = 'deck', G = 'log', C = 'lip', R = 'rock', B = 'bank', S 
 
 export const VENUES = place => ({
   baldface: {
-    name: 'Baldface, Red Bull Supernatural', set: 'wild', region: 'Selkirk Mountains, British Columbia', elev: [2168, 1656], level: 3, lat: 49.6,
+    name: 'Baldface, Red Bull Supernatural', own: true, set: 'wild', region: 'Selkirk Mountains, British Columbia', elev: [2168, 1656], level: 3, lat: 49.6,
     blurb: 'Travis Rice’s 2012 course: pillows at the top, wooden platforms and log rides hidden in the trees, big kickers in the middle.',
     runs: [{ name: 'Top to bottom', sub: 'Pillow faces, platforms, four big kickers, then logs to the creek', z: 798, end: -185, hits: 6 }],
     spec: { groom: { width: 0, smooth: 40, x0: 0 }, rough: 1.6, powder: .97, ice: 0, trees: { density: .7, line: 2420, size: 1.15 }, spawn: { z: 798 }, env: { hour: 10, cloud: .4, haze: 1.1, wind: 1.2, snow: .12, valley: .3, seed: .42 },
-      layout: place([...scatter(12, [[768, 550, 10, [P, P, P, P, K, R], 28], [545, 420, 14, [K, K, P, G], 26], [90, -170, 9, [K, G, C, G, B], 24]]),
+      layout: place([...scatter(14, [[768, 550, 10, [P, P, P, P, K, R], 28], [545, 420, 14, [K, K, P, G], 26], [90, -170, 9, [K, G, C, G, B], 24]]),
         [C, 385, -4, { h: 1.8, ang: 22, w: 9 }], [C, 300, 5, { h: 1.9, ang: 22, w: 9 }], [K, 298, -9, { h: 2.6, w: 5, len: 9 }], [C, 212, -5, { h: 2.2, ang: 24, w: 10 }], [C, 128, 3, { h: 2, ang: 23, w: 10 }], [B, 170, 14, { h: 3, ang: 50, len: 26 }]]) },
   },
   selector: {
-    name: 'Jackson Hole, Natural Selection', set: 'wild', region: 'Wyoming, USA', elev: [2734, 2068], level: 3, lat: 43.6,
+    name: 'Jackson Hole, Natural Selection', own: true, set: 'wild', region: 'Wyoming, USA', elev: [2734, 2068], level: 3, lat: 43.6,
     blurb: 'The glades under the Teton lift, with hand-built takeoffs, logs and pillows between the trunks. Pick a line and link it.',
     runs: [{ name: 'Top to bottom', sub: 'Over sixty takeoffs, logs and pillows between the trees', z: 892, end: -640, hits: 6 }],
     spec: { groom: { width: 0, smooth: 40, x0: 0 }, rough: 1.5, powder: .93, ice: .02, trees: { density: .62, line: 3150, size: 1.1 }, spawn: { z: 892 }, env: { hour: 15, cloud: .16, haze: .8, wind: 1.6, snow: 0, valley: .25, seed: .3 },
-      layout: place(scatter(29, [[862, 520, 22, [C, G, P, K, B], 30], [500, 60, 21, [C, K, P, P, G, B], 30], [40, -620, 26, [C, C, G, K, S, B], 26]])) },
+      layout: place(scatter(36, [[862, 520, 22, [C, G, P, K, B], 30], [500, 60, 21, [C, K, P, P, G, B], 30], [40, -620, 26, [C, C, G, K, S, B], 26]])) },
   },
   montana: {
-    name: 'Revelstoke, Natural Selection', set: 'wild', region: 'British Columbia, Canada', elev: [2321, 1766], level: 3, lat: 50.95,
+    name: 'Revelstoke, Natural Selection', own: true, set: 'wild', region: 'British Columbia, Canada', elev: [2290, 1761], level: 3, lat: 50.95,
     blurb: 'Montana Bowl, above the resort in the Selkirks. Almost nothing is built here: spines, rocks, wind lips and very deep snow.',
     runs: [{ name: 'Ridge to valley', sub: 'Natural terrain with a few shaped takeoffs', z: 880, end: -900, hits: 6 }],
-    spec: { groom: { width: 0, smooth: 40, x0: 0 }, rough: 2.1, powder: .95, ice: 0, trees: { density: .34, line: 2090, size: 1.05 }, spawn: { z: 880 }, env: { hour: 14.3, cloud: .24, haze: .7, wind: 2.4, snow: 0, valley: .3, seed: .68 },
+    spec: { groom: { width: 0, smooth: 40, x0: -75 }, rough: 2.1, powder: .95, ice: 0, trees: { density: .34, line: 2090, size: 1.05 }, spawn: { z: 880 }, env: { hour: 14.3, cloud: .24, haze: .7, wind: 2.4, snow: 0, valley: .3, seed: .68 },
       layout: place(scatter(47, [[838, 480, 31, [S, R, C, P, R], 58], [440, 0, 30, [P, S, C, B, R], 44], [-40, -860, 40, [P, C, B, G, S], 26]])) },
   },
   aspen: {
@@ -130,7 +130,7 @@ export const SETS = [[undefined, 'Mountains', 'Our own parks and wild lines on r
 // the events held at a place, with a start and a finish
 export function runsOf(L, pathX) {
   const free = L?.runs?.[0]?.pts, laned = !L?.lines ? [] : L.lines.flatMap(l => l.runs.map(r => ({ ...r, line: l, start: spawnOf(l, r), done: (x, z) => { const [s, u] = l.local(x, z); return s > r.end && s < l.L + 60 && Math.abs(u) < l.w / 2 + 20; }, along: k => l.at(k * l.L), k: (x, z) => clamp(l.local(x, z)[0] / l.L) }))); if (L?.lines && !free) return laned; // a place with free lines and graded ones shows the free ones first
-  if (free) return [...L.runs, ...L.set === 'big' ? [{ name: 'Freeride', sub: 'Any line you like, judged from below', free: true, w: 999, hits: 1, pts: L.runs[0].pts }] : []].map(r => { // lines down a face: { name, sub, pts: [[x, z], ...] from the top to the finish, h: heading at the start, w: width of the finish, hits }
+  if (free) return [...L.runs, ...L.set === 'big' ? [{ name: 'Freeride', sub: 'Any line you like, judged from below', free: true, w: 999, hits: 1, ...(L.gate || { pts: L.runs[0].pts }) }] : []].map(r => { // lines down a face: { name, sub, pts: [[x, z], ...] from the top to the finish, h: heading at the start, w: width of the finish, hits }
     const P = r.pts, n = P.length, A = [0]; for (let i = 1; i < n; i++) A.push(A[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const len = A[n - 1], end = P[n - 1], w = r.w || 120;
     const near = (x, z) => { let b = 1e9, s = 0; for (let i = 1; i < n; i++) { const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, l = A[i] - A[i - 1], t = clamp(((x - ax) * dx + (z - az) * dz) / (l * l)), d = Math.hypot(ax + dx * t - x, az + dz * t - z); if (d < b) { b = d; s = A[i - 1] + l * t; } } return s; };
     return { ...r, len, start: { x: P[0][0], z: P[0][1], h: r.h ?? Math.atan2(P[1][0] - P[0][0], P[0][1] - P[1][1]) }, done: (x, z) => z < end[1] && Math.abs(x - end[0]) < w, along: k => { const s = clamp(k) * len; let i = 1; while (i < n - 1 && A[i] < s) i++; const t = clamp((s - A[i - 1]) / (A[i] - A[i - 1])); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; }, k: (x, z) => near(x, z) / len }; }).concat(laned);

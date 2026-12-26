@@ -23,7 +23,7 @@ def winter(g, c, P, storms=30, say=False):
     F = np.ones_like(g); g2 = blur(g, 2 / c); lee = scoop = None
     if o['wind'] is not None:
         a = math.radians(o['wind'] - P['bearing']); ux, uz = math.sin(a), -math.cos(a)  # toward the side the storms come from
-        far = fast.shelter(blur(g, 6 / c), c, ux, uz, 220., max(5., c)); far = blur(far, 5 / c); near = fast.shelter(g2, c, ux, uz, 28., max(1., c)); F = 1.05 * np.tanh(1.5 * far - .25) + .55 * np.tanh(1.2 * near); F = np.clip(1 + np.where(F > 0, F * o.get('fill', .32) / .32, F), .12, o.get('most', 2.3)).astype(np.float32); lee = far
+        far = fast.shelter(blur(g, 6 / c), c, ux, uz, 220., max(5., c)); far = blur(far, 5 / c); near = fast.shelter(g2, c, ux, uz, 28., max(1., c)); F = 1.05 * np.tanh(1.5 * far - .25) + .55 * np.tanh(1.2 * near); F = np.clip(1 + np.where(F > 0, F * o.get('fill', .32) / .32, F), o.get('least', .12), o.get('most', 2.3)).astype(np.float32); lee = far
         if c <= 2: wall = np.maximum(fast.shelter(g2, c, -ux, -uz, 9., 1.), .6 * near); scoop = sm(.8, 1.9, blur(wall, .8 / c)); F *= 1 - .6 * scoop
     stick = np.clip(tan(o['stick']) * (1 + .07 * N(7.) + .05 * N(2.)), .7, 4).astype(np.float32); ice = glacier.ice(g, c, P) if c <= 2 else None; stick = stick if ice is None else stick * (1 + .5 * ice); hold = (depth * 1.5 * np.clip(F, .35, 1.8)).astype(np.float32)
     D = np.zeros_like(g); rel = np.zeros_like(g); Q = np.zeros_like(g); E = np.zeros_like(g); S = np.zeros_like(g); sl = np.zeros_like(g); ke = .02 * (1 + wet)

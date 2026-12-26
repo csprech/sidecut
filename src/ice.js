@@ -1,15 +1,9 @@
 // Frozen lakes, sea ice floes and icebergs, worked out on numbers alone so physics, collision and tests can share them with the picture.
-import { clamp, lerp, smooth, noise, rng } from './util.js';
+import { clamp, lerp, smooth, noise as wave, rng } from './util.js'; import { ns } from './cover.js';
+const noise = (x, y) => .5 + .5 * wave(x, y);
 
-// Windblown snow drifts across a frozen lake (0 bare black ice, 1 deep wind-packed snow patch).
-// Aligned along the prevailing wind (RW in snow.js: cos .8, sin -.6) so snow patches and ice streaks match the shader.
-export function frozenSnow(x, z, seed = 0) {
-  const s = seed * 37.1, u = x * .8 - z * .6, v = x * .6 + z * .8;
-  const broad = noise(u * .0095 + s, v * .026 + s * .7);
-  const streak = noise(u * .031 + s * 1.3 + 4.2, v * .095 + 1.9);
-  const detail = noise(u * .085 + 7.1, v * .22 + s);
-  return smooth(.42, .68, broad * .62 + streak * .28 + detail * .10);
-}
+// Snow blown over a frozen lake: 0 bare black ice, 1 a hard drift. The same numbers as in the picture (render/icefield.js), so the board slides where the ice looks bare
+export function frozenSnow(x, z, seed = 0) { const u = x * .8 - z * .6, v = x * .6 + z * .8, s = (seed || .2) * .17; return smooth(.505, .565, ns(u * .0013 + s, v * .0036 + s) * .55 + ns(u * .0057 + v * .0016 + .41, v * .0171 - u * .0009 + .41) * .29 + ns(u * .042 + .73, v * .11 + .73) * .16); }
 
 // Deterministic placement of icebergs (tabular slabs, sculpted spires, growlers) and sea-ice floes in open water.
 // Never puts ice on dry land, never overlaps shore or spawn, and respects lake masks (T.pool).
@@ -35,17 +29,19 @@ export function placeIce(T, spec) {
 
   // 1. Icebergs: hero bergs near playable shore + larger vista bergs out in the fjord/sea/lake
   const wantNear = Math.round((lake ? 5 : 8) * (.35 + .65 * ice));
-  const wantFar = Math.round((lake ? 8 : 34) * (.25 + .75 * ice));
+  const wantFar = Math.round((lake ? 8 : 44) * (.25 + .75 * ice));
   const tryBerg = (x, z, near) => {
     if ((x - spx) ** 2 + (z - spz) ** 2 < 26 * 26) return false;
     const q = R();
     // tabular slabs appear in sea/icy fjords; lakes get sculpted calved bergs & growlers
     const bKind = !lake && !near && q < (kind === 'sea' ? .46 : ice > .35 ? .26 : .08) ? 'tab' : q < (near ? .45 : .78) ? 'spire' : 'growler';
     const sc = lake ? .58 : kind === 'fjord' ? .85 : 1.05;
+    const huge = near || lake ? 1 : 1 + 1.5 * R() ** 3; // most are small, a few are not
     let rx, rz, h;
     if (bKind === 'tab') { rx = lerp(14, 42, R()) * sc; rz = rx * lerp(.55, .92, R()); h = lerp(5.5, 14, R()) * sc; }
     else if (bKind === 'spire') { rx = lerp(near ? 4.5 : 8, near ? 12 : 24, R()) * sc; rz = rx * lerp(.65, 1.0, R()); h = lerp(near ? 2.4 : 4.5, near ? 7 : 15, R()) * sc; }
     else { rx = lerp(2.2, 5.5, R()) * sc; rz = rx * lerp(.65, 1.0, R()); h = lerp(.9, 2.4, R()) * sc; }
+    rx *= huge; rz *= huge; h *= Math.sqrt(huge);
     const r = Math.max(rx, rz), minC = bKind === 'growler' ? 1.8 : near ? 3.0 : 3.4, minE = bKind === 'growler' ? 1.0 : 1.8;
     if (!clearWater(x, z, r, minC, minE) || hitBerg(x, z, r, near ? 6 : 12)) return false;
     bergs.push({ x, z, r, rx, rz, h, yaw: R() * 6.2832, kind: bKind, seed: R(), mass: rx * rz * h });
