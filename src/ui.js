@@ -151,7 +151,7 @@ export class UI {
           cust('Indirect light detail', 'Fine bounce light and contact shading. Bounce light from the snow itself is always on.', ['ssgi'], [[0, 'Off'], [8, 'High'], [14, 'Ultra']]), cust('Terrain detail', null, ['lod', 'leaf'], [[1.7, 'Low', [1.7, 16]], [2.1, 'Medium', [2.1, 16]], [2.6, 'High', [2.6, 16]], [3.4, 'Ultra', [3.4, 8]]]),
           cust('Trees', 'How far away trees keep full detail', ['trees'], [[.45, 'Low'], [.7, 'Medium'], [1, 'High'], [1.5, 'Ultra']]), cust('Snow particles', null, ['particles'], [[0, 'Off'], [.3, 'Low'], [.6, 'Medium'], [1, 'High'], [1.6, 'Ultra']]), cust('Anti-aliasing', 'MSAA keeps fast outlines clean, with or without upscaling', ['msaa'], [[0, 'Basic'], [4, 'MSAA 4×']]), cust('Snow sparkle', null, ['glints'], ONOFF.map(([v, l]) => [+v, l])),
           cust('Upscaling', 'Draws fewer pixels and rebuilds the full picture. Native draws them all.', ['up'], [[0, 'Off'], [1, 'Native'], [.77, 'Ultra quality'], [.67, 'Quality'], [.58, 'Balanced'], [.5, 'Performance']]), /* image settings go on this line */
-          /* light settings go on this line */
+          row('Camera grain', 'The faint noise of a small camera. It grows as the light fades.', pick(() => gx.grain !== false, put(gx, 'grain', () => A.game.quality()), ONOFF)), /* light settings go on this line */
           /* snow settings go on this line */
           /* world settings go on this line */
           /* rider settings go on this line */
