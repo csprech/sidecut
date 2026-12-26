@@ -129,7 +129,7 @@ class App {
   swap() { // step off, strap in, or get off the snowmobile
     const g = this.game; if (this.les) { this.hud.msg('', 'Leave the lesson first, then you can get off your board. {menu} pauses.', 3); return; } this.hud.clearMsg();
     if (g.on === 'board') { const r = g.stepOff(); if (r === 'fast' && !(this.off > 0)) { this.off = 6; this.hud.msg('', 'Stopping to step off. {x} again keeps riding.', 2.6); } else if (r === 'fast') this.off = 0; else if (r === 'ok') this.audio.work('pat'); }
-    else if (g.on === 'foot') { g.strapIn(); this.audio.work('pat'); this.hud.msg('', 'Strapped in. Push {ls} forward to set off.', 2.5); } else if (g.on === 'sled' && !g.dismount()) { this.off = this.off > 0 ? 0 : 6; if (this.off) this.hud.msg('', 'Stopping to get off. {x} again keeps driving.', 2.6); }
+    else if (g.on === 'foot') { g.strapIn(); this.audio.work('pat'); this.hud.msg('', 'Strapped in. Push {ls} forward to set off.', 2.5); } else if (g.on === 'sled' && !g.dismount()) { if (g.sled.speed < 6) this.off = 3; /* nearly stopped: it brakes the rest by itself, also where the slope is steep */ else this.hud.msg('', 'Slow down to get off. {lt} brakes.', 2.2); }
   }
   foot(p, alt) {
     const g = this.game, W = g.walk; if (p.take('a')) { W.tool = !W.tool; W.act = -1; if (!W.tool) { g.works.settle(); g.works.hide(); } this.audio.tick(); }
