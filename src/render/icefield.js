@@ -266,7 +266,7 @@ export class IceField {
       pos[o] = b.x; pos[o + 1] = b.z; pos[o + 2] = b.yaw; pos[o + 3] = b.seed;
       dim[o] = b.rx; dim[o + 1] = b.h; dim[o + 2] = b.rz; dim[o + 3] = kindId;
     }
-    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4));
+    g.dispose(); g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4));
     g.setAttribute('iDim', new THREE.InstancedBufferAttribute(dim, 4));
     g.instanceCount = n; m.visible = true;
     if (!m.parent) this.e.scene.add(m);

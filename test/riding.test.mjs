@@ -26,6 +26,15 @@ test('a touch of the brake costs speed, not the line: let go and the board swing
 test('regular, goofy, switch, left and right turn alike', () => {
   const one = (lx, o) => { let d0; const R = go(hill(13), 12, (I, R, t) => { I.lx = t > .3 ? lx : 0; if (t <= .3) d0 = dir(R.v); }, 2, 'standard', o); return Math.abs(wrap(dir(R.v) - d0)) * 57.3; }, a = [one(.7), one(-.7), one(.7, { goofy: true }), one(.7, { h: Math.PI, sw: -1 })]; assert.ok(Math.max(...a) - Math.min(...a) < 2 && a[0] > 60, a.join(' '));
 });
+test('the further the stick, the tighter the way round, with no hole anywhere, and the edge comes back when you ease off', () => {
+  const round = (k, v, lx) => { let d0, a = 9; go(hill(13, k), v, (I, R, t) => { I.lx = t > .3 ? lx : 0; const d = dir(R.v); if (t <= .3) d0 = d; else if (Math.abs(wrap(d - d0)) > 1.57) { a = t - .3; return false; } }, 9); return a; };
+  for (const k of ['hard', 'groomed', 'packed', 'slush']) for (const v of [8, 14]) { let was = 9; for (const lx of [.4, .5, .6, .7, .75, .8, .85, .9, .95, 1]) { const t = round(k, v, lx); assert.ok(t < was + .3, `${k}, ${v} m/s: stick ${lx} takes ${t.toFixed(2)} s for a quarter turn, less stick took ${was.toFixed(2)}`); was = Math.min(was, t); } }
+  for (const k of ['hard', 'groomed']) { const R = go(hill(13, k), 13, (I, R, t) => { I.lx = t < .3 ? 0 : t < 1.5 ? 1 : .6; }, 2.4); assert.ok(Math.abs(R.slip) < .5, `${k}: still slides at ${R.slip} m/s`); }
+  for (const k of ['hard', 'groomed', 'packed']) { const s = [.1, .2, .3].map(x => side(k, x)); assert.ok(s[0] > .05 && s[1] > 1.6 * s[0] && s[2] > 1.3 * s[1], `${k}: small stick ${s}`); }
+});
+test('rollers: legs that work with the ground gain speed, against it they lose it', () => {
+  const T = slope(4, [{ t: 'roller', x: 0, z: 660, r: 0, p: { h: .6, len: 11, n: 6, w: 14 } }]), v = p => { const R = new Rider(T); R.assist = ASSIST.standard; R.reset(0, 667, 0); R.v.copy(R.f).multiplyScalar(8); for (let i = 0; i < 7200 && R.p.z > 594; i++) { const I = I0(), d = 660 - R.p.z; I.rt = p === null || d < 0 ? 0 : .35 + .35 * Math.sin(2 * Math.PI * (d / 11 + p)); R.sub(I); R.events.length = 0; } return R.speed; }, still = v(null), well = v(.55), badly = v(.05); assert.ok(well > still + .5 && badly < still + .05, `${well} ${still} ${badly}`);
+});
 test('in deep snow weight on the tail keeps you up, weight on the nose digs you in', () => {
   const v = ly => go(hill(10, 'deep'), 11, (I) => { I.ly = ly; }, 4).speed; assert.ok(v(-.5) >= v(0) - .05 && v(0) > v(.5) + .8, [v(-.5), v(0), v(.5)].join(' ')); let s0, s1; go(hill(20, 'deep'), 3, (I, R, t) => { if (t < .8) s0 = R.sink; s1 = R.sink; }, 7); assert.ok(s1 < s0 * .7, `sinks ${s0} slow, ${s1} fast`);
 });
