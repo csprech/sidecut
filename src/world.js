@@ -1,5 +1,5 @@
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
-import { clamp } from './util.js'; import { unpng, heights } from './dem.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
+import { clamp } from './util.js'; import { unpack } from './unpack.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
 export const heading = (T, z) => { const j = clamp(Math.round(z + 1024), 7, 2040), X = T.pathX; return Math.atan2(X[j - 6] - X[j + 6], 12); };
 // place([type, z, offset from centre line, params, extra turn in degrees])
 const place = list => T => list.map(([t, z, u, p = {}, turn = 0]) => { const a = heading(T, z), x = T.pathX[clamp(Math.round(z + 1024), 0, 2047)]; return { t, x: +(x + u * Math.cos(a)).toFixed(2), z: +(z + u * Math.sin(a)).toFixed(2), r: +(a + turn * Math.PI / 180).toFixed(4), p }; });
@@ -85,15 +85,13 @@ export const TEMPLATES = [
   { name: 'Pipe yard', blurb: 'Two halfpipes side by side for long sessions.', spec: () => G0({ base: { type: 'gen', seed: 14, steep: 17, ridges: .5, bumps: .1, bowl: .3 }, groom: { width: 110, smooth: 40, x0: 0 }, layout: place([['pipe', 940, -24, { h: 6.7, w: 20, len: 200 }], ['pipe', 940, 24, { h: 4, w: 16, len: 200, ang: 74 }]]) }) },
 ];
 
-// files are unpacked by two workers; where a browser has none, right here
-let crew = null, turn = 0; const asked = new Map(), abs = url => new URL(url, document.baseURI).href;
-const hire = () => { try { return [0, 1].map(() => { const w = new Worker(new URL('./demWork.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: { n, r, e } }) => { const q = asked.get(n); asked.delete(n); if (r) q?.ok(r); else q?.no(new Error(e)); }; w.onerror = () => { crew = []; for (const q of asked.values()) q.own(); asked.clear(); }; return w; }); } catch { return []; } };
-const fetched = (url, k, m) => { const here = async () => { const p = await unpng(new Uint8Array(await (await fetch(url)).arrayBuffer())); return k === 'h' ? heights(p, m) : p; }; if (typeof Worker === 'undefined') return here(); crew ||= hire(); if (!crew.length) return here(); return new Promise((ok, no) => { const n = ++turn; asked.set(n, { ok, no, own: () => here().then(ok, no) }); crew[n % crew.length].postMessage({ n, url: abs(url), k, m }); }); };
-export const png16 = url => fetched(url, 'png');
+export const png16 = url => unpack(String(url));
 let meta, rings; const cache = new Map();
 // the real land out to 98 km, for places that have the file (tools/dem/ring.py), if it was made for this very spot
-const ringAt = async (id, m) => { rings ||= await (await fetch('./assets/dem/rings.json')).json().catch(() => []); if (!rings.includes(id)) return null; const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
-export async function loadBase(id) {
-  if (cache.has(id)) return cache.get(id); const own = LOCATIONS[id]?.own, m = own ? await (await fetch(`./assets/dem/${id}.json`)).json() : (meta ||= await (await fetch('./assets/dem/meta.json')).json())[id];
-  const f = k => fetched(`./assets/dem/${id}_${k}.png`, 'h', m[k]), [mid, far, play, ring, wood, skirt] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringAt(id, m), m.trees ? png16(`./assets/dem/${id}_trees.png`) : null, m.skirt ? f('skirt') : null]), r = { skirt, mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); if (cache.size > 2) cache.delete(cache.keys().next().value); cache.set(id, r); return r;
+const ringAt = async (id, m) => { const r = ringOf(await png16(`./assets/dem/${id}_ring.png`)); return r && Math.abs(r.at[0] - m.lat) + Math.abs(r.at[1] - m.lon) < 1e-4 && Math.abs(r.at[2] - m.bearing) < .1 ? r : null; };
+// asked for twice it is fetched once: the start of the game asks early, while it is still building everything else
+export function loadBase(id) { if (!cache.has(id)) { if (cache.size > 2) cache.delete(cache.keys().next().value); const p = fetchBase(id); cache.set(id, p); p.catch(() => { cache.delete(id); meta = null; }); } return cache.get(id); }
+async function fetchBase(id) {
+  const own = LOCATIONS[id]?.own, [m, ringed] = await Promise.all([own ? fetch(`./assets/dem/${id}.json`).then(r => r.json()) : (meta ||= fetch('./assets/dem/meta.json').then(r => r.json())).then(q => q[id]), rings ||= fetch('./assets/dem/rings.json').then(r => r.json()).catch(() => [])]);
+  const f = k => unpack(`./assets/dem/${id}_${k}.png`, m[k]), [mid, far, play, ring, wood, skirt] = await Promise.all([f('mid'), f('far'), m.play ? f('play') : null, ringed.includes(id) ? ringAt(id, m) : null, m.trees ? png16(`./assets/dem/${id}_trees.png`) : null, m.skirt ? f('skirt') : null]), r = { skirt, mid: mid.h, far: far.h, ring, wood, lat: m.lat, bearing: m.bearing, own: play, cornices: m.cornices || [] }; if (play && m.stand) play.stand = standOf(m.stand); return r;
 }
