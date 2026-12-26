@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { ROCKS, material, use } from './shaders.js'; import { hidden } from '../cliff.js'; import { lerp } from '../util.js';
 const CELL = 1.6, N = 10, SIDE = CELL * N, FAR = 46, MAX = 900, NEW = 3;
-const VERT = /* glsl */`attribute vec4 iA, iB; attribute vec2 iC; uniform vec3 uCam; varying vec3 vR; varying float vCov;
-void main(){ float c = cos(iB.x), s = sin(iB.x); vec3 p = position, o = iA.xyz - uCam; float k = smoothstep(${FAR.toFixed(1)}, ${(FAR * .7).toFixed(1)}, length(o)); p *= vec3(iA.w, iB.y, iA.w*iB.z)*mix(vec3(.6, 0., .6), vec3(1.), k); p.xz = mat2(c, s, -s, c)*p.xz; p.y += dot(p.xz, iC) - .06*(1. - k); /* it lies in the slope */ vR = o + p; vCov = iB.w; gl_Position = projectionMatrix*viewMatrix*vec4(vR + uCam, 1.); }`;
-const FRAG = /* glsl */`varying vec3 vR; varying float vCov; ${ROCKS}
-void main(){ vec3 P = vR + uCam, V = normalize(-vR), N = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(N, V) < 0.) N = -N; float sv = sunVis(P, N); gl_FragColor = vec4(applyFog(rockLit(P, N, V, length(vR), sv, snowAmb(P, vec3(0., 1., 0.), N), vCov), P), 1.); }`;
+const VERT = /* glsl */`attribute vec4 iA, iB; attribute vec2 iC; uniform vec3 uCam; varying vec3 vR, vS; varying float vCov;
+void main(){ float c = cos(iB.x), s = sin(iB.x); vec3 p = position, o = iA.xyz - uCam; float k = smoothstep(${FAR.toFixed(1)}, ${(FAR * .7).toFixed(1)}, length(o)); p *= vec3(iA.w, iB.y, iA.w*iB.z)*mix(vec3(.6, 0., .6), vec3(1.), k); p.xz = mat2(c, s, -s, c)*p.xz; p.y -= .06*(1. - k); /* it lies in the slope, turned with it and never sheared */ vec2 q = iC*min(1., 1.2/max(length(iC), 1e-4)); vS = normalize(vec3(-iC.x, 1., -iC.y)); vec3 Y = normalize(vec3(-q.x, 1., -q.y)), X = normalize(vec3(1., q.x, 0.)); p = X*p.x + Y*p.y + cross(X, Y)*p.z; vR = o + p; vCov = iB.w; gl_Position = projectionMatrix*viewMatrix*vec4(vR + uCam, 1.); }`;
+const FRAG = /* glsl */`varying vec3 vR, vS; varying float vCov; ${ROCKS}
+void main(){ vec3 P = vR + uCam, V = normalize(-vR), N = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(N, V) < 0.) N = -N; float sv = sunVis(P, N); gl_FragColor = vec4(applyFog(rockLit(P, N, V, length(vR), sv, snowAmb(P, normalize(vS), normalize(N + .6*vS)), vCov), P), 1.); }`;
 // a low broken lump: rings of corners round a top that is not in the middle
 function lump() { const P = [0.12, 1, -.08], X = [], n = 7, R = [[.42, .86], [.80, .46], [1, -.55]], j = (i, k) => .5 + .5 * Math.sin(i * 12.9898 + k * 78.233); R.forEach(([r, y], k) => { for (let i = 0; i < n; i++) { const a = (i + .5 * (k & 1) + j(i, k) * .5) / n * 6.2832, q = r * (.78 + .44 * j(k, i + 3)); P.push(Math.cos(a) * q, y * (.8 + .4 * j(i, k + 7)), Math.sin(a) * q); } }); for (let i = 0; i < n; i++) { const e = (i + 1) % n; X.push(0, 1 + e, 1 + i); for (let k = 0; k < 2; k++) { const a = 1 + k * n + i, b = 1 + k * n + e, c = a + n, d = b + n; X.push(a, b, c, b, d, c); } } return [new THREE.Float32BufferAttribute(P, 3), X]; }
 
@@ -21,7 +21,7 @@ export class Tips {
   // the stones of one square: x, y, z, half its width; turned by, height, how long, snow on it; the slope there
   square(i, j) {
     const T = this.T, o = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const cx = i * N + a, cz = j * N + b, x = (cx + .5) * CELL, z = (cz + .5) * CELL; if (Math.abs(x) > 505 || Math.abs(z) > 1015) continue; if (!hidden(cx, cz, .15)) continue; const d = T.depthAt(x, z); if (T.hit || !hidden(cx, cz, d) || (T.water ?? -1e9) > T.ground(x, z) - .3 || T.surface(x, z, this.s ||= {}).groom > .25 || this.s.rock) continue;
-      const r = k => { const v = Math.sin(cx * 41.3 + cz * 17.9 + k * 7.7) * 9631.7; return v - Math.floor(v); }, X = x + (r(1) - .5) * .9, Z = z + (r(2) - .5) * .9, w = lerp(.17, .52, r(3) * r(3)) * lerp(1.15, .75, d / .45), G = (a, b) => T.ground(X + a, Z + b); o.push(X, G(0, 0) - .02, Z, w, r(4) * 6.28, lerp(.27, .09, d / .45) * (.6 + .8 * r(5)), .55 + .7 * r(6), lerp(-.10, .20, d / .45), G(.4, 0) / .8 - G(-.4, 0) / .8, G(0, .4) / .8 - G(0, -.4) / .8); }
+      const r = k => { const v = Math.sin(cx * 41.3 + cz * 17.9 + k * 7.7) * 9631.7; return v - Math.floor(v); }, X = x + (r(1) - .5) * .9, Z = z + (r(2) - .5) * .9, w = lerp(.15, .38, r(3) * r(3)) * lerp(1.1, .85, d / .45), G = (a, b) => T.ground(X + a, Z + b); o.push(X, G(0, 0) - .02, Z, w, r(4) * 6.28, lerp(.17, .08, d / .45) * (.7 + .6 * r(5)), .55 + .7 * r(6), lerp(.02, .28, d / .45), G(.4, 0) / .8 - G(-.4, 0) / .8, G(0, .4) / .8 - G(0, -.4) / .8); }
     return o;
   }
   tick() {

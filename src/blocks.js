@@ -20,7 +20,7 @@ void bkDraw(vec3 q, vec3 S, float px, float geo, inout Crag c){ float on = smoot
   vec3 g2, up = vec3(q.x, q.y + s.y*b.y*1.02, q.z); vec3 dh = (r.x - vec3(bkHash(id + vec3(s.x, 0., 0.)).x, bkHash(bkId(up, S, g2)).x, bkHash(id + vec3(0., 0., s.z)).x))*A, hi = max(dh, 0.), lo = max(-dh, 0.); w = max(w, px*1.2);
   c.g += on*((r.yzx - .5)*.42*(1. - geo) - s*smoothstep(vec3(w*2.2), vec3(0.), b)*sat(hi/(.25*A))*vec3(1., s.y > 0. ? .9 : 1.1, 1.)); // the lean of its face, and worn edges where it stands out over the next one
   vec3 k = exp(-b/(.34*lo + .02 + px))*sat(lo/(.2*A)); c.cav *= 1. - on*.62*max(k.x, max(k.z, s.y > 0. ? k.y : 0.)); // dark in the corner beside a block that stands further out, and under one
-  vec3 j = smoothstep(vec3(.045 + px), vec3(.006), b)*smoothstep(.06, .6, abs(dh)/A); c.cav *= 1. - on*.55*max(j.x, max(j.y, j.z)); // joints
+  vec3 j = smoothstep(vec3(.045 + px), vec3(.006), b)*smoothstep(.06, .6, abs(dh)/A); c.cav *= 1. - on*.55*smoothstep(.65, .12, px)*max(j.x, max(j.y, j.z)); // joints. From far away a crack is thinner than a pixel: drawn as wide as one, a wall looked tiled
   float L = s.y > 0. ? hi.y*.42 : lo.y*.62; c.led = max(c.led, on*smoothstep(.03, .16, L)*smoothstep(L, L*.45, b.y + (r.y - .5)*.1)); c.edge = max(c.edge, on*sat(hi.x + hi.z)/A*smoothstep(.5, .0, min(b.x, b.z)));
   c.tone += on*(r.z - .5); c.h += on*(A*r.x + dot((f - .5)*S, r.yzx - .5)*.42); }
 `;
