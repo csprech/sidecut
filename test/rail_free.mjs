@@ -47,11 +47,11 @@ for (const as of ['chill', 'standard', 'sim']) {
 
 // 3. No forced auto-straightening at the end of a rail
 for (const as of ['chill', 'standard', 'sim']) {
-  const L = [8.2, 8.5, 8.8, 9.1].map(v0 => { const q = runRail(as, (I, R, { t, on }) => {
+  const L = Array.from({ length: 13 }, (_, i) => 8 + i * .1).map(v0 => { const q = runRail(as, (I, R, { t, on }) => {
     if (R.mode === 'ground' && !on) I.rx = t < 1.0 && t > .46 ? -.48 : t <= .46 ? .48 : 0;
     else if (R.mode === 'air' && !on && R.airT < .12) I.rx = .48;
   }, { len: 20, v0 }); return { full: q.off?.full, a0: Math.abs(q.tr[5]?.y || 0), a1: Math.abs(q.tr.at(-1)?.y || 0) }; }), F = L.filter(q => q.full);
-  ok(`${as}: holding a boardslide never auto-straightens before rail end`, F.length >= 3 && F.every(q => q.a0 > 65 && Math.abs(q.a1 - q.a0) < 12), F.map(q => `${q.a0.toFixed(0)}° to ${q.a1.toFixed(0)}°`).join(', '));
+  ok(`${as}: holding a boardslide never auto-straightens before rail end`, F.length >= 10 && F.every(q => q.a0 > 65 && Math.abs(q.a1 - q.a0) < 12), F.map(q => `${q.a0.toFixed(0)}° to ${q.a1.toFixed(0)}°`).join(', '));
 }
 
 // 4. Assist scaling on balance: Sim hands-off tips when off-center, active I.lx saves it
