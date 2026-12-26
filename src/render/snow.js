@@ -100,7 +100,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
   float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03; wR = 0.;
-  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.24, .45, n)*(1. - .85*seam);
+  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.13, .42, n)*(1. - .85*seam);
     ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a - sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55, k.lane*way*.045*c*smoothstep(8., 30., d)); h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
     o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;

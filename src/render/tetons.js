@@ -1,7 +1,7 @@
 // What stands on Rendezvous Mountain, Wyoming: the dock of the cable car with its two bays, the old cabin beside it, the hut with the mast on the ridge, and a rope along the edge with a gap in it where Corbet's begins.
 // Places and sizes are the footprints of OpenStreetMap; the shapes are plain ones of the same kind. No signs but the game's own.
 import { K, SIGN } from './build.js';
-import { POSE } from './people.js';
+import { POSE } from './crowd.js';
 import { GALV, STEELY } from './site.js';
 import { face, gabled, chimney, wall } from './house.js';
 import { smooth, noise } from '../util.js';

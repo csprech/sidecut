@@ -1,7 +1,7 @@
 // An ordinary day at a resort: the patrol's hut, a map, ropes and poles along the run, snow guns, a groomer, and people standing about.
 import * as THREE from 'three';
 import { K, SIGN } from './build.js';
-import { POSE } from './people.js';
+import { POSE } from './crowd.js';
 import { GALV, DARK, WOOD, STEELY } from './site.js';
 import { clamp, lerp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4(), { pockets, easy, crossed, clap, phone, photo, sit, board } = POSE;
