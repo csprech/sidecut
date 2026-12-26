@@ -69,6 +69,9 @@ test('SledMesh rig, moving track shader uniforms, Sled replay ring and rider pos
       for (let j = 0; j < u.uBelt.value.length; j++) assert.ok(Number.isFinite(u.uBelt.value[j]), `belt[${j}] finite`);
       for (let j = 0; j < u.uPart.value.length; j++) assert.ok(Number.isFinite(u.uPart.value[j]), `part[${j}] finite`);
     }
+    { // sliding backwards down a steep slope, the brake must hold too: it used to do nothing there, or drive in reverse
+      const Z = new Sled(eng), H = slope(36); Z.draw = () => {}; Z.place(H, 0, 20, Math.PI); Z.v.copy(Z.f).multiplyScalar(-9); for (let i = 0; i < 300; i++) Z.step({ lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 1 }, 1 / 60, H); assert.ok(Z.speed < 1.5, `brake holds a sled that slides backwards, ${Z.speed.toFixed(1)} m/s after 5 s`);
+    }
     assert.ok(S.speed > 8, `sled accelerated to ${S.speed.toFixed(1)} m/s`);
     assert.ok(S.mesh.fast, 'fast track blur activates at driving speed on High');
     assert.ok(S.mesh.u.uLodRoll.value.y > 0 && S.mesh.u.uLodRoll.value.y <= .178, `blur span ${S.mesh.u.uLodRoll.value.y}`);

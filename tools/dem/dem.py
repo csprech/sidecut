@@ -6,6 +6,7 @@ Sources, finest first:
   norway  national height model 1 m (c) Kartverket, CC BY 4.0
   usgs    3DEP 1 m lidar, then the 10 m model, USA, public domain
   nz      LINZ 1 m lidar, then 8 m, New Zealand, CC BY 4.0
+  canada  HRDEM mosaic, 1 m lidar where it was flown (c) Government of Canada (NRCan), Open Government Licence - Canada
   gsi     1 m, 5 m and 10 m models, Japan (c) Geospatial Information Authority of Japan
   arctic  ArcticDEM v4.1 2 m: everything north of 60 N, all of Alaska, Greenland and Kamchatka. Polar Geospatial Center, CC BY 4.0
   rema    REMA v2 2 m, Antarctica. Polar Geospatial Center, CC BY 4.0
@@ -156,6 +157,10 @@ def nz(lo, la, res):  # sheets of 24 x 36 km, one file each. The 1 m model was c
             if p: out.append(p)
     return out
 
+def canada(lo, la, res):
+    j = json.loads(fetch(f'https://datacube.services.geo.ca/stac/api/collections/hrdem-mosaic-1m/items?bbox={lo.min():.5f},{la.min():.5f},{lo.max():.5f},{la.max():.5f}&limit=20') or b'{"features":[]}')
+    return [p for p in (cog(i['assets']['dtm']['href'], box('EPSG:3979', lo, la, 30), step=max(1, int(res))) for i in j['features']) if p]
+
 def cop30(lo, la, res):
     out = []
     for a in range(math.floor(la.min()), math.floor(la.max()) + 1):
@@ -164,7 +169,7 @@ def cop30(lo, la, res):
             if p: out.append(p)
     return out
 
-SOURCES = {'swiss': swiss, 'ign': ign, 'ign2': ign2, 'norway': norway, 'usgs': usgs, 'nz': nz, 'gsi': gsi, 'arctic': pgc('arcticdem', 'EPSG:3413', 4000000, 'v4.1'), 'rema': pgc('rema', 'EPSG:3031', 3000000, 'v2.0'), 'cop30': cop30, 'tiles': tilesOne}
+SOURCES = {'swiss': swiss, 'ign': ign, 'ign2': ign2, 'norway': norway, 'usgs': usgs, 'nz': nz, 'gsi': gsi, 'canada': canada, 'arctic': pgc('arcticdem', 'EPSG:3413', 4000000, 'v4.1'), 'rema': pgc('rema', 'EPSG:3031', 3000000, 'v2.0'), 'cop30': cop30, 'tiles': tilesOne}
 
 def grid(sources, lat, lon, E, N, res):
     """Heights at E, N (metres east and north of lat, lon), taking each source where the ones before have a hole. Seams are blended over 12 cells."""

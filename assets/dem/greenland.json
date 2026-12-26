@@ -1,1 +1,1 @@
-{"lat": 65.65424, "lon": -52.56057, "bearing": 320, "water": 0, "play": {"code": 2, "at": -9.0, "scale": 0.0025}, "mid": {"code": 2, "at": 511.63332094782396, "scale": 0.05}, "far": {"code": 2, "at": -9.0, "scale": 0.5}, "cornices": []}
+{"lat": 65.65424, "lon": -52.56057, "bearing": 320, "water": 0, "play": {"code": 2, "at": -9.0, "scale": 0.0025}, "mid": {"code": 2, "at": 511.63332094782396, "scale": 0.05}, "far": {"code": 2, "at": -9.0, "scale": 0.5}, "cornices": [], "skirt": {"code": 2, "at": 0.0, "scale": 0.005}}
