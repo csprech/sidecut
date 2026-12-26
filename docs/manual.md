@@ -126,10 +126,10 @@ The rider is a rigged human model, and the jacket, trousers and hood were cut an
 
 ## Riding together
 
-Put the game on a small server of your own and friends can ride the same mountain with you. [server/README.md](../server/README.md) says how, step by step. On a page from such a server the menu has one more entry, **Ride together**; everywhere else the game stays as it is and asks nobody for anything.
+At [playsidecut.com](https://playsidecut.com) friends can ride the same mountain with you, and so they can on a small server of your own: [server/README.md](../server/README.md) says how, step by step. On a page from such a server the menu has one more entry, **Ride together**; everywhere else the game stays as it is and asks nobody for anything.
 
 One of you opens a room and sends the link, or reads out its code of eight characters. Whoever opens the link lands on the same mountain, in the same weather, at the same hour. The host chooses the mountain, and everybody comes along. When the host leaves, the next one takes over. Jumps you shovel are there for the others, also for those who come later.
 
-You see your friends as they are: their clothes and board, their tracks, their falls, on foot, with the shovel or on the snowmobile, and you hear them from where they are. A name stands over each head, and an arrow at the edge of the picture points to whoever you cannot see. Nobody bumps into anybody. In the list of riders you can ride to a friend, watch him through his own camera, mute him or hide him. While you ride, the keys 1 to 4, or the left stick pressed and then a direction on the d-pad, say NICE, WAIT, FOLLOW ME and DROPPING.
+You see your friends as they are: their clothes and board, their tracks, their falls, on foot, with the shovel or on the snowmobile, and you hear them from where they are. A name stands over each head, and an arrow at the edge of the picture points to whoever you cannot see. Nobody bumps into anybody. In the list of riders you can ride to a friend, watch them through their own camera, mute them or hide them. While you ride, the keys 1 to 4, or the left stick pressed and then a direction on the d-pad, say NICE, WAIT, FOLLOW ME and DROPPING.
 
 The host can start a **jam**, where everybody rides the same line for some minutes or runs and the best score counts, or a **race** with one start and gaps on the way. A pause never stops the others: your own rider comes to a stand while your menu is open.
