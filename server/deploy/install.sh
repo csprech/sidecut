@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts the game on this server without Docker, or brings it up to date. Safe to run again and again: what is there stays, a version that does not start is taken back.
 #   sudo sh server/deploy/install.sh ride.example.com
-set -eu
+set -eu; umask 022
 DOMAIN="${1:-${DOMAIN:-}}"; NODE_MAJOR=22; BASE=/opt/sidecut
 say() { printf '%s\n' "$*"; }; die() { printf 'Stopped: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run it with sudo"
@@ -10,12 +10,14 @@ HERE=$(cd "$(dirname "$0")/../.." && pwd); [ -f "$HERE/index.html" ] && [ -f "$H
 command -v apt-get >/dev/null && command -v systemctl >/dev/null || die "this script is for Ubuntu or Debian"
 
 # ---- somebody else on the web ports: change nothing
-if command -v ss >/dev/null; then OTHER=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v '"caddy"' | grep -o 'users:((\"[^\"]*' | head -n1 | cut -d'"' -f2 || true); [ -z "$OTHER" ] || die "$OTHER already uses the web ports here. See 'Another web server is already there' in server/README.md"; fi
+THERE=""; if command -v ss >/dev/null; then ON=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || true); [ -z "$ON" ] || THERE=1; OTHER=$(printf '%s\n' "$ON" | grep -v '"caddy"' | grep -o 'users:((\"[^\"]*' | head -n1 | cut -d'"' -f2 || true); [ -z "$OTHER" ] || die "$OTHER already uses the web ports here. See 'Another web server is already there' in server/README.md"; fi
+if [ -n "$THERE" ] && ! { command -v caddy && systemctl is-active --quiet caddy; } >/dev/null; then die "Caddy runs here, but not as a service of this server (perhaps in Docker). See 'Another web server is already there' in server/README.md"; fi
+if [ -n "$THERE" ] && ! ps -eo args= 2>/dev/null | grep '[c]addy' | grep -qF /etc/caddy/Caddyfile; then die "Caddy runs here, but not from /etc/caddy/Caddyfile, so this script cannot add the game to it. See 'Another web server is already there' in server/README.md"; fi
 
 # ---- programs
-export DEBIAN_FRONTEND=noninteractive; NEED=""; for p in curl xz-utils ca-certificates caddy; do dpkg -s "$p" >/dev/null 2>&1 || NEED="$NEED $p"; done
+export DEBIAN_FRONTEND=noninteractive; NEED=""; for p in curl xz-utils ca-certificates caddy; do [ "$p" = caddy ] && command -v caddy >/dev/null && continue; dpkg -s "$p" >/dev/null 2>&1 || NEED="$NEED $p"; done
 if [ -n "$NEED" ]; then say "Installing$NEED"; apt-get update -qq; apt-get install -y -qq $NEED >/dev/null || die "could not install$NEED. Ubuntu 24.04 or newer has all of them"; fi
-mkdir -p "$BASE/releases"
+mkdir -p "$BASE/releases"; [ -z "$NEED" ] || printf '%s\n' "$NEED" >> "$BASE/added"; cp "$HERE/server/deploy/uninstall.sh" "$BASE/uninstall.sh"
 if ! "$BASE/node/bin/node" -e "process.exit(+process.versions.node.split('.')[0] >= $NODE_MAJOR ? 0 : 1)" 2>/dev/null; then
   case "$(uname -m)" in x86_64) A=x64 ;; aarch64) A=arm64 ;; *) die "no Node.js for $(uname -m)" ;; esac
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; U="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"; curl -fsSL --retry 3 "$U/SHASUMS256.txt" -o "$T/sums"; F=$(grep -o "node-v[0-9.]*-linux-$A.tar.xz" "$T/sums" | head -n1); [ -n "$F" ] || die "Node.js not found"
@@ -43,7 +45,7 @@ has() { J=$(caddy adapt --config "$C" --adapter caddyfile 2>/dev/null) || return
 if [ ! -f "$C" ] || grep -q 'The Caddyfile is an easy way to configure' "$C"; then [ ! -f "$C" ] || cp -p "$C" "$C.before-sidecut"; printf 'import /etc/caddy/sidecut.caddy\n' > "$C"; elif ! grep -q 'sidecut.caddy' "$C" && ! has; then cp -p "$C" "$C.before-sidecut"; KEPT=1; printf '\nimport /etc/caddy/sidecut.caddy\n' >> "$C"; fi
 systemctl enable --quiet caddy
 if ! has || ! systemctl reload-or-restart caddy; then [ -z "$KEPT" ] || { cat "$C.before-sidecut" > "$C"; systemctl reload-or-restart caddy || true; }; die "Caddy does not accept the game's address beside what is in $C. The game itself runs on port $PORT, and your other sites are as they were. What Caddy says: caddy adapt --config $C"; fi
-if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then ufw allow 80/tcp >/dev/null; ufw allow 443 >/dev/null; fi
+if [ -z "$THERE" ] && command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then ufw allow 80/tcp >/dev/null; ufw allow 443 >/dev/null; fi
 
 # ---- the last three versions are kept
 ls -1d "$BASE"/releases/* | sort -r | tail -n +4 | while read -r d; do [ "$d" = "$NEW" ] || rm -rf "$d"; done

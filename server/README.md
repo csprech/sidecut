@@ -24,7 +24,9 @@ It packs the game (about 90 MB), copies it over, installs what it needs, starts 
 
 If you are already on the server and have the game's folder there, this does the same: `sudo sh server/deploy/install.sh ride.example.com`
 
-What the script changes on the server: the game goes to `/opt/sidecut` with its own copy of Node.js, a service called `sidecut` runs it as a user without any rights, and Caddy (a web server) brings the certificate. If Caddy is there already and serves other sites, they stay as they are: the script adds one line at the end of `/etc/caddy/Caddyfile` (the old file is kept beside it as `Caddyfile.before-sidecut`) and takes a free port. If a different web server is there, the script stops before it changes anything.
+What the script changes on the server: the game goes to `/opt/sidecut` with its own copy of Node.js, a service called `sidecut` runs it as a user without any rights, and Caddy (a web server) brings the certificate. If Caddy is there already and serves other sites, they stay as they are: the script adds one line at the end of `/etc/caddy/Caddyfile` (the old file is kept beside it as `Caddyfile.before-sidecut`) and takes a free port. If a different web server is there, the script stops before it changes anything. The game itself listens only inside the server, on `127.0.0.1`; nobody reaches it past Caddy.
+
+**Taking it off again.** On the server: `sudo sh /opt/sidecut/uninstall.sh`. It takes away the service, its user, `/opt/sidecut`, `/etc/sidecut.env`, the one line in Caddy's file and `/etc/caddy/sidecut.caddy`. Your other sites and Caddy stay as they are; Caddy only reads its file again.
 
 ## Way 2: with Docker
 
@@ -63,6 +65,7 @@ Without Docker they go into `/etc/sidecut.env`, with Docker into `server/.env`, 
 | `MAX_ROOMS` | 12 | Rooms at the same time |
 | `MAX_RIDERS` | 48 | Riders in all rooms together |
 | `MAX_PER_ADDRESS` * | 12 | Riders from one home network |
+| `MAX_ROOMS_PER_ADDRESS` * | 3 | Rooms opened from one home network at the same time |
 | `IDLE_MINUTES` * | 30 | After this long without moving a rider has to come back by himself |
 | `KEEP_PLACE_SECONDS` * | 45 | How long a place is kept when a line breaks |
 | `MAX_WORLD_KB` * | 256 | How large a mountain that somebody built may be |
