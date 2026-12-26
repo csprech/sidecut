@@ -1,5 +1,5 @@
 // Entry point: owns the loop, connects input, world, sound and interface.
-import { Game } from './game.js'; import { LOCATIONS, locSpec } from './world.js'; import { Input } from './input.js'; import { Audio } from './audio.js'; import { VIEWS } from './camera.js'; import { SHOTS } from './replay.js';
+import { Game } from './game.js'; import { LOCATIONS, locSpec, loadBase } from './world.js'; import { Input } from './input.js'; import { Audio } from './audio.js'; import { VIEWS } from './camera.js'; import { SHOTS } from './replay.js';
 import { UI, h, rich, fit } from './ui.js'; import { Hud } from './hud.js'; import { Editor } from './editor.js'; import { Lesson, LESSONS } from './lessons.js'; import { MapView } from './map.js'; import { loadOpt, saveOpt, mountains, work } from './store.js'; import { clamp } from './util.js'; import { coach, unthrown } from './tricks.js'; import { guard, recall } from './rescue.js'; import { Pace } from './pace.js'; import { probe, choose, correct, look, foresee } from './measure.js'; import { LEVELS, LITE } from './savings.js'; import { Bench } from './bench.js';
 import { Scout } from './scout.js'; import { Tour } from './tour.js'; import { runsOf } from './venues.js'; import { OUT } from './terrain.js'; import { LINE, roped } from './render/bounds.js';
 
@@ -24,7 +24,7 @@ class App {
   // the first picture takes longest: the driver is still building shaders and everything goes up to the card. That belongs behind the loading screen, not after it
   async first() { this.map.prime(); for (let i = 0; i < 2; i++) { this.game.frame(1 / 60, this.input.I); await new Promise(r => setTimeout(r)); } }
   async boot() {
-    this.loader('Sidecut', TIPS[0]); const g = this.game, first = !this.opt.gfx.tuned; if (!TEST || Q.get('test') === 'ui') requestAnimationFrame(t => this.loop(t)); /* behind the loading screen it only learns how often this screen shows a picture */ await g.init(t => this.step(t), first && this.grade()); const R = await recall(); { const s = R?.spec || locSpec(this.opt.last), w = s.custom ? null : work.load(s.id); s.run = R?.run ?? this.opt.run; if (w) Object.assign(s, w); g.dug = !!w?.sculpt; await g.load(s, t => this.step(t)); } g.cam.view = this.opt.view % VIEWS.length; this.hud.load(g.T, g.run); if (first) await this.prove(); await this.first();
+    this.loader('Sidecut', TIPS[0]); const g = this.game, first = !this.opt.gfx.tuned; loadBase(this.opt.last).catch(() => { }); /* the mountain's files come in while the shaders are built */ if (!TEST || Q.get('test') === 'ui') requestAnimationFrame(t => this.loop(t)); /* behind the loading screen it only learns how often this screen shows a picture */ await g.init(t => this.step(t), first && this.grade()); const R = await recall(); { const s = R?.spec || locSpec(this.opt.last), w = s.custom ? null : work.load(s.id); s.run = R?.run ?? this.opt.run; if (w) Object.assign(s, w); g.dug = !!w?.sculpt; await g.load(s, t => this.step(t)); } g.cam.view = this.opt.view % VIEWS.length; this.hud.load(g.T, g.run); if (first) await this.prove(); await this.first();
     if (TEST) { window.g = g; window.app = this; window.I = this.input.I; g.mode = 'ride'; if (Q.get('test') === 'ui') { g.mode = 'menu'; this.ui.open('home'); } } else this.ui.open('home'); this.loaded(); await R?.back(this); window.ok = true;
   }
   // ---- which quality level fits this machine. `auto` stays on until the player picks a level; only then may a loading screen change it
@@ -104,6 +104,7 @@ class App {
   advise(R) { const t = unthrown(R), now = performance.now(); if (!t || now - (this.said || -1e9) < 9000 || this.les?.done) return; const n = this.tips ||= {}; if ((n[t] = (n[t] || 0) + 1) > (this.les ? 9 : 4)) return; this.said = now; this.hud.msg('', t, 4); }
   get spot() { return this.game.marker ? 'your spawn point' : this.game.run ? 'the start' : 'the top'; }
   land(t) {
+    if (t.more) { const q = this.score?.at(-1); if (q) Object.assign(q, { name: t.name, total: t.total }); return this.hud.trick(t, this.game.out.line || [t]); } // the same trick, with what the feet did after it
     this.score?.push({ name: t.name, total: t.total, air: t.amp > 0 }); const o = this.opt, b = o.book[t.name] ||= { n: 0, best: 0 }, S = o.style; b.n++; const pb = t.total > b.best && b.n > 1; b.best = Math.max(b.best, t.total); if (t.rail) S.rail++; else if (/Butter|Press/.test(t.name)) S.butter++; else { if (t.rot >= 180) S.spin++; if (/Cork|Rodeo|Misty|Flip|flip|Wildcat|Tamedog|Off-axis/.test(t.name)) S.flip++; if (t.g?.length) S.grab++; } if (/^(Switch|Cab|Half Cab)/.test(t.name)) S.switch++; saveOpt(o);
     this.hud.trick(pb ? { ...t, land: t.land + ', your best yet' } : t, this.game.out.line || [t]);
   }
