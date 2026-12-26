@@ -142,6 +142,14 @@ The rider weighs 76 kg, and the board only does what that weight makes it do.
 
 Clouds, wind, fog and snowfall change while you ride. One wind field (`src/wind.js`) drives everything: faster over ridges and through notches, sheltered in lee sides and forests, weaker near the snow, with gusts that travel across the mountain and sway trees, flags, chairs and clothes in turn. Falling snow is real-sized, stops at roofs, trees and chairs, and settles on flat surfaces; in hard wind, snakes and sheets run along the snow, banners stream off high crests, and gusts shake powder from laden trees. New snow piles up, fills in old tracks, slows you a little and softens landings. **Settings > Riding > Weather**, or **Weather** in the pause menu, lets you keep what is typical for the place or hold one kind: clear, broken cloud, windy, overcast, fog, light snow or storm. Lessons keep the weather of the place.
 
+## Water, ice and glaciers
+
+The sea, the fjords and the lakes stand where the maps have them. Ride in with enough speed and the board planes; lose it and you sink, wade and climb out. The water shows the mountains, the ice and the sun, and the wind decides how rough it is.
+
+- **Icebergs and drift ice.** Greenland and Antarctica have both. An iceberg is solid. The small pieces are not.
+- **Frozen lakes.** Dark ice with cracks in it, and drifts of wind-packed snow on top. Where it looks bare it is bare: a flat board glides, and a turn takes about four times the room it takes on snow. No mountain in the game has one yet; one word in its file freezes the lake (`src/coast.js`).
+- **Crevasses.** On the glaciers of Antarctica, Aoraki, Greenland and Chamonix the ice is torn open, up to 24 m deep. Jump them, go round, or use the snow bridges. A wide bridge carries. A narrow one carries only whoever does not stop on it. The numbered lines stay well clear of them; everything else is up to you. The map shows them.
+
 ## Rider and clothes
 
 The rider is a rigged human model, and the jacket, trousers and hood were cut and draped over that body with a cloth simulation. The game blends between the draped shapes as the rider bends, so folds land where they would. Loose cloth also moves on its own: it flutters in the wind you make, floats at the top of a jump and drops on the landing. Ripstop, plain shell, denim and fleece each look like themselves, and snow sticks where you touched it, on boots and shins in powder, on your back after a fall, and shakes off as you ride.

@@ -1,4 +1,16 @@
 // Where land and water meet, worked out on the heights alone: which hollows hold the lake, the strip that the tide keeps free of snow, and lakes that are frozen over.
+// What a place says about its water, and all it has to say. Everything has a value of its own when it is left out:
+//   water: { level: 0,            metres above the sea. Needed. Land below it is under water (sea, fjord), or only the hollow that holds the lake (lake)
+//            kind: 'sea',         'sea': swell and long waves, 'fjord': short waves, no swell, 'lake': flat, only where the ground is a shallow hollow of at most 10 m (tools/dem/bake.py lays that floor)
+//            ice: 0,              0 to 1. From .12 broken ice drifts on it and icebergs and floes stand in it, more the higher it is (.5: a fjord with a glacier in it). It also ices the stones of the shore
+//            frozen: false,       lakes only: black ice under drifts that a board, boots and the snowmobile ride on. No waves, no icebergs
+//            tint: 'coast',       a name from TINT in render/water.js ('ocean', 'coast', 'fjord', 'lake', 'milk' below a glacier, 'silt'; by kind when left out), or the colour of the deep as [r, g, b]
+//            tide: .9,            metres above the level that stay free of snow (1.1 in a fjord, .1 at a lake)
+//            swell: 1.1,          metres, the height of the long waves (only the sea has them)
+//            at: [x, z] }         a spot that is in the lake for certain, when the lake is small or the ground knows several hollows
+//   glacier: .85 or { amount, dir, elev }   how much bare ice shows blue where the snow is off; dir: which way it flows in radians, elev: only above this height. .6 when the place has crevasses and says nothing
+//   crevasses: [...]             in place of those in places/slots.js, in the same form (see crevasse.js); [] for none. To find spots for a new place: node tools/dem/crevasses.mjs <id>
+// After the build the terrain has: T.water (the level, or null), T.frozen, T.tide, T.pool(x, z) (in the lake or not; null at the sea), T.pond (the box round it), T.bergs, T.floes, T.crevasses. T.deep(x, z, T.bed(x, z)) is the depth of the water there.
 import{clamp,lerp,smooth,noise}from'./util.js';
 import{placeIce}from'./ice.js';
 const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128; // the fields of terrain.js
@@ -24,5 +36,5 @@ export function coast(T,spec){const W=spec.water;T.pool=T.pond=T.pools=null;T.ti
  ledge(N,PW,PH,L,1,.55,3.2,T.pool&&(k=>T.pool(k%PW+.5-PW/2,(k/PW|0)+.5-PH/2)));const tide=T.tide,top=L+tide*1.5+.2;
  for(let j=0;j<PH;j++)for(let i=0;i<PW;i++){const k=j*PW+i,h=N[k];if(h>top)continue;const x=i+.5-PW/2,z=j+.5-PH/2;if(T.pool&&!T.pool(x,z))continue;
   const end=L+tide*(.72+.5*noise(x*.045,z*.045+5)+.22*noise(x*.19+3,z*.19)),t=1-smooth(end-.12,end,h);if(t<=0)continue;
-  const gx=N[k+(i<PW-1?1:0)]-N[k-(i?1:0)],gz=N[k+(j<PH-1?PW:0)]-N[k-(j?PW:0)],steep=smooth(.55,.85,Math.hypot(gx,gz)/2);/* on a bank steeper than that the strip is narrower than one cell, and the picture draws it by its height */if(h>L){const q=own?Math.min(.8,own.snow[k]*.02):.3;N[k]=lerp(h,Math.max(h-q,Math.min(h,L+.04)),t)}if(R)R[k]=Math.max(R[k],255*t*(1-steep));S[k*4+1]*=1-t;S[k*4]*=1-t}
- placeIce(T,spec)}
+  const gx=N[k+(i<PW-1?1:0)]-N[k-(i?1:0)],gz=N[k+(j<PH-1?PW:0)]-N[k-(j?PW:0)],steep=smooth(.55,.85,Math.hypot(gx,gz)/2);/* on a bank steeper than that the strip is narrower than one cell, and the picture draws it by its height */if(h>L){const q=own?Math.min(.8,own.snow[k]*.02):.3;N[k]=lerp(h,Math.max(h-q,Math.min(h,L+.04)),t)}if(R)R[k]=Math.max(R[k],255*t*(1-steep));if(own)own.snow[k]*=1-t*(1-steep);if(T.snow)T.snow[k]*=1-t*(1-steep);S[k*4+1]*=1-t;S[k*4]*=1-t}
+ T.play.set(N);placeIce(T,spec)}
