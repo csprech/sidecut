@@ -8,7 +8,7 @@ Sidecut is a snowboarding game that runs in the browser. 31 real places from Mt.
 
 <a href="https://github.com/csprech/sidecut/blob/main/docs/media/sidecut.mp4"><img src="docs/media/film.webp" width="100%" alt="Moving preview of the film, with a play sign. Opens the film."></a>
 
-Real play and the game's own sound. A controller is best, a keyboard works. Use Chrome or Edge with hardware acceleration on.
+Real play and the game's own sound. You need a computer: phones get a page about the game instead. A controller is best, a keyboard works. Use Chrome or Edge with hardware acceleration on.
 
 ## TWO STICKS
 

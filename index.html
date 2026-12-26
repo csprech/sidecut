@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="./src/places.css">
 <link rel="stylesheet" href="./src/together.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<!-- Phones and tablets get src/phone.js, and nothing of the game is even asked for: it would freeze them. ?desktop in the address starts the game anyway. The list below only counts once it is taken out of its template -->
+<template id="scripts">
 <!-- scripts, written by tools/preload.mjs -->
 <link rel="modulepreload" href="./vendor/three.core.js">
 <link rel="modulepreload" href="./vendor/three.module.js">
@@ -214,6 +216,15 @@
 <link rel="modulepreload" href="./src/woods.js">
 <link rel="modulepreload" href="./src/world.js">
 <!-- end of scripts -->
+</template>
+<script>
+(() => {
+  const n = navigator, u = n.userAgent, has = q => matchMedia(q).matches, D = document;
+  const phone = !/[?&]desktop\b/.test(location.search) && (n.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(u) || /Macintosh/.test(u) && n.maxTouchPoints > 1 /* an iPad says it is a Mac */ || /Linux/.test(u) && n.maxTouchPoints > 1 && !has('(any-pointer: fine)') /* an Android phone asked for the desktop page */);
+  if (phone) { D.documentElement.classList.add('on-phone'); D.head.append(Object.assign(D.createElement('link'), { rel: 'stylesheet', href: './src/phone.css' })); } else D.head.append(D.getElementById('scripts').content);
+  window.startSidecut = () => D.body.append(Object.assign(D.createElement('script'), { type: 'module', src: phone ? './src/phone.js' : './src/main.js' }));
+})();
+</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -221,6 +232,6 @@
 <div id="fade"></div>
 <div id="load" role="status"><p class="step">Starting</p><p class="at"></p><div class="fitbox"><h1 class="fit">Sidecut</h1></div><p class="tip"></p></div>
 <noscript>Sidecut needs JavaScript.</noscript>
-<script type="module" src="./src/main.js"></script>
+<script>startSidecut();</script>
 </body>
 </html>
