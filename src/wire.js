@@ -5,8 +5,8 @@ export const MOVE = 1, BATCH = 2, HEAD = 6; // first byte of a message. A move i
 export const KIND = ['ground', 'air', 'rail', 'bail', 'foot', 'sled'], SIGNS = ['NICE', 'WAIT', 'FOLLOW ME', 'DROPPING'];
 export const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE = 8; // no I, O, 0 or 1: they are read wrong
 export const tidyCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), isCode = s => typeof s === 'string' && s.length === CODE && [...s].every(c => LETTERS.includes(c)), showCode = s => s.slice(0, 4) + ' ' + s.slice(4);
-// a name is shown to others, so only letters, digits and a few signs get through, whatever the alphabet; no invisible or turning characters
-export const tidyName = s => String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{N}\p{M} ._'-]/gu, '').replace(/\p{M}{3,}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
+// a name is shown to others, so only letters, digits and a few signs get through, whatever the alphabet; no invisible or turning characters (some of those count as letters), and never half a character at the end
+export const tidyName = s => { s = [...String(s ?? '').slice(0, 200).normalize('NFC').replace(/[^\p{L}\p{N}\p{M} ._'-]|\p{Default_Ignorable_Code_Point}/gu, '').replace(/\p{M}{3,}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim(); return /[\p{L}\p{N}]/u.test(s) ? s : ''; };
 
 // ---- bits
 class Out { constructor(b) { this.b = b; this.i = 0; } put(v, n) { const b = this.b; let i = this.i; this.i += n; while (n > 0) { const o = i >> 3, room = 8 - (i & 7), k = Math.min(room, n); b[o] |= (Math.floor(v / 2 ** (n - k)) & ((1 << k) - 1)) << (room - k); i += k; n -= k; } } }

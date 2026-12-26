@@ -12,7 +12,8 @@ export class Files {
   }
   // pressed once, one after another, while the first friends are still opening the link. What is asked for earlier is pressed at that moment
   async press() { for (const q of this.L.values()) if (q.text) { await this.packed(q, 'br'); await this.packed(q, 'gzip'); } }
-  packed(q, how) { return (q[how] ||= (async () => { const b = q.body || await fs.promises.readFile(q.f); const z = how === 'br' ? await br(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }) : await gz(b, { level: 8 }); return z.length < b.length ? z : b; })()); }
+  packed(q, how) { return (q[how] ||= this.pressed(q, how).catch(e => { q[how] = null; throw e; })); }
+  async pressed(q, how) { const b = q.body || await fs.promises.readFile(q.f); const z = how === 'br' ? await br(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }) : await gz(b, { level: 8 }); return z.length < b.length ? z : b; }
   async serve(q, r) {
     let p = q.url; const cut = p.search(/[?#]/); if (cut >= 0) p = p.slice(0, cut); let keep = false; const m = /^\/v\/([A-Za-z0-9]{1,20})(\/.*)$/.exec(p); if (m) { p = m[2]; keep = m[1] === this.version; } if (p === '/') p = '/index.html'; const f = this.L.get(p); // names of the game's files need no decoding
     if (!f) { r.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('Not found'); return; }

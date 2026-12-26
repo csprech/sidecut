@@ -15,22 +15,24 @@ export class Rooms {
   drop(w) { this.stats.dropped++; w.terminate(); }
   // ---- a new line. g: what this address may still do
   greet(ws, g) {
-    const t = now(), k = this.c.rate, L = { ws, g, p: null, r: null, seen: t, since: t, move: new Bucket(45 * k, 90 * k, t), words: new Bucket(12 * k, 60 * k, t), bytes: new Bucket(40e3 * k, 4e4 + this.c.world * 1.4, t), sins: 0 }; ws.line = L; ws.binaryType = 'nodebuffer';
+    const t = now(), k = this.c.rate, L = { ws, g, p: null, r: null, seen: t, since: t, move: new Bucket(45 * k, 90 * k, t), words: new Bucket(12 * k, 60 * k, t), bytes: new Bucket(40e3 * k, 4e4 + this.c.world * 1.4, t), all: new Bucket(60e3 * k, 8e4 + this.c.world * 1.6, t), early: 0, sins: 0, over: false }; ws.line = L; ws.binaryType = 'nodebuffer';
     ws.on('message', (d, bin) => { try { this.hear(L, d, bin); } catch (e) { this.sin(L, 5); if (!this.c.quiet) this.say('a message could not be read: ' + (e?.name || 'error')); } }); ws.on('pong', () => { L.seen = now(); }); ws.on('error', () => ws.terminate()); ws.on('close', () => this.lost(L)); return L;
   }
-  sin(L, n = 1) { const t = now(); this.stats.bad++; L.sins = Math.max(0, L.sins - (t - (L.sinT ?? t)) * .2); L.sinT = t; if ((L.sins += n) >= 40) L.ws.close(1008, 'too many wrong messages'); }
+  weigh(L, n) { if (!L.all.take(n, now()) || !L.p && (L.early += n) > 16384) { L.over = true; this.drop(L.ws); } } // everything that comes over a line, also what is no message yet or never becomes one: crumbs, pings. Before somebody is in a room he has little to say
+  shut_(L, n, why) { L.over = true; L.ws.close(n, why); } // from here on nobody listens to this line any more, also while it is still closing
+  sin(L, n = 1) { const t = now(); this.stats.bad++; L.sins = Math.max(0, L.sins - (t - (L.sinT ?? t)) * .2); L.sinT = t; if ((L.sins += n) >= 40) this.shut_(L, 1008, 'too many wrong messages'); }
   hear(L, d, bin) {
-    const t = now(), st = this.stats; st.in++; st.bytesIn += d.length; L.seen = t; if (!L.bytes.take(d.length, t)) { L.ws.close(1008, 'too much'); return; }
+    if (L.over) return; const t = now(), st = this.stats; st.in++; st.bytesIn += d.length; L.seen = t; if (!L.bytes.take(d.length, t)) { this.shut_(L, 1008, 'too much'); return; }
     if (bin) { if (!L.move.take(1, t)) { L.sins += .05; return; } if (!L.p || !this.move(L.p, L.r, d, t)) this.sin(L); return; }
     if (d.length > this.c.world + 4096) { this.sin(L, 40); return; } let m; try { m = JSON.parse(d.toString('utf8')); } catch { this.sin(L, 4); return; } if (!obj(m) || typeof m.k !== 'string') { this.sin(L, 4); return; }
     if (!L.p) { if (m.k !== 'hi') { this.sin(L, 10); return; } this.hi(L, m, t); return; } if (m.k !== 'world' && d.length > 4096) { this.sin(L, 10); return; } if (!Object.hasOwn(COST, m.k)) { this.sin(L); return; } if (!L.words.take(COST[m.k], t)) { L.sins += .2; if (m.k !== 'ping') this.send(L.p, { k: 'slow' }); return; } if (this['on_' + m.k](L.r, L.p, m, t) === false) this.sin(L);
   }
-  no(L, why) { try { L.ws.send(JSON.stringify({ k: 'no', why })); } catch { } L.ws.close(1000, why); }
+  no(L, why) { try { L.ws.send(JSON.stringify({ k: 'no', why })); } catch { } this.shut_(L, 1000, why); }
   hi(L, m, t) {
     const c = this.c; if (m.v !== W.VERSION) return this.no(L, 'version'); const name = W.tidyName(m.name) || 'RIDER'; let r;
     if (m.make === true) {
-      if (this.R.size >= c.rooms || this.riders >= c.total || this.full) return this.no(L, 'busy'); if (!L.g.rooms.take(1, t)) return this.no(L, 'often');
-      r = { code: this.code(), P: new Map(), num: 0, host: 0, world: null, wn: 0, wx: null, digs: new Map(), tiles: new Map(), play: null, plays: 0, t0: t, seen: t, out: new Set() }; this.R.set(r.code, r); this.say(`room opened, ${this.R.size} open`);
+      if (this.R.size >= c.rooms || this.riders >= c.total || this.full) return this.no(L, 'busy'); if (!L.g.rooms.take(1, t) || [...this.R.values()].filter(q => q.by === L.g.key).length >= c.perHome) return this.no(L, 'often');
+      r = { by: L.g.key, code: this.code(), P: new Map(), num: 0, host: 0, world: null, wn: 0, wx: null, digs: new Map(), tiles: new Map(), play: null, plays: 0, t0: t, seen: t, out: new Set() }; this.R.set(r.code, r); this.say(`room opened, ${this.R.size} open`);
     } else {
       const code = W.tidyCode(m.room); r = W.isCode(code) ? this.R.get(code) : null; if (!r) { if (!L.g.wrong.take(1, t)) return this.no(L, 'often'); return this.no(L, 'code'); }
       const old = typeof m.token === 'string' && m.token.length === 32 && [...r.P.values()].find(p => same(p.token, m.token)); if (old) { this.back(L, r, old, name, m, t); return; } if (r.out.has(L.g.key)) return this.no(L, 'out');
@@ -39,7 +41,7 @@ export class Rooms {
     let id = r.num; do id = id % 250 + 1; while (r.P.has(id)); r.num = id; const p = { id, name, look: look(m.look), token: crypto.randomBytes(16).toString('hex'), ws: L.ws, L, r, g: L.g, fresh: null, last: -1, x: 0, y: 0, z: 0, wn: -1, skip: 0, eye: 0, up: true, rtt: 0, act: t, way: 0, off: 0 }; r.P.set(id, p); L.p = p; L.r = r; if (!r.host) r.host = id;
     this.enter(r, p); this.tell(r, { k: 'join', r: this.pub(p) }, p); this.run();
   }
-  back(L, r, p, name, m, t) { if (p.ws) { const w = p.ws; w.line.p = null; p.ws = null; w.close(4001, 'here again'); } p.ws = L.ws; p.L = L; L.p = p; L.r = r; p.off = 0; p.act = t; p.name = name; if (m.look) p.look = look(m.look); this.enter(r, p, true); this.tell(r, { k: 'back', r: this.pub(p) }, p); }
+  back(L, r, p, name, m, t) { if (p.ws) { const w = p.ws; w.line.p = null; p.ws = null; this.shut_(w.line, 4001, 'here again'); } p.ws = L.ws; p.L = L; L.p = p; L.r = r; p.off = 0; p.act = t; p.name = name; if (m.look) p.look = look(m.look); this.enter(r, p, true); this.tell(r, { k: 'back', r: this.pub(p) }, p); }
   enter(r, p, again) { this.send(p, { k: 'in', v: W.VERSION, id: p.id, token: p.token, code: r.code, now: +(now() - r.t0).toFixed(4), host: r.host, max: this.c.riders, again: !!again, riders: [...r.P.values()].map(q => this.pub(q)), wn: r.wn, world: r.world, wx: r.wx, digs: [...r.digs], tiles: [...r.tiles], play: r.play && this.playing(r) }); }
   pub(p) { return { id: p.id, name: p.name, look: p.look, rtt: p.rtt, off: !p.ws, up: p.up }; }
   get riders() { let n = 0; for (const r of this.R.values()) n += r.P.size; return n; }
@@ -69,10 +71,10 @@ export class Rooms {
     r.world = { run: w.run ?? 0 }; if (w.loc) r.world.loc = w.loc; else r.world.code = w.code; if (w.work && w.loc) r.world.work = w.work; if (w.name) r.world.name = W.tidyName(w.name); r.wn = r.wn % 7 + 1; r.digs.clear(); r.tiles.clear(); r.play = null; r.wx = null; for (const q of r.P.values()) { q.wn = -1; q.fresh = null; } if (m.wx) this.on_wx(r, p, { w: m.wx }); this.tell(r, { k: 'world', wn: r.wn, world: r.world, wx: r.wx, by: p.id });
   }
   on_wx(r, p, m) { if (p.id !== r.host || !obj(m.w)) return false; const w = {}; for (const k of ['mode', 'kind', 'base']) if (text(m.w[k], /^[a-z]{1,12}$/, 12)) w[k] = m.w[k]; for (const k of ['k', 't', 'fresh', 'wait']) if (num(m.w[k], 0, 1e7)) w[k] = m.w[k]; for (const g of ['from', 'to', 'home']) if (obj(m.w[g])) { w[g] = {}; for (const k of ['cloud', 'haze', 'snow', 'wind', 'fog', 'valley']) if (num(m.w[g][k], 0, 20)) w[g][k] = m.w[g][k]; } r.wx = { ...w, at: +(now() - r.t0).toFixed(3) }; if (m.k) this.tell(r, { k: 'wx', w: r.wx }, p); }
-  on_dig(r, p, m) { if (m.wn !== r.wn) return; if (!text(m.i, /^\d{1,3}\.\d{1,6}$/, 10)) return false; const f = m.f; if (f === null) r.digs.set(m.i, null); else { if (!obj(f) || !text(f.t, /^[a-z]{1,16}$/i, 16) || !num(f.x, -1100, 1100) || !num(f.z, -1100, 1100) || !num(f.r, -100, 100) || !obj(f.p)) return false; const q = {}; for (const k of Object.keys(f.p).slice(0, 12)) if (/^\w{1,8}$/.test(k) && num(f.p[k], -1000, 1000)) q[k] = f.p[k]; if (!r.digs.has(m.i) && r.digs.size >= this.c.digs) { this.send(p, { k: 'slow', why: 'digs' }); return; } r.digs.set(m.i, { t: f.t, x: f.x, z: f.z, r: f.r, p: q }); } this.tell(r, { k: 'dig', i: m.i, f: r.digs.get(m.i), id: p.id }, p); }
+  on_dig(r, p, m) { if (m.wn !== r.wn) return; if (!text(m.i, /^\d{1,3}\.\d{1,6}$/, 10)) return false; const f = m.f; if (f === null) { if (!r.digs.delete(m.i)) return; } else { if (!obj(f) || !text(f.t, /^[a-z]{1,16}$/i, 16) || !num(f.x, -1100, 1100) || !num(f.z, -1100, 1100) || !num(f.r, -100, 100) || !obj(f.p)) return false; const q = {}; for (const k of Object.keys(f.p).slice(0, 12)) if (/^\w{1,8}$/.test(k) && num(f.p[k], -1000, 1000)) q[k] = f.p[k]; if (!r.digs.has(m.i) && r.digs.size >= this.c.digs) { this.send(p, { k: 'slow', why: 'digs' }); return; } r.digs.set(m.i, { t: f.t, x: f.x, z: f.z, r: f.r, p: q }); } this.tell(r, { k: 'dig', i: m.i, f: r.digs.get(m.i) || null, id: p.id }, p); }
   on_tile(r, p, m) { if (m.wn !== r.wn) return; if (!int(m.i, 0, 8191) || !text(m.h, B64, 700)) return false; if (!r.tiles.has(m.i) && r.tiles.size >= this.c.digs) { this.send(p, { k: 'slow', why: 'digs' }); return; } r.tiles.set(m.i, m.h); this.tell(r, { k: 'tile', i: m.i, h: m.h, id: p.id }, p); }
   on_kick(r, p, m) { if (p.id !== r.host || !int(m.id, 1, 250) || m.id === p.id) return false; const q = r.P.get(m.id); if (!q) return; r.out.add(q.g.key); if (q.ws) this.no(q.L, 'out'); this.leave(r, q); }
-  on_bye(r, p) { const w = p.ws; this.leave(r, p); w.close(1000); }
+  on_bye(r, p) { const L = p.L; this.leave(r, p); this.shut_(L, 1000); }
   // ---- a jam or a race. The start is the same moment for everybody; the numbers are looked at, not believed
   playing(r) { const { timer, T, ...p } = r.play; return { ...p, table: [...T.values()].map(({ way, seen, ...x }) => x) }; }
   on_play(r, p, m, t) {
@@ -95,7 +97,7 @@ export class Rooms {
   shut(r) { if (r.play) clearTimeout(r.play.timer); this.R.delete(r.code); this.say(`room closed, ${this.R.size} open`); }
   sweep() { // once a second: who is still there?
     const t = now(); this.n++; this.full = process.memoryUsage.rss() > this.c.memory * 1048576; for (const r of [...this.R.values()]) {
-      for (const p of [...r.P.values()]) { if (!p.ws) { if (t - p.off > this.c.away) this.leave(r, p); } else if (t - p.act > this.c.idle * 60) { this.no(p.L, 'idle'); this.leave(r, p); } } if (!this.R.has(r.code)) continue; const h = r.P.get(r.host); if (h && !h.ws && t - h.off > 8 && [...r.P.values()].some(p => p.ws)) this.crown(r); if (t - r.t0 > 60 * 3600) { this.tell(r, { k: 'no', why: 'old' }); for (const p of [...r.P.values()]) { p.ws?.close(1000); this.leave(r, p); } continue; } /* the clock in a movement runs for five days */
+      for (const p of [...r.P.values()]) { if (!p.ws) { if (t - p.off > this.c.away) this.leave(r, p); } else if (t - p.act > this.c.idle * 60) { this.no(p.L, 'idle'); this.leave(r, p); } } if (!this.R.has(r.code)) continue; const h = r.P.get(r.host); if (h && !h.ws && t - h.off > 8 && [...r.P.values()].some(p => p.ws)) this.crown(r); if (t - r.t0 > 60 * 3600) { this.tell(r, { k: 'no', why: 'old' }); for (const p of [...r.P.values()]) { if (p.ws) this.shut_(p.L, 1000); this.leave(r, p); } continue; } /* the clock in a movement runs for five days */
       if (this.n % 4 === 0 && r.P.size > 1) this.tell(r, { k: 'pings', p: [...r.P.values()].map(p => [p.id, p.rtt]) });
     }
   }

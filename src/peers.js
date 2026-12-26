@@ -18,7 +18,7 @@ export class Peer {
   // ---- one picture. now: the room's time, dt: real seconds
   frame(now, dt, cam, world, awake) {
     const s = this.s, g = this.g, R = s.row, P = this.P; this.t += dt; const on = s.seek(now, dt) && s.world === world && !this.hidden; this.here = on && s.gone < 4; /* no news for a while: he fades */ const want = this.here && awake ? 1 : 0; this.shown = s.cut && want ? Math.max(.4, this.shown) : damp(this.shown, want, want ? 9 : 5, dt); if (s.cut) { this.lastP.set(1e9, 0, 0); this.trk.sink = this.trk.pitY = 0; this.was = null; }
-    if (!on || this.shown < .02) { this.hide(); return; } if (this.fresh && this.peers.may()) this.dress(); const m = this.mesh; if (!m) { this.fill(R, P); return; } if (!m.ready) { m.ready = this.peers.built(m); this.fill(R, P); return; }
+    if (!on || this.shown < .02) { this.hide(); return; } if (this.fresh && !(this.t - this.worn < 3) && this.peers.may()) { this.worn = this.t; this.dress(); } const m = this.mesh; if (!m) { this.fill(R, P); return; } if (!m.ready) { m.ready = this.peers.built(m); this.fill(R, P); return; }
     this.fill(R, P); const mode = P.mode; this.d = cam.position.distanceTo(P.c); const in_ = m.show(R, dt, P.speed, this.d, cam); m.gone.value = Math.max(m.gone.value, 1 - this.shown); m.u.uDust.value = damp(m.u.uDust.value || .3, clamp(.24 + (P.sf.powder || 0) * .3 + (mode === 'bail' ? .3 : 0)), .4, dt); m.bu.uCake.value = damp(m.bu.uCake.value, clamp(.30 + (P.sf.powder || 0) * .5), .5, dt); if (this.d < 150 && awake) m.outdoors(dt, g.T, this.fx, mode === 'ground' ? P : null);
     this.tools(R, P, dt, cam, in_); if (dt > 0 && awake && s.gone < .3) this.marks(R, P, dt); at(R, 'crown', this.head);
   }
