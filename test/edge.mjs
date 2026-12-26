@@ -1,0 +1,10 @@
+// The ground beyond the field: no seam at the border, no wall, and somebody who rides out of any side goes on riding. node test/edge.mjs [places]
+import { real, I0 } from './lib.mjs'; import { Rider, DT, ASSIST } from '../src/physics.js'; import { locSpec } from '../src/world.js'; import fs from 'fs';
+let bad = 0; const ok = (c, s) => { if (!c) bad++; console.log((c ? 'ok    ' : 'FAIL  ') + s); };
+const ids = process.argv[2] ? process.argv.slice(2) : ['thompson', 'baldface', 'laax', 'lofoten', 'timberline'];
+for (const id of ids) { const s = locSpec(id), T = real(id, { ...s, base: { type: 'real', loc: id } });
+  let step = 0, at = ''; for (const [f, n] of [[t => [512, t], 2048], [t => [-512, t], 2048], [t => [t / 2, 1024], 2048], [t => [t / 2, -1024], 2048]]) for (let k = 40; k < n - 40; k += 3) { const [x, z] = f(k - n / 2), ax = Math.abs(x) === 512 ? 1 : 0, g = d => T.ground(x + ax * d, z + (1 - ax) * d); const j = Math.abs((g(.5) - g(-.5)) - (g(2) - g(-2)) / 4); if (j > step) { step = j; at = `${x},${z.toFixed(0)}`; } }
+  ok(step < .12, `${id}: the ground runs on over the border without a step (largest ${(step * 100).toFixed(1)} cm at ${at})`);
+  let out = [], nan = 0, stop = 0; for (const [x, z, h] of [[490, 300, 90], [490, -300, 90], [-490, 300, -90], [-490, -300, -90], [0, -1000, 0], [200, -1000, 0], [-200, -1000, 0]]) { const R = new Rider(T); R.assist = ASSIST.standard; R.reset(x, z, h * Math.PI / 180); R.v.copy(R.f).multiplyScalar(9); const I = I0(); let best = -99; for (let k = 0; k < 40 / DT; k++) { R.sub(I); R.events.length = 0; best = Math.max(best, T.beyond(R.p.x, R.p.z)); if (!Number.isFinite(R.p.x + R.p.y + R.v.y)) { nan++; break; } if (R.mode === 'bail' || best > 400) break; } if (best < 1) stop++; out.push(Math.round(best)); }
+  ok(!nan, `${id}: no broken numbers out there`); ok(Math.max(...out) > 40, `${id}: riding on is possible, ${out.join(', ')} m beyond the field`); }
+if (bad) { console.log(`${bad} FAILED`); process.exit(1); } console.log('all good');

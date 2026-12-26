@@ -106,6 +106,10 @@ The ground of most of these places comes from laser or satellite surveys with a 
 
 **Freeride.** These mountains have a line with this name: any way down you like. Look at the face first, mark what you want to hit, then ride it. You get one score out of 100 for line, control, fluidity, air and style, and technique, the way freeride judges do it.
 
+**Falls** cost twenty points and more, but the run goes on: get up and ride, the rest still counts. There is no countdown; the run begins when you leave the gate. In the scouting view you can let your best run on this face ride along (off at first): it moves as you moved, in other clothes, and leaves no track.
+
+**Freeride tour**, on the first page: six faces from Kamchatka to the Bec des Rosses, seven invented riders, two runs at each stop of which the better one counts, and the best four of six stops in the table. The others' marks are real: every run was ridden by the test rider in the game's own physics and marked by the same judges, and their lines can be looked at while scouting. The season is kept in your browser. When the riding, the judges or one of these faces change, ride them again with `node tools/rivals.mjs`.
+
 ## Contest courses
 
 Eight of the places are contest venues. Pick one, then pick an event.
@@ -142,6 +146,14 @@ The rider weighs 76 kg, and the board only does what that weight makes it do.
 
 Clouds, wind, fog and snowfall change while you ride. One wind field (`src/wind.js`) drives everything: faster over ridges and through notches, sheltered in lee sides and forests, weaker near the snow, with gusts that travel across the mountain and sway trees, flags, chairs and clothes in turn. Falling snow is real-sized, stops at roofs, trees and chairs, and settles on flat surfaces; in hard wind, snakes and sheets run along the snow, banners stream off high crests, and gusts shake powder from laden trees. New snow piles up, fills in old tracks, slows you a little and softens landings. **Settings > Riding > Weather**, or **Weather** in the pause menu, lets you keep what is typical for the place or hold one kind: clear, broken cloud, windy, overcast, fog, light snow or storm. Lessons keep the weather of the place.
 
+## Water, ice and glaciers
+
+The sea, the fjords and the lakes stand where the maps have them. Ride in with enough speed and the board planes; lose it and you sink, wade and climb out. The water shows the mountains, the ice and the sun, and the wind decides how rough it is.
+
+- **Icebergs and drift ice.** Greenland and Antarctica have both. An iceberg is solid. The small pieces are not.
+- **Frozen lakes.** Dark ice with cracks in it, and drifts of wind-packed snow on top. Where it looks bare it is bare: a flat board glides, and a turn takes about four times the room it takes on snow. No mountain in the game has one yet; one word in its file freezes the lake (`src/coast.js`).
+- **Crevasses.** On the glaciers of Antarctica, Aoraki, Greenland and Chamonix the ice is torn open, up to 24 m deep. Jump them, go round, or use the snow bridges. A wide bridge carries. A narrow one carries only whoever does not stop on it. The numbered lines stay well clear of them; everything else is up to you. The map shows them.
+
 ## Rider and clothes
 
 The rider is a rigged human model, and the jacket, trousers and hood were cut and draped over that body with a cloth simulation. The game blends between the draped shapes as the rider bends, so folds land where they would. Loose cloth also moves on its own: it flutters in the wind you make, floats at the top of a jump and drops on the landing. Ripstop, plain shell, denim and fleece each look like themselves, and snow sticks where you touched it, on boots and shins in powder, on your back after a fall, and shakes off as you ride.
@@ -150,7 +162,7 @@ The rider is a rigged human model, and the jacket, trousers and hood were cut an
 
 ## Lessons
 
-Start with **Learn to ride**. The thirteen lessons go from edging to corks, and end in the halfpipe at Genting.
+Start with **Learn to ride**. The sixteen lessons go from edging to corks and the halfpipe at Genting, and end on a volcano in Kamchatka with three for steep ground: sideslip and stop, the jump turn, and a cliff with the snow you set loose coming after you.
 
 ## Difficulty
 
@@ -229,4 +241,4 @@ The game loads `assets/rider/rider.png`, a data file stored as a picture: bones,
 
 ## Credits
 
-Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), IGN LiDAR HD and RGE ALTI (Licence Ouverte), Kartverket (CC BY 4.0), the Geospatial Information Authority of Japan, REMA and ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.
+Rider head and body from the Microsoft Rocketbox avatar library (MIT, see `assets/rider`). Elevation from Terrain Tiles on AWS (Mapzen), using USGS 3DEP, SRTM, NRCan CDEM, EU-DEM and others. The big mountains use finer surveys: USGS 3DEP (public domain), swissALTI3D (© swisstopo), HRDEM (© Government of Canada, Natural Resources Canada, Open Government Licence - Canada), LINZ (CC BY 4.0, Toitū Te Whenua Land Information New Zealand), IGN LiDAR HD and RGE ALTI (Licence Ouverte), Kartverket (CC BY 4.0), the Geospatial Information Authority of Japan, REMA and ArcticDEM (CC BY 4.0, Polar Geospatial Center, University of Minnesota) and Copernicus GLO-30 (© DLR and Airbus, provided under Copernicus by the European Union and ESA). Coasts on the globe from Natural Earth (public domain). Textures from Poly Haven (CC0). Sound textures and small noises from recordings on Freesound (CC0, see `assets/sound/README.txt`). Rendering with three.js (MIT). Typeface TeX Gyre Heros, a free Helvetica (GUST Font Licence, see `assets/heros-LICENSE-GUST.txt`). Positions of the Olympic runs and pipes partly from OpenStreetMap (ODbL). Place and event names only describe where a course was held. Not affiliated with Red Bull, X Games, the IOC, the Natural Selection Tour or any resort.

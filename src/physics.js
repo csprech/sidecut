@@ -1,10 +1,10 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
-const HALF_X = 512, HALF_Z = 1024;
+const HALF_X = 512, HALF_Z = 1024, LAST = 700;
 
 // [name, hand (f front, b back, 2 both), point along board (+nose), side (+toe), tweak pitch, yaw, roll]
 export const GRABS = {
@@ -143,7 +143,7 @@ export class Rider {
     if (!(dt > 1e-6)) return; this.t += dt; if (this.mode === 'bail') return; this.slides?.tick(dt, this);
     this.railCd -= dt; this.sketch = Math.max(0, this.sketch - dt); this.landT += dt;
     this.legs(I, dt); this.hit = 0;
-    if (this.mode === 'ground') this.ground(I, dt); else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt);
+    if (this.mode === 'ground') this.ground(I, dt); else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
     this.speed = this.v.length(); if (this.mode !== 'bail') this.collide();
     if (!isFinite(this.p.x + this.p.y + this.v.x + this.L.x + this.q.x)) this.reset(0, 1000);
   }
@@ -808,8 +808,7 @@ export class Rider {
   collide() {
     const S = this, T = S.ter, p = S.p, H = S.hard ||= []; if (--S.look > 0 && Math.abs(p.x - S.hx) + Math.abs(p.z - S.hz) < .9); else { S.look = 90; S.hx = p.x; S.hz = p.z; solids(T, p.x, p.z, 2.7, H); }
     if (H.length) S.bump(H); if (S.mode === 'bail') return; if (S.shy > 0) { S.shy -= DT; if (S.push && S.mode === 'ground') { const d = wrap(S.shyA - Math.atan2(S.f.x, -S.f.z)); S.f.applyAxisAngle(S.u, -clamp(d * 4, -2.4, 2.4) * DT); S.basis(); } }
-    const X = HALF_X - 8, Z = HALF_Z - 8; if (Math.abs(p.x) > X && S.v.x * p.x > 0) S.v.x *= -.3; if (p.z > Z && S.v.z > 0) S.v.z *= -.2;
-    if (p.z < -Z + 5 && S.mode === 'ground') { S.v.multiplyScalar(.985); if (p.z < -Z) { p.z = -Z; S.v.z = Math.max(0, S.v.z); } }
+    const X = HALF_X + LAST, Z = HALF_Z + LAST; if (Math.abs(p.x) > X && S.v.x * p.x > 0) S.v.x *= .9; if (Math.abs(p.z) > Z && S.v.z * p.z > 0) S.v.z *= .9; /* the ground goes on, and long before this somebody has come for you */
   }
   // pushing along with one foot out and up against something: turn the board along it, to the side it already points to, and get past
   along(nx, nz, side) {

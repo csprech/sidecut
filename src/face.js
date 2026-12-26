@@ -1,5 +1,7 @@
 // Reading a face: where to stand to see it, what there is on it (cliffs, spines, gullies, rolls), and what a line down it amounts to. Only the terrain goes in, so it runs without a browser.
-import { clamp, lerp, smooth, DEG } from './util.js'; import { steep } from './freeride.js';
+import { clamp, lerp, smooth, DEG } from './util.js'; import { steep, scaleFace } from './freeride.js';
+// the contest on one line of a place: from its start down to its finish, with what the face beside it has to offer
+export function eventOf(T, run) { const s = run.start, e = run.pts.at(-1), high = T.ground(s.x, s.z), low = T.ground(...e); return { run, start: s, end: e[1], high, low, F: scaleFace(T, high, low, [-480, 480, s.z, e[1]]) }; }
 
 // can the eye e see a point p on the snow? Walks from the point to the eye, in steps that grow
 export function seen(T, e, x, y, z, up = 1.5) {

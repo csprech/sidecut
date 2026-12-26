@@ -1,0 +1,12 @@
+// The runs of the invented riders of the tour: node tools/rivals.mjs [place,...] [seeds]
+// Test riders ride every stop many times in the real physics, the judge marks them, and each rider of src/tour.js gets four runs that fit him. Written to assets/lines/<place>.json. Run it again when the judge, the physics or a face has changed.
+import fs from 'node:fs'; import { real } from '../test/lib.mjs'; import { ride } from '../test/freerider.mjs'; import { locSpec, runsAt } from '../src/world.js'; import { judgeLine } from '../src/freeride.js'; import { eventOf } from '../src/face.js'; import { sheet, offPath, open, apart } from '../src/lines.js'; import { RIDERS, STOPS } from '../src/tour.js';
+const N = +process.argv[3] || 20;
+for (const id of process.argv[2]?.split(',') || STOPS) {
+  const T = real(id, locSpec(id)), runs = runsAt(T, locSpec(id)).filter(r => r.pts), r = runs.find(r => r.free), E = eventOf(T, r), S = E.start, ways = runs.filter(r => !r.free), pool = {}, out = [], used = new Set();
+  RIDERS.forEach((q, k) => {
+    const key = q.nerve + q.style, L = pool[key] ||= Array.from({ length: N }, (_, i) => { const s = i + 1 + (q.style ? 100 : 0), w = ride(T, { x: S.x, z: S.z, h: S.h || 0 }, { nerve: q.nerve, seed: s, side: s & 1 ? 1 : -1, style: q.style, time: 340, goal: r.pts.at(-1), done: R => R.p.z < E.end && R.mode === 'ground' }); if (!(w.R.p.z < E.end + 5) || w.t > 330) return null; w.L.off = offPath(w.L.P, ways); const J = judgeLine(w.L, E.F); if (!J.valid || J.score < 5) return null; let n = 'Own line', b = 24; for (const w0 of ways) { const d = offPath(w.L.P, [w0]); if (d < b) { b = d; n = w0.name; } } return sheet(T, w.L, J, n); }).filter(Boolean).sort((a, b) => a.s - b.s);
+    const have = L.filter(s => !used.has(s)), R = []; for (let i = 0; i < 4; i++) { const t = (q.q[0] + (q.q[1] - q.q[0]) * i / 3) * (have.length - 1), o = have.map((s, j) => [Math.abs(j - t), s]).filter(a => !used.has(a[1])).sort((a, b) => a[0] - b[0])[0]; if (o) { used.add(o[1]); R.push(o[1]); } } R.sort((a, b) => a.s * 7 % 1 - b.s * 7 % 1); out.push(R); console.log(id.padEnd(10), q.name.padEnd(14), R.map(s => s.s.toFixed(1) + (s.falls.length ? '×' + s.falls.length : '')).join('  '), ` of ${L.length}`);
+  });
+  if (out.some(R => R.length < 2)) { console.log(id, 'NOT ENOUGH RUNS'); continue; } fs.mkdirSync('assets/lines', { recursive: true }); fs.writeFileSync(`assets/lines/${id}.json`, JSON.stringify(out)); console.log(id, (fs.statSync(`assets/lines/${id}.json`).size / 1024).toFixed(0) + ' KB');
+}

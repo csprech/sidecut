@@ -9,10 +9,10 @@ export function slope(deg, features = [], o = {}) {
 export function place(id) {
   const f = `assets/dem/${id}.json`, m = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : JSON.parse(fs.readFileSync('assets/dem/meta.json'))[id], L = k => { const p = PNG.sync.read(fs.readFileSync(`assets/dem/${id}_${k}.png`)); return heights({ w: p.width, h: p.height, ch: 4, a: p.data }, m[k]); };
   const own = m.play ? L('play') : null; if (own && m.stand) own.stand = standOf(m.stand);
-  return { m, mid: L('mid').h, far: L('far').h, own, cornices: m.cornices || [], wood: m.trees ? (p => ({ w: p.width, h: p.height, ch: 4, a: p.data }))(PNG.sync.read(fs.readFileSync(`assets/dem/${id}_trees.png`))) : null };
+  return { m, skirt: m.skirt ? L('skirt') : null, mid: L('mid').h, far: L('far').h, own, cornices: m.cornices || [], wood: m.trees ? (p => ({ w: p.width, h: p.height, ch: 4, a: p.data }))(PNG.sync.read(fs.readFileSync(`assets/dem/${id}_trees.png`))) : null };
 }
 export function real(id, o = {}) {
-  const T = new Terrain(), p = place(id); T.mid = p.mid; T.far = p.far; T.own = p.own; T.wood = p.wood; T.cornices = p.cornices; T.build({ base: { type: 'real' }, features: [], ...o }); T.wind = (o.env?.wind ?? 0) * .8; return T;
+  const T = new Terrain(), p = place(id); T.mid = p.mid; T.far = p.far; T.own = p.own; T.wood = p.wood; T.skirt = p.skirt; T.cornices = p.cornices; T.build({ base: { type: 'real' }, features: [], ...o }); T.wind = (o.env?.wind ?? 0) * .8; return T;
 }
 export const I0 = () => ({ lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0, grab: false, alt: false });
 export function run(T, x, z, ctl, t, assist = 'standard', v0 = 0) {
