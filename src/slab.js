@@ -28,7 +28,7 @@ const inside = (P, x, z) => { let c = false; for (let i = 0, n = P.length, j = n
 const away = (P, x, z) => { let m = 1e9; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) { const dx = P[i] - P[j], dz = P[i + 1] - P[j + 1], t = clamp(((x - P[j]) * dx + (z - P[j + 1]) * dz) / (dx * dx + dz * dz || 1)), a = P[j] + dx * t - x, b = P[j + 1] + dz * t - z; m = Math.min(m, a * a + b * b); } return Math.sqrt(m); };
 
 export class Plates {
-  constructor(S) { this.S = S; this.P = []; this.free = []; this.top = 0; this.jobs = []; this.ver = 0; this.fresh = []; this.moving = 0; this.box = [1e9, 1e9, -1e9, -1e9]; this.t = 0; this.areas = []; this.gone = 0; this.odd = false; this.hit = null; this.out = { x: 0, y: 0, z: 0 }; }
+  constructor(S) { this.S = S; this.P = []; this.free = []; this.top = 0; this.jobs = []; this.ver = 0; this.fresh = []; this.moving = 0; this.box = [1e9, 1e9, -1e9, -1e9]; this.t = 0; this.areas = []; this.gone = 0; this.most = MAXP - 4; /* more pieces than this it does not break into */ this.odd = false; this.hit = null; this.out = { x: 0, y: 0, z: 0 }; }
   get n() { return this.P.length; } get busy() { return this.moving > 0 || this.jobs.length > 0; }
   clear() { this.P.length = this.free.length = this.jobs.length = this.fresh.length = this.areas.length = 0; this.top = 0; this.moving = 0; this.t = 0; this.odd = false; this.box = [1e9, 1e9, -1e9, -1e9]; this.grid?.clear(); this.ver++; }
   slot() { return this.free.length ? this.free.pop() : this.top < MAXP ? this.top++ : -1; }
@@ -118,7 +118,7 @@ export class Plates {
   small(p) { return p.size < Math.max(.8, p.D * 1.7) * (.72 + .7 * p.h * p.h); } // about as wide as it is thick: that one breaks no further
   split(p, fh) {
     const v = Math.hypot(p.vx, p.vz); if (this.small(p)) { if (p.h < .5 && v > 3 && fh > .15 || p.away && v > 7) return this.crumble(p); p.dmg = .7; return; }
-    if (this.top >= MAXP - 2 && this.free.length < 3) { if (p.size < 1.6) this.crumble(p); else p.dmg = .6; return; }
+    if (this.P.length >= this.most) { if (p.size < 1.6) this.crumble(p); else p.dmg = .6; return; }
     let bx = 1, bz = 0, m = 1e9, M = 0; for (let k = 0; k < 8; k++) { const w = p.sup[k] + p.sup[k + 8]; if (w > M) { M = w; bx = Math.cos(k * Math.PI / 8); bz = Math.sin(k * Math.PI / 8); } } const a = (hash(p.id * 3, p.area * 31 | 0) - .5) * .7, c = Math.cos(a), s = Math.sin(a), nx = bx * c - bz * s, nz = bx * s + bz * c, t = (hash(p.id * 5, p.area * 53 | 0) - .5) * .28 * M, px = p.cx + nx * t, pz = p.cz + nz * t, kids = [];
     for (const e of [1, -1]) { let P = blunt(this.torn(p.poly, px, pz, nx * e, nz * e)); if (P.length < 8) continue; if (p.size < Math.max(1.3, p.D * 2.4)) P = blunt(P, true); /* a block among blocks loses its corners */ const q = this.make(P, p.A, p.D, false, p.gen + 1); if (!q) continue; this.inherit(q, p); kids.push(q); }
     if (kids.length) { this.feed(p, p.area * p.D * .14); p.dead = true; } else p.dmg = .5;

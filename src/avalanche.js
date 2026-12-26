@@ -205,7 +205,7 @@ export class Slides {
     if (rel > .01) { _w.multiplyScalar(a * dt / rel); S.v.add(_w); S.lfv -= _w.dot(S.f) / .9; S.lrv -= _w.dot(S.r) / .9; } f.a = a / G;
     const k = smooth(.0, .14, d); sn.hold *= 1 - .85 * k; sn.brittle *= 1 - .6 * k; sn.skid *= 1 - .5 * k; S.sketch = Math.max(S.sketch, .32 * clamp(f.a + deep * .5 * smooth(2, 8, f.v)) * k);
     // Standing on it is like standing on a moving carpet of marbles. Who is clearly faster than it planes over the top and gets away. Who only goes along with it goes down within a second or two
-    const fast = smooth(2.5, 7, Math.hypot(S.v.x, S.v.z)), over = (f.a + 1.25 * smooth(.12, .4, d) * smooth(2.5, 8, f.v) * (1 - .55 * fast)) / most; f.swept = Math.max(0, f.swept + (over > .5 ? (over - .5) * 1.5 : (over - .5) * .9) * dt); return f.swept > 1;
+    const fast = smooth(2.5, 7, Math.hypot(S.v.x, S.v.z)), over = (f.a + 1.25 * smooth(.12, .4, d) * smooth(2.5, 8, f.v) * (1 - .55 * fast)) * (slab ? 1 : .7) / most; f.swept = Math.max(0, f.swept + (over > .5 ? (over - .5) * 1.5 : (over - .5) * .9) * dt); return f.swept > 1;
   }
   // after the step on moving ground: what the ground did meanwhile
   carried(S, dt) { if (!this.on_) return; this.on_ = false; const C = this.carry; S.v.add(C); if (S.mode !== 'bail') { S.p.x += C.x * dt; S.p.z += C.z * dt; S.p.y += C.y * dt; } S.speed = S.v.length(); }

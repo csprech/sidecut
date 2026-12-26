@@ -50,7 +50,7 @@ export class SlideView {
     bg.visible = false; bg.frustumCulled = false; e.scene.add(bg); this.bag = bg; this._bm = new THREE.Matrix4(); this._br = new THREE.Vector3(); this._bf = new THREE.Vector3(); this._bu = new THREE.Vector3();
   }
   splat(t, O) { const r = this.r, c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); this.uO.value.copy(O); r.setClearColor(0, 0); r.setRenderTarget(t); r.clear(true, false, false); r.setClearColor(c, a); if (this.flat.g.instanceCount) r.render(this.top, this.eye); }
-  quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; }
+  quality(q) { this.dust.size(q.dust ?? 0); this.clods.cap = q.clods ?? 200; this.most = q.plates ?? 508; }
   get parts() { return [[this.top, this.eye, this.dust.src]]; }
   sheet(defines) {
     return material({ defines, alphaToCoverage: true, uniforms: { ...use('uPlayH', 'uPlayN', 'uFine', 'uFineO', 'uTrack', 'uTrackO', 'uTrkF', 'uMidH', 'uSkirt'), uWideH: uWide.uWideH, ...this.u }, vert: PLACE + `void main(){ vP = place(); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
@@ -97,7 +97,7 @@ export class SlideView {
   }
   // once per picture, before anything is drawn. S: what slides now, or what slid then in a replay. dt: time that passed. wind, see: how it blows and where the rider is
   frame(S, dt, wind, see, body, bag = 0) {
-    this.tick++; this.plates.frame(S, dt); if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
+    this.tick++; S.plates.most = this.most; this.plates.frame(S, dt); if (S.mods.size && (this.tick % 6 === 0 || !S.n || S.sudden)) { S.sudden = false; this.push(S); }
     if (S.scars.length) { for (const q of S.scars) { this.g.stamps.bury(q.x, q.z, q.r); this.g.addStamp(q.x, q.z, q.dx, q.dz, q.r, q.r * .85, q.dep, q.rim, 0, 0, q.deb, q.pack, q.dx, q.dz, q.skid); } S.scars.length = 0; }
     if (S.blocks.length) { for (const b of S.blocks) this.clods.add(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.r, b.kind || 2, 1.25, .7 + .3 * (b.r * 97 % 1), 1); S.blocks.length = 0; }
     if (S.lines.length) { let k = 0; for (const q of S.lines) if (S.now >= q.t) this.g.addStamp(q.x, q.z, q.dx, q.dz, q.l, .011, .055, 0, 0, 0, 0, 0); else S.lines[k++] = q; S.lines.length = k; } // small cracks that run out from the board
