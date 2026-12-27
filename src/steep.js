@@ -18,6 +18,7 @@ const spring = (s, t, k, z, dt) => { const n = Math.ceil(dt / .008), h = dt / n;
 export class Steep {
   constructor() { this.v = new V3(); this.rnd = rng(11); this.reset(); }
   reset() {
+    this.firstEnd = this.brace = this.landingBias = 0;
     this.on = false; this.pull = this.wind = this.ny = 0; this.slope = 0; this.big = this.soft = this.touch = 0; this.T0 = 0; this.cliff = 0; this.was = false; this.wheel = 0; this.vary = [0, 0, 0]; this.sL = [0, 0]; this.sF = [0, 0]; this.sK = [0, 0]; this.sB = [0, 0]; this.sS = [0, 0]; this.sJ = [0, 0]; this.sQ = [0, 0]; this.e0 = this.l0 = this.quick = this.chop = this.gl = 0; this.due = 2.5;
     // low: hips lower, m. fold: back further over, rad. pull: how hard the snow and wind: how hard the air holds the rider back along the board, m/s2. ahead, raise: arms, rad and degrees. coming: 0-1, about to go over an edge
     // knees: 0-1, how far the legs are pulled up in the air. hand: 0-1, the back hand goes down to the snow. chest: 0-1, how far the back comes up from square to the slope toward upright. calm: 0-1, arms in front and still. sit: hips deeper after a big landing, m. aft: legs leaning toward the end that trails, rad. hole: how deep board and body have gone into soft snow, m
@@ -34,7 +35,11 @@ export class Steep {
     // --- leaving the snow: what kind of a flight is it?
     if (air && !this.was) { this.T0 = R.tLand; this.cliff = smooth(.16, -.10, v.y / Math.max(3, sp)) * smooth(.45, .8, R.tLand); this.vary = [rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]; this.wheel = rnd() * 6; }
     if (air) this.T0 = Math.max(this.T0, R.airT + R.tLand);
-    if (!air && this.was) { this.big = snow ? smooth(.52, 1.0, R.landImpact) * smooth(.5, 1, this.T0) : 0; this.soft = pw * smooth(.3, 1, R.landImpact); this.touch = this.big > .85 ? 1 : this.big > .55 && rnd() < .3 ? .8 : 0; } this.was = air;
+    // Remember which end met the snow before the board slaps flat. Positive
+    // means nose first, independent of stance and direction of travel.
+    if (!air && this.was) {
+      this.firstEnd = snow ? -clamp((R.landPitch ?? R.pit) / .18, -1, 1) : 0;
+      this.big = snow ? smooth(.52, 1.0, R.landImpact) * smooth(.5, 1, this.T0) : 0; this.soft = pw * smooth(.3, 1, R.landImpact); this.touch = this.big > .85 ? 1 : this.big > .55 && rnd() < .3 ? .8 : 0; } this.was = air;
     if (air) {
       const V = this.vary, rate = Math.abs(R.L.dot(R.u)) / (R.Is || 2.3), over = Math.sqrt(Math.max(0, R.w.lengthSq() - R.w.dot(R.u) ** 2)), plain = smooth(1.9, 1.1, over) * (1 - R.grabAmt), long = smooth(.55, 1.15, this.T0), C = this.cliff, hump = Math.sin(Math.PI * clamp(R.airT / Math.max(.3, R.airT + R.tLand))), up = smooth(.05 + .03 * V[0], .36 + .07 * V[0], R.airT) * smooth(.18, .50 + .05 * V[1], R.tLand) * lerp(.35 + .75 * hump, 1, C); // off a cliff he stays balled up all the way, over a jump the knees come up to the top of the flight and go down again
       const most = lerp(.42 + .30 * smooth(.35, .6, R.airT), 1, C) * (1 + .35 * tuck) * long * lerp(1, .5, smooth(1.6, 4, rate)) * plain * (1 + lerp(.34, .14, C) * V[1]) * clamp(1.25 - R.crouch * 1.3); this.knees = clamp(Math.min(spring(this.sK, most * up, 13, .9, dt), smooth(.03, .24, R.tLand) * 1.1), 0, 1.15);
@@ -51,8 +56,21 @@ export class Steep {
     this.reach = damp(this.reach, snow ? Math.max(.85 * steep * smooth(.42, .72, e), .9 * sl) * smooth(.4, .9, R.load) * smooth(4, 7, sp) : 0, 7, dt);
     // --- on a loaded face a rider keeps an eye on what comes down behind him: a short look over the shoulder every so often, never with something ahead, dropped as soon as there is something to do. R.sluff, if there is any, 0-1: moving snow close behind
     const near = R.sluff || 0, free = snow && sp > 6 && this.quick < .8 && !(R.popT > 0) && R.crouch < .4 && this.coming < .05 && L0 > 1.2 && !(at && !at.wild); if (free) { this.due -= dt * Math.max(near * 2.5, steep * (.25 + .75 * pw)); if (this.due < 0) { this.due = 4 + 5 * rnd(); this.gl = .5 + .25 * rnd(); } } else this.gl = Math.min(this.gl, .06); this.gl = Math.max(0, this.gl - dt); this.glance = damp(this.glance, this.gl > 0 ? 1 : 0, 11, dt);
-    // --- a big landing: the hips go right down behind the board, then forward again as the legs push up. In deep snow everything goes in and comes back out
-    const L = R.landT, B = snow ? this.big : 0; this.sit = spring(this.sS, B * .15 * smooth(-.05, .08, L) * smooth(.75, .36, L), 15, .9, dt); this.aft = spring(this.sB, B * ((.13 + .15 * this.touch) * smooth(0, .10, L) * smooth(.62, .30, L) - .05 * smooth(.5, .7, L) * smooth(1.3, .9, L)), 12, .9, dt);
+    // Soften the knees just before contact according to closing speed
+    // across the landing plane. A matched slope needs very little bracing.
+    const prepare = air && !R.toRail ? smooth(.32, .06, R.tLand) * smooth(.15, .55, R.airT)
+      * smooth(1, 7, -R.landV.dot(R.landN)) * (1 - R.grabAmt) : 0;
+    this.brace = damp(this.brace, prepare, air ? 19 : 30, dt);
+
+    // The leg spring in the physics already absorbs the impact. Keep the
+    // hips low as it extends, without adding a second squat at full flexion.
+    const L = L0, B = snow ? this.big : 0;
+    const impact = snow ? smooth(.12, .85, R.landImpact) * smooth(.2, .65, this.T0) : 0;
+    this.landingBias = impact * this.firstEnd * smooth(0, .075, L) * smooth(.37, .12, L);
+    const recover = smooth(.72 + .24 * this.soft, .24, L);
+    this.sit = spring(this.sS, impact * (.036 + .065 * B) * smooth(.48, .69, R.leg) * recover, 17, .92, dt);
+    const back = (.065 + .14 * this.touch) * (1 - .8 * Math.max(0, this.firstEnd * trav));
+    this.aft = spring(this.sB, B * (back * smooth(0, .10, L) * smooth(.48, .20, L) - .045 * smooth(.30, .53, L) * smooth(1.05, .65, L)), 14, .95, dt);
     this.chest = damp(this.chest, snow ? this.big * .52 * smooth(1.4, .5, L) : .42 * this.calm, 9, dt); this.hand = snow ? this.touch * smooth(.04, .15, L) * smooth(.66, .40, L) : 0; // too much: on the tail for a moment, one hand down
     this.hole = snow && L < 1.6 ? .32 * (this.soft || 0) * smooth(0, .12, L) * smooth(1.05, .26, L) : damp(this.hole, 0, 12, dt); return this;
   }

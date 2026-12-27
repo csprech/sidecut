@@ -5,9 +5,10 @@ import { clamp, lerp, damp, smooth, wrap, DEG } from './util.js'; import { OUT }
 import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js'; import { onFoot } from './wade.js'; import { brink } from './crevasse.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
+export const STEP_OFF = .5;
 export class Walker {
-  constructor() { this.p = V(); this.v = V(); this.yaw = 0; this.vy = 0; this.speed = 0; this.phase = 0; this.crouch = 0; this.tool = false; this.toolK = 0; this.act = -1; this.pat = 0; this.air = false; this.stepped = 0; this.powder = 0; this.sf = {}; }
-  enter(T, x, z, yaw) { this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.yaw = yaw; this.vy = 0; this.speed = 0; this.act = -1; this.pat = 0; this.air = false; this.tool = false; this.toolK = 0; this.spot = null; this.stuck = 0; }
+  constructor() { this.p = V(); this.v = V(); this.yaw = 0; this.vy = 0; this.speed = 0; this.phase = 0; this.gait = 0; this.crouch = 0; this.tool = false; this.toolK = 0; this.act = -1; this.pat = 0; this.air = false; this.stepped = 0; this.powder = 0; this.sf = {}; }
+  enter(T, x, z, yaw) { this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.yaw = yaw; this.vy = 0; this.speed = 0; this.act = -1; this.pat = 0; this.air = false; this.tool = false; this.toolK = 0; this.spot = null; this.stuck = 0; this.stepped = 0; this.phase = .12; this.gait = this.crouch = this.powder = 0; this.motion = null; this.hy = undefined; }
   step(I, camYaw, dt, T) { T = onFoot(this, T, dt); brink(this, T);
     const p = this.p, busy = this.act >= 0 || this.pat > .3, m = Math.min(1, Math.hypot(I.lx, I.ly)); T.height(p.x, p.z); this.powder = T.surface(p.x, p.z, this.sf).powder;
     const e = .3, gx = (T.height(p.x + e, p.z) - T.height(p.x - e, p.z)) / (2 * e), gz = (T.height(p.x, p.z + e) - T.height(p.x, p.z - e)) / (2 * e); let want = 0;
@@ -20,7 +21,11 @@ export class Walker {
     const dx = this.v.x * dt, dz = this.v.z * dt; if (!tryMove(dx, dz) && !tryMove(dx, 0) && !tryMove(0, dz)) this.v.multiplyScalar(.5);
     T.treesNear(p.x, p.z, t => { const r = .14 + t.s * .012 + .26, x = p.x - t.x, z = p.z - t.z, d = Math.hypot(x, z); if (d < r && d > 1e-4) { p.x = t.x + x / d * r; p.z = t.z + z / d * r; } });
     const g = T.height(p.x, p.z); if (p.y > g + .35 || this.vy < -.5 && p.y > g) { this.air = true; this.vy -= 9.81 * dt; p.y = Math.max(g, p.y + this.vy * dt); } else { this.air = false; this.vy = 0; p.y = damp(p.y, g, 18, dt); if (p.y < g - .3) p.y = g - .3; }
-    this.speed = Math.hypot(this.v.x, this.v.z); const c = this.tool ? (this.act >= 0 ? .55 + .45 * Math.sin(Math.min(1, this.act / .45) * Math.PI) : this.pat > .3 ? .45 : .12) : 0; this.crouch = damp(this.crouch, c, 8, dt); this.toolK = damp(this.toolK, this.tool ? 1 : 0, 9, dt);
+    this.speed = Math.hypot(this.v.x, this.v.z);
+    // Bend to lift the board, then straighten as it reaches the pack.
+    this.stepped = Math.max(0, this.stepped - dt);
+    const c = this.tool ? (this.act >= 0 ? .55 + .45 * Math.sin(Math.min(1, this.act / .45) * Math.PI) : this.pat > .3 ? .45 : .12) : .58 * smooth(.18, .34, this.stepped); this.crouch = damp(this.crouch, c, this.stepped > 0 ? 14 : 8, dt); this.toolK = damp(this.toolK, this.tool ? 1 : 0, 9, dt);
+    return T; // the walking surface can be the bed beneath shallow water
   }
 }
 

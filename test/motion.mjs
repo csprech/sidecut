@@ -4,7 +4,7 @@ let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  
 // centre of mass of the figure: shares and places of the segments after de Leva 1996
 const com = P => { const V = P.neck.clone().set(0, 0, 0); let m = 0; const add = (a, b, k, w) => { V.addScaledVector(a, w * (1 - k)).addScaledVector(b, w * k); m += w; }; add(P.neck, P.crown, .55, .0694); add(P.neck, P.hiL.clone().add(P.hiR).multiplyScalar(.5), .45, .4346); for (const s of ['L', 'R']) { add(P['sh' + s], P['el' + s], .58, .0271); add(P['el' + s], P['wr' + s], .46, .0162); add(P['wr' + s], P['tip' + s], .6, .0061); add(P['hi' + s], P['kn' + s], .41, .1416); add(P['kn' + s], P['an' + s], .45, .0433); add(P['an' + s], P['to' + s], .5, .025); } return V.multiplyScalar(1 / m); };
 const angles = P => { const o = { trunk: Math.acos(sub(P.neck, P.pelvis).normalize().y) * D }; for (const s of ['L', 'R']) { const h = P['hi' + s], k = P['kn' + s], a = P['an' + s], sk = sub(k, a).normalize(), fd = sub(P['to' + s], a); fd.addScaledVector(P.footU, -fd.dot(P.footU)).normalize(); o['kn' + s] = deg(sub(k, h), sub(a, k)); o['an' + s] = Math.atan2(sk.dot(fd), sk.dot(P.footU)) * D; o['ar' + s] = Math.acos(-sub(P['el' + s], P['sh' + s]).normalize().y) * D; } return o; };
-function ride(T, z, v, secs, stick, each, on) { const R = new Rider(T), B = new Body(); R.assist = ASSIST.standard; R.reset(0, z, 0); R.v.copy(R.f).multiplyScalar(v); on?.(B, R); for (let i = 0; i < secs * 60 && R.mode !== 'bail'; i++) { const I = I0(); stick(I, i / 60, R); R.step(I, 1 / 60); R.events.length = 0; if (R.mode === 'bail') break; B.update(R, 1 / 60); each(B, R, i / 60); } return [B, R]; }
+function ride(T, z, v, secs, stick, each, on, hz = 60) { const R = new Rider(T), B = new Body(); R.assist = ASSIST.standard; R.reset(0, z, 0); R.v.copy(R.f).multiplyScalar(v); on?.(B, R); for (let i = 0; i < secs * hz && R.mode !== 'bail'; i++) { const I = I0(); stick(I, i / hz, R); R.step(I, 1 / hz); R.events.length = 0; if (R.mode === 'bail') break; B.update(R, 1 / hz); each(B, R, i / hz); } return [B, R]; }
 const S = slope(15), sets = (f, from = .8) => { const o = {}; return [o, (B, R, t) => { if (t < from) return; const a = f(B, R, t); for (const k in a) (o[k] ||= []).push(a[k]); }]; };
 { // riding along
   const [o, add] = sets((B, R) => { const P = B.P, d = sub(com(P), R.c); return { ...angles(P), up: d.dot(R.n) * 100, side: d.dot(R.r) * 100, sit: (P.pelvis.dot(R.n) - P.board.dot(R.n)) * 1000, hand: (P.wrL.y - P.shL.y) * 100, hb: (P.wrR.y - P.shR.y) * 100 }; }); ride(S, 300, 9, 9, () => {}, add);
@@ -17,10 +17,41 @@ const S = slope(15), sets = (f, from = .8) => { const o = {}; return [o, (B, R, 
   const W = [0, 1, 2].map(z => { const [o, add] = sets(B => { const P = B.P, a = angles(P), l = sub(P.shL, P.shR), n = sub(P.anL, P.anR); return { kn: (a.knL + a.knR) / 2, tr: a.trunk, tw: Math.abs(Math.atan2(l.x * n.z - l.z * n.x, l.x * n.x + l.z * n.z)) * D }; }); ride(S, 300, 9, 4, () => {}, add, (B, R) => { R.setup.style = z; }); return [q(o.kn, .5), q(o.tr, .5), q(o.tw, .5)]; });
   ok('relaxed, aggressive and technical can be told apart', W[1][0] > W[0][0] + 6 && W[0][0] > W[2][0] + 5 && W[1][1] > W[2][1] + 6 && W[1][2] > W[2][2] + 10, W.map(w => `knees ${w[0].toFixed(0)}, back ${w[1].toFixed(0)}, shoulders ${w[2].toFixed(0)}`).join(' | '));
 }
+// Sample the physical pressure peaks, before the board has finished turning.
+// Use board coordinates so riding switch and swapping feet test different things.
+for (const goofy of [false, true]) for (const sw of [1, -1]) {
+  const nose = [], tail = [], sign = goofy ? -1 : 1;
+  ride(S, 300, 12, 2.25, (I, t) => { I.lx = t < .6 ? 0 : .83 * Math.sin((t - .6) * 2.1); }, (B, R) => {
+    if (Math.abs(R.fore) <= .055) return;
+    const a = angles(B.P), hip = sub(B.P.pelvis, B.P.board).dot(R.f);
+    (R.fore > 0 ? nose : tail).push({ hip, bend: sign * (a.knL - a.knR) });
+  }, (B, R) => {
+    R.setup.goofy = goofy;
+    if (sw < 0) { R.f.negate(); R.basis(); R.sw = sw; }
+  });
+  const median = (samples, key) => q(samples.map(a => a[key]), .5);
+  const span = median(nose, 'hip') - median(tail, 'hip');
+  ok('the hips and knees follow binding pressure ' + (goofy ? 'goofy' : 'regular') + (sw < 0 ? ' switch' : ''),
+    span > .075 && span < .18 && median(nose, 'bend') > 3 && median(tail, 'bend') < -3,
+    (100 * span).toFixed(1) + ' cm along the board');
+}
 { // from edge to edge as fast as it goes
   const [o, add] = sets((B, R) => ({ ...angles(B.P) })); ride(S, 300, 12, 6, (I, t) => { I.lx = Math.sign(Math.sin(t * 4.6)) * .75; }, add); ok('fast edge changes: the ankles stay inside what a boot allows', Math.min(q(o.anL, .05), q(o.anR, .05)) > -20 && Math.max(q(o.anL, .95), q(o.anR, .95)) < 52, `${span(o.anL)} and ${span(o.anR)}`); ok('fast edge changes: legs stay bent, arms stay down', q(o.knL, .05) > 40 && q(o.arL, .95) < 50 && q(o.arR, .95) < 72, `knees from ${q(o.knL, .05).toFixed(0)}, arms to ${q(o.arL, .95).toFixed(0)} and ${q(o.arR, .95).toFixed(0)}`);
 }
 const J = slope(17, [{ t: 'kicker', x: 0, z: 0, r: 0, p: { h: 1.6, ang: 26, w: 6, gap: 7, land: 20 } }]);
+// A hard tail-first landing should load the rear knee, then release it
+// as the leg extends. Check the actual pose after all smoothing and IK.
+for (const hz of [30, 60, 120]) {
+  const early = [], late = [];
+  ride(J, 45, 10, 7, () => {}, (B, R) => {
+    if (R.mode !== 'ground' || R.landT > .42 || R.landImpact < .85) return;
+    const { knL, knR } = angles(B.P);
+    if (R.landT > .065 && R.landT < .16) early.push(knR - knL);
+    if (R.landT > .32) late.push(knR);
+  }, undefined, hz);
+  ok('the rear knee takes the landing and releases at ' + hz + ' Hz',
+    q(early, .5) > 12 && q(late, .5) < 136, Math.round(q(late, .5)) + ' degrees during recovery');
+}
 { // a plain jump: what gives first on the landing, and a spin: where the eyes are
   let hit = -1; const L = []; ride(J, 45, 10, 8, () => {}, (B, R, t) => { if (R.mode === 'air' && R.airT > .8) hit = -2; if (hit === -2 && R.mode === 'ground') hit = t; if (hit >= 0 && t < hit + 1.2) { const a = angles(B.P); L.push({ an: a.anL + a.anR, kn: a.knL + a.knR, tr: a.trunk, hd: Math.asin(B.P.headF.y) * D }); } }); const top = k => L.findIndex(x => x[k] === Math.max(...L.map(y => y[k]))) / .06;
   ok('a landing goes up through the body: ankles, knees, back', L.length > 60 && top('an') < top('kn') && top('kn') < top('tr'), `${top('an').toFixed(0)}, ${top('kn').toFixed(0)} and ${top('tr').toFixed(0)} ms after touching down`); const h = L.slice(0, 40).map(x => x.hd); ok('the head stays level through it', Math.max(...h) - Math.min(...h) < 30, `${(Math.max(...h) - Math.min(...h)).toFixed(0)} degrees`);

@@ -23,6 +23,22 @@ ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r =
 export const FRAG = /* glsl */`
 varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf, uWindM, uGustT; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind; uniform vec4 uWater, uGust;
 ${ROCKS}${SNOWMAP}${SNOWLOOK}${WOODS_F}${WIDE_F}
+// Short-range loss of skylight under the boots and the tilted base.
+uniform vec3 uContact[7];
+float bootShade(vec3 p, vec3 ankle, vec3 toe){
+  vec3 a = p - ankle, v = toe - ankle;
+  a -= v*clamp(dot(a,v)/max(dot(v,v), .001), -.18, 1.12);
+  return 1. - smoothstep(.035, .21, length(a));
+}
+float contactShade(vec3 p){
+  vec3 b = p - uContact[0], a = p - uContact[3];
+  if (min(dot(a,a), dot(b,b)) > 4.) return 1.;
+  vec3 f = uContact[1], w = cross(f, uContact[2]);
+  b -= f*clamp(dot(b,f), -.66, .66) + w*clamp(dot(b,w), -.116, .116);
+  float deck = 1. - smoothstep(.01, .19, length(b));
+  float boots = max(bootShade(p,uContact[3],uContact[4]), bootShade(p,uContact[5],uContact[6]));
+  return 1. - max(.52*deck, .43*boots);
+}
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
 // snow before the wind: long wavering strands, the fine ones faster. p: downwind and across, go: how far the wind has come, w: how they waver
 float strands(vec2 p, vec2 go, vec2 w){ vec2 a = p - go*.8, b = p - go*1.15; return (1. - abs(ns(vec2(a.x*.0042, (a.y + w.x)*.058)) - .5)*5.)*.60 + (1. - abs(ns(vec2(b.x*.015 + .3, (b.y + w.y)*.21 + .7)) - .5)*4.5)*.5; }
@@ -67,7 +83,7 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
     ice *= 1. - .6*sn.pack; tint = mix(vec3(1.), vec3(.925, .952, .975), sat(sn.hard*.85 + sn.pack*.3)); tint *= .985 + .03*n3; }
   ice *= .35 + .65*sn.glaze; tint = mix(tint, vec3(.80, .85, .885), ice*.85); float ao = sn.ao*(1. - sf.a*.45)*(1. + .13*pn.a*(1. - .5*sf.r)), sv = sunVis(P, Nm)*turn(Nm)*sn.dim; if (sf.a > 0.) sv *= 1. - sf.a*.72*smoothstep(150., 330., d);
   vec3 amb = snowAmb(P, Nm, N);
-  sn.ao = ao; vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, sP, vec3(vec2(dot(Hh, fA), dot(Hh, fB))/max(dot(Hh, fN), .05) - vec2(dot(N, fA), dot(N, fB))/max(dot(N, fN), .2), 1.));
+  sn.ao = ao * contactShade(P); vec3 Hh = normalize(V + uSun), c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, sP, vec3(vec2(dot(Hh, fA), dot(Hh, fB))/max(dot(Hh, fN), .05) - vec2(dot(N, fA), dot(N, fB))/max(dot(N, fN), .2), 1.));
   if (bm > .14 && rk < .98 && bare > -.5 && d < 240.){ // wind and warm rock keep a gap open at the foot of a wall. Above a rock the snow lies right against it
     vec2 u = playUV(P.xz), e = vec2(1.5/1024., 1.5/2048.), r = vec2(textureLod(uPlayN, u + vec2(e.x, 0.), 0.).b - textureLod(uPlayN, u - vec2(e.x, 0.), 0.).b, textureLod(uPlayN, u + vec2(0., e.y), 0.).b - textureLod(uPlayN, u - vec2(0., e.y), 0.).b); c *= mix(vec3(1.), vec3(.46, .54, .66), smoothstep(.14, .44, bm)*(.10 + .62*smoothstep(-.1, .5, dot(r, g)/max(slope, .3)))*(1. - .45*sv)*smoothstep(240., 60., d)); }
   bool sea = uWater.y > 0. && P.y < uWater.x + uWater.y*2.2 + .3 && P.y > uWater.x - 1.; if (rk > .002 || sea){ vec3 k = rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully); if (rk > .002) c = mix(c, k, rk); } /* one call for the hill and the shore: a second one doubles the time the driver needs to build this shader */
@@ -98,7 +114,8 @@ export class Ground {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * MAXN), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
     this.foc = new THREE.Vector3(1e6, 0, 1e6); this.near = 1; this.uFoc = { value: new THREE.Vector2(1e6, 1e6) }; this.stamps = new Marks(renderer); this.maps = new SnowMaps(renderer, this.stamps); this.uLod = { value: new THREE.Vector4(1, 0, 0, 0) }; this.uEye = { value: new THREE.Vector3() }; this.uBrush = { value: new THREE.Vector3(0, 0, 10) }; this.uBrushOn = { value: 0 };
     const vu = { ...use('uPlayH', 'uMidH', 'uSkirt', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath', 'uWater', 'uPond'), ...uWoods, uWideH: uWide.uWideH, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
-    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { ...vu, ...snowMaps(), ...uWide, uPix: G.uPix, ...use('uPlayN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW', 'uWind', 'uWindM', 'uGust', 'uGustT', 'uGlacier'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
+    this.contact = Array.from({ length: 7 }, () => new THREE.Vector3(0, -1e6, 0));
+    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { uContact: { value: this.contact }, ...vu, ...snowMaps(), ...uWide, uPix: G.uPix, ...use('uPlayN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW', 'uWind', 'uWindM', 'uGust', 'uGustT', 'uGlacier'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; scene.add(this.mesh);
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;' + VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: vu, side: THREE.DoubleSide }); this.mesh.userData.depth = this.depthMat; early.flat.push(this.mat, this.depthMat);
     // derived textures
@@ -133,6 +150,12 @@ export class Ground {
     this.relight(soft);
   }
   relight(soft) { this.field.relight(soft ? null : this.nMid); if (!soft && this.lit) this.wide.light(this.nMid); this.lit = true; }
+  riderShade(mesh) {
+    const a = this.contact, p = mesh.v;
+    if (!mesh.body.visible) { for (const v of a) v.set(0, -1e6, 0); return; }
+    a[0].copy(p.board); a[1].copy(p.boardF).normalize(); a[2].copy(p.boardU).normalize();
+    a[3].copy(p.anL); a[4].copy(p.toL); a[5].copy(p.anR); a[6].copy(p.toR);
+  }
   dirty(rect) { // after a brush stroke: push heights and refresh what depends on them
     this.tPlay.needsUpdate = true; this.tSurf.needsUpdate = true; this.tRock.needsUpdate = true; this.normals(false);
   }

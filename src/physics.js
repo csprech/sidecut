@@ -83,7 +83,7 @@ export class Rider {
     Object.assign(this, {
       yawRate: 0, edge: 0, edgeV: 0, press: 0, crouch: .25, crouchV: 0, crouchRate: 0, twist: 0, twistV: 0, dTwist: 0, Lspin: 0, sw: 1, load: 1, popT: 0, popAcc: 0, popV: 0, popped: -9,
       airT: 0, landT: 9, sketch: 0, wobble: 0, grab: null, grabbed: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, own: 0, pick: 0, leg: .9, rail: null, prop: null, struckT: -9, ryv: 0, ryw: 0, wu: 0, flick: 0, rx0: 0, toRail: null, rl: 0, rlv: 0, ry: 0, tuck: 0, railCd: 0, tLand: 9, slip: 0, skid: 0, carveG: 0, speed: 0,
-      catchT: 0, stuck: 0, prevRt: 0, flip0: 0, fix: 0, path: 0, cap: 1, extra: 1, landImpact: 0, airH: 0, kappa: 0, brake: 0, spin: 0, inv: 0, upside: false, minUp: 1, flipA: 0, rollA: 0, bal: 0, wallAir: false, Is: 2.3, If: 7.6,
+      catchT: 0, stuck: 0, prevRt: 0, flip0: 0, fix: 0, path: 0, cap: 1, extra: 1, landPitch: 0, landImpact: 0, airH: 0, kappa: 0, brake: 0, spin: 0, inv: 0, upside: false, minUp: 1, flipA: 0, rollA: 0, bal: 0, wallAir: false, Is: 2.3, If: 7.6,
       // sup: where along the board (+ nose) the weight rests. pit, rol: the board's own tilt, nose up and right side up. lf, lr: how far the body leans off balance
       sup: 0, pit: 0, pitV: 0, rol: 0, rolV: 0, lf: 0, lfv: 0, lr: 0, lrv: 0, over: 0, end: 0, pressed: false, turned: 0, nol: 0, aimF: 0, aimR: 0, aimZ: 0,
       // bend: shoulders thrown toward the nose (+) or tail of the ride, seen in the direction of travel. Lflip: the head-over-heels momentum that is leaving the body through the feet. dig: how hard the feet have been pushing on the snow
@@ -642,7 +642,7 @@ export class Rider {
     S.sw = S.f.dot(vt) >= 0 ? 1 : -1; res.sw = S.sw;
     { // the end that comes down first touches first, the rest slaps down after it, and the body is still wherever it was
       const pit = Math.asin(clamp(S.f.dot(n), -1, 1)) + S.pit, rol = Math.asin(clamp(S.r.dot(n), -1, 1)), rT = _a.crossVectors(fT, n).clone(), wu = _c.crossVectors(S.w, S.u).clone(), ease = small ? .5 : dig ? 1 - .7 * A.help * smooth(.45, .12, S.airT) : 1; /* off a pillow and straight into the snow below it: a good rider has leaned back before he goes */
-      S.lf = clamp(S.u.dot(fT), -.7, .7) * ease; S.lr = clamp(S.u.dot(rT), -.7, .7) * ease; S.lfv = clamp(wu.dot(fT), -3, 3) * ease; S.lrv = clamp(wu.dot(rT), -3, 3) * ease; S.pit = clamp(pit, -.6, .6); S.pitV = clamp(_d.crossVectors(S.w, S.f).dot(n) - Math.sign(pit) * vn * .5, -7, 7); S.edge0 = clamp(-rol, -.45, .45); S.sup = 0;
+      S.lf = clamp(S.u.dot(fT), -.7, .7) * ease; S.lr = clamp(S.u.dot(rT), -.7, .7) * ease; S.lfv = clamp(wu.dot(fT), -3, 3) * ease; S.lrv = clamp(wu.dot(rT), -3, 3) * ease; S.landPitch = pit; S.pit = clamp(pit, -.6, .6); S.pitV = clamp(_d.crossVectors(S.w, S.f).dot(n) - Math.sign(pit) * vn * .5, -7, 7); S.edge0 = clamp(-rol, -.45, .45); S.sup = 0;
     }
     const sat = small || dig ? 0 : Math.max(-S.lf * S.sw, S.lr * (S.setup.goofy ? 1 : -1)) / DEG - A.bailTilt * .52; // back or over the heels, further than the legs can hold: down on the seat, and up again
     v.copy(vt); S.f.copy(fT); S.n.copy(n); S.mode = 'ground'; S.basis();

@@ -2,7 +2,7 @@
 // A pose is a flat Float32Array of points (J) and direction hints (H), so replays can simply store it.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
 import { clamp, lerp, smooth, damp, wrap, DEG, noise } from './util.js'; import { bent, boneOf, bonesOf, railTop } from './physics.js';
-import { UA, FA, TH, SH, LEGS, HAND, ANKLE, SOLE, HEEL, stack, shrug, setHead, setToe } from './skeleton.js'; import { hipDrop, dorsi, boot, Footing, STYLES } from './stance.js'; import { Eyes } from './eyes.js'; import { Between } from './between.js'; import { Steep } from './steep.js'; import { Rise } from './rise.js'; import { Clear } from './clear.js'; import { Keep } from './keep.js';
+import { UA, FA, TH, SH, LEGS, HAND, ANKLE, SOLE, HEEL, facing, stack, shrug, setHead, setToe } from './skeleton.js'; import { hipDrop, dorsi, boot, Footing, STYLES } from './stance.js'; import { Eyes } from './eyes.js'; import { Between } from './between.js'; import { Steep } from './steep.js'; import { Rise } from './rise.js'; import { Clear } from './clear.js'; import { Keep } from './keep.js';
 export const J = ['pelvis', 'waist', 'neck', 'crown', 'shL', 'elL', 'wrL', 'tipL', 'shR', 'elR', 'wrR', 'tipR', 'hiL', 'knL', 'anL', 'toL', 'hiR', 'knR', 'anR', 'toR', 'board'];
 export const H = ['hipsF', 'chestF', 'chestU', 'headF', 'elHL', 'elHR', 'knHL', 'knHR', 'footU', 'boardF', 'boardU'];
 const railEnd = (R, o = new V3()) => { const p = R.rail.pts[R.rv > 0 ? R.rail.pts.length - 1 : 0]; return o.set(p[0], p[1] + .3, p[2]).addScaledVector(R.rt, Math.sign(R.rv) * 5); };
@@ -60,10 +60,10 @@ export class Body {
   constructor() {
     this.P = {}; for (const k of [...J, ...H]) this.P[k] = new V3(); this.flex = [0, 0, 0]; this.data = new Float32Array(PN); this.flesh = new Flesh(); this.elbow = {}; this.grip = { L: 0, R: 0 }; this.hand = {}; for (const s of ['L', 'R']) this.hand[s] = { k: new Spring(26, 1), f: new Spring(22, 1), at: [0, 0, 0], d: new V3() }; this.fit = [0, 0, 0]; this.fits = FIT.map(() => new Spring(17, 1)); this.by = []; this.tuck = 0; this.clear = new Clear(); this.keep = new Keep();
     const S = this.s = { fwd: new Spring(9, .85), tw: new Spring(17, .8), open: new Spring(6, 1, .4), turn: new Spring(6.5, 1), press: new Spring(11, .85), side: new Spring(8, .9), nose: new Spring(8, .32), sway: new Spring(9, .6), slack: new Spring(9, .7), hip: new Spring(9, .8), save: new Spring(11, 1), lead: new Spring(9, 1, 1), butt: new Spring(6, .9), edge: new Spring(10, 1), low: new Spring(10, 1, .1), ext: new Spring(20, 1), boot: new Spring(24, 1) };
-    this.join = { on: false, t: 9, b: new V3(), pb: new V3(), vb: new V3(), h: new Spring3(13, 1), ph: new V3(), vh: new V3(), raw: new V3(), vr: new V3(), n: 9 }; S.up = new Spring3(7.2, 1); S.leg = new Spring3(13, .95); this.busy = 0; this.foot = new Footing(); this.eyes = new Eyes(); this.bt = new Between(); this.hill = new Steep(); this.rise = new Rise(); this.fist = { L: 0, R: 0 }; this.swing = new V3(); this.lax = { L: .1, R: .1 }; this.way = new V3(); S.hf = new Spring3(9.5, .72); S.hb = new Spring3(8.6, .7); S.look = new Spring3(7, .95); this.t = 0; this.was = 'ground'; this.vary = [0, 0, 0, 0, 0, 0, 0]; this.yk = this.hold = this.tilt = 0;
+    this.join = { on: false, t: 9, b: new V3(), pb: new V3(), vb: new V3(), h: new Spring3(13, 1), ph: new V3(), vh: new V3(), raw: new V3(), vr: new V3(), n: 9 }; S.up = new Spring3(7.2, 1); S.leg = new Spring3(13, .95); this.transfer = this.retract = this.busy = 0; this.foot = new Footing(); this.eyes = new Eyes(); this.bt = new Between(); this.hill = new Steep(); this.rise = new Rise(); this.fist = { L: 0, R: 0 }; this.swing = new V3(); this.lax = { L: .1, R: .1 }; this.way = new V3(); S.hf = new Spring3(9.5, .72); S.hb = new Spring3(8.6, .7); S.look = new Spring3(7, .95); this.t = 0; this.was = 'ground'; this.vary = [0, 0, 0, 0, 0, 0, 0]; this.yk = this.hold = this.tilt = 0;
   }
   act(name) { this.bt.start(name); if (name === 'rise') { this.rise.start(this.P, this.felled > 0); this.s.save.x = 1; this.s.save.v = 0; this.side = this.saved = 0; this.s.fwd.x = .8; this.s.fwd.v = 0; this.s.low.x = .05; } } // strap: hands down at the bindings, rise: up from the snow after a fall
-  reset() { this.foot.reset(); this.eyes.reset(); this.bt.reset(); this.hill.reset(); this.rise.reset(); this.flesh.on = false; this.join.on = false; this.side = this.tilt = 0; this.headA = undefined; this.elbow = {}; this.by = []; this.tuck = 0; this.fit = [0, 0, 0]; for (const q of this.fits) q.x = q.v = 0; for (const s of ['L', 'R']) { const h = this.hand[s]; h.k.x = h.k.v = h.f.x = h.f.v = this.grip[s] = 0; h.d.set(0, 0, 0); } this.clear.reset(); this.keep.reset(); for (const s of Object.values(this.s)) if (s instanceof Spring3) { s.on = false; s.v.set(0, 0, 0); } }
+  reset() { this.transfer = this.retract = 0; this.foot.reset(); this.eyes.reset(); this.bt.reset(); this.hill.reset(); this.rise.reset(); this.flesh.on = false; this.join.on = false; this.side = this.tilt = 0; this.headA = undefined; this.elbow = {}; this.by = []; this.tuck = 0; this.fit = [0, 0, 0]; for (const q of this.fits) q.x = q.v = 0; for (const s of ['L', 'R']) { const h = this.hand[s]; h.k.x = h.k.v = h.f.x = h.f.v = this.grip[s] = 0; h.d.set(0, 0, 0); } this.clear.reset(); this.keep.reset(); for (const s of Object.values(this.s)) if (s instanceof Spring3) { s.on = false; s.v.set(0, 0, 0); } }
   update(R, dt) {
     R = this.rise.seen(R, dt); const { P, s } = this, UW = this.rise.way, Z = this.style = STYLES[R.setup.style | 0] || STYLES[0]; this.t += dt; const t = this.t, goofy = R.setup.goofy, air = R.mode === 'air', rail = R.mode === 'rail', snow = !air && !rail;
     const J1 = this.join, swap = J1.on && R.mode !== this.was, ease = x => Math.exp(-x) * (1 + x); J1.t = swap ? 0 : J1.t + dt; // leaving or meeting something changes what holds the body up, but the hips and the board carry on from where they were
@@ -110,16 +110,40 @@ export class Body {
     // Turning, from side views. On the heel edge a rider sits back: the hips go out behind the board, the back folds forward over the knees and the chest opens toward the nose.
     // On the toe edge the hips push forward over the snow, the back stays straight and the shoulders line up with the board. The chest always stays more upright than the legs
     const eg = s.edge.to(snow ? R.edge * nl : 0, dt), hard = smooth(.10, .55, Math.abs(eg)), heel = eg < 0 ? hard : 0, toes = eg > 0 ? hard : 0, lean = snow ? Math.asin(clamp(B.dot(toe), -.9, .9)) : 0, easy = snow ? (1 - hard) * (1 - ab) * smooth(.6, .3, cr) : 0;
+    // Through an edge change the front shoulder leads the hands into
+    // the new arc. Once the edge is loaded the trailing arm balances it.
+    const carve = snow ? smooth(3, 9, R.speed) * smooth(.25, .65, R.landT) * (1 - pb) * (1 - sk) * (1 - BT.stand) : 0;
+    const lead = carve * clamp(s.edge.v * .36, -1, 1), pressure = carve * hard * smooth(.15, 1.25, R.carveG);
+    // R.fore is in board metres: the feet guide the nose into the turn,
+    // then the trailing leg takes over. Keep intentional presses slower.
+    const ride = carve * smooth(.006, .07, Math.abs(R.fore) + .2 * hard)
+      * (1 - smooth(.05, .35, pa)) * (1 - smooth(.18, .68, cr)) * (1 - ST.slash);
+    s.hip.k = lerp(9, 23, ride);
+    this.transfer = damp(this.transfer, ride * clamp(R.fore / .075, -1, 1), 19, dt);
+    const shift = this.transfer + ST.landingBias * .78;
+    const release = Math.abs(lead) * smooth(1.1, .74, R.load);
+    this.retract = damp(this.retract, ride * (.034 * release + .032 * pressure * smooth(.92, 1.65, R.load)), 13, dt);
     const open = s.open.to(air ? lerp(.12, .55, ST.calm) : rail ? .42 * (1 - slide) : lerp(.42 + Z.open + .06 * heel - .10 * toes, .24, Math.min(1, Math.abs(tw))) * (1 - .4 * pb), dt), W = this.way; if (snow && R.speed > 1.5) { w1.copy(R.v).addScaledVector(R.n, -R.v.dot(R.n)).normalize(); if (W.dot(w1) < .2) W.copy(w1); else W.lerp(w1, 1 - Math.exp(-3.4 * dt)).normalize(); } else W.set(0, 0, 0); /* the shoulders keep looking down the line while the board turns to and fro under them, as far as the back lets them */ const quiet = s.turn.to(snow && W.lengthSq() > .5 ? clamp(Math.atan2(w2.crossVectors(f, W).dot(R.n) * trav, f.dot(W) * trav), -.95, .95) * (1 - pb) * smooth(1.5, 4, R.speed) * (1 - Math.min(1, Math.abs(tw) * .8)) : 0, dt);
-    const give = 1 - .7 * (air ? kg : 0); /* a hand on the board holds the shoulders to it: they can not stay wound up */ let hipYaw = tw * give * (rail ? .45 : .38) + open * .34 * nl * trav + quiet * .34, chestYaw = tw * give * (rail ? .98 : 1.04) + open * nl * trav + quiet * .85 + s.butt.to(pb && !rail ? clamp(R.yawRate * .3, -.72, .72) * pb : 0, dt); const wring = chestYaw - hipYaw, ribs = spine(wring); hipYaw = clamp(hipYaw + (wring - ribs) * .7, -1, 1); chestYaw = hipYaw + ribs; // a back only turns so far on the hips; past that the hips come along
+    const give = 1 - .7 * (air ? kg : 0); /* a hand on the board holds the shoulders to it: they can not stay wound up */ let hipYaw = tw * give * (rail ? .45 : .38) + open * .34 * nl * trav + quiet * .34, chestYaw = tw * give * (rail ? .98 : 1.04) + open * nl * trav + quiet * .85 - .095 * lead * nl * trav + s.butt.to(pb && !rail ? clamp(R.yawRate * .3, -.72, .72) * pb : 0, dt); const wring = chestYaw - hipYaw, ribs = spine(wring); hipYaw = clamp(hipYaw + (wring - ribs) * .7, -1, 1); chestYaw = hipYaw + ribs; // a back only turns so far on the hips; past that the hips come along
     const ext0 = s.ext.to(R.popT > 0 && !air ? 1 : 0, dt), worn = snow ? smooth(.3, 1, FT.worn) : 0; /* tired legs rest on the bone whenever there is nothing to carry, and give way further under a hit */ this.lung = FT.lung * (1 - g); s.fwd.k = lerp(9, 17, ext0); s.hf.k = lerp(9.5 * Z.quick, 13, ext0); s.hb.k = lerp(8.6 * Z.quick, 12, ext0); /* a jump starts in the hips and the back: they open while the knees and ankles push */
-    const deep = lerp(1, .55, pb) * lerp(snow ? .20 + Z.fold + .07 * clamp(R.speed / 18) : .13, .80, clamp(cr)) + (air ? .06 + .08 * Z.tuck + mid * .2 + V[3] * (.05 + .07 * ST.knees) + thr * .30 - pop * .1 - lay * (.16 + mid * .2 - .42 * under) : ab * .22 - .04 * easy + .05 * heel - .13 * toes) - lean * .62 + (rail ? -.04 + .20 * on + .06 * slide : 0), fold = s.fwd.to(Math.min(deep * (1 - .7 * ext0) + BT.fold - (.13 + .22 * heel) * BT.stand + ST.fold + .16 * ST.knees - 2 * ST.sit + .12 * worn * smooth(.25, .8, cr), lerp(1.12, gd && gd[0] === 'Method' ? .75 : .98, g)), dt) - FT.lung * (2.2 + 1.8 * BT.rest) * (1 - g), side = s.side.to((gd ? (gd[2] * .62 + (gd[1] === 'f' ? .20 : gd[1] === 'b' ? -.20 : 0) + bo[3] * poke) * g * nl : 0) - (air ? turn * .16 * (1 - g) : pr * .24 * nl), dt);
+    const deep = lerp(1, .55, pb) * lerp(snow ? .20 + Z.fold + .07 * clamp(R.speed / 18) : .13, .80, clamp(cr)) + (air ? .06 + .08 * Z.tuck + mid * .2 + V[3] * (.05 + .07 * ST.knees) + thr * .30 - pop * .1 - lay * (.16 + mid * .2 - .42 * under) : ab * .22 - .04 * easy + .05 * heel - .13 * toes) - lean * .62 + (rail ? -.04 + .20 * on + .06 * slide : 0), fold = s.fwd.to(Math.min(deep * (1 - .7 * ext0) + BT.fold - (.13 + .22 * heel) * BT.stand + ST.fold + .085 * ST.brace + .16 * ST.knees - 2 * ST.sit + .12 * worn * smooth(.25, .8, cr), lerp(1.12, gd && gd[0] === 'Method' ? .75 : .98, g)), dt) - FT.lung * (2.2 + 1.8 * BT.rest) * (1 - g), side = s.side.to((gd ? (gd[2] * .62 + (gd[1] === 'f' ? .20 : gd[1] === 'b' ? -.20 : 0) + bo[3] * poke) * g * nl : 0) - (air ? turn * .16 * (1 - g) : pr * .24 * nl), dt);
     const bd = rail ? 0 : clamp(R.bend || 0, -1.1, 1.1) * trav * nl, fling = rail ? 0 : clamp(Math.abs(R.bendV || 0) * .05 - .1, 0, .5); // winding up for a flip drops the shoulders over one foot; the throw takes them, and both arms, over the other
-    this.busy = damp(this.busy, snow ? clamp(Math.abs(eg) * 2.4) : 0, snow && Math.abs(eg) * 2.4 > this.busy ? 5 : .9, dt); const ext = ext0, tall = snow ? lerp(lerp(lerp(.80 + .11 * smooth(.25, .8, ST.chop) * (1 - this.busy) + .035 * worn, .74, this.busy) - Z.low, .905, BT.stand), .93, ext) : .93, h1 = .10 * BT.stand + lerp(R.leg, Math.min(R.leg, .53 - .13 * BT.down), BT.low) - s.low.to(ext > .1 ? .03 : air ? .05 : rail ? .06 : hipDrop(cr) + .025 * clamp(R.speed / 18) + Z.low * smooth(.8, .3, cr), dt) - .05 * pb - ST.low - ST.sit - .05 * worn * ab, /* linked turns are ridden low: the hips stay down while the board changes sides under them, and only a jump stretches the legs right out */ h0 = clamp(h1 > tall - .06 ? tall - .06 + .06 * Math.tanh((h1 - tall + .06) / .06) : h1, .44 - .12 * BT.down, .918), thigh = Math.acos(clamp((h0 - ANKLE - SOLE - (up3 && air ? up3[1] * kg : 0) - TUCK * ST.knees - ST.hop) / (2 * TH), 0, 1)), stop = 1.66 - thigh, sit = .74 - .22 * heel; let hf, cf, cu, pu, cl; // a hip folds to about 115 degrees; after that the pelvis stays and the back has to round
-    const trunk = (df, ds, dy) => { const hy = hipYaw + dy * .4, cy = chestYaw + dy; hf = rotV(F.clone(), B, hy); cf = rotV(F.clone(), B, cy); const over = rotV(F.clone(), B, lerp(hy, cy, .45)), axis = B.clone().cross(over), tip = -(side + ds + bd * .5), bow = (fold + df) * (1 - .3 * Math.abs(bd)), tilt = (bow * sit > stop ? stop + (bow * sit - stop) * .12 : bow * sit) - this.tuck; cu = rotV(rotV(B.clone(), axis, bow * 1.2), over, tip); if (gd && gd[0] === 'Method') rotV(cu, axis, -tk * .75); pu = rotV(rotV(B.clone(), axis, tilt), over, tip * .4); };
+    this.busy = damp(this.busy, snow ? clamp(Math.abs(eg) * 2.4) : 0, snow && Math.abs(eg) * 2.4 > this.busy ? 5 : .9, dt); const ext = ext0, tall = snow ? lerp(lerp(lerp(.80 + .11 * smooth(.25, .8, ST.chop) * (1 - this.busy) + .035 * worn, .74, this.busy) - Z.low, .905, BT.stand), .93, ext) : .93, h1 = .10 * BT.stand + lerp(R.leg, Math.min(R.leg, .53 - .13 * BT.down), BT.low) - s.low.to(ext > .1 ? .03 : air ? .05 : rail ? .06 : hipDrop(cr) + .025 * clamp(R.speed / 18) + Z.low * smooth(.8, .3, cr), dt) - .05 * pb - ST.low - ST.sit - .05 * worn * ab - .036 * ST.brace, /* linked turns are ridden low: the hips stay down while the board changes sides under them, and only a jump stretches the legs right out */ free = (h1 > tall - .06 ? tall - .06 + .06 * Math.tanh((h1 - tall + .06) / .06) : h1) - this.retract;
+    // Slow the last few centimetres of compression. A hard stop here
+    // looks like a second impact to the springs that follow the hips.
+    const bottom = .44 - .12 * BT.down, travel = .14 * ab * (1 - BT.down);
+    const h0 = clamp(travel > 0 && free < bottom + travel ? bottom + travel * Math.exp((free - bottom) / travel - 1) : free, bottom, .918), thigh = Math.acos(clamp((h0 - ANKLE - SOLE - (up3 && air ? up3[1] * kg : 0) - TUCK * ST.knees - ST.hop) / (2 * TH), 0, 1)), stop = 1.66 - thigh, sit = .74 - .22 * heel; let hf, cf, cu, pu, cl; // a hip folds to about 115 degrees; after that the pelvis stays and the back has to round
+    const trunk = (df, ds, dy) => { const hy = hipYaw + dy * .4, cy = chestYaw + dy; hf = rotV(F.clone(), B, hy); cf = rotV(F.clone(), B, cy); const over = rotV(F.clone(), B, lerp(hy, cy, .45)), axis = B.clone().cross(over), tip = -(side + ds + bd * .5), bow = (fold + df) * (1 - .3 * Math.abs(bd)), tilt = (bow * sit > stop ? stop + (bow * sit - stop) * .12 : bow * sit) - this.tuck; cu = rotV(rotV(B.clone(), axis, bow * 1.2), over, tip); if (gd && gd[0] === 'Method') rotV(cu, axis, -tk * .75); pu = rotV(rotV(B.clone(), axis, tilt), over, tip * .4);
+      // Drop the hip above the loaded binding. The ribs stay quieter
+      // across the board and come back over the feet during the rebound.
+      rotV(pu, F, -.15 * shift * nl);
+      rotV(cu, F, (.085 * ST.landingBias - .057 * this.transfer) * nl);
+    };
     // --- the hips go wherever they have to for the weight of the whole body to stand over the edge or the end that carries it
     const base = home.clone().addScaledVector(R.r, R.co.dot(R.r) * .9).addScaledVector(R.n, R.co.dot(R.n) * .8), foot0 = bt.clone().multiplyScalar(snow ? clamp(eg * 2, -1, 1) * .10 : 0);
-    const drift = s.hip.to(R.sup * lerp(.95, .76, pa), dt) - (rail ? .055 * (1 - slide) : air ? 0 : .045 * (1 - .5 * hard) + .03 * ab) * trav + (gd ? (gd[1] === 'b' ? -1 : 1) * boned * (.065 + .14 * Math.min(1, tk + Math.abs(turnd))) * (1 - Math.min(1, Math.abs(poke))) : 0); // holding a grab, the leg away from the hand goes out a little by itself. The stick straightens either one: see below
+    const support = s.hip.to(R.sup * lerp(.95, .76, pa) + .028 * ride * trav, dt);
+    const drift = support - (rail ? .055 * (1 - slide) : air ? 0 : .045 * (1 - .5 * hard) - .03 * ab) * trav
+      + .024 * this.transfer + .027 * ST.landingBias + (gd ? (gd[1] === 'b' ? -1 : 1) * boned * (.065 + .14 * Math.min(1, tk + Math.abs(turnd))) * (1 - Math.min(1, Math.abs(poke))) : 0); // holding a grab, the leg away from the hand goes out a little by itself. The stick straightens either one: see below
     const lg = clamp(h0 - ANKLE - SOLE, .2, LEGS), bulge = Math.sqrt(Math.max(0, TH * TH - (lg * lg + .035) / 4)), af = w1.copy(P.anL).add(P.anR).multiplyScalar(.5).sub(home).sub(foot0).dot(F);
     base.add(foot0).addScaledVector(Bl || B, h0); const b0 = base.clone(), build = x => { trunk(...x); P.pelvis.set(0, 0, 0); cl = stack(P, pu, hf, cu, cf).cl; cf.copy(P.chestF); cu.copy(P.chestU); const back = -(.29 * P.neck.dot(F) + .17 * bulge + .175 * af + .015) / .826, along = -.26 * P.neck.dot(A) * (1 - pb) * (air ? .5 : 1); base.copy(b0).addScaledVector(F, back).addScaledVector(A, drift + along); };
     // An arm is short: to get a hand to the edge the back folds, leans and twists the shoulder down to it, each as much as it helps
@@ -144,7 +168,13 @@ export class Body {
       const isF = sd === front, sgn = sd === 'L' ? 1 : -1, sh = P['sh' + sd], spr = isF ? s.hf : s.hb, v0 = V[isF ? 0 : 1], tip = clamp((sgn * nl * trav > 0 ? -1 : 1) * (Y * 1.4 + YV * .32), -.45, 1.05) / DEG; /* arms go round the way the body falls, which pushes the body back up */ let goal; // targets live in chest space
       if (snow) { // riding: nearly hanging when nothing happens. A hard heel turn brings both hands out in front as a counterweight, a toe turn sends the back hand behind, and more load spreads them further
         const off = smooth(.10, .42, Math.hypot(X, Y) + .16 * Math.hypot(XV, YV)), raise = (isF ? 18 : 17) + Z.raise + tip + 26 * off + 4 * sp + 5 * hard - (isF ? 2 : 9) * heel + 26 * wnd + 16 * ab + (isF ? 0 : 12 * trail) + 22 * sk + (isF ? 44 : 40) * ext0 + ST.raise + (isF ? 52 : 0) * ST.slash - 8 * BT.stand - 4 * worn, ahead = ST.ahead + (isF ? 1.0 + Z.front - .55 * ST.slash : .78 + Z.back * (1 - hard * .5)) + (isF ? -.10 : .10) * heel + (isF ? -.05 : -.15) * toes - .12 * wnd - (isF ? 0 : .8 * trail) + .25 * ab - clamp(X * 1.6 + XV * .35, -.9, .9), bend = (isF ? 46 - 14 * ST.slash : 52) + Z.bend - 20 * BT.stand - 8 * worn - 6 * easy - 16 * wnd - 10 * ab; /* elbows soft, hands at hip height. An arm hangs along the pull the body feels, so in a turn it leans with the body and needs no lifting */
-        const o = hang(sgn, raise, ahead, bend); goal = chest(o, bd * .16, idle + fling * .75 + .10 * Math.abs(bd), .02);
+        // The hand over the lighter leg opens out as a counterweight.
+        // Keep this in board coordinates so the hands trade roles switch.
+        const end = isF ? 1 : -1, leading = end * trav, openArm = Math.max(0, -shift * end);
+        const o = hang(sgn, raise + pressure * (5 - 3 * leading) + 13 * openArm, ahead, bend);
+        goal = chest(o, bd * .16 + .05 * sgn * openArm,
+          idle + fling * .75 + .10 * Math.abs(bd) - pressure * leading * .042 + .065 * openArm,
+          .02 + lead * (.02 + .075 * leading));
       } else if (rail) {
         const lift = sgn * (cl.x * R.rt.x + cl.z * R.rt.z) * R.rv > 0, raise = (lift ? lerp(33 + 27 * on + 8 * V[0], 58 + 34 * on + 16 * V[0], slide) - 25 * dip + 12 * out : lerp(54 + 44 * on + 8 * V[1] + 24 * out, 90 + 10 * V[1], slide) - 50 * dip) + 26 * smooth(.12, .7, Math.abs(sw)), ahead = lift ? lerp(.35, .75, slide) + .5 * dip : lerp(.12, -.35, slide) + 1.1 * dip; // measured from upright, as in the footage, however far the chest is folded; both arms swing against the fall
         goal = chest(hang(sgn, raise, ahead, lift ? lerp(38, 22, slide) : lerp(36, 46, slide)), fx * .16 - (FT.v * cl.dot(toe) + FT.w * cl.dot(f)) * .10, idle - sgn * fx * .5 - sgn * (FT.x * cl.dot(toe) + FT.y * cl.dot(f)) * 1.2, .04 - fz * .25 - (FT.v * cf.dot(toe) + FT.w * cf.dot(f)) * .10);
@@ -175,7 +205,7 @@ export class Body {
       this.grip[sd] = k; const slack = gd && g > 0 && k === 0 ? g * smooth(3.2, 1.2, Math.abs(rate)) : 0, pole = cl.clone().multiplyScalar(sgn * (.75 - .35 * Math.max(slack, air ? smooth(3.2, 1.2, Math.abs(rate)) * (1 - k) : 0))).addScaledVector(cu, -.55 + .2 * k).addScaledVector(UP, snow ? -.8 * ST.slope : 0).addScaledVector(B, -.5 * slack).addScaledVector(cf, -.55 - (k > .5 ? .1 : 0)); if (BT.fid > .01) BT.elbow(isF, sgn, cl, cu, cf, pole); ik(sh, w, pole, UA, FA, P['el' + sd], P['wr' + sd]); P['elH' + sd].copy(pole).negate().normalize(); const fa = P['wr' + sd].clone().sub(P['el' + sd]).normalize(), hdv = fa.clone().addScaledVector(k > .3 ? bu : cf, k > .3 ? -.9 : .22).normalize(); P['tip' + sd].copy(P['wr' + sd]).addScaledVector(hdv, HAND);
     }
     // --- knees point over the toes, further out the deeper they bend
-    for (const sd of ['L', 'R']) { const isF = sd === front, pole = P['knH' + sd].copy(foot[sd]).addScaledVector(bf, (isF ? 1 : -1) * ((snow ? .16 + Z.knees : .05) + (snow ? .16 : .24) * smooth(.25, .75, cr) - .22 * (isF ? -Math.sign(tw) * nl * Math.min(1, Math.abs(tw)) * .5 : 0))).addScaledVector(F, .35).normalize(); this.knee(sd, pole, B); ik(P['hi' + sd], P['an' + sd].clone(), pole, TH, SH, P['kn' + sd], new V3()); }
+    for (const sd of ['L', 'R']) { const isF = sd === front, pole = P['knH' + sd].copy(foot[sd]).addScaledVector(bf, (isF ? 1 : -1) * ((snow ? .16 + Z.knees : .05) + (snow ? .16 : .24) * smooth(.25, .75, cr) - .22 * (isF ? -Math.sign(tw) * nl * Math.min(1, Math.abs(tw)) * .5 : 0))).addScaledVector(bf, .19 * shift).addScaledVector(F, .35).normalize(); this.knee(sd, pole, B); ik(P['hi' + sd], P['an' + sd].clone(), pole, TH, SH, P['kn' + sd], new V3()); }
     this.weigh(R, dt, pu, B, clamp(1 - sk * .7 - (rail ? Math.abs(R.bal) * .3 : 0), .25, 1)); this.rise.carry(this, R, dt, ik); return this.pack();
   }
   reach(B) { // legs have a length: hips that are too far from a boot come down to it
@@ -212,6 +242,33 @@ export class Body {
 }
 export const at = (d, name, out) => { const i = JI[name] * 3; return out.set(d[i], d[i + 1], d[i + 2]); };
 export function shift(d, y) { for (let i = 0; i < J.length; i++) d[i * 3 + 1] += y; return d; }
-export function blend(a, b, k, out) { for (let i = 0; i < PN; i++) out[i] = a[i] + (b[i] - a[i]) * k; return out; }
+export function blend(a, b, k, out, stepOff = false) {
+  for (let i = 0; i < PN; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+  if (!stepOff) return out;
+  // Keep the deck rigid as it clears the boots and swings around the
+  // rider's side. Blending its two axes separately squashes it mid-turn.
+  const frame = d => facing(at(d, 'boardU', w1), at(d, 'boardF', w2));
+  const q = frame(a).slerp(frame(b), k);
+  w1.set(0, 0, 1).applyQuaternion(q).toArray(out, JI.boardF * 3);
+  w2.set(0, 1, 0).applyQuaternion(q).toArray(out, JI.boardU * 3);
+  const side = at(b, 'chestF', w1).cross(UP).normalize();
+  const arc = Math.sin(Math.PI * k);
+  at(out, 'board', w2).addScaledVector(side, .53 * arc).addScaledVector(UP, .16 * arc).toArray(out, JI.board * 3);
+  // The right hand guides the near edge up past the hip, then releases.
+  const hold = smooth(.08, .43, k) * (1 - smooth(.60, .91, k));
+  if (hold > 0) {
+    const sh = at(out, 'shR', new V3()), wrist = at(out, 'wrR', new V3()), elbow = at(out, 'elR', new V3());
+    const axis = at(out, 'boardF', w3), near = w2.addScaledVector(side, -.105);
+    near.addScaledVector(axis, clamp(w4.copy(wrist).sub(near).dot(axis), -.18, .18));
+    const pole = side.multiplyScalar(.6).addScaledVector(at(out, 'chestF', w4), -.9);
+    ik(sh, wrist.lerp(near, hold), pole, UA, FA, w3, w2);
+    elbow.lerp(w3, hold).toArray(out, JI.elR * 3);
+    w2.toArray(out, JI.wrR * 3);
+    const tip = at(out, 'tipR', w4), hand = w3.copy(w2).sub(elbow).normalize().multiplyScalar(HAND).add(w2);
+    tip.lerp(hand, hold).toArray(out, JI.tipR * 3);
+    out[PN - 1] = lerp(out[PN - 1], .75, hold);
+  }
+  return out;
+}
 
 export { Ragdoll } from './ragdoll.js'; // the body in a fall
