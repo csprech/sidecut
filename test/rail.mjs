@@ -1,5 +1,5 @@
 // Rails have to feel like steel under a base: nothing pulls you to the middle, and nothing spins you once you stand on it.
-import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js';
+import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { Body, boardY } from '../src/pose.js';
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 export function ride(as, plan, { len = 16, kind = 'rail', x = 0, v0 = 8, wind = 0, pop = 4.2, steep = 14, p = {} } = {}) { // straight at the rail, one ollie on; `wind` is how hard the shoulders are wound up and thrown
   const T = slope(steep, [{ t: kind, x: 0, z: 0, r: 0, p: { len, ...p } }]), R = new Rider(T), tr = [], ev = []; R.assist = ASSIST[as]; R.reset(x, 24, 0); R.v.copy(R.f).multiplyScalar(v0); let on = false;
@@ -40,7 +40,7 @@ if (process.argv[1].endsWith('rail.mjs')) {
   console.log(`     ridden to the end and away: chill ${full.chill}/${n}, standard ${full.standard}/${n}, sim ${full.sim}/${n}`); ok('chill is forgiving', full.chill >= n - 1); ok('standard is fair', full.standard / n > .6); ok('sim is no easier', full.sim <= full.chill);
   const out = ride('standard', (I, R) => { if (R.mode === 'rail') { const go = (R.rv > 0 ? R.rail.len - R.rs : R.rs) / Math.abs(R.rv); I.rt = go < .55 && go > .13 ? 1 : 0; I.rx = go < .13 ? -1 : go < .5 ? .6 : 0; } else if (R.fromRail && R.airT < .15) I.rx = -1; }, long); ok('a pop and a throw at the end still spins you off', Math.abs(out.land?.spin || 0) > 90, (out.land?.spin || 0).toFixed(0) + ' degrees');
   { // jumping onto boxes and rails from above never lets the rider fall through them
-    let fell = 0, tested = 0; const nearR = (R, p) => { let b = 4, o = null; for (let i = 0; i < R.pts.length - 1; i++) { const a = R.pts[i], c = R.pts[i + 1], dx = c[0] - a[0], dz = c[2] - a[2], t = clamp(((p.x - a[0]) * dx + (p.z - a[2]) * dz) / (dx * dx + dz * dz || 1e-6)), x = a[0] + dx * t, z = a[2] + dz * t, d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; const l = R.S[i + 1] - R.S[i]; o = { s: R.S[i] + t * l, y: a[1] + (c[1] - a[1]) * t, tx: dx / l, tz: dz / l, x, z }; } } if (o) o.d = ((p.x - o.x) * -o.tz + (p.z - o.z) * o.tx) / (Math.hypot(o.tx, o.tz) || 1); return o; };
+    let fell = 0, tested = 0; const nearR = (R, p) => { let b = 4, o = null; for (let i = 0; i < R.pts.length - 1; i++) { const a = R.pts[i], c = R.pts[i + 1], dx = c[0] - a[0], dz = c[2] - a[2], t = clamp(((p.x - a[0]) * dx + (p.z - a[2]) * dz) / (dx * dx + dz * dz || 1e-6), 0, 1), x = a[0] + dx * t, z = a[2] + dz * t, d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; const l = R.S[i + 1] - R.S[i]; o = { s: R.S[i] + t * l, y: a[1] + (c[1] - a[1]) * t, tx: dx / l, tz: dz / l, x, z }; } } if (o) o.d = ((p.x - o.x) * -o.tz + (p.z - o.z) * o.tx) / (Math.hypot(o.tx, o.tz) || 1); return o; };
     const CASES = [
       ['box', { len: 10, w: .6, h0: .5, h1: .5, ramp: 1 }], ['box', { len: 10, w: 1.2, h0: .55, h1: .55, ramp: 1 }], ['box', { len: 10, w: .6, h0: .45, h1: .45, ramp: 0 }],
       ['rail', { len: 12, h0: .65, h1: .65, ramp: 1 }], ['kink', { len: 14, h0: 1.2, h1: .5, w: .1, ramp: 1 }], ['rainbow', { len: 10, h0: .4, rise: 1.2, w: .4, ramp: 1 }],
@@ -70,6 +70,18 @@ if (process.argv[1].endsWith('rail.mjs')) {
         }, { kind, len: kind === 'rainbow' ? 12 : 20, v0: 6, steep: 10, p }).off?.fell && fell++; if (lost) thru++;
       }
       ok('losing your balance on a rail or a box never drops the board through it', thru === 0 && fell > tried * .6, `${fell} of ${tried} lost it, ${thru} went through${thru ? `, ${(-deep * 100).toFixed(0)} cm deep` : ''}`);
+    }
+    { // a box is hard on top as well: leaned into a bend, shoved off balance or sideways on it, no part of the board as it is drawn sinks into what it stands on
+      let worst = 0, frames = 0;
+      for (const [kind, p, o] of [['box', { w: .6, h0: .45, h1: .45 }, { len: 14, v0: 7 }], ['curve', { w: .5, bend: 60, h0: .5 }, { len: 20, v0: 10 }], ['curve', { w: .5, bend: -60, h0: .5 }, { len: 20, v0: 10 }]]) for (const as of A) for (const a of [0, 1.2, -1.2]) for (const slide of [0, 1]) { // fast into the bend is where the lean is: 7 cm of edge went into the box there
+        let kicked = false; const B = new Body();
+        ride(as, (I, R) => {
+          if (R.mode === 'air' && !kicked && slide) I.lx = .95; if (R.mode === 'rail' && R.railT > .15 && !kicked) { kicked = true; R.lxv += a; } B.update(R, 1 / 60); if (R.mode !== 'rail') return; frames++;
+          const rail = R.rail, P = B.P, f = P.boardF, u = P.boardU, o = P.board, sx = u.y * f.z - u.z * f.y, sy = u.z * f.x - u.x * f.z, sz = u.x * f.y - u.y * f.x, [m0, m1, m2] = B.flex;
+          for (let z = -.72; z < .73; z += .09) for (const e of [-.11, 0, .11]) { const h = boardY(z, m0, m1, m2) - .012, pt = { x: o.x + f.x * z + u.x * h + sx * e, z: o.z + f.z * z + u.z * h + sz * e }, q = nearR(rail, pt); if (q && q.s > .1 && q.s < rail.len - .1 && Math.abs(q.d) < rail.r - .01) worst = Math.max(worst, q.y - (o.y + f.y * z + u.y * h + sy * e)); }
+        }, { kind, steep: 10, p, ...o });
+      }
+      ok('the board as it is drawn never sinks into the top of a box, leaned in a bend or shoved', worst < .03 && frames > 500, `${(worst * 100).toFixed(1)} cm at most in ${frames} frames on a box`);
     }
   }
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

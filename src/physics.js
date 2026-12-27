@@ -59,7 +59,7 @@ const BODY = .86, TALL = .96, FOLD = .40, LOW = .50, legOf = c => TALL - FOLD * 
 const SPIN = 15.5, FLIP = 24; // the most a full throw of the shoulders gives: a spin and a flip, kg m2/s
 // on a rail. FALL: how fast a body tips over, 1/s. HIP: how far out a swing of hips and arms can catch it, m. FEEL: how firmly the feet answer. LEAN: from here on nobody comes back, m. If0: how hard it is to tip, kg m2
 const FALL = 3.22, HIP = .13, FEEL = 1.9, LEAN = .40, If0 = 7, PUSH = .30 /* how far a full stick can shove the feet out from under the weight, m */, LUG = { box: 3.2, wood: 2.4, log: 2 } /* how fast shoulders held over bring the board round after them, rad/s */, vq = (v, q, hl) => (v.x * -q.tz + v.z * q.tx) / hl;
-const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), UP = new V3(0, 1, 0), _q = new Q(), _m = new Matrix4(), _qf = new Q(), _u = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _r = new V3(), _t = new V3(), _v = new V3(), _l = new V3(), FLY = { up: 0, head: 0, turn: 0, per: 1, r: [0, 0, 0] }, J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), UP = new V3(0, 1, 0), _q = new Q(), _m = new Matrix4(), _qf = new Q(), _u = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _r = new V3(), _t = new V3(), _v = new V3(), _l = new V3(), _bf = new V3(), _bu = new V3(), _br = new V3(), FLY = { up: 0, head: 0, turn: 0, per: 1, r: [0, 0, 0] }, J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
 // how far a board has to be on edge for this part of all the snow can hold, radians: the other way round of eng in ground()
 const bite = (sn, k) => sn.from + (sn.to - sn.from) * (.5 - Math.sin(Math.asin(1 - 2 * clamp(k)) / 3));
@@ -82,7 +82,7 @@ export class Rider {
     this.f.normalize(); this.mode = 'ground'; this.basis(); this.L.set(0, 0, 0); this.w.set(0, 0, 0); this.B.set(0, 0, 0); this.Lw.set(0, 0, 0); this.arms.set(0, 0, 0);
     Object.assign(this, {
       yawRate: 0, edge: 0, edgeV: 0, press: 0, crouch: .25, crouchV: 0, crouchRate: 0, twist: 0, twistV: 0, dTwist: 0, Lspin: 0, sw: 1, load: 1, popT: 0, popAcc: 0, popV: 0, popped: -9,
-      airT: 0, landT: 9, sketch: 0, wobble: 0, grab: null, grabbed: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, own: 0, pick: 0, leg: .9, rail: null, prop: null, ryv: 0, ryw: 0, wu: 0, flick: 0, rx0: 0, toRail: null, rl: 0, rlv: 0, ry: 0, tuck: 0, railCd: 0, tLand: 9, slip: 0, skid: 0, carveG: 0, speed: 0,
+      airT: 0, landT: 9, sketch: 0, wobble: 0, grab: null, grabbed: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, own: 0, pick: 0, leg: .9, rail: null, prop: null, struckT: -9, ryv: 0, ryw: 0, wu: 0, flick: 0, rx0: 0, toRail: null, rl: 0, rlv: 0, ry: 0, tuck: 0, railCd: 0, tLand: 9, slip: 0, skid: 0, carveG: 0, speed: 0,
       catchT: 0, stuck: 0, prevRt: 0, flip0: 0, fix: 0, path: 0, cap: 1, extra: 1, landImpact: 0, airH: 0, kappa: 0, brake: 0, spin: 0, inv: 0, upside: false, minUp: 1, flipA: 0, rollA: 0, bal: 0, wallAir: false, Is: 2.3, If: 7.6,
       // sup: where along the board (+ nose) the weight rests. pit, rol: the board's own tilt, nose up and right side up. lf, lr: how far the body leans off balance
       sup: 0, pit: 0, pitV: 0, rol: 0, rolV: 0, lf: 0, lfv: 0, lr: 0, lrv: 0, over: 0, end: 0, pressed: false, turned: 0, nol: 0, aimF: 0, aimR: 0, aimZ: 0,
@@ -676,7 +676,8 @@ export class Rider {
     } else z = zAl;
     const x = z - S.sup, P = _d.copy(p).addScaledVector(f, x), q = nearRail(R, P); if (!q) return null;
     P.y += S.pit * x + 1.75 * Math.max(0, Math.abs(z) - .585) ** 2; // nose and tail turn up
-    let dy = P.y - q.y; const dy0 = dy;
+    const fat = R.kind === 'tube' || R.kind === 'log', wide = .13 * Math.abs(al), round = o => { const c = Math.min(R.r, Math.max(0, Math.abs(o) - wide)); return R.r - Math.sqrt(R.r * R.r - c * c); }, dome = fat ? round(q.d) : 0; // a trunk or a pipe falls away to its sides: off its middle the base meets it lower down
+    let dy = P.y - q.y + dome; const dy0 = dy;
     // Check lowest board point over the actual top surface so a pitched board cannot pass through while z is higher
     let s0 = z0, s1 = z1;
     if (flat && Math.abs(lf) > 1e-4) { const a = (-W - d) / lf + S.sup, b = (W - d) / lf + S.sup; s0 = Math.max(z0, Math.min(a, b)); s1 = Math.min(z1, Math.max(a, b)); }
@@ -684,16 +685,16 @@ export class Rider {
       for (const zz of [clamp(S.sup, s0, s1), slp > 0 ? s0 : s1]) {
         if (Math.abs(zz - z) < .04) continue;
         const xx = zz - S.sup, Qp = _b.copy(p).addScaledVector(f, xx), qq = nearRail(R, Qp);
-        if (qq) { const d2 = Qp.y + S.pit * xx + 1.75 * Math.max(0, Math.abs(zz) - .585) ** 2 - qq.y; if (d2 < dy) dy = d2; }
+        if (qq) { const d2 = Qp.y + S.pit * xx + 1.75 * Math.max(0, Math.abs(zz) - .585) ** 2 - qq.y + (fat ? round(qq.d) : 0); if (d2 < dy) dy = d2; }
       }
     }
     const along = v.x * q.tx + v.y * q.ty + v.z * q.tz, vy = v.y + (S.mode === 'air' ? _c.crossVectors(S.w, _b.copy(P).sub(S.c)).y - S.legV * S.u.y : 0);
-    return { q, q0, d, sc, z, x, lf, al, ox, oz, along, dy, dy0, vn: q.ty * along - vy, lat: v.x * ox + v.z * oz, across: Math.abs(lf) > .3 };
+    return { q, q0, d, sc, z, x, lf, al, ox, oz, along, dy, dy0, dome, inn: half - Math.min(Math.abs(d + (z0 - S.sup) * lf), Math.abs(d + (z1 - S.sup) * lf)) /* how far in from its side the board reaches over it, at the end that reaches furthest */, vn: q.ty * along - vy, lat: v.x * ox + v.z * oz, across: Math.abs(lf) > .3 };
   }
   checkRail(I) {
-    const S = this; if (S.prop && S.propped()) return; if (S.railCd > 0) return; const list = S.ter.near(S.p.x, S.p.z); if (!list) return; const { p, v } = S, A = S.assist, air = S.mode === 'air', hard = (air ? 3 : lerp(2.2, 3.4, smooth(.3, .85, A.lvl))) * (A.lvl > 1 ? 1.5 : 1);
+    const S = this; if (S.prop && S.propped()) return; const cool = S.railCd > 0 /* just off one: no getting back on for a moment, but its sides are as hard as ever */, list = S.ter.near(S.p.x, S.p.z); if (!list || cool && S.t - S.struckT < .055) return; /* knocked off a tip, the board is on its way up and clear */ const { p, v } = S, A = S.assist, air = S.mode === 'air', hard = (air ? 3 : lerp(2.2, 3.4, smooth(.3, .85, A.lvl))) * (A.lvl > 1 ? 1.5 : 1);
     for (const o of list) for (const R of o.rails) {
-      if (R === S.prop) continue; const m = S.meet(R); let deep = 0, side = 0, into = 0, gap = 0;
+      if (R === S.prop) continue; const m = S.meet(R); let deep = 0, side = 0, into = 0, gap = 0, low = false;
       if (m) {
         if (m.dy > .012) continue; const depth = -Math.max(m.dy, m.dy0) - Math.max(0, m.vn) * DT * 1.5, end = !m.across && m.sc < .02, tip = m.across && Math.abs(m.z) > .56;
         // The base has to come down on it. All that rides up is the turned-up nose, onto the end of the rail, and an edge that is no lower than the round of the steel
@@ -701,7 +702,7 @@ export class Rider {
         const up = air && (m.vn > -.2 || flat && m.sc >= .02 && v.y < -1.2) && onTop ? (flat ? .085 : .06) : !m.across && m.sc < .7 && m.sc > -.8 ? .035 : R.kind === 'round' ? .03 : .022;
         if (m.vn < -.6 && (!flat || m.sc < .02 || v.y > -1.2 || m.dy > -.015) && depth < up) continue;
         if (depth < up) {
-          const k = clamp((depth - .012) / (up - .012));
+          if (cool) continue; const k = clamp((depth - .012) / (up - .012));
           if (!m.across && (m.sc < .02 || m.sc > R.len - .02)) {
             if (air && m.sc > -.45 && m.sc < .02 && m.q.s > .02 && m.vn > 0 && m.along > 1 && Math.abs(m.lat) <= Math.abs(m.along) * 1.3 + 1.5) return S.lock(R, m, I, k);
             const a = R.pts[0], b = R.pts[R.pts.length - 1], drop = m.along * ((b[1] - b[3]) - (a[1] - a[3])) / R.len - v.y;
@@ -710,25 +711,30 @@ export class Rider {
           }
           return tip || Math.abs(m.lat) > Math.abs(m.along) * 1.3 + 1.5 || Math.abs(m.along) < 1 ? S.strike(R, m, k) : S.lock(R, m, I, k);
         }
-        const thick = R.kind === 'tube' ? R.r * 2 : .3;
-        deep = depth; if (depth < thick) { side = -Math.sign(m.across ? m.z * m.lf || 1 : -m.d || 1); gap = m.across ? (TIP - Math.abs(m.z)) * Math.abs(m.lf) : R.r + .13 - Math.abs(m.d); if (end && m.along > hard) return S.bail('Hit the end of the rail'); }
+        const body = R.kind === 'tube' || R.kind === 'log' ? R.r * 2 : .3; let thick = R.kind === 'box' ? (R.skirt ??= clamp(Math.max(...R.pts.map(a => a[1] - S.ter.ground(a[0], a[2]))) * .55, .16, .34)) + .05 /* the skirts down its sides, as they are built (render/parkBuild.js) */ : body; if (R.kind !== 'round' && R.kind !== 'wood') { const g = m.q.y - S.ter.ground(m.q.x, m.q.z); if (g < thick + .25) thick = g + .1; } // what stands low has its skirts in the snow, or lies in it: nothing of a board goes in under that
+        deep = depth; if (depth + m.dome < thick) { low = depth + m.dome >= body; /* this far down it is the nose or the tail that has got in under it, along the snow */ side = -Math.sign(m.across ? m.z * m.lf || 1 : -m.d || 1); gap = m.across ? (TIP - Math.abs(m.z)) * Math.abs(m.lf) : m.inn; if (end && !low && m.along > hard) return S.bail('Hit the end of the rail'); }
       } else if (R.kind === 'tube') continue;
       if (!side) continue;
       const q = m?.q || nearRail(R, p), hl = Math.hypot(q.tx, q.tz) || 1, ox = -q.tz / hl, oz = q.tx / hl; into = -(v.x * ox + v.z * oz) * side;
-      if (into > hard) return S.bail('Clipped the rail');
+      if (into > hard) { if (!(low && m.across && Math.abs(m.z) > .4 && m.z * v.dot(S.f) < 0)) return S.bail('Clipped the rail'); into = 0; } // down there, the tip that trails is only dragged past it, and is pushed clear
       if (into > 0) { v.x += ox * side * into * 1.25; v.z += oz * side * into * 1.25; if (into > .5) { S.emit('clank', { v: 1 + into, kind: R.kind, dx: ox * side, dz: oz * side }); S.sketch = Math.max(S.sketch, .2 + into * .12); if (air) S.L.addScaledVector(_c.crossVectors(UP, _b.set(ox * side, 0, oz * side)), -into * 1.6); else S.lrv -= clamp(into, 0, 3) * Math.sign(S.r.x * ox * side + S.r.z * oz * side) * .8; } }
-      const e = Math.min(gap, 2.2 * DT); p.x += ox * side * e; p.z += oz * side * e; if (air) { S.c.x += ox * side * e; S.c.z += oz * side * e; }
+      const e = Math.max(0, Math.min(gap, 2.2 * DT)); p.x += ox * side * e; p.z += oz * side * e; if (air) { S.c.x += ox * side * e; S.c.z += oz * side * e; } else if (into > 0) S.along(ox * side, oz * side, 0);
     }
   }
   // Whoever leaves a rail still has the board over it for a moment, and steel does not let a base through. A pop, a hop or a float leaves it there for the blink of an eye before it can stand on it again (propK 0). Off the end, the tail
   // rests on it until it is past (1). Tipped off it (2), the board stays on top until it has slid or been pulled off the side, and the weight goes on over, turning on that board: gone right over with the board still up there, you are
   // down on the rail. Returns true when that happened
-  propped() {
-    const S = this, R = S.prop; if (!S.propK && S.railCd <= 0) { S.prop = null; return false; } const m = S.meet(R); if (!m || m.dy > .15) { if (S.railCd <= 0) S.prop = null; /* off it or up over it, and from now on a board that comes back is one that comes down on it */ return false; }
-    let dy = m.dy; if (m.across && R.kind !== 'box' && R.kind !== 'wood') { const s = S.f.y + S.pit; dy -= R.r * (Math.sqrt(1 + s * s) - 1); } /* a board lying tipped across something round touches it on its shoulder, not on its top */ if (!m.across) { const k = S.r.x * m.ox + S.r.z * m.oz; if (Math.abs(k) > .5) dy = Math.min(dy, m.dy0 + S.r.y * clamp(-m.d / k, -.13, .13)); } // along it the board has a width, and tipped with you one edge of it is the lower
-    if (dy >= 0) return false;
-    const q = m.q, n = _a.set(-q.tx * q.ty, 1 - q.ty * q.ty, -q.tz * q.ty).normalize(), vn = S.v.dot(n); S.p.y -= dy; S.c.y -= dy; if (vn < 0) S.v.addScaledVector(n, -vn); if (S.legV > 0) S.legV = 0;
+  propped(first) {
+    const S = this, R = S.prop; if (!S.propK && S.railCd <= 0) { S.prop = null; return false; } const h = S.above(R), q = h === null ? null : nearRail(R, S.p);
+    if (!q || h > .15 || h < -.09 && !first) { if (S.railCd <= 0 || h < 0) S.prop = null; /* off it or up over it, and from now on a board that comes back is one that comes down on it. Or down beside it, and only a corner has swung in under its top */ return false; } if (h >= 0) return false;
+    const n = _a.set(-q.tx * q.ty, 1 - q.ty * q.ty, -q.tz * q.ty).normalize(), vn = S.v.dot(n); S.p.y -= h; S.c.y -= h; if (vn < 0) S.v.addScaledVector(n, -vn); if (S.legV > 0) S.legV = 0;
     if (S.propK > 1 && S.u.y < .56) { S.bail('Tipped off the rail'); return true; } return false;
+  }
+  // The base as it is drawn (pose.js), from nose to tail and from edge to edge, tipped and rolled as it is: how far the lowest of it that is over a rail is above the top of that rail, minus when it is below. null when no part of the board is over it
+  above(R) {
+    const S = this, p = S.p, a = S.edge - S.rol, cp = Math.cos(S.pit), sp = Math.sin(S.pit), ca = Math.cos(a), sa = Math.sin(a), f = _bf.copy(S.f).multiplyScalar(cp).addScaledVector(S.u, sp), u = _bu.copy(S.u).multiplyScalar(cp).addScaledVector(S.f, -sp), r = _br.copy(S.r).multiplyScalar(ca).addScaledVector(u, -sa); u.multiplyScalar(ca).addScaledVector(S.r, sa); let h = null;
+    for (let z = -.72; z < .73; z += .12) { const x = z - S.sup, k = Math.abs(sa) * .11 + 1.75 * Math.max(0, Math.abs(z) - .585) ** 2; for (let e = -.11; e < .12; e += .11) { const top = railTop(R, p.x + f.x * x + u.x * k + r.x * e, p.z + f.z * x + u.z * k + r.z * e); if (top === -Infinity) continue; const d = p.y + f.y * x + u.y * k + r.y * e - top; if (h === null || d < h) h = d; } }
+    return h;
   }
   // only a tip caught it: the board gets knocked, and you come off on the side you came from
   strike(R, m, k) {
@@ -738,7 +744,7 @@ export class Rider {
     if (m.dy < 0) { const lift = Math.min(-m.dy, .08); S.p.y += lift; if (S.mode === 'air') S.c.y += lift; }
     if (S.mode === 'air') S.L.add(_c.crossVectors(_b.copy(S.f).multiplyScalar(m.x), UP).multiplyScalar(J * .45)); S.pitV = clamp(S.pitV + end * vn * 1.5, -7, 7);
     if (m.across) { const s = -Math.sign(m.z * m.lf || 1), a = Math.max(0, .9 - (v.x * m.ox + v.z * m.oz) * s); v.x += m.ox * s * a; v.z += m.oz * s * a; } else v.multiplyScalar(1 - .1 * k);
-    S.sketch = Math.max(S.sketch, .5); S.railCd = .05; S.legV -= vn; S[end > 0 ? 'bnV' : 'btV'] += (vn + k) * 14; const h = Math.hypot(v.x - vx, v.z - vz) || 1; S.emit('clank', { v: 1.4 + vn * .8 + k * 2, kind: R.kind, at: m.z, tip: true, dx: (v.x - vx) / h, dz: (v.z - vz) / h });
+    S.sketch = Math.max(S.sketch, .5); S.railCd = .05; S.struckT = S.t; S.legV -= vn; S[end > 0 ? 'bnV' : 'btV'] += (vn + k) * 14; const h = Math.hypot(v.x - vx, v.z - vz) || 1; S.emit('clank', { v: 1.4 + vn * .8 + k * 2, kind: R.kind, at: m.z, tip: true, dx: (v.x - vx) / h, dz: (v.z - vz) / h });
   }
   lock(R, m, I, clip = 0) {
     const S = this, { v } = S, q = m.across ? m.q : m.q0, vs = v.x * q.tx + v.y * q.ty + v.z * q.tz; if (Math.abs(vs) < 1) return;
@@ -751,7 +757,7 @@ export class Rider {
     const fT = S.f.clone().addScaledVector(nr, -S.f.dot(nr)).normalize(), wu = inAir ? _c.crossVectors(S.w, S.u).multiplyScalar(S.leg).clone() : new V3(), lead = S.r.dot(_b.set(q.tx, 0, q.tz)) * way; // wu: how fast the body is tipping over the feet as they touch
     if (m.across) { S.p.addScaledVector(S.f, m.x); S.sup = m.z; } else S.sup = clamp(S.sup, -.54, .54);
     Object.assign(S, {
-      rail: R, rs: clamp(q.s, .02, Math.max(.02, R.len - .02)), rv: vs, mode: 'rail', rl: q.d, ry: clamp(m.across ? m.dy : S.p.y - q.y - S.rise(pit), -.08, .28), bal: 0, balV: 0, railT: 0, home: (inAir ? S.tkSw : S.sw) < 0 ? Math.PI : 0, railSpin: 0, railDwell: {}, railStill: 0, railSq: 0, railSqT: 0, spike: Math.max(0, vn), ryv: vn > 1.6 && !clip ? vn * .1 : 0,
+      rail: R, rs: clamp(q.s, .02, Math.max(.02, R.len - .02)), rv: vs, mode: 'rail', rl: q.d, ry: clamp(m.across ? m.dy - m.dome : S.p.y - q.y - S.rise(pit), -.08, .28), bal: 0, balV: 0, railT: 0, home: (inAir ? S.tkSw : S.sw) < 0 ? Math.PI : 0, railSpin: 0, railDwell: {}, railStill: 0, railSq: 0, railSqT: 0, spike: Math.max(0, vn), ryv: vn > 1.6 && !clip ? vn * .1 : 0,
       grab: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, edge: 0, popT: 0, landImpact: clamp(vn / 7), crouch: inAir ? bent(S.leg) : S.crouch, hit: Math.max(0, vn), brace: G, hold: G + vn * vn / (2 * Math.max(.12, S.leg - .53)) * 1.1, airT: 0, load: 1, gl: 1, pit: clamp(pit, -.5, .5), rol: clamp(rol, -.5, .5), slipped: false, cleanOff: false, railClip: clip, psh: 0, pfx: 0, swung: 0, turnG: 0, railOffCenter: 0, railPressT: 0,
     });
     S.pitV = clamp(pv + (m.across ? m.z * vn * 2.4 : -Math.sign(pit) * vn * .5), -7, 7); S.rolV = clip * 3 * Math.sign(rol || 1); if (clip) S.sketch = Math.max(S.sketch, .35 + .4 * clip);
@@ -825,7 +831,7 @@ export class Rider {
     if (!off) return;
     S.railCd = fell ? .22 : wantOff ? .18 : .05; const names = Object.entries(S.railDwell).filter(a => a[1] > .1).map(a => a[0]);
     S.emit('railOff', { names, time: S.railT, len: Math.abs(S.rv) * S.railT, spin: S.railSpin / DEG, into: S.landedTo, fell, full: gone || S.popAcc > 0, still: S.railStill / Math.max(.2, S.railT), sq: S.railSqT > .15 ? S.railSq / S.railSqT : 1, kind: R.kind, sw: S.sw, clip: S.railClip, pressT: S.railPressT, offCenter: S.railOffCenter, cleanOff: wantOff });
-    if (gone) { S.p.addScaledVector(S.v, DT * 2); S.c.addScaledVector(S.v, DT * 2); } const c0 = _g.copy(S.c), tipK = wantOff ? .25 : 1, ax = _h.copy(S.rt).multiplyScalar(way * (S.lyv - S.bv) / S.leg * If0 * tipK).addScaledVector(_e.set(S.latx, 0, S.latz), S.lxv * way / S.leg * If0 * tipK).clone(); S.com(); S.co.add(c0).sub(S.c); S.bal = 0; S.rail = null; S.takeoff(I, true); S.L.add(ax); S.prop = R; S.propK = gone ? 1 : fell || wantOff ? 2 : 0; S.propped(); // tipping over goes on in the air at the speed it had
+    if (gone) { S.p.addScaledVector(S.v, DT * 2); S.c.addScaledVector(S.v, DT * 2); } const c0 = _g.copy(S.c), tipK = wantOff ? .25 : 1, ax = _h.copy(S.rt).multiplyScalar(way * (S.lyv - S.bv) / S.leg * If0 * tipK).addScaledVector(_e.set(S.latx, 0, S.latz), S.lxv * way / S.leg * If0 * tipK).clone(); S.com(); S.co.add(c0).sub(S.c); S.bal = 0; S.rail = null; S.takeoff(I, true); S.L.add(ax); S.prop = R; S.propK = gone ? 1 : fell || wantOff ? 2 : 0; S.propped(true); // tipping over goes on in the air at the speed it had
   }
   // Standing on steel is an inverted pendulum (capture point: Pratt et al. 2006, Stephens 2007). The reflexes do not hold it up, they only slow the fall: how much is the level. What is left is a slow tipping for the left stick to answer, about as
   // quick as a hand can follow (the critical tracking task of Jex, McDonnell and Phatak, 1966: one over the reaction time). No lean holds itself and nothing brings you back to the middle. On a box the feet are wide enough to stand on, up to its edge.
@@ -923,6 +929,15 @@ function nearRail(R, p) {
 // how hard a bend a little way on will push sideways at speed v, m/s2, + to the right of the rail. Nobody leans further than a good half g
 const bentBy = R => R.pts.length > 5 ? R.len / (R.pts.length - 1) / 2 : 0; // a bent tube is drawn as a row of straight pieces. Measured over the length of one piece it bends evenly, with no corners to trip on
 const curveAt = (R, s, v) => { if (R.pts.length < 5) return 0; const l = bentBy(R), h = d => { const q = clamp(s + v * d, 0, R.len), a = railAt(R, q - l), b = railAt(R, q + l); return Math.atan2(b.x - a.x, a.z - b.z); }; return clamp(Math.abs(v) * wrap(h(.32) - h(.10)) / .22, -7, 7); };
+// The top of what a rail is made of, seen from straight above a point: how high it is there, or -Infinity where none of it is under that point. A box is flat from edge to edge, a tube or a trunk is round
+export function railTop(R, x, z) {
+  let best = 1e9, y = -Infinity; const n = R.pts.length - 1, flat = R.kind === 'box' || R.kind === 'wood', rr = R.r * R.r;
+  for (let i = 0; i < n; i++) {
+    const a = R.pts[i], b = R.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], t0 = ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1e-6), t = clamp(t0), ex = x - a[0] - dx * t, ez = z - a[2] - dz * t, d = ex * ex + ez * ez; if (d >= best) continue;
+    best = d; y = d > rr || i === 0 && t0 < 0 || i === n - 1 && t0 > 1 ? -Infinity : a[1] + (b[1] - a[1]) * t - (flat ? 0 : R.r - Math.sqrt(rr - d));
+  }
+  return y;
+}
 export function railAt(R, s) {
   let i = 0; while (i < R.pts.length - 2 && s > R.S[i + 1]) i++; const a = R.pts[i], b = R.pts[i + 1], len = R.S[i + 1] - R.S[i] || 1e-6, t = (s - R.S[i]) / len;
   return { x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), z: lerp(a[2], b[2], t), tx: (b[0] - a[0]) / len, ty: (b[1] - a[1]) / len, tz: (b[2] - a[2]) / len };
