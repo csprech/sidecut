@@ -1,7 +1,7 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, run, ease, plough, spent, resist, slog, plunge, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js'; import { ahead, REACH } from './roll.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, run, ease, plough, spent, resist, slog, plunge, plungePitch, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js'; import { ahead, REACH } from './roll.js'; import { BOARD_FEM } from './boardData.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
 const HALF_X = 512, HALF_Z = 1024, LAST = 700;
@@ -322,9 +322,9 @@ export class Rider {
   }
   // What the board does under all this. It is a springy plank held at two points: where it rests and how hard the feet push decide how it bends, and a knock leaves it humming
   flexing(dt) {
-    const S = this, EI = lerp(85, 165, S.setup.flex), N = MASS * G * clamp(S.load, 0, 6), z = S.sup, a = Math.abs(z), sg = Math.sign(z) || 1, w = 2 * Math.PI * lerp(8.5, 13, S.setup.flex); let m = 0, e = 0;
-    if (S.mode === 'rail') { const s2 = Math.sin(S.ryw) ** 2; if (a < FEET) m = -.5 * N * (FEET * FEET - z * z) / (2 * FEET) / EI * s2; else { m = .26 * N * (a - FEET) / EI; e = .52 * N * (a - FEET) / EI; } if (S.arch && a < FEET) { const k = clamp(S.arch, -1, 1) * Math.min(1, .25 * N * FEET / EI / Math.abs(S.arch)); m -= k; e -= k * .5; } } // the board follows a crest or a hollow as far as the weight can bend it
-    else if (S.mode === 'ground') { m = e = clamp((S.gl - S.n.y) * G / Math.max(16, S.speed * S.speed), -.05, .22) + Math.abs(S.kappa) * Math.abs(Math.sin(S.edge)) * .9; if (a > FEET * .6) { const o = Math.max(0, a - FEET * .6); m += .20 * N * o / EI; e += .40 * N * o / EI; } }
+    const S = this, fl = clamp(S.setup.flex), EI = fl < .5 ? lerp(BOARD_FEM.eiMid[0], BOARD_FEM.eiMid[1], fl * 2) : lerp(BOARD_FEM.eiMid[1], BOARD_FEM.eiMid[2], (fl - .5) * 2), eiTip = fl < .5 ? lerp(BOARD_FEM.eiTip[0], BOARD_FEM.eiTip[1], fl * 2) : lerp(BOARD_FEM.eiTip[1], BOARD_FEM.eiTip[2], (fl - .5) * 2), f0 = fl < .5 ? lerp(BOARD_FEM.f0[0], BOARD_FEM.f0[1], fl * 2) : lerp(BOARD_FEM.f0[1], BOARD_FEM.f0[2], (fl - .5) * 2), N = MASS * G * clamp(S.load, 0, 6), z = S.sup, a = Math.abs(z), sg = Math.sign(z) || 1, w = 2 * Math.PI * (f0 * .74); let m = 0, e = 0;
+    if (S.mode === 'rail') { const s2 = Math.sin(S.ryw) ** 2; if (a < FEET) m = -.5 * N * (FEET * FEET - z * z) / (2 * FEET) / EI * s2; else { m = .26 * N * (a - FEET) / EI; e = .52 * N * (a - FEET) / eiTip; } if (S.arch && a < FEET) { const k = clamp(S.arch, -1, 1) * Math.min(1, .25 * N * FEET / EI / Math.abs(S.arch)); m -= k; e -= k * .5; } } // the board follows a crest or a hollow as far as the weight can bend it
+    else if (S.mode === 'ground') { m = e = clamp((S.gl - S.n.y) * G / Math.max(16, S.speed * S.speed), -.05, .22) + Math.abs(S.kappa) * Math.abs(Math.sin(S.edge)) * .9; if (a > FEET * .6) { const o = Math.max(0, a - FEET * .6); m += .20 * N * o / EI; e += .40 * N * o / eiTip; } }
     if (S.popT > 0 && S.mode !== 'air') { const k = -S.nol * S.sw * .55; if (k > 0) S.btV += k * 95 * dt * 4; else S.bnV -= k * 95 * dt * 4; m += .12; } // loading the tail before it snaps
     const tn = e * (sg > 0 || a < .05 ? 1 : 0), tt = e * (sg < 0 || a < .05 ? 1 : 0), loose = S.mode === 'air' ? .055 : .16, jolt = clamp(S.hit - G * dt, 0, 4);
     S.bmV += ((m - S.bm) * w * w - 2 * loose * 1.4 * w * S.bmV) * dt - jolt * 1.2; S.bnV += ((tn - S.bn) * w * w - 2 * loose * w * S.bnV) * dt - jolt * 4.5; S.btV += ((tt - S.bt) * w * w - 2 * loose * w * S.btV) * dt - jolt * 4.5;
@@ -415,7 +415,8 @@ export class Rider {
       const resistance = q ? lerp(digging, 1 + .3 * (digging - 1), q.gain) * q.dragScale : digging;
       if (S.sink > .002) drag += S.sink * (G * clamp(S.nl, 0, 3) / 3.4 * ease(sp, S.snowD) + .049 * sp * sp) * resistance;
       if (thru > .02) drag += thru * (1.1 + .06 * sp);
-      drag += plough(d * smooth(.05, .5, S.snowD), S.sideA, sp) * (q ? 1 - .55 * q.pack + .3 * q.bank : 1);
+      drag += plough(d * smooth(.05, .5, S.snowD), S.sideA, sp) * (q ? (q.ploughScale ?? 1) * (1 - .55 * q.pack + .3 * q.bank) : 1);
+      if (q?.rimDeflect) v.addScaledVector(r, q.rimDeflect * dt);
     }
     if (S.dive > .02) { const a = Math.min(slog(S.dive, sp, sp > .5 ? vl / sp : 0) * (1 + 2.5 * smooth(.08, .5, -S.pit * Math.sign(vf))), sp * 40), k = a * dt * .3 / Math.max(1, sp); /* nose first it digs in */ drag += a; S.wad = a; S.lrv += vl * k; } else S.wad = 0;
     if (S.landT < 1.6) drag += 7.5 * smooth(.30, .62, Math.hypot(S.lf, S.lr)) * smooth(2, 6, sp); /* a hand, a hip or the end of the board ploughs along until the body is back over it */
@@ -475,7 +476,7 @@ export class Rider {
     else { S.diveV = Math.max(was - 9 * dt, -clamp(S.speed * (.13 - .12 * over), .35, 3) * smooth(0, .12, S.dive)); S.dive += S.diveV * dt; if (S.dive < .004) S.dive = S.diveV = 0; }
     S.hit = Math.max(0, gn * dt - S.diveV + was); S.gl = damp(S.gl, clamp(S.hit / dt / G, 0, 6), 26, dt);
     // The snow holds the board and the body goes on. A rider can press on the nose or on the tail to stay up, no further out than the board is long: leaning too far forward it goes over the front, too far back and the seat is in the snow
-    { const way = S.v.dot(S.f) < 0 ? -1 : 1, at = S.wad * (1 - .55 * S.dive), an = Math.max(S.Fl, gn + 1.2 * S.wad), to = clamp(S.press * S.sw * .3 - Math.atan2(at, an) * lerp(.6, 1, clamp(A.lvl)), -.6, .4), own = 46 * (to - over) - 6.4 * S.lfv * way, k = lerp(.36, .5, clamp(A.lvl)), h = S.leg + .12; S.lfv += way * (clamp(own, (an * (over - k) + at) / h, (an * (over + k * .85) + at) / h) - own + 46 * to) * smooth(.02, .2, S.dive) * dt; }
+    { const way = S.v.dot(S.f) < 0 ? -1 : 1, at = S.wad * (1 - .55 * S.dive), an = Math.max(S.Fl, gn + 1.2 * S.wad), mpmP = plungePitch(Math.max(4, was), S.speed, U, clamp(over * 12, -8, 8)), to = clamp(S.press * S.sw * .3 - Math.atan2(at, an) * lerp(.6, 1, clamp(A.lvl)) + mpmP * .035, -.58, .42), own = 46 * (to - over) - 6.4 * S.lfv * way, k = lerp(.36, .5, clamp(A.lvl)), h = S.leg + .12; S.lfv += way * (clamp(own, (an * (over - k) + at) / h, (an * (over + k * .85) + at) / h) - own + 46 * to) * smooth(.02, .2, S.dive) * dt; }
     if (over > lerp(.62, .74, clamp(A.lvl)) && S.dive > .12) { S.bail('Went over the front', S.res); return true; } if (Math.abs(S.lr) > .7 && S.dive > .12) { S.bail('Lost it on the landing', S.res); return true; }
     if (over < -.6 && S.landT < .7 && !S.sat) { S.sat = true; S.folded(1.6); }
   }

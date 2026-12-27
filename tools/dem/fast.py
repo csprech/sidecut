@@ -262,3 +262,20 @@ def crumble(h, c, steepest, rate):
                 elif d < -L: t += d + L
             r[y, x] = h[y, x] + rate * t / 8
     return r
+
+# Optional NVIDIA Warp CUDA backend for per-cell DEM kernels.
+# Enable explicitly with DEM_GPU=1 (or disable with DEM_GPU=0; default auto uses CUDA when warp is installed).
+GPU_ACTIVE = False
+if os.environ.get('DEM_GPU', 'auto').lower() not in ('0', 'false', 'off', 'no'):
+    try:
+        import fast_warp as _gpu
+        if _gpu.available():
+            calm = _gpu.calm
+            shelter = _gpu.shelter
+            slopes = _gpu.slopes
+            fall = _gpu.fall
+            comb = _gpu.comb
+            crumble = _gpu.crumble
+            GPU_ACTIVE = True
+    except Exception:
+        pass

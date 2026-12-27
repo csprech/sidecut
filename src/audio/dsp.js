@@ -4,6 +4,7 @@
 // Wind in the ears: turbulence noise for each ear, some 13 dB louder per doubling of the airspeed, dulled by a hood or a helmet. An ear that faces the wind lies where the air comes to rest and hears least; beside the stream it hears the air tear off the head; in the lee it lies in the wake, 5 dB louder than the other one and dull (as measured on cyclists, Seidman et al. 2017).
 // Every part has its own place: the two ends of the board, the body, the rail, the machines, the people. audio/place.js brings each of them to the two ears.
 import { HeliSound } from './heli.js'; import { Place, Side, wait } from './place.js'; import { Company, CO, CN, blow } from './company.js';
+import { BOARD_FEM } from '../boardData.js';
 const BL = 32, HB = 16, NB = 20, LOW = 13 /* bands under 3 kHz, worked out at half the rate */, ER = 500, TAU = Math.PI * 2, C = 328, EB = 131072, LAY = ['glide', 'carve', 'skid', 'ice', 'soft', 'rail', 'flap'], F0 = Array.from({ length: NB }, (_, i) => 60 * (14000 / 60) ** (i / (NB - 1))), LR = Math.log(14000 / 60) / (NB - 1), OCT = LR / Math.LN2;
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, amp = d => Math.exp(d * .11512925464970229), dB = a => 20 * Math.log10(a > 1e-6 ? a : 1e-6), sumdB = (a, b) => 10 * Math.log10(10 ** (a / 10) + 10 ** (b / 10));
 const bed = L => L > -26 ? -26 + (L + 26) * .62 : L, loud = d => (d > 6 ? Math.pow(6 / d, .85) : 1 + (6 - d) * .035) * (d < 3 ? Math.pow(3 / Math.max(d, .5), .3) : 1) /* how loud something is by its distance, metres */, side = az => (.65 + .35 * Math.cos(az)) / .851;
@@ -14,7 +15,9 @@ export const P = Object.fromEntries(NAMES.map((k, i) => [k, i])); P.co = P.tap +
 export const OWN = P.gale; // everything before this one belongs to the rider and is kept for the replay; the rest depends on the camera and the place
 export const M = { none: 0, ground: 1, air: 2, rail: 3, fall: 4, foot: 5, sled: 6 };
 export const K = Object.fromEntries('pop land slap railOn railOff clank fall body helmet step cut scoop pat strap tick beep tone puff thump cheer gasp bird whoop tower pass crash claps breath whump creak crack bag crust splash scrape fold snap drop mate map'.split(' ').map((k, i) => [k, i + 1])), NE = 8;
-const PLATE = [[62, .30, .20], [98, .28, .32], [147, .24, .5], [205, .20, .8], [262, .17, 1.05], [345, .15, 1.2], [452, .12, 1.3], [610, .10, 1.25], [830, .075, 1], [1130, .055, .7]], BOX = [[92, .10, .5], [168, .09, .8], [243, .08, 1], [334, .07, .95], [466, .055, .8], [640, .045, .65], [905, .035, .5], [1290, .026, .34], [1830, .02, .2]], LOG = [[118, .07, .7], [214, .06, 1], [327, .05, 1], [488, .04, .8], [702, .032, .6], [1040, .024, .4], [1490, .018, .24]];
+const PLATE_BASE = [[62, .30, .20], [98, .28, .32], [147, .24, .5], [205, .20, .8], [262, .17, 1.05], [345, .15, 1.2], [452, .12, 1.3], [610, .10, 1.25], [830, .075, 1], [1130, .055, .7]];
+const PLATE = PLATE_BASE.map(([f, t, w], i) => [BOARD_FEM.plateHz?.[i] ?? f, t, w]);
+const BOX = [[92, .10, .5], [168, .09, .8], [243, .08, 1], [334, .07, .95], [466, .055, .8], [640, .045, .65], [905, .035, .5], [1290, .026, .34], [1830, .02, .2]], LOG = [[118, .07, .7], [214, .06, 1], [327, .05, 1], [488, .04, .8], [702, .032, .6], [1040, .024, .4], [1490, .018, .24]];
 const GUST = [.28, .085, .03], DEEP = [.62, .42, .34], WARD = [-6.5, -5.5, -3.5], LEE = [-1, 1, 6]; // wind at an ear, rumble, roar and hiss: how fast and how deep it flickers, dB for an ear that faces the wind, dB taken from one that is turned away
 
 class Modes { // a bank of damped resonators; w is how loud each one answers a push of one unit

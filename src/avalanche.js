@@ -2,11 +2,11 @@
 // Friction after Voellmy: a rubbing part, a part that grows with the square of the speed, and a small stress that has to be overcome first. Values measured on small dry avalanches: Dreier et al. (ISSW 2014) .55, 1800 m/s2, 0 to 100 Pa;
 // Neuhauser et al. (NHESS 25, 4185, 2025) .40 at the front and .50 to .55 behind it, 3000 to 5000 m/s2, 75 to 150 Pa. Everything steps at a fixed 60 Hz and draws its chances from the place, never from a dice: the same ride gives the same slide.
 import { Vector3 as V3 } from 'three';
-import { clamp, lerp, smooth, noise, damp } from './util.js'; import { Plates } from './slab.js';
+import { clamp, lerp, smooth, noise, damp } from './util.js'; import { Plates } from './slab.js'; import { WIND_FIT } from './windData.js'; import { SLAB_FIT } from './slabData.js';
 export const TS = 16, BX = 64, BZ = 128, MAXT = 720, STEP = 1 / 60; // cells along a tile, tiles across and along the field, tiles that can be open at once, s
 const G = 9.81, PW = 1024, PH = 2048, N2 = TS * TS, EPS = 2e-4, MASS = 76;
 // RUB: friction at rest and at speed, and the speed by which most of it is gone. XI: m/s2. TAU: stress to overcome, Pa. RHO: density of the moving layer, kg/m3. BULK: a metre of moving snow was this much loose snow. PACK: and settles to this much
-export const RUB = .56, RUN = .40, FLU = 2.5, XI = 3600, TAU = 9, RHO = 170, BULK = 1.7, PACK = .8;
+export const RUB = lerp(.56, clamp(SLAB_FIT.mu0, .50, .60), .35), RUN = .40, FLU = 2.5, XI = 3600, TAU = 9, RHO = 170, BULK = 1.7, PACK = .8;
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const _w = new V3(), fround = Math.fround;
 // How much snow each part of a body catches for its weight, m2/kg: hips, chest, head, arms, legs, and the board that is strapped to it
@@ -106,7 +106,7 @@ export class Slides {
     if (!this.binds(i, j)) return null; const c = j * PW + i, T = this.T, P = T.play, R = 5, W = R * PW, gx = (P[c + R] - P[c - R]) / 2 / R, gz = (P[c + W] - P[c - W]) / 2 / R, sl = Math.hypot(gx, gz) || 1e-3, pw = T.surf[c * 4 + 1] / 255 + this.fresh * .45;
     const wx = T.wind || 0, wz = T.windZ || 0, wl = Math.hypot(wx, wz), ux = wl > .4 ? wx / wl : .78, uz = wl > .4 ? wz / wl : .62, lee = clamp(.5 + .5 * (-gx * ux - gz * uz) / sl), patch = noise(i * .017 + 3.1, j * .017 + 7.7) * .75 + noise(i * .05 + 11.4, j * .05 + 2.3) * .25; // the lee slope looks the way the wind blows
     const di = Math.round(-gx / sl * 6), dj = Math.round(-gz / sl * 6), bulge = clamp((2 * P[c] - P[c + dj * PW + di] - P[c - dj * PW - di]) / 36 * 10, -1, 1); let thin = 0; if (T.rock) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5], [3, 3], [-3, 3], [3, -3], [-3, -3]]) if (T.rock[c + b * PW + a] > 128) thin += .25;
-    const angle = smooth(.62, .74, sl) * (1 - smooth(1.02, 1.28, sl)), load = .5 + .45 * smooth(.35, .85, lee) + this.fresh * .5, form = 1 + .35 * bulge + .25 * Math.min(1, thin), thick = clamp((.24 + .42 * smooth(.3, .9, lee) + .34 * this.fresh) * (.7 + .6 * patch) * clamp(.6 + .5 * pw, .6, 1.1), .22, .8);
+    const angle = smooth(.62, .74, sl) * (1 - smooth(1.02, 1.28, sl)), windK = clamp(WIND_FIT.ridgeSlope / .95, .9, 1.1), load = .5 + .45 * windK * smooth(.35, .85, lee) + this.fresh * .5, form = 1 + .35 * bulge + .25 * Math.min(1, thin), thick = clamp((.24 + .42 * windK * smooth(.3, .9, lee) + .34 * this.fresh) * (.7 + .6 * patch) * clamp(.6 + .5 * pw, .6, 1.1), .22, .8);
     return { c, gx, gz, sl, lee, bulge, thin, thick, patch, layer: smooth(.24, .46, patch), weak: angle * load * form * smooth(.24, .46, patch) * smooth(.18, .5, pw) };
   }
   // Lets a slab go at a place. o: half, up, down: how far it reaches, m

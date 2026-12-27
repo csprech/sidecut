@@ -1,6 +1,19 @@
 // Snowmobile: a rigid body on six sprung contacts (two skis that steer, a driven track). The machine you see is in render/sledMesh.js; `look` is what moves on it.
 import * as THREE from 'three';
-import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js'; import { drown } from './wade.js'; import { pit } from './crevasse.js';
+import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js'; import { drown } from './wade.js'; import { pit } from './crevasse.js'; import { SLED } from './powderData.js';
+
+// Interpolate the 8-case snowmobile ski & lugged track MPM snow table.
+export function interpolateSled(depth, dense, slip, o = {}) {
+  const h = clamp((depth - .15) / .20), r = clamp(dense), s = clamp((slip - .05) / .30);
+  o.skiDrag = o.skiLift = o.skiRut = o.shear = o.trkRut = 0;
+  for (let i = 0; i < 8; i++) {
+    const w = (i & 4 ? h : 1 - h) * (i & 2 ? r : 1 - r) * (i & 1 ? s : 1 - s);
+    if (!w) continue;
+    const row = SLED[i];
+    o.skiDrag += w * row[3]; o.skiLift += w * row[4]; o.skiRut += w * row[5]; o.shear += w * row[6]; o.trkRut += w * row[7];
+  }
+  return o;
+}
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), G = 9.81, M = 380, I3 = [250, 300, 105], REST = .50; // pitch, yaw, roll
 const PTS = [[-.47, -1.08, 0], [.47, -1.08, 0], [-.17, .05, 1], [.17, .05, 1], [-.17, .95, 1], [.17, .95, 1]].map(([x, z, t]) => ({ r: V(x, -REST, z), t, c: 0 })), HULL = [V(-.37, .56, -.40), V(.37, .56, -.40), V(0, .38, .8), V(0, .2, -1.2)];
 const a = V(), b = V(), F = V(), Q1 = new THREE.Quaternion();
@@ -20,7 +33,10 @@ export class Sled {
   world(x, y, z, o = V()) { return o.copy(this.p).addScaledVector(this.r, x).addScaledVector(this.u, y).addScaledVector(this.f, -z); }
   step(I, dt, T) { const n = Math.max(1, Math.round(Math.min(dt, .1) * 240)), h = Math.min(dt, .1) / n; this.crash = null; for (let k = 0; k < n && !this.crash; k++) this.sub(I, h, T); this.brk = damp(this.brk, I.lt, 12, dt); this.sight(dt, T); this.draw(dt); }
   sub(I, dt, T) { T = drown(this, T, dt); pit(this, T);
-    const { p, v, w, q, u, f, r, n } = this; this.basis(); const vf = v.dot(f), sp = v.length(); this.speed = sp; T.height(p.x, p.z); const sf = T.surface(p.x, p.z, this.sf), pw = sf.powder, ice = sf.ice; this.norm(T, p.x, p.z); this.sink = damp(this.sink, .022 + pw * (.12 - .06 * clamp(sp / 12) + .05 * clamp((this.look.v - vf) / 14)), 3, dt); const sink = this.sink;
+    const { p, v, w, q, u, f, r, n } = this; this.basis(); const vf = v.dot(f), sp = v.length(); this.speed = sp; T.height(p.x, p.z); const sf = T.surface(p.x, p.z, this.sf), pw = sf.powder, ice = sf.ice; this.norm(T, p.x, p.z);
+    const mpmS = pw > .05 ? interpolateSled(T.depthAt ? Math.min(.45, T.depthAt(p.x, p.z)) : .15 + .2 * pw, 1 - pw, clamp(Math.abs(this.look.v - vf) / Math.max(4, sp + 4), .05, .35), this.mpmS ||= {}) : null;
+    const sinkScale = mpmS ? clamp(mpmS.skiRut / .13, .75, 1.35) : 1;
+    this.sink = damp(this.sink, .022 + pw * sinkScale * (.12 - .06 * clamp(sp / 12) + .05 * clamp((this.look.v - vf) / 14)), 3, dt); const sink = this.sink;
     { const s = vf < 0 ? -1.35 : 1.35, e = T.height(p.x + f.x * s, p.z + f.z * s) - (p.y + sink + f.y * s - REST * u.y), into = Math.abs(vf), d = T.hit?.d; if (e > .5 && into > .4) { /* the skis meet something upright: it stops the sled, it does not throw it up in the air */ if (into > (d?.soft ? 13 : 8.5)) this.crash = d?.rock ? 'Hit a rock' : 'Hit a wall'; const l = Math.hypot(f.x, f.z) || 1; a.set(f.x / l * s / 1.35, 0, f.z / l * s / 1.35); v.addScaledVector(a, -Math.max(0, v.dot(a)) * 1.25); if (v.y > 2) v.y = 2; p.addScaledVector(a, -.03); w.multiplyScalar(.8); } }
     this.steer = damp(this.steer, I.lx * 34 * DEG / (1 + Math.max(0, sp - 3) / 11), 7, dt); this.thr = damp(this.thr, I.rt, 6, dt); this.lean = damp(this.lean, I.lx * clamp(sp / 9), 5, dt); const tq = V(), cs = Math.cos(this.steer), sn = Math.sin(this.steer); F.set(0, -G * M, 0).addScaledVector(v, -.42 * sp); let load = 0, hit = 0;
     for (let i = 0; i < 6; i++) {
@@ -28,8 +44,8 @@ export class Sled {
       const vc = b.copy(w).cross(R).add(v).clone(), vn = vc.dot(n); const N = Math.max(0, 9200 * c + (c > .22 ? 52000 * (c - .22) : 0) - vn * (vn < 0 ? 980 : 620)); load += N; if (-vn > hit) hit = -vn;
       const fd = f.clone().addScaledVector(n, -f.dot(n)).normalize(); let sd = V().crossVectors(fd, n); if (!P.t) { const g = fd.clone(); fd.multiplyScalar(cs).addScaledVector(sd, sn); sd.multiplyScalar(cs).addScaledVector(g, -sn); }
       const vl = vc.dot(sd), vg = vc.dot(fd), mu = (P.t ? .62 : 1.05) * lerp(1, .72, pw) * lerp(1, .55, ice), side = -clamp(vl * (P.t ? 950 : 1500), -mu * N, mu * N); let lon = 0;
-      if (P.t) { const cap = N * lerp(1.45, 1.2, pw) * lerp(1, .6, ice), eng = this.thr * Math.min(1350, 82000 / 4 / Math.max(6, Math.abs(vg))) * clamp((40 - vg) / 8); lon = clamp(eng, 0, cap) - Math.sign(vg) * Math.min(Math.abs(vg) * 260, N * (.05 + pw * .05) + (this.thr < .05 ? 55 : 0)); if (I.lt > .05) { const B = Math.min(N * 1.7, 2600) * I.lt; lon += vg > .6 ? -B : f.y > .35 ? B * clamp(-vg / .6, -1, 1) : vg > -3.4 ? -620 * I.lt : B * clamp((-3.4 - vg) / 2); } } /* the brake holds both ways: on a steep slope it is no reverse gear, and never lets the sled run away backwards */
-      else lon = -Math.sign(vg) * Math.min(Math.abs(vg) * 200, N * (.045 + pw * .09));
+      if (P.t) { const trkBoost = mpmS ? lerp(1, clamp(.82 + .35 * Math.min(1.5, mpmS.shear), .85, 1.25), pw) : 1, cap = N * lerp(1.45, 1.2 * trkBoost, pw) * lerp(1, .6, ice), eng = this.thr * Math.min(1350, 82000 / 4 / Math.max(6, Math.abs(vg))) * clamp((40 - vg) / 8); lon = clamp(eng, 0, cap) - Math.sign(vg) * Math.min(Math.abs(vg) * 260, N * (.05 + pw * .05) + (this.thr < .05 ? 55 : 0)); if (I.lt > .05) { const B = Math.min(N * 1.7, 2600) * I.lt; lon += vg > .6 ? -B : f.y > .35 ? B * clamp(-vg / .6, -1, 1) : vg > -3.4 ? -620 * I.lt : B * clamp((-3.4 - vg) / 2); } } /* the brake holds both ways: on a steep slope it is no reverse gear, and never lets the sled run away backwards */
+      else { const skiDragK = mpmS ? clamp((mpmS.skiDrag / Math.max(1, mpmS.skiLift)) / .67, .85, 1.25) : 1; lon = -Math.sign(vg) * Math.min(Math.abs(vg) * 200, N * (.045 + pw * .09 * skiDragK)); }
       F.addScaledVector(n, N).addScaledVector(sd, side).addScaledVector(fd, lon); const J = n.clone().multiplyScalar(N).addScaledVector(fd, lon * .55); tq.add(R.clone().cross(J)); tq.add(R.clone().addScaledVector(u, REST * .72).cross(sd.clone().multiplyScalar(side))); // rider weight shift keeps it flat in corners
     }
     this.load = load; if (load > 0) { if (this.airT > .25 && hit > 11.5) this.crash = 'Too much impact'; this.airT = 0; this.ground += dt; } else { this.airT += dt; this.ground = 0; }

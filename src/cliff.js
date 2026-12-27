@@ -2,6 +2,26 @@
 // Deep snow stops a board like a crash barrier stops a car: it is pressed together under the base, layer after layer, and has to be brought up to speed as well. Plastic wave in snow after Wakahama and Sato (J. Glaciol. 1977), densities and
 // strengths by hand hardness after the ICSSG classification (2009). Checked against what people did: 78 m head first left a hole of 3.7 m, 26 to 30 m on a board into very deep snow is ridden away, 10 m onto a hard flat is not.
 import { clamp, lerp, smooth, wrap } from './util.js'; import { solids } from './solid.js';
+import { PLUNGE } from './powderData.js'; import { WIND_FIT } from './windData.js';
+
+// Interpolate the 32-case coupled 76 kg MPM deep-snow landing plunge table.
+export function interpolatePlunge(vn, vp, depth, dense, pitchDeg, o = {}) {
+  const n = clamp((vn - 4) / 6), p = clamp((vp - 5) / 8), d = clamp((depth - .25) / .40), r = clamp(dense), a = clamp((pitchDeg + 8) / 16);
+  o.peakG = o.dragG = o.torque = o.hole = o.exitRatio = 0;
+  for (let i = 0; i < 32; i++) {
+    const w = (i & 16 ? n : 1 - n) * (i & 8 ? p : 1 - p) * (i & 4 ? d : 1 - d) * (i & 2 ? r : 1 - r) * (i & 1 ? a : 1 - a);
+    if (!w) continue;
+    const row = PLUNGE[i];
+    o.peakG += w * row[5]; o.dragG += w * row[6]; o.torque += w * row[7]; o.hole += w * row[8]; o.exitRatio += w * row[9];
+  }
+  return o;
+}
+// Bounded MPM pitching-torque nudge (rad/s^2) when diving into deep snow at pitchDeg (+ nose down).
+export const plungePitch = (vn, vp, U, pitchDeg) => {
+  if (!(U?.deep > .12 && U?.loose > .1)) return 0;
+  const q = interpolatePlunge(vn, vp, U.deep, 1 - U.loose, pitchDeg);
+  return clamp(-q.torque / 2200, -1.6, 1.6) * smooth(.12, .5, U.deep) * U.loose;
+};
 
 const M = 76, G = 9.81, BODY = .86, PACK = 430, BASE = .34; // rider with gear, kg. PACK: what the snow under the board is pressed to, kg/m3. BASE: the board's base that lies on it, m2
 // What snow z metres in does to a board that goes down at v, m/s2 on the whole rider. loose: 1 fresh and light, 0 packed by the wind
@@ -30,7 +50,9 @@ export function plunge(vn, sp, U, arm, legs, gn = 7) {
   let v = vn, b = vn, z = 0, top = 0, s = 0, left = 0, sum = 0, w = sp, out = false; const h = 1 / 480;
   for (let t = 0; t < .6; t += h) { const F = out || b <= v && s <= 0 ? 0 : Math.min(legs * G, Math.max(0, 34 + 12.5 * (b - v))), a = Math.max(0, (resist(z, v, U.loose) - BODY * F) / (out ? 1.1 : .24)), d = slog(z, w, 0);
     if (z >= U.deep) { if (out) left = Math.max(left, v); v = 0; } else v = Math.max(0, v + (gn - a) * h); if (!out && b > 0) { b += (gn - F) * h; s += (b - v) * h; if (s >= arm) { left = Math.max(0, b - v); out = true; } } /* legs used up: from here on the whole weight sits on the board */ z = Math.min(U.deep, z + v * h); top = Math.max(top, z); if (v <= 0) z = Math.max(0, z - Math.min(3, Math.max(.35, w * .13)) * h); w = Math.max(0, w - d * h); if (t < .3) sum += d * h; }
-  return { left, hole: top, lost: sp - w, back: clamp(sum * .045, 0, .38) };
+  const mpm = interpolatePlunge(vn, sp, U.deep, 1 - U.loose, -4);
+  const backScale = clamp(1 + .18 * (1 - mpm.exitRatio), .9, 1.15);
+  return { left, hole: top, lost: sp - w, back: clamp(sum * .045 * backScale, 0, .38) };
 }
 // On steep snow (30-55 degrees) a rider tips the board further into the hill and cuts a shelf with the uphill edge; on glare ice there is nothing to cut into.
 // Moessner & Innerhofer (J. Glaciol.): lateral edge resistance has a cohesive snow-penetration term alongside normal load. Below ~24 degrees steep is 0, so flat-run braking is untouched.
@@ -46,10 +68,11 @@ export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf) {
 }
 // ISA standard atmosphere air density (kg/m3): 1.225 at sea level, 1.007 at 2000 m, 0.819 at 4000 m
 export const airDensity = y => 1.225 * Math.pow(Math.max(.2, 1 - 2.25577e-5 * Math.max(0, y)), 4.25588);
-// Topographic ridge speed-up and gully shelter (after Liston & Sturm 1998, MicroMet): 1.0 on any uniform plane, up to 1.6 on an exposed ridge, down to 0.35 in a deep gully
+// Topographic ridge speed-up and gully shelter (Liston & Sturm 1998, calibrated by warp.fem WIND_FIT): 1.0 on a uniform plane, ~1.59 on an exposed ridge, ~0.36 in a deep gully
 export function windExposure(T, x, z) {
   const d = 28, c = T.ground(x, z) - (T.ground(x + d, z) + T.ground(x - d, z) + T.ground(x, z + d) + T.ground(x, z - d)) * .25;
-  return c >= 0 ? lerp(1, 1.6, smooth(0, 9, c)) : lerp(1, .35, smooth(0, 9, -c));
+  const up = 1 + (WIND_FIT.ridgeExp - 1) * 1.9, dn = 1 - (1 - WIND_FIT.gullyExp) * 1.9;
+  return c >= 0 ? lerp(1, up, smooth(0, 9, c)) : lerp(1, dn, smooth(0, 9, -c));
 }
 // Bare rock grinds P-tex and dulls steel edges; thin survey snowpack hides submerged rock tips ("sharks")
 export const rockWear = (sp, load, rock, dt) => rock > .3 && sp > .5 ? clamp(rock) * sp * clamp(load, .3, 3) * .038 * dt : 0;

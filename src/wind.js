@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { G } from './render/shaders.js';
 import { clamp, lerp, smooth, noise, rng } from './util.js';
+import { WIND_FIT } from './windData.js';
 
 export const MW = 192, MH = 320, CELL = 8, TILE = 640, TN = 128; // the map: 8 m cells round the field. The gusts: 128 x 128 over 640 m
 const DX = .8, DZ = .6, FINE = 3.7, RUN = 1.5, PAD = 72; // the usual wind, which the weather turns by 20 degrees at most. Gusts are born higher up and travel faster than the wind down here (over a wood about 1.8 times, Finnigan 2000)
@@ -47,8 +48,8 @@ export class Wind {
       const k = (j + PAD) * W + i + PAD, h = S[k]; let hill = 0, dip = 0, gap = 0, al = 0, ac = 0, t = 0, wood = C[k];
       for (let n = 0; n < 3; n++) { const l = near[n], ha = get(S, k, n * 4), hb = get(S, k, n * 4 + 1), hc = get(S, k, n * 4 + 2), hd = get(S, k, n * 4 + 3), r = (h - (ha + hb) / 2) / l, w = Math.min(hc, hd) - h; if (r > hill) hill = r; if (-r > dip) dip = -r; if (w > 0) gap = Math.max(gap, Math.min(.35, w / l) * smooth(-.12, .02, r)); if (!n) { al = (hb - ha) / 96; ac = (hc - hd) / 96; } }
       for (let n = 0; n < 9; n++) { const v = (get(S, k, 12 + n) - h - 1) / far[n]; if (v > t) t = v; if (n < 4) { const c = get(C, k, 12 + n) * die[n]; if (c > wood) wood = c; } }
-      const lee = smooth(.14, .46, t), gain = 1 + 1.1 * Math.tanh(4 * hill / 1.1) - .55 * Math.tanh(3 * dip / .55) + .25 * clamp(al, -.6, .6) + 1.3 * gap, r = gain * (1 - .92 * lee) - .16 * smooth(.6, 1, lee), g = Math.hypot(al, ac), f = smooth(0, 100, Math.min(i, j, MW - 1 - i, MH - 1 - j) * CELL), q = (j * MW + i) * 4;
-      raw[q] = lerp(1, clamp(r, -.2, 2.2), f); raw[q + 1] = -.35 * Math.min(1, g * 1.6) * 2 * al * ac / (g * g + 1e-4) * f * (1 - lee); raw[q + 2] = lerp(.24, Math.min(.95, (.24 * lerp(1, Math.max(0, r), .5) + .08 * lee) * (1 + .7 * wood)), f); raw[q + 3] = wood * f;
+      const lee = smooth(.14, .46, t), femHill = 4 * clamp(WIND_FIT.ridgeSlope / .95, .85, 1.15), femNotch = 1.3 * clamp(.85 + .5 * WIND_FIT.notchGain, .9, 1.15), femDefl = .35 * clamp(WIND_FIT.deflectGain / .24, .85, 1.15), gain = 1 + 1.1 * Math.tanh(femHill * hill / 1.1) - .55 * Math.tanh(3 * dip / .55) + .25 * clamp(al, -.6, .6) + femNotch * gap, r = gain * (1 - .92 * lee) - .16 * smooth(.6, 1, lee), g = Math.hypot(al, ac), f = smooth(0, 100, Math.min(i, j, MW - 1 - i, MH - 1 - j) * CELL), q = (j * MW + i) * 4;
+      raw[q] = lerp(1, clamp(r, -.2, 2.2), f); raw[q + 1] = -femDefl * Math.min(1, g * 1.6) * 2 * al * ac / (g * g + 1e-4) * f * (1 - lee); raw[q + 2] = lerp(.24, Math.min(.95, (.24 * lerp(1, Math.max(0, r), .5) + .08 * lee) * (1 + .7 * wood)), f); raw[q + 3] = wood * f;
     }
     const M = this.m, R = MW * 4; M.set(raw); for (let j = 1; j < MH - 1; j++) for (let q = j * R + 4, e = q + R - 8; q < e; q++) M[q] = (raw[q] * 4 + (raw[q - 4] + raw[q + 4] + raw[q - R] + raw[q + R]) * 2 + raw[q - R - 4] + raw[q - R + 4] + raw[q + R - 4] + raw[q + R + 4]) / 16;
     const d = this.tex?.image.data || new Uint8Array(MW * MH * 4); for (let i = 0; i < d.length; i += 4) { d[i] = clamp((M[i] + .2) / 2.4) * 255 + .5; d[i + 1] = clamp(M[i + 1] + .5) * 255 + .5; d[i + 2] = clamp(M[i + 2]) * 255 + .5; d[i + 3] = clamp(M[i + 3]) * 255 + .5; }
