@@ -39,5 +39,27 @@ if (process.argv[1].endsWith('rail.mjs')) {
   let full = { chill: 0, standard: 0, sim: 0 }, n = 0; for (const kind of ['rail', 'box', 'kink', 'rainbow']) for (const pop of [3.4, 4.2, 5]) for (const wind of [0, .5, .75]) for (const as of A) { const q = ride(as, () => {}, { kind, pop, wind, len: 14 }); if (as === 'chill') n++; if (q.off?.full && !q.off.fell && !q.bail) full[as]++; }
   console.log(`     ridden to the end and away: chill ${full.chill}/${n}, standard ${full.standard}/${n}, sim ${full.sim}/${n}`); ok('chill is forgiving', full.chill >= n - 1); ok('standard is fair', full.standard / n > .6); ok('sim is no easier', full.sim <= full.chill);
   const out = ride('standard', (I, R) => { if (R.mode === 'rail') { const go = (R.rv > 0 ? R.rail.len - R.rs : R.rs) / Math.abs(R.rv); I.rt = go < .55 && go > .13 ? 1 : 0; I.rx = go < .13 ? -1 : go < .5 ? .6 : 0; } else if (R.fromRail && R.airT < .15) I.rx = -1; }, long); ok('a pop and a throw at the end still spins you off', Math.abs(out.land?.spin || 0) > 90, (out.land?.spin || 0).toFixed(0) + ' degrees');
+  { // jumping onto boxes and rails from above never lets the rider fall through them
+    let fell = 0, tested = 0; const nearR = (R, p) => { let b = 4, o = null; for (let i = 0; i < R.pts.length - 1; i++) { const a = R.pts[i], c = R.pts[i + 1], dx = c[0] - a[0], dz = c[2] - a[2], t = clamp(((p.x - a[0]) * dx + (p.z - a[2]) * dz) / (dx * dx + dz * dz || 1e-6)), x = a[0] + dx * t, z = a[2] + dz * t, d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; const l = R.S[i + 1] - R.S[i]; o = { s: R.S[i] + t * l, y: a[1] + (c[1] - a[1]) * t, tx: dx / l, tz: dz / l, x, z }; } } if (o) o.d = ((p.x - o.x) * -o.tz + (p.z - o.z) * o.tx) / (Math.hypot(o.tx, o.tz) || 1); return o; };
+    const CASES = [
+      ['box', { len: 10, w: .6, h0: .5, h1: .5, ramp: 1 }], ['box', { len: 10, w: 1.2, h0: .55, h1: .55, ramp: 1 }], ['box', { len: 10, w: .6, h0: .45, h1: .45, ramp: 0 }],
+      ['rail', { len: 12, h0: .65, h1: .65, ramp: 1 }], ['kink', { len: 14, h0: 1.2, h1: .5, w: .1, ramp: 1 }], ['rainbow', { len: 10, h0: .4, rise: 1.2, w: .4, ramp: 1 }],
+      ['cannon', { len: 8, h0: .4, h1: 1.8, w: .45, ramp: 1 }], ['roof', { len: 10, h0: 1.6, w: .5, ramp: 1 }], ['table', { len: 3, h0: .75, w: .9, ramp: 1 }],
+    ];
+    for (const [kind, p] of CASES) {
+      const T = slope(14, [{ t: kind, x: 0, z: 0, r: 0, p }]), rail = T.features[0].rails[0];
+      for (const as of ['standard', 'sim']) for (const v0 of [6, 9, 13]) for (const pop of [1.8, 3.2, 4.5]) for (const x of [0, .25, .52]) for (const slide of [0, 1]) {
+        tested++; const R = new Rider(T); R.assist = ASSIST[as]; R.reset(x, 18, 0); R.v.copy(R.f).multiplyScalar(v0); let on = false, above = false, thru = false;
+        for (let i = 0; i < 60 * 4 && !on && R.mode !== 'bail' && R.p.z > -p.len - 2; i++) {
+          const I = I0(); if (R.mode === 'ground' && R.p.z > pop && R.p.z < pop + 4.5) I.rt = .95; else if (R.mode === 'air' && slide) I.lx = .95;
+          for (let k = 0; k < 4; k++) { R.sub(I, 1 / 240); if (R.events.some(e => e.type === 'railOn')) on = true; R.events.length = 0; if (on || R.mode === 'bail') break; if (R.mode === 'air') { const q = nearR(rail, R.p); if (q && q.s > .08 && q.s < rail.len - .08 && Math.abs(q.d) < rail.r + .06) { if (R.p.y - q.y > .02) above = true; if (above && R.p.y - q.y < -.05) thru = true; } } }
+        }
+        if (!on && thru) fell++;
+      }
+    }
+    ok('jumping onto boxes, rainbows, cannons, roofs and rails never falls through', fell === 0, `${fell} of ${tested} fell through`);
+    const wide = ride('sim', (I, R) => { if (R.mode === 'air') I.lx = .95; }, { kind: 'box', len: 10, x: .45, v0: 9, pop: 3.8, p: { w: 1.2, h0: .55, h1: .55, ramp: 1 } });
+    ok('boardsliding off-center onto a wide box locks cleanly and rides to the end', wide.tr.length > 15 && wide.off?.full && !wide.bail, `${wide.tr.length} frames on box`);
+  }
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 }

@@ -1,5 +1,5 @@
 // Sticks, keys and vibration without a browser: dead zones, curves, worn sticks, throws that happen between two pictures, and what the hands feel
-import test from 'node:test'; import assert from 'node:assert/strict'; import { slope } from './lib.mjs'; import { Rider, ASSIST, DT } from '../src/physics.js'; import { radial, answer, bend, trigger, leg, Drift, Calibrate, Sampler } from '../src/stick.js'; import { Haptics } from '../src/haptics.js'; import { bindPad, bindKey, KEYB, LEFTY, padKind } from '../src/input.js'; import { rng } from '../src/util.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { slope } from './lib.mjs'; import { Rider, ASSIST, assistOf, DT } from '../src/physics.js'; import { loadOpt, saveOpt, flushOpt } from '../src/store.js'; import { radial, answer, bend, trigger, leg, Drift, Calibrate, Sampler } from '../src/stick.js'; import { Haptics } from '../src/haptics.js'; import { bindPad, bindKey, KEYB, LEFTY, padKind } from '../src/input.js'; import { rng } from '../src/util.js';
 const near = (a, b, e = .02, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${a} is not ${b}`);
 test('the dead zone is a ring: no jump at its edge, full at the rim, and the direction stays', () => {
   for (let a = 0; a < 6.28; a += .1) { const c = Math.cos(a), s = Math.sin(a), o = radial(c * .121, s * .121, {}); assert.ok(Math.hypot(...o) < .01); const p = radial(c * .97, s * .97, {}); near(Math.hypot(...p), 1); const q = radial(c * .5, s * .5, { curve: .5 }); near(Math.atan2(q[1], q[0]), Math.atan2(s, c), 1e-6); }
@@ -35,3 +35,23 @@ test('with closed eyes on a rail: where the weight is, how fast it runs, which w
 test('a button that is taken changes places, and going back leaves nothing behind', () => { const o = { map: {}, keys: {} }; bindPad(o, 'rb', 4); assert.deepEqual(o.map, { rb: 4, lb: 5 }); bindPad(o, 'rb', 5); assert.deepEqual(o.map, {}); bindPad(o, 'rt', 10); assert.deepEqual(o.map, { rt: 10, l3: 7 }); bindKey(o, 'rt', 'KeyE'); assert.deepEqual(o.keys, { rt: 'KeyE', rb: 'Space' }); bindKey(o, 'rb', 'KeyJ'); assert.deepEqual(o.keys, { rt: 'KeyE', rb: 'KeyJ' }); bindKey(o, 'rt', 'Space'); bindKey(o, 'rb', 'KeyE'); assert.deepEqual(o.keys, {});
   const seen = new Set(Object.values(KEYB)); assert.equal(seen.size, Object.keys(KEYB).length); assert.equal(new Set(Object.values(LEFTY)).size, 4); });
 test('the connected pad is told apart by its name', () => { for (const [id, k] of [['Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'xbox'], ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'ps'], ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'switch'], ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox'], ['Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)', 'switch'], ['Some Pad', 'xbox']]) assert.equal(padKind(id), k, id); });
+test('new users start on standard assists until they change it', () => {
+  const prev = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  try {
+    const fresh = loadOpt();
+    assert.equal(fresh.assist, 'standard');
+    assert.deepEqual(fresh.help, { spin: 'same', rail: 'same' });
+    assert.equal(fresh.slides, 'auto');
+    assert.deepEqual(assistOf(fresh.assist, fresh.help), ASSIST.standard);
+    mem.set('sidecut.opt', JSON.stringify({ assist: 'toString', help: { spin: 'constructor', rail: 'bogus' } }));
+    const cleaned = loadOpt();
+    assert.equal(cleaned.assist, 'standard');
+    assert.deepEqual(cleaned.help, { spin: 'same', rail: 'same' });
+    assert.deepEqual(assistOf('toString', { spin: 'constructor', rail: 'bogus' }), ASSIST.standard);
+    fresh.assist = 'chill'; saveOpt(fresh); flushOpt();
+    assert.equal(loadOpt().assist, 'chill');
+    fresh.assist = 'sim'; saveOpt(fresh); flushOpt();
+    assert.equal(loadOpt().assist, 'sim');
+  } finally { if (prev === undefined) delete globalThis.localStorage; else globalThis.localStorage = prev; }
+});

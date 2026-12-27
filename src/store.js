@@ -11,9 +11,11 @@ export function loadOpt() {
   const d = DEF(); let s = {}; try { s = JSON.parse(get('sidecut.opt')) || {}; } catch { }
   if (!s.look && s.setup && !s.setup.outfit && !s.setup.colors && !s.setup.wear) delete s.setup.outfit; s.look = 1; // anyone who never picked an outfit gets the new default one
   for (const k in d) if (s[k] !== undefined && s[k] !== null && typeof s[k] === typeof d[k]) d[k] = typeof d[k] === 'object' ? { ...d[k], ...s[k] } : s[k];
-  if (!LOCATIONS[d.last]) d.last = 'mammoth'; if (!ASSIST[d.assist]) d.assist = 'standard'; for (const k of ['spin', 'rail']) if (!ASSIST[d.help[k]]) d.help[k] = 'same'; if (!/^(auto|off|loose|real)$/.test(d.slides)) d.slides = 'auto'; if (!/^(low|medium|high|ultra)$/.test(d.gfx.preset)) d.gfx.preset = 'high'; { const s = d.setup; if (s.fit !== undefined) { s.size = s.fit < .5 ? { jw: .22, jl: .15, pw: .25, pl: .2 } : s.fit > 1 ? { jw: 1, jl: .8, pw: 1, pl: .95 } : null; delete s.fit; } } /* clothes used to come in three fits */ return d;
+  if (!Object.hasOwn(LOCATIONS, d.last)) d.last = 'mammoth'; if (!Object.hasOwn(ASSIST, d.assist)) d.assist = 'standard'; for (const k of ['spin', 'rail']) if (!Object.hasOwn(ASSIST, d.help[k])) d.help[k] = 'same'; if (!/^(auto|off|loose|real)$/.test(d.slides)) d.slides = 'auto'; if (!/^(low|medium|high|ultra)$/.test(d.gfx.preset)) d.gfx.preset = 'high'; { const s = d.setup; if (s.fit !== undefined) { s.size = s.fit < .5 ? { jw: .22, jl: .15, pw: .25, pl: .2 } : s.fit > 1 ? { jw: 1, jl: .8, pw: 1, pl: .95 } : null; delete s.fit; } } /* clothes used to come in three fits */ return d;
 }
-let timer; export function saveOpt(o) { clearTimeout(timer); timer = setTimeout(() => set('sidecut.opt', JSON.stringify(o)), 250); }
+let timer, pending; export function flushOpt() { if (!pending) return; clearTimeout(timer); timer = 0; const s = pending; pending = null; set('sidecut.opt', s); }
+export function saveOpt(o) { pending = JSON.stringify(o); clearTimeout(timer); timer = setTimeout(flushOpt, 250); }
+if (typeof addEventListener === 'function') { addEventListener('pagehide', flushOpt); addEventListener('visibilitychange', () => { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') flushOpt(); }); }
 
 // ---- mountains: stored in the same compressed form that is shared
 const pump = async (u8, s) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer());
