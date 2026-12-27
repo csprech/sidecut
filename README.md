@@ -203,3 +203,7 @@ A Linux server with one processor core and 1 GB of memory is enough. One command
 Elevation from USGS, swisstopo, Natural Resources Canada, LINZ, IGN, Kartverket, the Geospatial Information Authority of Japan, the Polar Geospatial Center, Copernicus and others. Rider body from the Microsoft Rocketbox library (MIT). Textures from Poly Haven (CC0). Sounds from Freesound (CC0). Rendering with three.js (MIT). Typeface TeX Gyre Heros (GUST Font Licence).
 
 [All credits and licences](docs/credits.md). Place and event names only say where a course was held. Not affiliated with any resort or event.
+
+## License
+
+Sidecut is licensed under the MIT License. See [LICENSE](LICENSE) in the repository root.
