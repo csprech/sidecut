@@ -60,6 +60,17 @@ if (process.argv[1].endsWith('rail.mjs')) {
     ok('jumping onto boxes, rainbows, cannons, roofs and rails never falls through', fell === 0, `${fell} of ${tested} fell through`);
     const wide = ride('sim', (I, R) => { if (R.mode === 'air') I.lx = .95; }, { kind: 'box', len: 10, x: .45, v0: 9, pop: 3.8, p: { w: 1.2, h0: .55, h1: .55, ramp: 1 } });
     ok('boardsliding off-center onto a wide box locks cleanly and rides to the end', wide.tr.length > 15 && wide.off?.full && !wide.bail, `${wide.tr.length} frames on box`);
+    { // whoever loses their balance comes off it over its side or its end: until the board is clear it stays on top, and it never goes down through steel or a box
+      let thru = 0, tried = 0, fell = 0, deep = 0;
+      for (const [kind, p] of [['box', { w: .6, h0: .45, h1: .45 }], ['box', { w: 1.2, h0: .5, h1: .5 }], ['rail', { h0: .55, h1: .55 }], ['log', { w: .4, h0: .4, h1: .55 }], ['rainbow', { h0: .35, rise: 1.1, w: .3 }]]) for (const as of A) for (const [k, a] of [['lyv', 1.6], ['lyv', -1.6], ['lyv', 1], ['lxv', 3.2], ['lxv', -3.2]]) for (const slide of [0, 1]) { // a shove to the weight, sideways or along, straight on it or in a boardslide
+        let kicked = false, lost = false; const up = [0, 0, 0]; tried++;
+        ride(as, (I, R) => {
+          if (R.mode === 'air' && !kicked && slide) I.lx = .95; if (R.mode === 'rail' && R.railT > .15 && !kicked) { kicked = true; R[k] += a; } if (!kicked) return; I.lx = 0; const rail = R.ter.features[0].rails[0], flat = rail.kind === 'box';
+          [-.45, 0, .45].forEach((z, i) => { const x = z - R.sup, q = nearR(rail, { x: R.p.x + R.f.x * x, z: R.p.z + R.f.z * x }); if (!q || q.s < .3 || q.s > rail.len - .3 || Math.abs(q.d) > rail.r - (flat ? .03 : 0)) { up[i] = 0; return; } const h = R.p.y + (R.f.y + R.pit) * x - q.y + (flat ? 0 : rail.r - Math.sqrt(rail.r ** 2 - q.d ** 2)); if (R.mode === 'rail' || h > -.015) up[i] = 1; else if (up[i] && R.mode === 'air' && h < -.05) { lost = true; deep = Math.min(deep, h); } });
+        }, { kind, len: kind === 'rainbow' ? 12 : 20, v0: 6, steep: 10, p }).off?.fell && fell++; if (lost) thru++;
+      }
+      ok('losing your balance on a rail or a box never drops the board through it', thru === 0 && fell > tried * .6, `${fell} of ${tried} lost it, ${thru} went through${thru ? `, ${(-deep * 100).toFixed(0)} cm deep` : ''}`);
+    }
   }
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 }
