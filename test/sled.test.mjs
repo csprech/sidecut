@@ -95,3 +95,22 @@ test('SledMesh rig, moving track shader uniforms, Sled replay ring and rider pos
     globalThis.fetch = origFetch; THREE.TextureLoader.prototype.loadAsync = origLoad;
   }
 });
+
+test('the sled has weight: it stays where it is parked, the engine holds it back downhill, and the tail stays behind', async () => {
+  const origFetch = globalThis.fetch, origLoad = THREE.TextureLoader.prototype.loadAsync;
+  globalThis.fetch = async url => { const b = fs.readFileSync(String(url).replace(/^\.\//, '')); return { arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
+  THREE.TextureLoader.prototype.loadAsync = async () => new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  try {
+    const { Sled } = await import('../src/sled.js'), eng = { scene: { add() {} }, cam: { position: new THREE.Vector3(0, 2, 4) }, caster(m, dep) { return { m, mesh: m, dep }; } }, I0 = { lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0 }, DT = 1 / 60;
+    const mk = (T, z, yaw, kmh = 0) => { const S = new Sled(eng); S.draw = () => {}; S.place(T, 0, z, yaw); S.v.copy(S.f).multiplyScalar(kmh / 3.6); return S; }, slip = S => Math.abs(Math.atan2(S.v.dot(S.r), Math.abs(S.v.dot(S.f)))) * 180 / Math.PI;
+    const run = (S, T, t, ctl) => { let most = 0; for (let k = 0; k < t / DT; k++) { const I = { ...I0 }; ctl?.(I, k * DT, S); S.step(I, DT, T); assert.equal(S.crash, null, `crashed: ${S.crash}`); if (S.speed > 2) most = Math.max(most, slip(S)); } return most; }, hold = v0 => (I, t, S) => { I.rt = Math.max(0, Math.min(1, (v0 - S.v.dot(S.f)) * .5 + .25)); };
+    const H = slope(20), F = slope(0);
+    for (const [how, yaw] of [['nose down', 0], ['across', Math.PI / 2]]) { const S = mk(H, 1000, yaw), p = S.p.clone(); run(S, H, 5); assert.ok(S.p.distanceTo(p) < .05, `parked ${how} on 20 degrees it stays: moved ${S.p.distanceTo(p).toFixed(2)} m in 5 s`); }
+    { const S = mk(H, 1000, 0, 3.6); run(S, H, 10); const v = S.v.dot(S.f) * 3.6; assert.ok(v > 8 && v < 40, `throttle closed down 20 degrees it rolls, held back by the engine: ${v.toFixed(0)} km/h after 10 s (it used to do 80)`); }
+    { const U = slope(35), S = mk(U, -1000, Math.PI, 30); run(S, U, 6, I => { I.rt = 1; }); assert.ok(S.v.dot(S.f) * 3.6 > 20, `still climbs 35 degrees: ${(S.v.dot(S.f) * 3.6).toFixed(0)} km/h`); }
+    { const S = mk(F, 0, 0, 40), v0 = 40 / 3.6, a = run(S, F, 6, (I, t, S) => { if (t < 2.5) hold(v0)(I, t, S); I.lx = t > 1 ? .7 : 0; }); assert.ok(a < 20, `lifting off in a turn does not bring the tail round: ${a.toFixed(0)} degrees of slide (it used to spin)`); }
+    { const S = mk(F, 0, 0, 30); let w = 0; const a = run(S, F, 4, (I, t, S) => { I.rt = 1; I.lx = t > .5 ? 1 : 0; w = Math.max(w, Math.abs(S.w.dot(S.u))); }); assert.ok(a > 1.5 && a < 20, `full throttle in a turn slides the tail a little and holds it: ${a.toFixed(0)} degrees`); assert.ok(w > .35, `and it still turns: ${w.toFixed(2)} rad/s`); }
+    { const S = mk(F, 0, 0, 60), v0 = 60 / 3.6; let w = 0, n = 0; run(S, F, 5, (I, t, S) => { hold(v0)(I, t, S); I.lx = t > 1 ? 1 : 0; if (t > 4) { w += Math.abs(S.w.dot(S.u)); n++; } }); const g = w / n * S.speed / 9.81; assert.ok(g > .45 && g < .9, `full stick at 60 km/h corners at ${g.toFixed(2)} g`); }
+    { const S = mk(H, 1000, Math.PI / 2, 30), v0 = 30 / 3.6; run(S, H, 5, hold(v0)); const turned = Math.abs(Math.atan2(S.f.x, -S.f.z) - Math.PI / 2) * 180 / Math.PI; assert.ok(turned < 8, `across 20 degrees with hands off it holds its line: turned ${turned.toFixed(0)} degrees (it used to turn 14 uphill)`); }
+  } finally { globalThis.fetch = origFetch; THREE.TextureLoader.prototype.loadAsync = origLoad; }
+});
