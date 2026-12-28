@@ -7,6 +7,20 @@ import { solids, parkContact } from '../src/solid.js';
 import { Site } from '../src/render/site.js';
 import { furniture } from '../src/render/street.js';
 import { run } from './lib.mjs';
+import { Geo } from '../src/render/build.js';
+import { buildProps } from '../src/render/parkBuild.js';
+import { Vector3 } from 'three';
+
+{
+  const g = new Geo(), pts = Array.from({length:65}, (_,i) =>
+    new Vector3(17*Math.sin(i*Math.PI/32), 17*Math.cos(i*Math.PI/32), 0));
+  g.tube(pts, .82, [1,1,1], [.3,.7], 8);
+  assert.equal(g.count, 65*9, 'a closed ring has no end caps');
+  for (let i=9; i<g.count; i++) {
+    const n = new Vector3().fromArray(g.n,i*3), prev = new Vector3().fromArray(g.n,(i-9)*3);
+    assert(n.dot(prev) > .99, 'ring section flips at ' + i);
+  }
+}
 
 for (const p of PARKS) {
   const s = parkSpec(p), T = new Terrain();
@@ -15,10 +29,19 @@ for (const p of PARKS) {
     assert.equal(peer.env.night, night);
     assert.deepEqual(peer.features, s.features);
     assert.deepEqual(peer.blocks, s.blocks);
+    assert.deepEqual(peer.houses, s.houses);
     assert.equal(peer.id, s.id);
   }
   if (p.id === 'tokyo') assert(s.env.night && s.env.snow > 0);
   T.build(s);
+  const feature = T.features.find(o => o.rails.length && !o.p.bench && !o.p.coping);
+  const appearance = id => {
+    const g = new Geo();
+    buildProps(g, [Object.assign(Object.create(feature), { id })], T);
+    assert(g.count > 0);
+    return g.c;
+  };
+  assert.deepEqual(appearance(1), appearance(2026), p.name + ' paint depends on load order');
   // A landing can swallow the middle of a slide even if both ends are clear.
   for (const o of T.features) for (const { pts } of o.rails) {
     for (let i = 1; i < pts.length; i++) {

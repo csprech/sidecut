@@ -15,7 +15,12 @@ vec4 leaf(vec2 uv, float kind, float ao, float seed, bool top, float flat_, out 
 vec3 bark(vec2 uv, float kind, vec3 N, vec3 wd, float seed, out float sn){ float n = texture2D(uNoise, vec2(uv.x*.55 + seed, uv.y*1.1)).r, m = texture2D(uNoise, vec2(uv.x*2.1 + seed, uv.y*7.)).r, g = smoothstep(.30, .62, m*.6 + n*.4); vec3 c;
   if (kind > 9.5 && kind < 10.5){ float l = texture2D(uNoise, vec2(uv.x*.22 + seed*3., uv.y*9.)).r; c = mix(vec3(.50, .47, .41), vec3(.62, .60, .55), n); c = mix(c, vec3(.055, .05, .048), smoothstep(.60, .68, l)*.9); c = mix(c, vec3(.10, .085, .075), smoothstep(.10, .0, uv.y)*.7); }
   else if (kind > 10.5) c = mix(vec3(.15, .14, .13), vec3(.27, .255, .24), g); else if (kind > 8.5) c = mix(vec3(.075, .045, .03), mix(vec3(.20, .125, .080), vec3(.27, .145, .075), smoothstep(.1, .5, uv.y)), g); else c = mix(vec3(.045, .036, .030), vec3(.135, .110, .092), g);
-  sn = smoothstep(.62, .80, dot(N, wd)*.5 + .42 + (n - .5)*.7 + (uSnowLoad - .8)*.55) + smoothstep(.55, .85, N.y); sn = sat(sn); return mix(c, vec3(.84, .87, .91), sn*.95); }
+  sn = smoothstep(.62, .80, dot(N, wd)*.5 + .42 + (n - .5)*.7 + (uSnowLoad - .8)*.55) + smoothstep(.55, .85, N.y); sn = sat(sn);
+  // Frost follows the windward grooves before it covers the entire trunk.
+  float frost = sn*(1.-sn)*4.*smoothstep(.28,.65,m);
+  c *= .82 + .32*g;
+  c = mix(c, vec3(.50,.59,.69), frost*.68);
+  return mix(c, vec3(.84, .87, .91), sn*.95); }
 // a tree is a cloud of thin things: light wraps round it, shines through the edges and gets lost inside. ao is already in the colour
 vec3 leafLit(vec3 N, vec3 V, vec3 alb, float ao, float sv, vec3 am){ float nl = dot(N, uSun), w = sat((nl + .38)/1.38), t = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl); return alb*(uSunCol*sv*(w + t*.55)*mix(.50, 1., ao)/PI + am); }
 `;

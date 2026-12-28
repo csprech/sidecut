@@ -12,7 +12,7 @@ const V = () => new THREE.Vector3(), R = 24, NEAR = 50, FAR = 90;
 export class Snowfall {
   constructor(engine, uDepth, uNF) {
     this.e = engine; this.off = V(); this.vel = V(); this.air = V(); this.cv = V(); this.last = V(); this.n = 0; this.max = 0; this.roofAt = V().set(1e9, 0, 0); this.age = 1e9; this.shut = 1 / 120;
-    const u = this.u = { uDepth, uNF, uRes: { value: new THREE.Vector2() }, uOff: { value: this.off }, uVel: { value: this.vel }, uFwd: { value: V() }, uGale: { value: 0 }, uShut: { value: 1 / 120 }, uBig: { value: 1 }, uRoof: { value: null }, uRoofM: { value: new THREE.Matrix4() }, uRoofD: { value: 0 }, ...use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uUp', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uWind', 'uWindM', 'uGust', 'uGustT') };
+    const u = this.u = { uDepth, uNF, uRes: { value: new THREE.Vector2() }, uOff: { value: this.off }, uVel: { value: this.vel }, uFwd: { value: V() }, uGale: { value: 0 }, uShut: { value: 1 / 120 }, uBig: { value: 1 }, uRoof: { value: null }, uRoofM: { value: new THREE.Matrix4() }, uRoofD: { value: 0 }, ...use('uStreet', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uUp', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uWind', 'uWindM', 'uGust', 'uGustT') };
     this.mat = material({ light: false, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u,
       vert: `attribute vec4 iO; uniform vec2 uWind; ${COMMON}${CLOUDSHADE}${WIND} uniform vec3 uOff, uVel, uFwd; uniform vec2 uRes; uniform float uGale, uShut, uBig, uRoofD; uniform highp sampler2D uRoof; uniform mat4 uRoofM; varying vec2 q; varying vec3 vC; varying vec4 vS;
       void main(){ gl_Position = vec4(2., 2., 2., 1.); q = position.xy; vC = vec3(0.); vS = vec4(1., 1., 0., 1.); float k = fract(iO.w*37.), S = k < .20 ? 5. : k < .60 ? 14. : 40., h = fract(iO.w*911.), h2 = fract(iO.w*5471.); vec3 X = iO.xyz*S, C = uCam + uFwd*S*.30;
@@ -25,7 +25,16 @@ export class Snowfall {
         vec3 c = (viewMatrix*vec4(w, 1.)).xyz; if (c.z > -.1) return; float D = (1.2 + 1.9*-log(1. - .985*h))*.0005*uBig, f = projectionMatrix[1][1]*uRes.y*.5, z = -c.z, bl = .0024*max(0., 1. - d/4.), hw = max(sqrt(D*D + bl*bl)*f/z, .8), s = hw*z/f; // D: radius, bl: out of focus right at the lens, hw: half the width in pixels
         a *= min(1., D*D/(s*s)*(S < 6. ? 2. : S < 20. ? 15. : 60.)); // one that is drawn stands for the many that are not
         vec3 g = mat3(viewMatrix)*uVel*uShut*.5, c0 = c - g, c1 = c + g; c0.z = min(c0.z, -.08); c1.z = min(c1.z, -.08); vec2 P = vec2(projectionMatrix[0][0]*uRes.x, projectionMatrix[1][1]*uRes.y)*.5, s0 = c0.xy*P/-c0.z, s1 = c1.xy*P/-c1.z, t = s1 - s0; float l = length(t), L = min(l, uRes.y*.13); vec2 n = l > .01 ? t/l : vec2(0., 1.);
-        a *= pow(hw/(hw + L*.4), .55); if (a < .012) return; float mu = max(dot(v/d, uSun), 0.); vec3 col = uUp*1.3 + uSunCol*(.18 + .8*pow(mu, 6.))*cloudShade(w); vC = applyFog(col, w); vS = vec4(hw, hw + L*.5, a, z);
+        a *= pow(hw/(hw + L*.4), .55); if (a < .012) return; float mu = max(dot(v/d, uSun), 0.); vec3 col = uUp*1.3 + uSunCol*(.18 + .8*pow(mu, 6.))*cloudShade(w); // Flakes catch the lamps too, even under a dark cloud deck.
+        if (uStreet.y > .5) {
+          col += vec3(.115,.15,.22);
+          if (uStreet.z > .5) col += ringLight(w);
+          if (uStreet.x > 0.) {
+            vec2 lamp = vec2(abs(w.x)-uStreet.x+2.,mod(w.z+12.,24.)-12.);
+            col += vec3(.62,.39,.20)*exp(-.035*dot(lamp,lamp));
+          }
+        }
+        vC = applyFog(col, w); vS = vec4(hw, hw + L*.5, a, z);
         vec2 at = (s0 + s1)*.5 + n*q.y*vS.y + vec2(-n.y, n.x)*q.x*hw; gl_Position = vec4(at/(uRes*.5) - vec2(projectionMatrix[2][0], projectionMatrix[2][1]), 0., 1.); }`,
       frag: `uniform highp sampler2D uDepth; uniform sampler2D uNoise; uniform vec2 uNF, uRes; varying vec2 q; varying vec3 vC; varying vec4 vS; void main(){ float r = length(vec2(q.x*vS.x, max(0., abs(q.y)*vS.y - vS.y + vS.x)))/vS.x; if (vS.x > 3.) r *= .86 + .5*textureLod(uNoise, q*.11 + vS.zw*7., 0.).r; if (r > 1.) discard; float a = smoothstep(1., .1, r)*vS.z; if (a < .003) discard;
         float z = textureLod(uDepth, gl_FragCoord.xy/uRes, 0.).r; if (uNF.x*uNF.y/(uNF.y - z*(uNF.y - uNF.x)) < vS.w) discard; gl_FragColor = vec4(vC*a, a); }` });

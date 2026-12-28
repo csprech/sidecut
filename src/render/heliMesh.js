@@ -33,7 +33,7 @@ vec3 round3(vec3 P, vec3 R, float rough, vec3 amb){ float az = atan(R.z, R.x)/(2
   float f = textureLod(uNoise, vec2(az*17., R.y*7. + .2), 2. + rough*4.).r, li = smoothstep(.36, .62, f - .25*dot(normalize(R.xz + 1e-4), uSun.xz)); vec3 far = mix(.9*(uUp*.75 + sun*1.1*li*gCl), edge, .42);
   vec3 c = mix(far, sky, smoothstep(hz - w, hz + w, R.y)); if (R.y < .03 + w){ float h = max(P.y - uBelow.x, .02), t = h/max(-R.y, .004); vec3 Q = P + R*min(t, 400.), g = uUp*.92; float s = gCl; if (inPlay(Q.xz)){ vec4 q = fieldQ(playUV(Q.xz), vec2(1.)); s *= min(q.r, q.g); g *= .35 + .65*q.b; } float o = own(Q, P.y), k = textureLod(uNoise, Q.xz*.21, log2(1. + t*(.6 + rough*8.))).r;
     vec3 snow = .9*(g*mix(.55, 1., o) + sun*s*o)*(.86 + .28*k); c = mix(c, mix(snow, far, smoothstep(60., 500., t)), smoothstep(w*.5, -w, R.y)); } return c; }
-float glint(vec3 N, vec3 V, float a){ vec3 H = normalize(V + uSun); float nh = sat(dot(N, H)), a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return min(a2/(PI*d*d), 4000.)*.25*step(0., dot(N, uSun)); }
+float glint(vec3 N, vec3 V, float a){ a = glossWidth(N, a); vec3 H = normalize(V + uSun); float nh = sat(dot(N, H)), a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return min(a2/(PI*d*d), 4000.)*.25*step(0., dot(N, uSun)); }
 `;
 const BODY_F = ROUND + /* glsl */`
 uniform sampler2D uSkin, uSigns; uniform vec4 uLamp; uniform vec2 uFull; uniform vec4 uWord[2]; varying vec3 vP, vN, vO, vM; varying float vA; flat varying float vK;

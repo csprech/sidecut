@@ -35,7 +35,7 @@ export class HeliOps {
     const outfit = this.g.opt?.setup?.outfit === 1 ? 3 : 1;
     if (this.guide) { if (this.guideOutfit !== outfit) { this.guideOutfit = outfit; this.guide.style({ ...GUIDE, outfit }); } return this.guide; }
     this.guideOutfit = outfit;
-    const m = this.guide = new RiderMesh(this.g.e, { ...GUIDE, outfit }); m.style({ ...GUIDE, outfit }); m.board.visible = false; return m;
+    const m = this.guide = new RiderMesh(this.g.e, { ...GUIDE, outfit }, this.g.mesh); m.style({ ...GUIDE, outfit }); m.board.visible = false; return m;
   }
   // start a heli drop opening at pad `d` (from T.pads)
   startDrop(d) {

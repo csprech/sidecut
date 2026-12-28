@@ -26,7 +26,8 @@ fi
 id sidecut >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin sidecut
 
 # ---- the new version, beside the old one
-NEW="$BASE/releases/$(date -u +%Y%m%d-%H%M%S)"; mkdir "$NEW"; for d in index.html src assets vendor; do cp -R "$HERE/$d" "$NEW/"; done
+NEW=$(mktemp -d "$BASE/releases/$(date -u +%Y%m%d-%H%M%S)-XXXXXX")
+for d in index.html src assets vendor; do cp -R "$HERE/$d" "$NEW/"; done
 mkdir "$NEW/server"; cp "$HERE"/server/*.mjs "$HERE/server/package.json" "$HERE/server/package-lock.json" "$NEW/server/"
 (cd "$NEW/server" && PATH="$BASE/node/bin:$PATH" npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent) || { rm -rf "$NEW"; die "npm could not fetch the one library the server needs"; }
 chown -R root:root "$NEW"; chmod -R u=rwX,go=rX "$NEW"

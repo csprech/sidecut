@@ -2,7 +2,7 @@
 // A bar is a line with a thickness (steel, uprights, trunks, masts); a slab is a line with a width and a height (box, table, beam, net, house). Measures are those of render/objects.js.
 import { clamp } from './util.js';
 import { iceShapes } from './ice.js';
-import { liftsOf } from './liftline.js';
+import { liftsOf, theLift } from './liftline.js';
 import { housesOf } from './houses.js';
 const len = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c); // Math.hypot is many times slower
 const RAILS = { round: 1, tube: 1, box: 1, wood: 1, log: 1 };
@@ -29,21 +29,90 @@ function shapes(o, T) { // of one feature
 }
 const known = new WeakMap(), of = (o, T) => { let s = known.get(o); if (!s) known.set(o, s = shapes(o, T)); return s; };
 // what stands in a place for good: towers of lifts that run between two points, and houses (houses.js)
-const built = new WeakMap(), stands = T => { const S = T.spec; let L = built.get(S); if (L) return L; built.set(S, L = []); const put = (b, far) => L.push({ ...b, mx: b.x + b.vx / 2, mz: b.z + b.vz / 2, far });
-  for (const q of liftsOf(S)) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], .36, 'tower'), .4); } }
+const built = new WeakMap(), empty = [];
+export const resetStructures = T => built.delete(T);
+// A city has over a thousand walls. Cache each 32 m strip with a margin for
+// nearby queries, so a physics substep only visits its own part of town.
+function stands(T, z, reach) {
+  const S = T.spec;
+  if (!(S?.lift || S?.lifts || S?.blocks || S?.houses || S?.posts)) return empty;
+  let data = built.get(T);
+  if (!data || data.spec !== S) {
+    const all = structures(T, S), rows = new Map();
+    for (const b of all) {
+      const a = Math.floor((b.mz-b.far-16)/32), end = Math.floor((b.mz+b.far+16)/32);
+      for (let j = a; j <= end; j++) {
+        if (!rows.has(j)) rows.set(j, []);
+        rows.get(j).push(b);
+      }
+    }
+    built.set(T, data = { spec: S, all, rows });
+  }
+  return reach > 16 ? data.all : data.rows.get(Math.floor(z/32)) || empty;
+}
+function structures(T, S) {
+  const L = [], put = (b, far) => L.push({ ...b, mx: b.x + b.vx / 2, mz: b.z + b.vz / 2, far });
+  const lifts = S.lift ? [theLift(T, S), ...liftsOf(S)] : liftsOf(S);
+  for (const q of lifts) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], .36, 'tower'), .4); } }
   for (const o of S.blocks || []) {
     const y = T.ground(o.x, o.z) + o.h;
-    put(slab([o.x, y, o.z - o.d / 2], [o.x, y, o.z + o.d / 2], o.w / 2, o.h + 6, 'house'), Math.hypot(o.w, o.d) / 2);
+    // Shop windows project 45 cm from the wall on both sides of the first
+    // row, on the avenue side only in the second row.
+    const x = o.x - (o.row === 1 ? Math.sign(o.x)*.225 : 0);
+    const width = o.w + (o.row === 0 ? .9 : o.row === 1 ? .45 : 0);
+    put(slab([x, y, o.z - o.d / 2], [x, y, o.z + o.d / 2], width / 2, o.h + 6, 'house'), Math.hypot(width, o.d) / 2);
   }
   for (const o of housesOf(S)) { const y = T.ground(o.x, o.z) + o.h, P = (u, v) => [o.x + o.rx * u + o.fx * v, y, o.z + o.rz * u + o.fz * v], a = o.d / 2, b = o.w / 2; if (o.shell) for (const [p, q] of [[P(-b, -a), P(-b, a)], [P(b, -a), P(b, a)], [P(-b, a * .64), P(b, a * .64)]]) put(slab(p, q, .15, o.h + 4, 'house'), Math.max(a, b)); else put(slab(P(0, -a), P(0, a), b, o.h + o.low, 'house'), o.R); }
-  for (const [x, z, h, r] of S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, S.park ? 'post' : 'tree'), r); } return L; };
+  for (const [x, z, h, r] of S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, S.park ? 'post' : 'tree'), r); }
+  return L;
+}
+export function blockedByStructure(T, x, z, radius) {
+  for (const b of stands(T, z, radius)) {
+    if (Math.abs(b.mx - x) < b.far + radius && footprintDistance(b, x, z) < radius) return true;
+  }
+  return false;
+}
+
+// Clip a camera sight line to each horizontal building's local axes. Sampling
+// along a long shot can miss a thin wall, particularly at a lift station.
+export function obscured(T, p, c) {
+  const dx = c.x-p.x, dy = c.y-p.y, dz = c.z-p.z;
+  const x = p.x+dx/2, z = p.z+dz/2, rx = Math.abs(dx)/2, rz = Math.abs(dz)/2;
+  let near, far;
+  function clip(a, v, half) {
+    if (Math.abs(v) < 1e-8) return Math.abs(a) <= half;
+    const t = -a/v, r = half/Math.abs(v);
+    near = Math.max(near,t-r);
+    far = Math.min(far,t+r);
+    return near <= far;
+  }
+  for (const b of stands(T,z,rz)) {
+    if (Math.abs(x-b.mx) > rx+b.far || Math.abs(z-b.mz) > rz+b.far) continue;
+    if (!b.w) {
+      if (meets(p.x,p.y,p.z,dx,dy,dz,.03,b)) return true;
+      continue;
+    }
+    near = 0; far = 1;
+    if (!clip(p.y-b.y+b.h/2,dy,b.h/2)) continue;
+    const len = Math.hypot(b.vx,b.vz), u = b.vx/len, v = b.vz/len, a = p.x-b.mx, d = p.z-b.mz;
+    if (clip(a*u+d*v,dx*u+dz*v,len/2) && clip(a*v-d*u,dx*v-dz*u,b.w)) return true;
+  }
+  return false;
+}
+
 // Keep the other moving bodies and follow cameras out of the same scenery as the board.
 export function parkContact(T, p, radius, velocity) {
-  if (!T.spec?.park) return 0;
   let impact = 0;
-  for (const b of stands(T)) {
+  for (const b of stands(T, p.z, radius)) {
     const dx = p.x - b.mx, dz = p.z - b.mz, reach = b.far + radius;
     if (dx*dx + dz*dz > reach*reach || !meets(p.x, p.y, p.z, 0, 0, 0, radius, b)) continue;
+    // A point exactly on a vertical post has no radial normal. Back out
+    // in the direction it came from instead of leaving it trapped inside.
+    if (!b.w && !b.vx && !b.vz && !N.x && !N.z && p.y >= b.y && p.y <= b.y + b.vy) {
+      const speed = velocity && len(velocity.x, velocity.z);
+      N.x = speed ? -velocity.x/speed : 1;
+      N.z = speed ? -velocity.z/speed : 0;
+    }
     p.x += N.x * N.pen;
     p.z += N.z * N.pen;
     if (velocity) {
@@ -71,9 +140,8 @@ export function solids(T, x, z, reach, out = []) {
   out.length = 0; const L = T.near(x, z), put = b => { const d = reach + b.far, dx = b.mx - x, dz = b.mz - z; if (dx * dx + dz * dz < d * d) out.push(b); };
   if (L) for (let i = 0; i < L.length; i++) { const o = L[i], dx = o.x - x, dz = o.z - z, d = reach + o.R + 2; if (dx * dx + dz * dz < d * d && (o.rails.length || !o.off)) for (const b of of(o, T)) put(b); }
   T.treesNear(x, z, t => { const b = t.bar ||= { ...bar([t.x, t.y - .4, t.z], [t.x, t.y + t.s * .8, t.z], .04 + t.s * .0125, 'tree'), mx: t.x, mz: t.z, far: .04 + t.s * .0125 }; put(b); });
-  const S = T.spec?.lift; if (S) { const x0 = clamp(T.pathX[1000] + S.x, -470, 470); if (Math.abs(x0 - x) < reach + 1) { const k = clamp(Math.round((940 - z) / 95), 0, 20), tz = 940 - 95 * k; if (Math.abs(tz - z) < reach + 1) { const y = T.ground(x0, tz); out.push({ ...bar([x0, y - .5, tz], [x0, y + 2.3, tz], .56, 'tower'), mx: x0, mz: tz, far: .6 }, { ...bar([x0, y + 2.3, tz], [x0, y + 11, tz], .36, 'tower'), mx: x0, mz: tz, far: .4 }); } } }
   if (T.bergs?.length) iceShapes(T, x, z, reach, out);
-  if (T.spec?.lifts || T.spec?.blocks || T.spec?.houses || T.spec?.posts) for (const b of stands(T)) put(b);
+  for (const b of stands(T, z, reach)) put(b);
   return out;
 }
 

@@ -105,6 +105,11 @@ test('the sled has weight: it stays where it is parked, the engine holds it back
     const mk = (T, z, yaw, kmh = 0) => { const S = new Sled(eng); S.draw = () => {}; S.place(T, 0, z, yaw); S.v.copy(S.f).multiplyScalar(kmh / 3.6); return S; }, slip = S => Math.abs(Math.atan2(S.v.dot(S.r), Math.abs(S.v.dot(S.f)))) * 180 / Math.PI;
     const run = (S, T, t, ctl) => { let most = 0; for (let k = 0; k < t / DT; k++) { const I = { ...I0 }; ctl?.(I, k * DT, S); S.step(I, DT, T); assert.equal(S.crash, null, `crashed: ${S.crash}`); if (S.speed > 2) most = Math.max(most, slip(S)); } return most; }, hold = v0 => (I, t, S) => { I.rt = Math.max(0, Math.min(1, (v0 - S.v.dot(S.f)) * .5 + .25)); };
     const H = slope(20), F = slope(0);
+    const steep = slope(43), parked = mk(steep, 300, Math.PI/2), called = parked.p.clone();
+    for (let i = 0; i < 300; i++) parked.step(I0, DT, steep, true);
+    assert.ok(parked.p.distanceTo(called) < .05, 'a called sled waits within reach on a steep traverse');
+    parked.step({ ...I0, rt: 1 }, DT, steep);
+    assert.ok(parked.v.length() > 0, 'mounting releases the parking brake');
     for (const [how, yaw] of [['nose down', 0], ['across', Math.PI / 2]]) { const S = mk(H, 1000, yaw), p = S.p.clone(); run(S, H, 5); assert.ok(S.p.distanceTo(p) < .05, `parked ${how} on 20 degrees it stays: moved ${S.p.distanceTo(p).toFixed(2)} m in 5 s`); }
     { const S = mk(H, 1000, 0, 3.6); run(S, H, 10); const v = S.v.dot(S.f) * 3.6; assert.ok(v > 8 && v < 40, `throttle closed down 20 degrees it rolls, held back by the engine: ${v.toFixed(0)} km/h after 10 s (it used to do 80)`); }
     { const U = slope(35), S = mk(U, -1000, Math.PI, 30); run(S, U, 6, I => { I.rt = 1; }); assert.ok(S.v.dot(S.f) * 3.6 > 20, `still climbs 35 degrees: ${(S.v.dot(S.f) * 3.6).toFixed(0)} km/h`); }

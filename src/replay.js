@@ -1,4 +1,5 @@
 // The replay as a film. Where every picture is taken from is worked out once from the recorded ride and written down, so slow motion, scrubbing and single pictures always show the same film, and the camera moves as slowly as the rider does.
+import { obscured } from './solid.js';
 import { Vector3 as V3, Quaternion, PerspectiveCamera } from 'three';
 import { clamp, lerp, smooth, noise } from './util.js'; import { FollowCam, VIEWS } from './camera.js'; import { at } from './pose.js';
 export const SHOTS = ['Tripod', 'Follow', 'Filmer', 'Drone', 'Heli', 'Helmet', 'Orbit'];
@@ -23,7 +24,24 @@ export class Film {
   // the picture before moment t, and the weights of the four round it
   seek(t) { const T = this.t; let i = this.i; if (!(T[i] <= t) || !(T[i + 8] > t)) { let lo = 0, hi = this.n - 1; while (hi - lo > 1) { const m = lo + hi >> 1; if (T[m] <= t) lo = m; else hi = m; } i = lo; } while (i < this.n - 2 && T[i + 1] <= t) i++; this.i = i; let k = clamp((t - T[i]) / Math.max(1e-6, T[i + 1] - T[i])); const e = this.at = [i && !this.cut[i] ? i - 1 : i, i, i + 1, i + 2 < this.n && !this.cut[i + 2] ? i + 2 : i + 1]; if (this.cut[i + 1]) { k = 0; e[2] = e[3] = i; } this.k = k; weights(T[e[0]], T[i], T[e[2]] || T[i + 1], T[e[3]], k, this.w); return this; }
   mix(A, m, out, o = 0) { const [p, q, r, s] = this.at, w = this.w; for (let k = 0; k < m; k++) out[k] = A[p * m + k] * w[0] + A[q * m + k] * w[1] + A[r * m + k] * w[2] + A[s * m + k] * w[3]; return out; }
-  blend(len, out) { const [p, q, r, s] = this.at.map(this.clip.row), w = this.w; for (let k = 0; k < len; k++) out[k] = p[k] * w[0] + q[k] * w[1] + r[k] * w[2] + s[k] * w[3]; return out; }
+  blend(len, out) {
+    const [p, q, r, s] = this.at.map(this.clip.row), w = this.w;
+    for (let k = 0; k < len; k++) out[k] = p[k]*w[0] + q[k]*w[1] + r[k]*w[2] + s[k]*w[3];
+    // A hand can change direction twice during a grab. Estimate each Hermite
+    // tangent over five frames when the whole interval is evenly sampled air.
+    // Keep the four-frame curve across cuts, landings and dropped frames.
+    const i = this.i, t = this.k, dt = this.t[i+1] - this.t[i];
+    if (!t || i < 2 || i+3 >= this.n || dt < 1e-6) return out;
+    for (let j = i-2; j <= i+3; j++) {
+      if (this.mode[j] !== 'air' || j > i-2 && (this.cut[j] || Math.abs(this.t[j]-this.t[j-1]-dt) > .001*dt)) return out;
+    }
+    const before = this.clip.row(i-2), after = this.clip.row(i+3);
+    const left = t*(1-t)*(1-t)/12, right = t*t*(1-t)/12;
+    for (let k = 0; k < len; k++) {
+      out[k] += left*(before[k]-2*p[k]+2*r[k]-s[k]) + right*(after[k]-2*s[k]+2*q[k]-p[k]);
+    }
+    return out;
+  }
   pos(t, out) { const T = this.t; let lo = 0, hi = this.n - 1; t = clamp(t, 0, this.end); while (hi - lo > 1) { const m = lo + hi >> 1; if (T[m] <= t) lo = m; else hi = m; } const k = this.cut[hi] ? 0 : clamp((t - T[lo]) / Math.max(1e-6, T[hi] - T[lo])), C = this.c; this.pi = lo; this.ph = lerp(this.airH[lo], this.airH[hi], k); return out.set(lerp(C[lo * 3], C[hi * 3], k), lerp(C[lo * 3 + 1], C[hi * 3 + 1], k), lerp(C[lo * 3 + 2], C[hi * 3 + 2], k)); }
 
   // ---- somebody rides along with the camera: the whole clip is filmed once with the same follow camera as in the game
@@ -97,7 +115,7 @@ export class Film {
   shot(t) { const S = this.shots; let i = S.length - 1; while (i > 0 && S[i].a > t) i--; return S[i]; }
   way(t, out) { this.pos(t + .15, out); const x = out.x, z = out.z; this.pos(t - .15, out); out.set(x - out.x, 0, z - out.z); if (out.length() < .25) { const j = this.pi * 3; out.set(this.camF[j], 0, this.camF[j + 2]); } return out.normalize(); }
   // nothing between the lens and the rider: snow, a kicker, or a tree
-  clear(p, c) { const T = this.T, d = Math.hypot(c.x - p.x, c.z - p.z), n = clamp(Math.ceil(d / 1.8), 3, 14); for (let i = 1; i < n; i++) { const k = i / n, x = lerp(p.x, c.x, k), y = lerp(p.y, c.y + .1, k), z = lerp(p.z, c.z, k); if (y < T.height(x, z) + .1) return false; } if (!T.treesNear) return true; let ok = true; const m = Math.ceil(d / 6); for (let i = 0; i <= m && ok; i++) { const k = i / m, x = lerp(p.x, c.x, k), z = lerp(p.z, c.z, k); T.treesNear(x, z, e => { if (!ok) return; const u = clamp(((e.x - p.x) * (c.x - p.x) + (e.z - p.z) * (c.z - p.z)) / (d * d || 1)), y = lerp(p.y, c.y, u), r = Math.min(3, .3 + e.s * .2) * clamp((e.y + e.s - y) / (e.s * .7)); if (r > 0 && Math.hypot(lerp(p.x, c.x, u) - e.x, lerp(p.z, c.z, u) - e.z) < r) ok = false; }); } return ok; }
+  clear(p, c) { const T = this.T, d = Math.hypot(c.x - p.x, c.z - p.z), n = clamp(Math.ceil(d / 1.8), 3, 14); for (let i = 1; i < n; i++) { const k = i / n, x = lerp(p.x, c.x, k), y = lerp(p.y, c.y + .1, k), z = lerp(p.z, c.z, k); if (y < T.height(x, z) + .1) return false; } if (obscured(T,p,c)) return false; if (!T.treesNear) return true; let ok = true; const m = Math.max(1, Math.ceil(d / 6)); for (let i = 0; i <= m && ok; i++) { const k = i / m, x = lerp(p.x, c.x, k), z = lerp(p.z, c.z, k); T.treesNear(x, z, e => { if (!ok) return; const u = clamp(((e.x - p.x) * (c.x - p.x) + (e.z - p.z) * (c.z - p.z)) / (d * d || 1)), y = lerp(p.y, c.y, u), r = Math.min(3, .3 + e.s * .2) * clamp((e.y + e.s - y) / (e.s * .7)); if (r > 0 && Math.hypot(lerp(p.x, c.x, u) - e.x, lerp(p.z, c.z, u) - e.z) < r) ok = false; }); } return ok; }
   // where would somebody stand who knows this jump? Try the places beside it and take the one that sees the whole thing: the lip, the flight from the side and a little from below, and the landing
   place(s, side0) {
     const T = this.T, key = s.key, L = s.b - s.a, A = new V3(), B = new V3(), P = new V3(), W = new V3(), N = Math.round(clamp(L / .22, 6, 24)), S = []; for (let i = 0; i <= N; i++) { const t = lerp(s.a, s.b, i / N), c = this.pos(t, new V3()), j = this.pi * 3; S.push({ t, c, v: new V3().fromArray(this.v, j), d: this.way(t, new V3()), k: key ? t > key.a - .35 && t < key.b + .35 ? 1.8 : .8 : 1 }); }

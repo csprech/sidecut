@@ -6,7 +6,7 @@ import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
 import {coast} from './coast.js';import {crevasses} from './crevasse.js';
-import {frozenSnow} from './ice.js';import {footprintDistance,solids} from './solid.js';
+import {frozenSnow} from './ice.js';import {resetStructures,blockedByStructure,footprintDistance,solids} from './solid.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128,BELT=384,BW=PW/2+BELT,BH=PH/2+BELT,OUT=336; // BELT: metres of ridable ground round the field, BW x BH cells of 2 m. OUT: so far beyond the field somebody comes and gets you
 const SOLID=[];
 export class Terrain{
@@ -35,7 +35,7 @@ export class Terrain{
  // all at once, or a slice at a time: `rest` is waited for whenever `ms` have been spent, so the picture goes on while a mountain is built
  build(spec){for(const _ of this.make(spec));}
  async raise(spec,rest,ms=20){let t=performance.now();for(const _ of this.make(spec))if(performance.now()-t>ms){await rest();t=performance.now()}}
- *make(spec){this.slides?.reset();const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
+ *make(spec){resetStructures(this);this.slides?.reset();const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
   if(B.type==='gen')this.generate(B);
   const w=spec.groom?.width??34;
   this.path(spec);const nat=this.base,N=noise;
@@ -95,7 +95,7 @@ export class Terrain{
   const ok=(a,b,far,lax)=>{if(this.beyond(a,b)>OUT||this.water!==null&&!this.frozen&&this.height(a,b)===this.water)return false;if(this.rockAt(a,b)>.42||this.rockAt(a+.7,b)>.6||this.rockAt(a-.7,b)>.6||this.rockAt(a,b+.7)>.6||this.rockAt(a,b-.7)>.6)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;
    for(const q of solids(this,a,b,r+.5,SOLID))if(footprintDistance(q,a,b)<r+.2)return false;
    if(Math.hypot(this.height(a+1,b)-this.height(a-1,b),this.height(a,b+1)-this.height(a,b-1))>=(ride?2.96:3.2))return false;if(!ride)return true;
-   let px=a,pz=b,h=this.height(a,b),lo=h,vx=0,vz=-1,s0=null;for(let i=0;i<far;i++){const gx=this.height(px+.8,pz)-this.height(px-.8,pz),gz=this.height(px,pz+.8)-this.height(px,pz-.8),l=Math.hypot(gx,gz),k=i?.4:.9;if(l>.02){vx=vx*(1-k)-gx/l*k;vz=vz*(1-k)-gz/l*k}const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;px+=vx;pz+=vz;const q=this.height(px,pz),d=h-q;if(this.hit?.d.rock||i<8&&this.rockAt(px,pz)>.6||q>lo+.3||d>(lax?3.2:1.55)||!lax&&s0!==null&&(d-s0>.65||s0-d>.75))return false;s0=d;if((!lax||i<9)&&this.railNear(px,pz)<.75)return false;let t=false;if(!lax||i<6)this.treesNear(px,pz,e=>{if(Math.hypot(e.x-px,e.z-pz)<.8)t=true});if(t)return false;lo=Math.min(lo,q);h=q}return true};
+   let px=a,pz=b,h=this.height(a,b),lo=h,vx=0,vz=-1,s0=null;for(let i=0;i<far;i++){const gx=this.height(px+.8,pz)-this.height(px-.8,pz),gz=this.height(px,pz+.8)-this.height(px,pz-.8),l=Math.hypot(gx,gz),k=i?.4:.9;if(l>.02){vx=vx*(1-k)-gx/l*k;vz=vz*(1-k)-gz/l*k}const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;px+=vx;pz+=vz;const q=this.height(px,pz),d=h-q;if(this.hit?.d.rock||i<8&&this.rockAt(px,pz)>.6||q>lo+.3||d>(lax?3.2:1.55)||!lax&&s0!==null&&(d-s0>.65||s0-d>.75))return false;s0=d;if((!lax||i<9)&&this.railNear(px,pz)<.75)return false;let t=false;if(!lax||i<6)this.treesNear(px,pz,e=>{if(Math.hypot(e.x-px,e.z-pz)<.8)t=true});if(t||blockedByStructure(this,px,pz,.8))return false;lo=Math.min(lo,q);h=q}return true};
   // A crystal can be wider than the usual 20 m search radius, even before sled clearance.
   const attempts=this.spec?.spire?160:90;
   for(const[far,n,lax]of ride?[[22,120,0],[15,170,0],[14,260,1]]:[[0,attempts,1]])for(let i=0;i<n;i++){const d=i*(ride?.12:.22),q=i*2.4,a=x+Math.cos(q)*d,b=z+Math.sin(q)*d;if(ok(a,b,far,lax))return{x:a,z:b}}return ride?this.clearSpot(x,z,r):{x:clamp(x,-PW/2-OUT,PW/2+OUT),z:clamp(z,-PH/2-OUT,PH/2+OUT)}}

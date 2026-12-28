@@ -1,6 +1,27 @@
 // Solid things are solid: straight at every one of them, from walking pace to 90 km/h, on the snow and in the air, on the board and as a falling body.
 import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { Body, Ragdoll } from '../src/pose.js'; import { solids, meets } from '../src/solid.js';
+import { parkContact, obscured } from '../src/solid.js';
+import { theLift } from '../src/liftline.js';
+import { openWay } from '../src/cliff.js';
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
+{
+  const T = slope(12, [], { lift: { x: 50 }, spawn: { z: 880 }, houses: [{ x: 0, z: 0, w: 14, d: 6, h: 7, drift: 0 }] });
+  const towers = theLift(T, T.spec).at;
+  ok('all lift collisions follow the visible towers', towers.every(({ x,z,H }) =>
+    solids(T,x,z,.5).some(b => b.k === 'tower' && Math.abs(b.y+b.vy-T.ground(x,z)-H) < .001)));
+  const { x,z } = towers[0];
+  ok('no invisible tower above a lower lift station', !solids(T,x,940,1).some(b => b.k === 'tower'));
+  const p = { x, z, y: T.ground(x,z)+1 }, v = { x: 0, z: -9 };
+  ok('a direct hit stops the sled at the padded tower', parkContact(T,p,1,v) === 9 && p.z > z+1.5 && !v.z);
+  const foot = { x: 7.12, z: 0, y: T.ground(7,0) };
+  parkContact(T,foot,.34);
+  ok('the walker stays outside a mountain hut', foot.x >= 7.33);
+  const sight = (z, h) => obscured(T, { x:-25, y:T.ground(0,0)+h, z }, { x:25, y:T.ground(0,0)+h, z });
+  ok('replay angles avoid walls but can see past a corner and over a roof', sight(0,3) && !sight(3.2,3) && !sight(0,8));
+  ok('a path across the front of a hut is open', openWay(T,-6,4.5,Math.PI/2,12) === 12);
+  const start = T.clearSpot(0,8,.5,true);
+  ok('a riding start clears the hut ahead', Math.abs(start.x) > 7.7 || start.z < -3);
+}
 const Q = Math.PI / 2, THINGS = { tree: { t: 'tree', p: { s: 12 }, h: 9 }, sign: { t: 'sign', p: {}, h: 1.9 }, 'gate post': { t: 'gate', p: { w: 5 }, x: 2.5, h: 3.4 }, 'snow gun': { t: 'cannonball', p: {}, h: 2.4 }, fence: { t: 'fence', p: { len: 20 }, x: -10, r: Q, h: 1.3 }, 'rail from the side': { t: 'rail', p: { len: 20, h0: .55, h1: .55, ramp: 0 }, x: -10, r: Q, h: .5 }, 'rail at chest height': { t: 'rail', p: { len: 20, h0: 1.3, h1: 1.3, ramp: 0 }, x: -10, r: Q, h: 1.3 }, 'box from the side': { t: 'box', p: { len: 16, h0: .6, h1: .6, ramp: 0 }, x: -8, r: Q, h: .6 }, 'end of a rail': { t: 'rail', p: { len: 12, h0: .55, h1: .55, ramp: 0 }, z: -.01, h: .5, xs: [0, .06, -.1] } };
 for (const [n, w] of Object.entries(THINGS)) {
   const T = slope(12, [{ t: w.t, x: w.x || 0, z: w.z || 0, r: w.r || 0, p: w.p }]), thru = [], inside = []; let rides = 0;

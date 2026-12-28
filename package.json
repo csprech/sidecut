@@ -8,6 +8,7 @@
   "test:play": "node test/flow.mjs && node test/real.mjs && node test/off.mjs && node test/pad.mjs && node test/contest.mjs && node test/settings.mjs && node test/rescue.mjs && node test/together.mjs && node test/shaders.mjs",
   "test:powder": "node test/powder.mjs && node test/powder-mountains.mjs && node test/powder-browser.mjs",
   "test:parks": "node test/parks.mjs && node test/park-room.mjs",
+  "test:assets": "node test/assets.mjs",
   "test:board": "node test/board-studio.mjs",
   "test:phone": "node test/phone.mjs",
   "test:line": "node test/line.mjs",

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27 };
+export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27, crystal: 28 };
 
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.x = []; this.k = 0; this.h0 = null; }
@@ -144,6 +144,19 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   else if (k == 21){ // a window: bars, panes that each lean a little their own way, lamps behind them, snow blown into the lower corners
     vec2 q = vec2(u, v), w = max(fwidth(q), 1e-4), a = abs(fract(q + .5) - .5), l = smoothstep(vec2(.055) + w*.8, max(vec2(.055) - w*.4, 0.), a); float bar = max(l.x, l.y), h = hash1(floor(q)), h2 = hash1(floor(q) + 5.); vec3 G = normalize(N + (T*(h - .5) + B*(h2 - .5))*.05), R = reflect(-V, G); float nv = max(dot(G, V), 0.), f = .07 + .93*pow(1. - nv, 5.); vec3 sky = R.y > .02 ? skyLod(R, 3.) : ambient(vP, R, 1.)*.8; glow = (sky*f + vec3(1., .56, .22)*vC.x*.030*(.5 + .8*h))*(1. - bar); alb = mix(vec3(.016, .017, .018), vec3(vC.y)*(.85 + .3*n), bar); ro = mix(.9, .7, bar); me = 0.; sn = smoothstep(.55, .12, v + (nz(vec2(u*.9, v*.9) + vP.xz) - .5)*1.3)*sat(uSnowLoad*1.2)*.9; }
   else if (k == 22){ ro = .10; wrap = .35; thru = .55; alb = vC*(.9 + .2*n); }
+  else if (k == 28){ // translucent mineral bands seen through a polished outer facet
+    vec3 ray = refract(-V,N,.73);
+    vec3 inner = vP + ray*3.;
+    vec2 uv = vec2(inner.x+inner.z*.68, inner.y + inner.x*.27 - inner.z*.18);
+    float mist = nz(uv*.012), band = uv.y*.18 + mist*.72;
+    float seam = abs(fract(band)-.5), rim = pow(1.-sat(dot(N,V)),3.);
+    float vein = (1.-smoothstep(.01,.085,seam))*(1.-smoothstep(.05,.38,fwidth(band)));
+    alb = mix(vC*.46,vC.brg*.26+vC*.68,mist);
+    alb += vec3(.18,.24,.31)*vein;
+    vec3 sky = skyLod(reflect(-V,N),2.);
+    glow = sky*(.05+.48*rim) + vC*(.04+.11*mist+.14*vein)*uStreet.y;
+    ro = .15+.09*mist; me = .13; wrap = .24; thru = .24;
+  }
   else if (k == 23){ // Facades use one quad per wall. Keep the mullions in screen space as the windows recede.
     vec2 grid = vT.yz, aa = min(vec2(.25), fwidth(grid)*.6 + .002), q = abs(fract(grid) - .5);
     vec2 width = vec2(vR.x, .32), pane = 1. - smoothstep(width - aa, width + aa, q);
@@ -165,7 +178,8 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     vec3 shop = texture2D(uStore, vT.yz).rgb;
     float pane = smoothstep(.02,.24,shop.r), fresnel = pow(1.-sat(dot(N,V)),4.);
     alb = shop*.55;
-    glow = shop*mix(2.15,.83,uStreet.y)*vC + skyLod(reflect(-V,N),4.)*.07*fresnel;
+    vec3 reflection = skyLod(reflect(-V,N),3.);
+    glow = shop*mix(.72,.94,uStreet.y)*vC + reflection*(.035+.23*fresnel)*pane;
     ro = mix(.48,.18,pane); me = 0.;
   }
   else if (k == 27) {
@@ -187,7 +201,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     alb = vC*ink*.4; glow = vC*(ink*2.8 + .055); me = 0.;
   }
   if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); if (me > .3){ steel(alb, ro, me, N, sn, near, T, B, u, v, max(fw, d*.0012)); } } }
-  if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
+  if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22 && k != 28){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
   #ifndef MIP
   if (al < .25 && uMs > .5){ if (al*4. <= ignB(gl_FragCoord.xy)) discard; al = .26; } // less than one of the four samples: some of the pixels get one, the rest none
   if (al < .99){ if (uMs < .5 || al < .02){ if (al <= ignB(gl_FragCoord.xy)) discard; al = 1.; } }

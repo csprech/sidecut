@@ -150,14 +150,29 @@ function fantasy(S, s) {
   if (orbit) {
     for (let i = 0; i < 24; i++) {
       const z = 940 - i*82, { g, p } = S.at(0,z), col = i%3 ? blue : pink;
-      const loop = (r,d) => Array.from({length:65}, (_,j) => p(Math.sin(j*Math.PI/32)*r, 7+Math.cos(j*Math.PI/32)*r,d));
+      const arc = (j,r,d) => p(Math.sin(j*Math.PI/32)*r, 7+Math.cos(j*Math.PI/32)*r,d);
+      const loop = (r,d) => Array.from({length:65}, (_,j) => arc(j,r,d));
       g.pen(K.frame); g.tube(loop(17,0), .82, steel, [.31,.65], 8);
+      for (let j=-20; j<=20; j+=4) {
+        g.tube([arc(j-.19,17,0),arc(j+.19,17,0)], .94, DARK, [.36,.8], 8);
+      }
       g.pen(K.neon); for (const d of [-.63,.63]) g.tube(loop(16.6,d),.24,col,[.4,0],6);
       for (const side of [-1,1]) {
-        const F = S.at(side*80,z), h = 22+R()*44;
-        F.g.pen(K.frame); F.box(0,h/2-2,0,9,h+6,10,steel);
-        F.g.pen(K.neon); F.box(0,h,0,10,1,11,col); F.box(0,h/2, -5,1,h,1,col);
-        F.g.pen(K.snow); F.box(0,h+1,0,10,1,11,WHITE);
+        const tower = s.houses?.[2*i+(side+1)/2], x = side*80;
+        const F = S.at(x,z,0,S.T.ground(x,z)), h = tower?.h ?? 22+R()*44;
+        F.g.pen(K.frame); F.box(0,h/2-2.5,0,9,h+5,10,steel);
+        // Recessed service decks and diagonal braces on the face toward the run.
+        const edge = -side*4.55;
+        for (let y = h-3; y > 5; y -= 8) {
+          F.box(edge,y,0,.24,1.55,9,DARK);
+          F.bar([edge,y-.8,-4],[edge,y-7,4],.21,steel);
+          F.bar([edge,y-.8,4],[edge,y-7,-4],.21,steel);
+          F.g.pen(K.neon); F.box(edge*1.04,y,0,.12,.32,7.4,col); F.g.pen(K.frame);
+        }
+        F.bar([0,h,0],[0,h+5,0],.14,steel);
+        F.g.pen(K.neon); F.box(0,h+5,0,.48,.64,.48,amber);
+        F.box(0,h,0,10,1,11,col); F.box(0,h/2, -5,1,h,1,col);
+        F.g.pen(K.snow); F.box(0,h+.8,0,10,.6,11,WHITE);
       }
     }
   } else for (const { x, z, h, r } of s.spire) {
@@ -171,13 +186,13 @@ function fantasy(S, s) {
     for (let j=0; j<6; j++) {
       const a = vertex(j,0), b = vertex(j+1,0), c = vertex(j+1,1), d = vertex(j,1), top = p(lean,h,tilt);
       const facet = tint.map(v => v*(.3+.65*R()));
-      g.pen(K.ice); g.quad(a,b,c,d,facet,[.18,.35]); g.quad(d,c,top,top,tint,[.12,.45]);
+      g.pen(K.crystal); g.quad(a,b,c,d,facet,[.18,.35]); g.quad(d,c,top,top,tint,[.12,.45]);
       if (!(j%2)) { g.pen(K.neon); g.tube([a,d,top],.13,tint,[.3,0],4); }
       // Short shards radiate from each cluster at the edge of the snow.
       const u = Math.sin(j*2.094+twist), v = Math.cos(j*2.094+twist), t = p(u*r*1.9,h*.33,v*r*1.9);
       if (j<3) for(let k=0; k<4; k++) {
         const foot = i => p(r*(u+.46*Math.sin(i*Math.PI/2)), -6, r*(v+.46*Math.cos(i*Math.PI/2)));
-        g.pen(K.ice); g.quad(foot(k),foot(k+1),t,t,facet,[.16,.36]);
+        g.pen(K.crystal); g.quad(foot(k),foot(k+1),t,t,facet,[.16,.36]);
       }
     }
   }

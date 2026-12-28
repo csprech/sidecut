@@ -32,7 +32,21 @@ export class Sled {
     const n = this.norm(T, x, z), f = V(Math.sin(yaw), 0, -Math.cos(yaw)); f.addScaledVector(n, -f.dot(n)).normalize(); const r = V().crossVectors(f, n), m = new THREE.Matrix4().makeBasis(r, n, f.clone().negate()); this.q.setFromRotationMatrix(m); this.basis(); T.surface(x, z, this.sf); this.sink = .022 + (this.sf.powder || 0) * .12; this.p.set(x, T.height(x, z), z).addScaledVector(n, REST + .0025 - this.sink); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.speed = 0; this.steer = 0; this.thr = 0; this.rpm = 0; this.live = true; this.over = 0; this.crash = null; this.airT = 0; this.brk = 0; this.comp.fill(.0675); this.fresh = true; Object.assign(this.look, look(), { cake: .22 + .5 * (this.sf.powder || 0), dust: .35 + .5 * (this.sf.powder || 0) }); this.fw = 0; this.vy0 = 0; this.sight(1, T); this.draw();
   }
   world(x, y, z, o = V()) { return o.copy(this.p).addScaledVector(this.r, x).addScaledVector(this.u, y).addScaledVector(this.f, -z); }
-  step(I, dt, T) { const n = Math.max(1, Math.round(Math.min(dt, .1) * 240)), h = Math.min(dt, .1) / n; this.crash = null; for (let k = 0; k < n && !this.crash; k++) this.sub(I, h, T); this.brk = damp(this.brk, I.lt, 12, dt); this.sight(dt, T); this.draw(dt); }
+  step(I, dt, T, parked = false) {
+    // Set the parking brake while the rider is on foot. A loose sled from
+    // a crash still has to come to rest, and digging can remove its support.
+    if (parked && !this.airT && this.speed <= 3 && this.u.y > .5 &&
+        Math.abs(this.p.y - T.height(this.p.x, this.p.z) - REST + this.sink) < .45) {
+      this.v.set(0, 0, 0); this.w.set(0, 0, 0);
+      this.speed = this.thr = this.rpm = this.brk = 0;
+      this.sight(dt, T); this.draw(dt);
+      return;
+    }
+    const n = Math.max(1, Math.round(Math.min(dt, .1) * 240)), h = Math.min(dt, .1) / n;
+    this.crash = null;
+    for (let k = 0; k < n && !this.crash; k++) this.sub(I, h, T);
+    this.brk = damp(this.brk, I.lt, 12, dt); this.sight(dt, T); this.draw(dt);
+  }
   sub(I, dt, T) { T = drown(this, T, dt); pit(this, T);
     const { p, v, w, q, u, f, r, n } = this; this.basis(); const vf = v.dot(f), sp = v.length(); this.speed = sp; T.height(p.x, p.z); const sf = T.surface(p.x, p.z, this.sf), pw = sf.powder, ice = sf.ice; this.norm(T, p.x, p.z);
     const mpmS = pw > .05 ? interpolateSled(T.depthAt ? Math.min(.45, T.depthAt(p.x, p.z)) : .15 + .2 * pw, 1 - pw, clamp(Math.abs(this.look.v - vf) / Math.max(4, sp + 4), .05, .35), this.mpmS ||= {}) : null;

@@ -5,7 +5,7 @@ import { PCSS } from './shadow.js'; import { BLOCKS, DRAWN } from '../blocks.js'
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
 export const G = {
-  uStreet: { value: V2() },
+  uStreet: { value: V3() }, // avenue half-width, night, Orbit lights
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
   uPlayH: { value: null }, uMidH: { value: null }, uSkirt: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
@@ -31,7 +31,14 @@ float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
-uniform vec2 uStreet; uniform vec3 uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+// Only the nearest arch reaches the snow here. Its two feet are brightest.
+vec3 ringLight(vec3 P){
+  float i = clamp(floor((940.-P.z)/82.+.5),0.,23.);
+  vec2 q = vec2(abs(P.x)-15.5,P.z-(940.-82.*i));
+  vec3 tint = mod(i,3.) < .5 ? vec3(1.,.055,.24) : vec3(.03,.58,1.);
+  return tint*(.38*exp(-.060*dot(q,q))+.082*exp(-.004*q.x*q.x-.012*q.y*q.y));
+}
 uniform sampler2D uSky, uNoise; // uUp: light from the whole sky on flat ground, shAmb(up)
 vec2 eq(vec3 d){ return vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5); }
 vec3 skyLod(vec3 d, float l){ return textureLod(uSky, eq(d), max(l - 1., .9)).rgb; } // l counts from a picture 2048 wide; the real one has half of that
@@ -121,10 +128,19 @@ vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(
       e += lamp*(.18 + .82*sat(dot(N,normalize(toLamp))))*intensity/(24. + dot(toLamp,toLamp));
     }
   }
+  if (uStreet.z > .5) e += ringLight(P);
   return e; }
 float D_ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return a2/(PI*d*d); }
+// A curved surface can reflect a whole patch of sky into one pixel. Widen
+// the solar highlight by the normal variance over that pixel so fine steel,
+// lacquer and lenses do not blink as the camera moves.
+float glossWidth(vec3 normalDir, float width){
+  vec3 dx = dFdx(normalDir), dy = dFdy(normalDir);
+  return sqrt(width*width + min(.032, .12*(dot(dx,dx) + dot(dy,dy))));
+}
 vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float sv, vec3 amb, float wrap){
   vec3 H = normalize(V + uSun); float nl = dot(N, uSun), nv = max(dot(N, V), .02), nh = sat(dot(N, H)), vh = sat(dot(V, H)), a = rough*rough;
+  a = min(1., glossWidth(N, a));
   float dl = sat((nl + wrap)/(1. + wrap)); float k = a*.5 + .02; float l1 = sat(nl);
   vec3 F = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - vh, 5.); vec3 sp = F*D_ggx(nh, max(a, .02))*.25/max((l1*(1. - k) + k)*(nv*(1. - k) + k), .02);
   vec3 c = uSunCol*gRed*sv*(alb/PI*dl + sp*l1); vec3 R = reflect(-V, N); vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - nv, 5.);

@@ -46,6 +46,16 @@ function scatter(seed, zones) {
     const p = t === 'deck' ? { h: f(R(1.4, 3.2)), w: f(R(3, 5.5)), len: f(R(6, 10)) } : t === 'log' ? { len: f(R(8, 16)), h0: f(R(.4, .6), 2), h1: f(R(.7, 1.3), 2), w: .45 } : t === 'lip' ? { h: f(R(1, 1.9)), ang: Math.round(R(19, 26)), w: f(R(5, 8)) } : t === 'rock' ? { s: f(R(3, 5.5)), flat: .75, seed: 1 + (r() * 19 | 0) } : t === 'spine' ? { h: f(R(1.8, 2.8)), ang: 50, len: Math.round(R(18, 32)) } : { h: f(R(2, 3)), ang: 48, len: Math.round(R(16, 26)) };
     if (t === 'pillow') { const c = 2 + (r() * 3 | 0); for (let i = 0; i < c; i++) o.push([t, +(q - i * R(4.5, 6.5)).toFixed(1), f(u + R(-3.6, 3.6)), { h: f(R(1.3, 2.9)), w: f(R(4, 8)), len: f(R(4, 7.5)) }, Math.round(R(-25, 25))]); continue; }
     o.push([t, Math.round(q), f(t === 'bank' ? Math.min(Math.abs(u), 12) + 4 : u), p, t === 'rock' ? 0 : Math.round(R(-8, 8))]); } } }
+  // Stagger adjacent log rides so the second ramp doesn't sit beside the
+  // first log's exit. Leave space for the board to turn after dropping off.
+  const logs = [];
+  for (const item of o) if (item[0] === 'log') {
+    const [, z, u] = item;
+    for (const [, start, x, p] of logs) {
+      if (start - z < p.len + 4 && Math.abs(u - x) < 5) item[2] = x + (u >= x ? 7 : -7);
+    }
+    logs.push(item);
+  }
   return o;
 }
 const P = 'pillow', K = 'deck', G = 'log', C = 'lip', R = 'rock', B = 'bank', S = 'spine';
@@ -120,7 +130,7 @@ export const VENUES = place => ({
     blurb: 'Where slopestyle made its Olympic debut. Three rail sections and three kickers that grow on the way down, in soft Caucasus snow.',
     ...venue([
       style({ x: -90, z: 325, deg: -12.7, w: 44, y0: 1190, top: [[16, 24], [180, 13.6]], out: [74, 5.5], jumps: [{ len: 112, deg: 15.6, h: 3.2, ang: 31, gap: 18 }, { len: 116, deg: 13.2, h: 3.9, ang: 33, gap: 21 }, { len: 120, deg: 14.3, h: 4.6, ang: 34, gap: 24, w: 10 }], runs: [{ name: 'Slopestyle', sub: '635 m, 147 m drop. Three rail sections, then three jumps', end: 588, hits: 6 }],
-        items: [['gate', 1, 0, { w: 6 }], ['rail', 44, -12, { len: 12, h0: .8, h1: .6 }], ['box', 46, 0, { len: 10, w: .6, h0: .5, h1: .5 }], ['kink', 44, 12, { len: 15, h0: 1.6, h1: .5, w: .1 }], ['rainbow', 98, -11, { len: 11, rise: 1.4, h0: .4, w: .1 }], ['rail', 98, 0, { len: 16, h0: 1.3, h1: .7 }], ['cannon', 100, 11, { len: 8, h0: .4, h1: 2 }], ['wallride', 152, -14, { h: 3, ang: 60, len: 9 }], ['kink', 152, 0, { len: 16, h0: 1.8, h1: .5, w: .1 }], ['roof', 152, 12, { len: 10, h0: 1.8, w: .5 }]] }),
+        items: [['gate', 1, 0, { w: 6 }], ['rail', 44, -12, { len: 12, h0: .8, h1: .6 }], ['box', 46, 0, { len: 10, w: .6, h0: .5, h1: .5 }], ['kink', 44, 12, { len: 15, h0: 1.6, h1: .5, w: .1 }], ['rainbow', 98, -11, { len: 11, rise: 1.4, h0: .4, w: .1 }], ['rail', 98, 0, { len: 16, h0: 1.3, h1: .7 }], ['cannon', 100, 11, { len: 8, h0: .4, h1: 2 }], ['wallride', 152, -14, { h: 3, ang: 60, len: 9 }], ['kink', 152, -3.5, { len: 16, h0: 1.8, h1: .5, w: .1 }], ['roof', 152, 12, { len: 10, h0: 1.8, w: .5 }]] }),
       { ...PIPE, x: 274, z: 49, deg: -56.8, slope: [[32, 23], [191, 16.2], [36, 5]], runs: [{ name: 'Halfpipe', sub: '190 m long, 6.7 m walls', end: 225, hits: 6 }], items: pipe(31, 190, 6.7, 20) },
     ], { rough: 1, powder: .5, ice: .1, trees: { density: .5, line: 1900, size: 1.1 }, env: { hour: 10, cloud: .3, haze: 1.2, wind: 1, snow: 0, valley: .25, seed: .91 } }),
   },

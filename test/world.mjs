@@ -5,6 +5,13 @@ let bad = 0; const ok = (c, s) => { if (!c) bad++; console.log((c ? 'ok   ' : 'F
 let rails = 0, off = 0, worst = 0, domes = 0, over = 0;
 for (const id of Object.keys(LOCATIONS)) {
   const spec = locSpec(id), T = real(id, spec); for (const o of T.features) {
+    for (const { pts } of o.rails) for (let j = 1; j < pts.length; j++) {
+      const a = pts[j-1], b = pts[j], steps = Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])*2);
+      for (let i = 0; i <= steps; i++) {
+        const [x,y,z] = a.map((v,k) => v+(b[k]-v)*i/steps);
+        if (y - T.height(x,z) < .05) throw Error(id + ' buried ' + o.f.t + ' at ' + x + ', ' + z);
+      }
+    }
     if (o.rails.length) { const g = new Geo(); buildProps(g, [o], T); for (const R of o.rails) for (let i = 1; i < R.pts.length; i++) for (const q of [.3, .7]) { const p = [0, 1, 2].map(k => R.pts[i - 1][k] + (R.pts[i][k] - R.pts[i - 1][k]) * q); let top = -1e9; // the highest triangle right over the line
         for (let n = 0; n < g.x.length; n += 3) { const [a, b, c] = [0, 1, 2].map(k => g.x[n + k] * 3), P = g.p, d = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]); if (Math.abs(d) < 1e-9) continue; const u = ((P[b + 2] - P[c + 2]) * (p[0] - P[c]) + (P[c] - P[b]) * (p[2] - P[c + 2])) / d, v = ((P[c + 2] - P[a + 2]) * (p[0] - P[c]) + (P[a] - P[c]) * (p[2] - P[c + 2])) / d; if (u < 0 || v < 0 || u + v > 1) continue; const y = P[a + 1] * u + P[b + 1] * v + P[c + 1] * (1 - u - v); if (y < p[1] + .4) top = Math.max(top, y); }
         const e = top - p[1]; rails++; if (Math.abs(e) > .06) { off++; if (V) console.log(id, o.f.t, JSON.stringify(o.p), R.kind, R.r, e.toFixed(3)); } worst = Math.max(worst, Math.abs(e)); } }

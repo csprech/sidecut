@@ -140,6 +140,11 @@ float glints(vec2 p, vec3 h, float many){ float det = gX.x*gY.y - gX.y*gY.x, a =
 // sun: how much of it reaches this hillside. N: the shape of the surface, G: with its grains, Nm: the hill. ice: 0 snow, 1 clear blue ice
 vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3 amb, Snow s, vec3 tint, float ice, vec2 gp, vec3 gh){
   vec3 sv = sun*s.sh, alb = vec3(.930, .945, .958)*tint; vec3 Nd = normalize(mix(N, G, .30)); float nl = dot(Nd, uSun), nv = max(dot(Nd, V), .06); vec3 m0 = sat((nl + vec3(.10, .115, .14))/vec3(1.10, 1.115, 1.14)); m0 *= smoothstep(-.12, .18, dot(Nm, uSun)); float mu = max(nl, .08);
+  // Preserve the blue in compacted grooves and the warm ridge beside each
+  // one in flat light. The footprint fades before the grooves turn subpixel.
+  float relief = clamp(dot(N-Nm,normalize(vec3(uSun.x,.36,uSun.z))),-.28,.28);
+  float detail = (1.-smoothstep(8.,42.,d))*(.45+.55*uCloud);
+  alb *= 1. + detail * (relief*vec3(.38,.29,.19) - (1.-s.ao)*vec3(.16,.09,.03));
   float th = degrees(acos(clamp(dot(uSun, -V), -1., 1.))), ph = 11.1*exp(-.087*th) + 1.1*exp(-.014*th), R0 = min((1.247 + 1.186*(mu + nv) + 5.157*mu*nv + ph)/(4.*(mu + nv)), 2.2), K = (3./7.)*(1. + 2.*mu)*(3./7.)*(1. + 2.*nv); vec3 R = R0*pow(alb, vec3(K/R0*1.7));
   vec3 H = normalize(V + uSun); float vh = sat(dot(V, H)), fr = .02 + .98*pow(1. - vh, 5.), nh = sat(dot(normalize(mix(N, G, .5)), H)), hd = sat(s.hard + ice), gl = 0.;
   vec3 sunC = uSunCol*gRed, c = sunC*sv*(R/PI*m0*(1. + (s.grain - .5)*.42*smoothstep(16., 3., d)) + fr*(D_ggx(nh, mix(.42, .16, hd))*mix(.10, .16, hd))*sat(nl*4.));
@@ -165,5 +170,6 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
 
     c += vec3(1.,.56,.26)*exp(-dot(lane,lane)*.07)*mix(.46,.105,uStreet.y)*alb*s.ao;
   }
+  if (uStreet.z > .5) amb += ringLight(P);
   c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.24 + .22*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
 `;

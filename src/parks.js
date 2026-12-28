@@ -75,9 +75,12 @@ export function parkSpec(p, night = !!p.night) {
       if (tree) s.posts.push([x,z,3,.37,'planter']);
     }
   } else if (p.id === 'orbit') {
-    s.posts = [];
+    const height = rng(s.base.seed);
+    s.posts = []; s.houses = [];
     for (let i = 0; i < 24; i++) for (const side of [-1, 1]) {
-      s.posts.push([side * 80, 940 - i * 82, 22, 5], [side * 15.7, 940 - i * 82, 6, .95]);
+      const z = 940 - i * 82;
+      s.houses.push({ x: side * 80, z, h: 22 + height()*44, w: 9, d: 10, low: 5 });
+      s.posts.push([side * 15.7, z, 6, .95]);
     }
     for (const [i, z] of [943, 580, 175, -210, -604].entries()) {
       slide(['box', 'rainbow', 'kink', 'rail', 'box'][i], 0, z, 240, { rise: 5, h0: .52, h1: .52 });
