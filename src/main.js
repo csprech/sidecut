@@ -78,7 +78,14 @@ class App {
   // the next run of the freeride tour: to the face if you are not there, and to its gate
   async tourRide() { const id = this.tour.stop; if (this.room.keeps(locSpec(id))) return; const i = runsOf(LOCATIONS[id], this.game.T.pathX).findIndex(r => r.free); let F; try { F = await (await fetch(`./assets/lines/${id}.json`)).json(); } catch (e) { console.error(e); this.ui.toast('The runs of the other riders could not be loaded.'); return; } if (this.game.spec.id === 'loc-' + id && !this.game.dug) { this.scout.join(this.tour, id, F); this.testing = false; this.endLesson(); this.opt.last = id; this.switchTo(i); } else { this.scout.tr = null; const p = locSpec(id); this.scout.wait4 = () => this.scout.join(this.tour, id, F); await this.go(p, i); } }
   results() { this.game.mode = 'pause'; this.input.capture = false; this.input.flush(); this.hud.show(false); this.ui.open('tour'); }
-  screen(name) { this.game.inspectGear = null; this.game.menuCam = name === 'rider' ? { yaw: 4.75, d: 4.0, h: .05, x: -1.2, fov: 40, y: .06, swing: .95, fill: 1.5 } : { yaw: .3, d: 4.6, h: .3, x: -1, fov: 40, y: .2, swing: .1, fill: 0 }; }
+  screen(name) {
+    const riderMenu = name === 'rider' || name === 'colors';
+    // Send one finished look to the room, never a stream of slider positions.
+    if (this.game.riderMenu && !riderMenu && name !== 'studio') this.room.shareLook();
+    this.game.inspectGear = null;
+    this.game.riderMenu = riderMenu;
+    this.game.menuCam = riderMenu ? { yaw: 4.75, d: 4.0, h: .05, x: -1.2, fov: 40, y: .06, swing: .95, fill: 1.5 } : { yaw: .3, d: 4.6, h: .3, x: -1, fov: 40, y: .2, swing: .1, fill: 0 };
+  }
   async lesson(i) { if (this.room.keeps()) return; const L = LESSONS[i], at = L.loc || 'mammoth'; this.ui.clear(); this.testing = false; if (this.game.spec.id !== 'loc-' + at) { this.opt.last = at; saveOpt(this.opt); await this.load(locSpec(at)); } if (L.event) this.setRun(this.game.runs.findIndex(r => L.event.test(r.name))); this.game.settle(true); this.les = new Lesson(i); this.game.mode = 'ride'; this.game.mesh.visible = true; this.input.capture = true; this.input.flush(); this.les.start(this.game); this.hud.show(true); this.hud.lesson(this.les); }
   endLesson() { this.les = null; this.game?.settle(false); this.hud.lesson(null); this.game?.home(); }
   replay() { const g = this.game; if (!g.startReplay()) return; this.ui.clear(); this.input.flush(); this.hud.show(false); this.hud.replay(true); this.input.capture = true; g.works.hide(); this.audio.engine(0, 0); document.activeElement?.blur?.(); }

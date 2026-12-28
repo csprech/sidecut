@@ -99,9 +99,9 @@ table { border-collapse: collapse; width: 100%; table-layout: fixed; } th:first-
 @media (max-width: 1100px) { .places > .tb { grid-column: 1 / -1; } .places > .pv { display: none; } .ebar { font-size: .92rem; } .ebar input[type=text] { width: 10rem; } .ebar .tabs button { padding: 0 .7em; } .ebar .btn { padding: 0 .75em; } .pal { width: 15rem; } .insp { width: 18rem; } .ehint { left: 15rem; right: 18rem; } }
 @media (max-width: 760px) { .home { grid-template-columns: 1fr; } .home:not(.rd) .index { grid-row: 2; } .home.rd .index { max-height: 62vh; align-self: end; } .thumbs { display: none; } .note { display: none; } .bar > div:first-child { grid-column: 1 / -1; } .bar > .btn { grid-column: 1 / -1; margin-top: .8rem; } .loc, .lset { grid-template-columns: 2.2em minmax(0, 1fr) 4.4em; } .loc > :nth-child(3), .loc > :nth-child(4), .loc > :nth-child(6), .loc > :nth-child(7), .lset > :nth-child(n + 3) { display: none; } .lset > :first-child { grid-column: 1 / 3; } .set > :first-child { grid-column: 1 / span 5; } .set > :nth-child(2) { display: none; } .set > :nth-child(3) { grid-column: 6 / -1; } .item, .item.les { grid-template-columns: 1fr auto; padding: .5em 0; } .item > .dim, .item.les > :first-child, .item.les > b { display: none; } .cap .num { display: none; } .tabs button { padding: .7em .3em; text-align: center; font-size: .92em; letter-spacing: -.02em; } .list.two, .duo { grid-template-columns: 1fr; } .sticks { display: none; } .lesson { width: auto; right: var(--m); } .pause .menu { grid-column: 1 / -1; } .pause .facts, .pause .menu button small { display: none; } }
 /* Gear close-ups and the two print faces. */
-.studioLink { display: flex; justify-content: space-between; align-items: center; gap: .7em; background: var(--you); padding: .8em; font-weight: bold; color: var(--ink); }
+.studioLink, .colorLink { display: flex; justify-content: space-between; align-items: center; gap: .7em; background: var(--you); padding: .8em; font-weight: bold; color: var(--ink); }
 .studioLink:hover { background: var(--ink); color: white; }
-.studioLink span { margin-left: auto; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.studioLink span, .colorLink span { margin-left: auto; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gearViews { margin: 1rem 0; }
 .gearViews .btn, .boardStudio .row .btn { flex: 1; }
 .gearViews [aria-pressed=true], .bsTabs [aria-pressed=true] { background: var(--ink); color: white; }
@@ -153,3 +153,43 @@ table { border-collapse: collapse; width: 100%; table-layout: fixed; } th:first-
   .bsRail:last-child button { font-size: .78rem; width: 6rem; text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Rider colours */
+.colorLink { margin-top: .4em; background: var(--ink); color: var(--paper); }
+.colorLink:hover { background: #303030; }
+.colorLink span { display: flex; border: 1px solid #ffffff50; }
+.colorLink i { width: 1.6em; height: 1em; }
+.dye > * { flex: none; }
+.index.dye .bar { min-height: 0; margin-bottom: 1em; }
+.dyeParts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; border: 1px solid var(--rule); background: var(--rule); }
+.dyeParts button { display: flex; align-items: center; gap: .65em; padding: .46em .55em; background: var(--bg); }
+.dyeParts button:hover { background: var(--hold); }
+.dyeParts button[aria-pressed=true] { background: var(--fg); color: var(--bg); font-weight: bold; }
+.dyeParts i, .dyeCurrent i, .dyePalette button { width: 1.4em; height: 1.4em; box-shadow: inset 0 0 0 1px #0002; }
+.dyeParts button[aria-pressed=true] i { outline: 1px solid #ffffff80; }
+.dyeCurrent { display: flex; gap: .65em; align-items: center; margin: 1.2em 0 .55em; }
+.dyeCurrent i { width: 2.6em; height: 2em; }
+.dyeCurrent b { font-size: 1.2em; letter-spacing: -.025em; }
+.dyeCurrent input[type=text], .dyeChannel input[type=number] { font: 1em ui-monospace, Consolas, monospace; text-align: center; width: 7.2em; margin-left: auto; border: 1px solid var(--rule); background: transparent; padding: .48em .35em; user-select: text; }
+.dyeChannel input[type=number] { width: 100%; appearance: textfield; }
+.dyeChannel input::-webkit-inner-spin-button, .dyeChannel input::-webkit-outer-spin-button { appearance: none; }
+.dyeField { position: relative; height: clamp(100px, 18vh, 17rem); touch-action: none; cursor: crosshair; background-image: linear-gradient(transparent, black), linear-gradient(to right, white, transparent); }
+.dyeField i { position: absolute; width: 1.1em; height: 1.1em; border: 2px solid white; box-shadow: 0 0 0 1px #000a; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.dyeChannel { display: grid; grid-template-columns: 1em 1fr 3.5em; align-items: center; gap: .7em; font-weight: bold; margin-bottom: .3em; }
+.index.dye input[type=range] { height: 1.15em; touch-action: pan-y; }
+.dye .dyeHue { margin: 1em 0 1.2em; background: linear-gradient(to right, red, #ff0, lime, cyan, blue, #f0f, red); }
+.dye input[type=range]::-webkit-slider-runnable-track { height: 100%; background: none; }
+.dye input[type=range]::-moz-range-track, .dye input[type=range]::-moz-range-progress { background: none; }
+.dye input[type=range]::-webkit-slider-thumb { height: 1.55em; width: .6em; margin-top: -.2em; border: 2px solid white; box-shadow: 0 0 0 1px #0009; background: transparent; }
+.dye input[type=range]::-moz-range-thumb { height: 1.4em; width: .4em; border: 2px solid white; box-shadow: 0 0 0 1px #0009; background: transparent; }
+.dyePalette { display: flex; gap: .25em; margin: .65em 0 1em; }
+.dyePalette button { flex: 1; height: 1.9em; }
+.dyePalette button:hover { outline: 1px solid var(--ink); outline-offset: 1px; }
+@media (max-width: 760px) {
+  .home.rd { grid-template-columns: 100%; grid-template-rows: 38% 62%; }
+  .home.rd .index { grid-row: 2; height: 100%; }
+  .dye .fitbox { display: none; }
+  .index.dye .bar { margin-top: 0; padding-top: 0; border: 0; }
+  .dyeField { height: 100px; }
+  .dyeParts button { padding: .4em .3em; gap: .4em; }
+}

@@ -14,7 +14,13 @@ export class Together {
   }
   get can() { return !!this.at; } get on() { return this.state === 'on' || this.state === 'lost'; } get hosting() { return this.on && this.host === this.me; } get link() { return location.origin + location.pathname + '#room=' + this.code; }
   time() { return this.clock.at(now()); }
-  setName(s) { this.name = tidyName(s); save(KEYS.me, this.name || null); const q = this.R.get(this.me); if (q) q.name = this.name || 'RIDER'; if (this.state === 'on') this.say({ k: 'look', name: this.name, look: this.look() }); this.tell('riders'); return this.name; }
+  setName(s) { this.name = tidyName(s); save(KEYS.me, this.name || null); const q = this.R.get(this.me); if (q) q.name = this.name || 'RIDER'; this.shareLook(); this.tell('riders'); return this.name; }
+  shareLook() {
+    if (this.state !== 'on') return;
+    const look = this.look(), me = this.R.get(this.me);
+    if (me) me.look = look;
+    this.say({ k: 'look', name: this.name, look });
+  }
   look() { const o = this.app.opt.setup; return cleanLook({ ...o, contest: !!this.g.run }); }
   tell(what, v) { this.ears.any?.(what, v); this.ears[what]?.(v); } say(o) { this.wire?.send(JSON.stringify(o)); }
   // the few places where the rest of the game asks

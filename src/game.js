@@ -206,23 +206,44 @@ export class Game {
     if (this.heli.phase !== 'off') this.heli.reset(); if (this.on !== 'board') this.park(); this.menuT += dt; const T = this.T, R = this.rider, t = this.menuT; if (!this.menuPose) { this.setup(); R.reset(this.spawn.x + 3, this.spawn.z - 40, .9); this.menuPose = true; this.cam.snap = true; this.body.reset(); } R.v.set(0, 0, 0); R.speed = 0; R.crouch = .22; R.yawRate = 0; const f = V(R.n.x, 0, R.n.z).normalize(); R.f.set(-f.z, 0, f.x).multiplyScalar(this.opt.setup.goofy ? 1 : -1); R.basis(); R.edge = -.12 * (this.opt.setup.goofy ? -1 : 1); R.com(); R.mode = 'ground'; R.twist = Math.sin(t * .4) * .08; const d = this.body.update(R, dt); this.mesh.apply(d, G.uTime.value, 3 + this.spec.env.wind); this.focus.copy(R.c);
     this.mesh.u.uCuff.value = this.inspectGear === 'Boots';
     this.mesh.bu.uCake.value = this.inspectGear ? .02 : .45;
+    // Narrow screens put the controls below the preview. Keep the
+    // camera above the snow and tilt down to frame the top 38%.
+    const stacked = this.riderMenu && innerWidth <= 760;
     if (this.inspectGear) {
-      const v = this.mesh.v, c = this.e.cam, face = this.inspectGear === 'Goggles';
+      const v = this.mesh.v, c = this.e.cam, face = this.inspectGear === 'Goggles' || this.inspectGear === 'Neck';
       const forward = face ? v.headF : v.boardF, up = face ? v.crown.clone().sub(v.neck).normalize() : v.boardU;
       const across = V().crossVectors(forward, up).normalize().multiplyScalar(this.opt.setup.goofy ? -1 : 1);
-      const target = face ? v.neck.clone().lerp(v.crown, .59).addScaledVector(forward,.055)
+      let target = face ? v.neck.clone().lerp(v.crown, .59).addScaledVector(forward,.055)
         : v.board.clone().addScaledVector(forward,.27).addScaledVector(up,.135);
       const rear = this.inspectGear === 'Bindings';
-      const view = face ? forward.clone().addScaledVector(across, .42 + .45*Math.sin(t*.5))
+      // Sweep from the lens to the temple so both strap positions are visible.
+      const angle = .78 + .74 * Math.sin(t * .42);
+      let view = face ? forward.clone().multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle))
         : forward.clone().addScaledVector(across, (rear ? -1.55 : .32) + .39*Math.sin(t*.55)).addScaledVector(up,.52);
-      const margin = Math.max(400, innerWidth*.31) / innerWidth;
-      const dist = (face ? .59 : .89) * Math.max(1, .95/(c.aspect*Math.max(.35, 1-margin)));
+      let distance = face ? .59 : .89;
+      if (this.inspectGear === 'Gloves') {
+        const side = this.opt.setup.goofy ? 'R' : 'L';
+        target = v['wr' + side].clone().lerp(v['tip' + side], .45);
+        view = v['sh' + side].clone().sub(v.neck).normalize().addScaledVector(v.chestF, .55);
+        distance = .67;
+      } else if (this.inspectGear === 'Backpack') {
+        target = v.pelvis.clone().lerp(v.neck, .66);
+        view = v.chestF.clone().negate().addScaledVector(v.chestU, .3).addScaledVector(v.boardF, .45 * Math.sin(t * .5));
+        distance = 1.55;
+      } else if (this.inspectGear === 'Neck') {
+        target = v.neck.clone().lerp(v.crown, .18);
+        view = v.headF.clone().addScaledVector(across, .95).addScaledVector(up, .42);
+        distance = .83;
+      }
+      const margin = stacked ? 0 : Math.max(400, innerWidth*.31) / innerWidth;
+      const dist = distance * (stacked ? 2.5 : Math.max(1, .95/(c.aspect*Math.max(.35, 1-margin))));
       c.position.copy(target).addScaledVector(view.normalize(), dist);
       c.up.set(0,1,0); c.lookAt(target); c.fov = 36; c.updateProjectionMatrix();
-      c.translateX(-dist * Math.tan(Math.PI/10) * c.aspect * margin);
+      if (stacked) c.rotateX(-Math.atan(.62 * Math.tan(Math.PI/10)));
+      else c.translateX(-dist * Math.tan(Math.PI/10) * c.aspect * margin);
       this.mesh.u.uFill.value = 2;
       return;
     }
-    const c = this.e.cam, m = this.menuCam || { yaw: .3, d: 4.6, h: .3, x: -1, fov: 40, y: .2, swing: .1, fill: 0 }; this.mc ||= { ...m }; for (const k in m) this.mc[k] = damp(this.mc[k] ?? m[k], m[k], 2.6, dt); const M = this.mc, gs = this.opt.setup.goofy ? 1 : -1, a = Math.atan2(R.f.x * -gs, R.f.z * gs) + M.yaw + Math.sin(t * (M.swing > .5 ? .38 : .11)) * (M.swing ?? .1); this.mesh.u.uFill.value = M.fill || .3; const dir = V(Math.sin(a), 0, -Math.cos(a)), side = V(-dir.z, 0, dir.x); const tgt = R.c.clone().add(V(0, M.y, 0)).addScaledVector(side, M.x); c.position.copy(R.c).addScaledVector(dir, -M.d).addScaledVector(side, M.x * .6); c.position.y = Math.max(c.position.y + M.h, T.height(c.position.x, c.position.z) + .4); c.up.set(0, 1, 0); c.lookAt(tgt); if (Math.abs(c.fov - M.fov) > .01) { c.fov = M.fov; c.updateProjectionMatrix(); }
+    const c = this.e.cam, m = this.menuCam || { yaw: .3, d: 4.6, h: .3, x: -1, fov: 40, y: .2, swing: .1, fill: 0 }; this.mc ||= { ...m }; for (const k in m) this.mc[k] = damp(this.mc[k] ?? m[k], m[k], 2.6, dt); const M = this.mc, gs = this.opt.setup.goofy ? 1 : -1, a = Math.atan2(R.f.x * -gs, R.f.z * gs) + M.yaw + Math.sin(t * (M.swing > .5 ? .38 : .11)) * (M.swing ?? .1); this.mesh.u.uFill.value = M.fill || .3; const dir = V(Math.sin(a), 0, -Math.cos(a)), side = V(-dir.z, 0, dir.x); const x = stacked ? 0 : M.x, tgt = R.c.clone().add(V(0, M.y, 0)).addScaledVector(side, x); c.position.copy(R.c).addScaledVector(dir, stacked ? -7.5 : -M.d).addScaledVector(side, x * .6); c.position.y = Math.max(c.position.y + M.h, T.height(c.position.x, c.position.z) + .4); c.up.set(0, 1, 0); c.lookAt(tgt); if (stacked) c.rotateX(-Math.atan(.62 * Math.tan(M.fov * Math.PI / 360))); if (Math.abs(c.fov - M.fov) > .01) { c.fov = M.fov; c.updateProjectionMatrix(); }
   }
 }

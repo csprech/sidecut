@@ -2,6 +2,7 @@
 // meshes, so extra detail costs no draw calls, even for another rider in a room.
 import * as T from 'three';
 import { BI } from '../skeleton.js';
+import { smooth } from '../util.js';
 
 const up = new T.Vector3(0, 1, 0);
 function turn(profile, axis, center, sides = 20) {
@@ -131,6 +132,35 @@ function binding(add) {
   }
 }
 
+function fitGoggleStraps(parts) {
+  // Seat the outside strap behind each frame wing, overlapping the seam.
+  const outer = parts.strap.shape('base');
+  for (let i = 0; i < outer.length; i += 3) {
+    const temple = smooth(.041, .061, outer[i + 2]);
+    outer[i] *= 1 - .042 * temple;
+    outer[i + 2] += .008 * temple;
+  }
+  // Leave the webbing anchored to the temples, then draw it in under the
+  // ear pads and rear shell. The beanie and hood keep the original shape.
+  const tucked = parts.strapcap.tucked = parts.strapcap.shape('base').slice();
+  for (let i = 0; i < tucked.length; i += 3) {
+    const z = tucked[i + 2], temple = smooth(.034, .061, z);
+    const scale = 1 - .17 * smooth(.081, .012, z) - .034 * temple;
+    tucked[i] *= scale;
+    tucked[i + 2] = .021 + (z - .021) * scale + .010 * temple;
+  }
+  // The packed helmet includes the shadow of the outside strap. Restore
+  // light on the exposed shell without brightening vents or the lining.
+  const shell = parts.helmet, pos = shell.shape('base'), N = shell.nor;
+  const exposed = shell.exposed = shell.ao.slice(0, shell.n);
+  for (let i = 0; i < shell.n; i++) {
+    const j = i * 3, y = pos[j + 1], z = pos[j + 2];
+    if (shell.mat[i] > 21 || z > .07 || y < 1.65 || y > 1.75) continue;
+    const outward = (pos[j] * N[j] + (z - .021) * N[j + 2]) / 32767;
+    exposed[i] = Math.max(exposed[i], 245 * smooth(.02, .09, outward));
+  }
+}
+
 export function finishGear(parts) {
   // Let the double-curved shield sit proud of the rubber sealing lip. The
   // original optical normals stay smooth across the fan at the centre.
@@ -139,6 +169,7 @@ export function finishGear(parts) {
     lens[i] *= 1.045; lens[i + 1] += .06 * (lens[i + 1] - 1.692); lens[i + 2] += .0045;
   }
   detail(parts.frame, 'frame', frame);
+  fitGoggleStraps(parts);
   detail(parts.boots, 'boots', boots);
   ventStraps(parts.binding);
   detail(parts.binding, 'binding', binding);
