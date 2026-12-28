@@ -1,4 +1,5 @@
 // Cameras: physical follow-cam behaviour (weight, lag, terrain avoidance), replay orbit and the editor's free camera.
+import { parkContact } from './solid.js';
 import { Vector3 as V3 } from 'three';
 import { clamp, lerp, damp, smooth, wrap, noise } from './util.js'; import { Jolt } from './jolt.js';
 export const VIEWS = [
@@ -57,6 +58,7 @@ export class FollowCam {
       { const x = P.x - S.c.x, z = P.z - S.c.z, m = Math.hypot(x, P.y - S.c.y, z), lim = dist * .62; if (m < lim) { const q = Math.hypot(x, z) || 1, s = (lim - m); P.x += x / q * s; P.z += z / q * s; } } // never into the rider
     }
     this.trees(S, T, dt, rx, rz, cut);
+    parkContact(T, P, .55, this.vel);
     // the lens stays out of the snow, and high enough to see the rider over a roll or a lip
     let up = 0; const y = H(P.x, P.z), ry = Math.max(S.c.y + .1, air ? -1e9 : H(S.c.x, S.c.z) + .6) /* down in the snow after a drop his head is what you see */; for (const q of [.25, .5, .75]) { const need = H(lerp(P.x, S.c.x, q), lerp(P.z, S.c.z, q)) + .16 - lerp(P.y, ry, q); if (need > 0) up = Math.max(up, need / (1 - q)); } this.lift = cut ? up : damp(this.lift, Math.min(up, 2.4), up > this.lift ? 9 : 2.6, dt); if (P.y < y + .30) { P.y = y + .30; W.y = Math.max(W.y, clamp(g1, -14, 14)); }
     // the ground gives him a knock too, from where it happened, and what trembles or is rough comes up through it. The hands themselves hardly move
@@ -100,6 +102,7 @@ export class WalkCam { // on foot: you turn it, it drifts in behind you while yo
   update(p, W, T, dt) {
     const n = this.snap; this.snap = false; this.free -= dt; if (W.speed > .5 && this.free < 0) this.yaw += wrap(W.yaw - this.yaw) * (1 - Math.exp(-.9 * clamp(W.speed / 3) * dt)); this.d = n ? (W.tool ? 4.7 : 3.7) : damp(this.d, W.tool ? 4.7 : 3.7, 3, dt); a.copy(p); a.y += W.tool ? .95 : 1.25; if (n) this.at.copy(a); else { this.at.x = damp(this.at.x, a.x, 16, dt); this.at.y = damp(this.at.y, a.y, 7, dt); this.at.z = damp(this.at.z, a.z, 16, dt); }
     const cp = Math.cos(this.pitch), sd = this.sd = n ? (W.tool ? .95 : .38) : damp(this.sd, W.tool ? .95 : .38, 4, dt), sx = -Math.cos(this.yaw) * sd, sz = -Math.sin(this.yaw) * sd; b.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); let d = this.d, up = 0; c.copy(this.at).addScaledVector(b, -d); c.x -= sx; c.z -= sz; for (const f of [.35, .6, .8, 1]) { const y = lerp(this.at.y, c.y, f), g = T.height(lerp(this.at.x, c.x, f), lerp(this.at.z, c.z, f)) + .35 - y; if (g > 0) up = Math.max(up, g / f); } this.up = n ? up : damp(this.up || 0, up, up > (this.up || 0) ? 14 : 4, dt); c.y += this.up; c.y = Math.max(c.y, T.height(c.x, c.z) + .28);
+    parkContact(T, c, .5);
     const cam = this.cam; cam.position.copy(c); cam.up.copy(UP); cam.lookAt(a.copy(this.at).addScaledVector(b, 2.4 + (sd - .38) * 4)); const f = 58 * this.fovK; cam.fov = n ? f : damp(cam.fov, f, 5, dt); cam.updateProjectionMatrix();
   }
 }

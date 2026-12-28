@@ -1,3 +1,4 @@
+import { PARKS, parkSpec } from './parks.js';
 // Menus. Plain DOM over the live scene, fully usable with a controller, a keyboard or a mouse.
 import { colorLink, gearEditor } from './gearColors.js';
 import { boardStudio } from './boardStudio.js';
@@ -45,7 +46,7 @@ export class UI {
     inp.onKind = k => { relabel(inp); if (k !== 'key') { document.body.classList.add('nav-on'); if (this.active) this.ensure(); } };
   }
   get active() { return this.modal || this.stack.at(-1)?.el; }
-  get solid() { const s = this.stack.at(-1)?.name; return s === 'studio' || s === 'locations' || s === 'place'; } // nothing of the mountain can be seen behind these pages, so it is not drawn
+  get solid() { const s = this.stack.at(-1)?.name; return s === 'parks' || s === 'studio' || s === 'locations' || s === 'place'; } // nothing of the mountain can be seen behind these pages, so it is not drawn
 
   // ---- navigation
   open(name, arg) { const el = this[name](arg); el.classList.add('screen'); if (this.stack.length) this.stack.at(-1).el.hidden = true; this.stack.push({ name, arg, el }); this.root.append(el); this.focus(null); this.app.screen?.(name); return el; }
@@ -93,11 +94,12 @@ export class UI {
   // a line at the foot of the column that explains whatever is in focus or under the pointer
   tip(root, rest = '') { const p = h('p', { 'aria-live': 'polite' }, rest), on = e => { const t = e.target.closest?.('[data-tip]')?.dataset.tip; p.textContent = t || rest; }; root.addEventListener('focusin', on); root.addEventListener('mouseover', on); return p; }
   home() {
-    this.atlas.soon(); const A = this.app, S = A.game.spec, cur = S?.custom ? null : A.opt.last, n = Object.values(A.opt.lessons).filter(Boolean).length, cap = h('.cap'), index = h('.index');
-    const say = id => { const L = LOCATIONS[id]; cap.replaceChildren(...L ? [h('b', {}, L.name), h('span', {}, L.region), h('span.num', {}, `${metres(L.elev[0])} to ${metres(L.elev[1])}`)] : [h('b', {}, S.name), h('span', {}, 'Your mountain')]); }; say(cur);
+    this.atlas.soon(); const A = this.app, S = A.game.spec, cur = S?.custom || S?.park ? null : A.opt.last, n = Object.values(A.opt.lessons).filter(Boolean).length, cap = h('.cap'), index = h('.index');
+    const say = id => { const L = LOCATIONS[id]; cap.replaceChildren(...L ? [h('b', {}, L.name), h('span', {}, L.region), h('span.num', {}, `${metres(L.elev[0])} to ${metres(L.elev[1])}`)] : [h('b', {}, S.name), h('span', {}, S.park ? S.env.night ? 'Night' : 'Day' : 'Your mountain')]); }; say(cur);
     index.append(this.list([
-      ['Drop in', S?.custom ? S.name : `${LOCATIONS[cur].name}, ${LOCATIONS[cur].region}`, () => A.ride()],
+      ['Drop in', S?.custom || S?.park ? S.name : `${LOCATIONS[cur].name}, ${LOCATIONS[cur].region}`, () => A.ride()],
       ['Choose a mountain', `${Object.keys(LOCATIONS).length} real places, from park laps to Olympic courses`, () => this.open('locations')],
+      ['Parks & cities', 'Two fantasy parks and three snow-covered cities, by day or night', () => this.open('parks')],
       A.room.entry(), ['Freeride tour', `${A.tour.over ? 'The season is over' : `Stop ${A.tour.at + 1} of ${STOPS.length}`}. Six big faces, seven others, one table`, () => this.open('tour')],
       ['Build a mountain', 'Shape terrain, place jumps and rails, share it', () => this.open('build')],
       ['Learn to ride', n ? `${n} of ${LESSONS.length} lessons done` : `${LESSONS.length} short lessons, the controls and the trick book`, () => this.open('learn')],
@@ -106,6 +108,26 @@ export class UI {
     // the title is white on a dark sky and black on a bright one, so look at the picture now and then
     let next = 0; this.late = () => { const t = performance.now(); if (t < next || !stage.isConnected || !stage.clientWidth) return; next = t + 300; const s = A.game.e.luma(stage.getBoundingClientRect().left / innerWidth, 0, 1, stage.firstChild.offsetHeight * 1.2 / innerHeight); if (s >= 0) stage.classList.toggle('day', s > (stage.classList.contains('day') ? .5 : .57)); };
     return h('.home', {}, index, stage);
+  }
+  parks() {
+    const card = p => {
+      const drop = night => h('button.btn' + (night === !!p.night ? '.go' : ''), {
+        'aria-label': p.name + (night ? ' at night' : ' by day'), onclick: () => this.app.go(parkSpec(p, night))
+      }, night ? 'Night' : 'Day');
+      return h('article.park', {}, h('img', { src: './assets/img/park-' + p.id + '.webp', alt: '' }),
+        h('h2', {}, p.name), h('b', {}, p.line), h('p', {}, p.note), h('.row', {}, drop(false), drop(true)));
+    };
+    return this.page(this.header('Parks & cities', 'Pick day or night to drop in. Pause to start on a different line.'),
+      h('.parkGrid', {}, PARKS.map(card)));
+  }
+  parkLines() {
+    const A = this.app, g = A.game, s = g.spec, side = s.street + 31;
+    const lines = s.street ? [['Left street', -side], ['Main avenue', 0], ['Right street', side], ['Benches', s.street - 4], ['Stair rails', 4 - s.street]]
+      : s.park === 'orbit' ? [['Big air', -25], ['Ring rail', 0], ['Halfpipes', 35], ['Curves and rollers', -54]]
+      : [['Curves and hips', -27], ['Big air', 0], ['Rainbows', 28], ['Outer boxes', 55]];
+    this.dialog('Start a line', h('p', {}, s.name), [...lines.map(([name, x]) => [name, () => {
+      A.resume(); g.drop({ ...s.spawn, x });
+    }]), ['Cancel']]);
   }
   // the mountain pages are in atlas.js
   get atlas() { return this.atl ||= new Atlas(this); }
@@ -222,6 +244,8 @@ export class UI {
     const A = this.app, g = A.game; const L = LOCATIONS[g.spec.custom ? '' : g.spec.base.loc], fact = (a, b) => h('div', {}, h('span', {}, a), h('b.num', {}, b)), at = g.here; return h('.pause.ink', {}, big(g.spec.name), h('.bar', {}, this.list([
       ['Resume', null, () => A.resume()], A.room.entry(), A.testing && ['Back to the editor', null, () => A.edit(null)], A.les && ['Leave lesson', null, () => { A.endLesson(); A.resume(); }], !A.les && ['Mountain map', 'Pick a spawn point or start anywhere', () => { A.resume(); A.map.open(); }],
       A.scout.can && !A.les && ['Look at the face', 'From below or from the air. Mark your line, see the ones you rode', () => { A.resume(); A.scout.open(); }], A.scout.tr && ['Freeride tour', 'The stops and the table', () => this.open('tour')], !A.les && ['Save spawn point here', null, () => { A.resume(); A.spawnHere(); }], !A.les && !A.testing && g.runs.length > 1 && ['Switch event', g.run.name, () => this.events(g.spec.base.loc, true)], [g.run ? 'Go to the start' : 'Go to the top', null, () => { A.resume(); g.drop(g.spawn); }], g.repLen > .6 && ['Watch replay', null, () => A.replay()],
-      !A.testing && ['Edit this mountain', null, () => A.edit(g.spec.custom ? g.spec : A.fork(g.spec))], A.worked && ['Clear my digging', null, () => this.dialog('Remove everything you shovelled here?', h('p', {}, 'The snow goes back to how it was. Your spawn points stay.'), [['Keep it'], ['Remove', () => { A.clearWork(); }, 'danger']])], ['Weather', g.wx.text, () => this.dialog('Weather', this.weather(), [['Done']])], ['Learn to ride', null, () => this.open('learn')], ['Rider and board', null, () => this.open('rider')], ['Settings', null, () => this.open('settings')], ['Quit to menu', null, () => A.quit()]]), h('.facts', {}, L && fact('Region', L.region.split(',')[0]), g.run && fact('Event', g.run.name), fact('Height', metres(Math.round(g.T.height(at.x, at.z)))), L && fact('Below you', metres(Math.max(0, Math.round(g.T.height(at.x, at.z) - L.elev[1])))), g.spawns.length > 0 && fact('Spawn points', String(g.spawns.length)), A.scout.facts(fact))));
+      g.spec.park && ['Start a line', 'Pick a lane at the top', () => this.parkLines()],
+      g.spec.park && (!A.room.on || A.room.hosting) && ['Parks & cities', 'Change map or time of day', () => this.open('parks')],
+      !A.testing && !g.spec.park && ['Edit this mountain', null, () => A.edit(g.spec.custom ? g.spec : A.fork(g.spec))], A.worked && ['Clear my digging', null, () => this.dialog('Remove everything you shovelled here?', h('p', {}, 'The snow goes back to how it was. Your spawn points stay.'), [['Keep it'], ['Remove', () => { A.clearWork(); }, 'danger']])], ['Weather', g.wx.text, () => this.dialog('Weather', this.weather(), [['Done']])], ['Learn to ride', null, () => this.open('learn')], ['Rider and board', null, () => this.open('rider')], ['Settings', null, () => this.open('settings')], ['Quit to menu', null, () => A.quit()]]), h('.facts', {}, L && fact('Region', L.region.split(',')[0]), g.run && fact('Event', g.run.name), fact('Height', metres(Math.round(g.T.height(at.x, at.z)))), L && fact('Below you', metres(Math.max(0, Math.round(g.T.height(at.x, at.z) - L.elev[1])))), g.spawns.length > 0 && fact('Spawn points', String(g.spawns.length)), A.scout.facts(fact))));
   }
 }

@@ -149,5 +149,21 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
   c += sunC*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
   // skylight. Deep inside a hole the light has come a long way through ice and has lost its red
+  if (uStreet.x > 0.) {
+    vec2 lane = vec2(abs(P.x) - (uStreet.x - 3.), mod(P.z + 12., 24.) - 12.);
+    // Foot traffic compacts the powder along both curbs. Pools of amber light break up the blue snow.
+    float path = smoothstep(2.4,.2,abs(lane.x-1.)) * smoothstep(0.,.56,textureLod(uNoise, P.xz*.022, 0.).r);
+    // Light scattered by the low cloud deck returns a cool fill to the shaded street.
+    float sky = smoothstep(.03,.63,gF.b);
+    amb *= mix(vec3(.83,.91,1.05),vec3(.68,.78,1.),uStreet.y);
+    amb += uStreet.y * vec3(.052,.082,.139)*(.44+.56*sky);
+    alb *= mix(vec3(1.),vec3(.53,.45,.36),path*.68);
+    float rut = abs(lane.x-1.12+.08*sin(P.z*.87));
+    alb *= 1. - .17*smoothstep(.11,.01,abs(rut-.41))*path;
+    vec3 spill = mix(vec3(1.,.09,.025),vec3(.01,.48,1.),.5+.5*sin(P.z*.51+sign(P.x)));
+    c += uStreet.y * spill * .065 * exp(-lane.x*lane.x*.12)*s.ao;
+
+    c += vec3(1.,.56,.26)*exp(-dot(lane,lane)*.07)*mix(.46,.105,uStreet.y)*alb*s.ao;
+  }
   c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.24 + .22*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
 `;

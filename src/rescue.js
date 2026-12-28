@@ -1,3 +1,4 @@
+import { parkKeys } from './parks.js';
 // The graphics card can drop out: a driver update, a laptop waking up, too little memory. Everything drawn into textures at the start is gone then,
 // so the page starts again by itself and puts you back where you were, paused. Nothing you built is lost: the mountain travels along as its own code.
 import { encode, decode } from './store.js'; import { LOCATIONS, locSpec } from './world.js';
@@ -19,6 +20,6 @@ async function keep(app, times) {
 }
 // asked once at the start: the place to load instead of the last one, and what to do when it is there
 export async function recall() {
-  const s = read(); if (!s.mode) return null; write({ times: s.times }); if (Date.now() - s.t > 180000) return null; let spec = null; try { spec = s.code ? Object.assign(await decode(s.code), { id: s.id }) : LOCATIONS[s.loc] ? locSpec(s.loc) : null; } catch (e) { console.error(e); } if (!spec) return null;
+  const s = read(); if (!s.mode) return null; write({ times: s.times }); if (Date.now() - s.t > 180000) return null; let spec = null; try { spec = s.code ? Object.assign(await decode(s.code), { id: s.id }) : parkKeys.has(s.loc) || LOCATIONS[s.loc] ? locSpec(s.loc) : null; } catch (e) { console.error(e); } if (!spec) return null;
   return { spec, run: s.run, async back(app) { if (s.mode === 'menu') return; app.ui.clear(); if (s.mode === 'edit') { app.hud.show(false); app.editor.open(true); app.editor.dirty = !!s.dirty || !s.id; app.editor.bar(); return; } if (s.les >= 0) await app.lesson(s.les); else app.ride(s.at); app.pause(); } };
 }

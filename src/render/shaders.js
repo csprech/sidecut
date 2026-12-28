@@ -5,6 +5,7 @@ import { PCSS } from './shadow.js'; import { BLOCKS, DRAWN } from '../blocks.js'
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
 export const G = {
+  uStreet: { value: V2() },
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
   uPlayH: { value: null }, uMidH: { value: null }, uSkirt: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
@@ -30,7 +31,7 @@ float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
-uniform vec3 uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+uniform vec2 uStreet; uniform vec3 uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
 uniform sampler2D uSky, uNoise; // uUp: light from the whole sky on flat ground, shAmb(up)
 vec2 eq(vec3 d){ return vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5); }
 vec3 skyLod(vec3 d, float l){ return textureLod(uSky, eq(d), max(l - 1., .9)).rgb; } // l counts from a picture 2048 wide; the real one has half of that
@@ -109,6 +110,17 @@ vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(
   #ifndef GLINTS
   e = mix(plain, e, nr);
   #endif
+  if (uStreet.x > 0.) { // light from the two rows of lamps falling across the rider and props
+    float zone = mod(P.z + 12., 24.) - 12.;
+    e += vec3(.065,.095,.16)*uStreet.y*(.55+.45*up);
+    float intensity = mix(17., 7., uStreet.y);
+    for (int i=0; i<2; i++) {
+      float side = i == 0 ? -1. : 1.;
+      vec3 toLamp = vec3(side*(uStreet.x - 3.) - P.x, 6. - (P.y - uFog.z - s.a), -zone);
+      vec3 lamp = vec3(1.,.62,.32);
+      e += lamp*(.18 + .82*sat(dot(N,normalize(toLamp))))*intensity/(24. + dot(toLamp,toLamp));
+    }
+  }
   return e; }
 float D_ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return a2/(PI*d*d); }
 vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float sv, vec3 amb, float wrap){
@@ -188,7 +200,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
 // frames that are added up may each be sharper than one frame could be: textures are read a little finer
 const FINE = '#ifdef MIP\nvec4 fine(sampler2D s, vec2 u){ return texture(s, u, MIP); }\nvec4 fine(sampler2D s, vec2 u, float b){ return texture(s, u, b + (MIP)); }\n#undef texture2D\n#define texture2D fine\n#endif\n';
-export const lightUniforms = () => use('uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
+export const lightUniforms = () => use('uStreet', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
 
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0, SAMPLES: 4 }; const all = new Set();
 export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }

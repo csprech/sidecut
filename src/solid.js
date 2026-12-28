@@ -31,8 +31,41 @@ const known = new WeakMap(), of = (o, T) => { let s = known.get(o); if (!s) know
 // what stands in a place for good: towers of lifts that run between two points, and houses (houses.js)
 const built = new WeakMap(), stands = T => { const S = T.spec; let L = built.get(S); if (L) return L; built.set(S, L = []); const put = (b, far) => L.push({ ...b, mx: b.x + b.vx / 2, mz: b.z + b.vz / 2, far });
   for (const q of liftsOf(S)) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], .36, 'tower'), .4); } }
+  for (const o of S.blocks || []) {
+    const y = T.ground(o.x, o.z) + o.h;
+    put(slab([o.x, y, o.z - o.d / 2], [o.x, y, o.z + o.d / 2], o.w / 2, o.h + 6, 'house'), Math.hypot(o.w, o.d) / 2);
+  }
   for (const o of housesOf(S)) { const y = T.ground(o.x, o.z) + o.h, P = (u, v) => [o.x + o.rx * u + o.fx * v, y, o.z + o.rz * u + o.fz * v], a = o.d / 2, b = o.w / 2; if (o.shell) for (const [p, q] of [[P(-b, -a), P(-b, a)], [P(b, -a), P(b, a)], [P(-b, a * .64), P(b, a * .64)]]) put(slab(p, q, .15, o.h + 4, 'house'), Math.max(a, b)); else put(slab(P(0, -a), P(0, a), b, o.h + o.low, 'house'), o.R); }
-  for (const [x, z, h, r] of S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, 'tree'), r); } return L; };
+  for (const [x, z, h, r] of S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, S.park ? 'post' : 'tree'), r); } return L; };
+// Keep the other moving bodies and follow cameras out of the same scenery as the board.
+export function parkContact(T, p, radius, velocity) {
+  if (!T.spec?.park) return 0;
+  let impact = 0;
+  for (const b of stands(T)) {
+    const dx = p.x - b.mx, dz = p.z - b.mz, reach = b.far + radius;
+    if (dx*dx + dz*dz > reach*reach || !meets(p.x, p.y, p.z, 0, 0, 0, radius, b)) continue;
+    p.x += N.x * N.pen;
+    p.z += N.z * N.pen;
+    if (velocity) {
+      const speed = Math.max(0, -velocity.x * N.x - velocity.z * N.z);
+      velocity.x += N.x * speed;
+      velocity.z += N.z * speed;
+      impact = Math.max(speed, impact);
+    }
+  }
+  return impact;
+}
+
+// A slab has square ends. Treating it as a thick bar would block the streets
+// beyond each building by half the building's width.
+export function footprintDistance(b, x, z) {
+  const dx = x - b.x, dz = z - b.z, length = len(b.vx, b.vz);
+  if (!length) return len(dx, dz) - Math.max(b.r, b.w);
+  const along = (dx * b.vx + dz * b.vz) / length;
+  const across = Math.abs(dx * b.vz - dz * b.vx) / length;
+  return len(along - clamp(along, 0, length), Math.max(0, across - b.w)) - b.r;
+}
+
 // all of it within `reach` of a spot, seen from above
 export function solids(T, x, z, reach, out = []) {
   out.length = 0; const L = T.near(x, z), put = b => { const d = reach + b.far, dx = b.mx - x, dz = b.mz - z; if (dx * dx + dz * dz < d * d) out.push(b); };
@@ -40,7 +73,7 @@ export function solids(T, x, z, reach, out = []) {
   T.treesNear(x, z, t => { const b = t.bar ||= { ...bar([t.x, t.y - .4, t.z], [t.x, t.y + t.s * .8, t.z], .04 + t.s * .0125, 'tree'), mx: t.x, mz: t.z, far: .04 + t.s * .0125 }; put(b); });
   const S = T.spec?.lift; if (S) { const x0 = clamp(T.pathX[1000] + S.x, -470, 470); if (Math.abs(x0 - x) < reach + 1) { const k = clamp(Math.round((940 - z) / 95), 0, 20), tz = 940 - 95 * k; if (Math.abs(tz - z) < reach + 1) { const y = T.ground(x0, tz); out.push({ ...bar([x0, y - .5, tz], [x0, y + 2.3, tz], .56, 'tower'), mx: x0, mz: tz, far: .6 }, { ...bar([x0, y + 2.3, tz], [x0, y + 11, tz], .36, 'tower'), mx: x0, mz: tz, far: .4 }); } } }
   if (T.bergs?.length) iceShapes(T, x, z, reach, out);
-  if (T.spec?.lifts || T.spec?.houses || T.spec?.posts) for (const b of stands(T)) put(b);
+  if (T.spec?.lifts || T.spec?.blocks || T.spec?.houses || T.spec?.posts) for (const b of stands(T)) put(b);
   return out;
 }
 

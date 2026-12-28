@@ -9,11 +9,12 @@ function softTop(t,r){return t<-r?0:t>r?t:(t+r)*(t+r)/(4*r)} // smooth ramp max(
 const range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
 // a section is {v, pts:[[u,off]...]}; off<0 is buried
 function slab(vs,prof,half,side){return vs.map(v=>{const o=prof(v),w=half(v),s=side||SIDE,out=Math.max(0,o)/s+.12;return{v,pts:[[-w-out,-.18],...range(-w,w,10).map(u=>[u,o]),[w+out,-.18]]}})}
-const GAP=1.5,HOP=.26,railRamp=p=>{const h=(p.h0??p.h)-HOP;return p.ramp&&h>.1?{h,L:1.5+h*8}:null}; // the ramp stops short of the rail and lower than it: you have to jump
+const GAP=1.5,HOP=.26,railRamp=p=>{const h=p.entry??((p.h0??p.h)-HOP);return p.ramp&&h>.1?{h,L:1.5+h*8}:null}; // Standard ramps need an ollie. A built-in ride-on can specify a higher entry.
 
 function railDef(o){return{cat:'Rails',rail:true,...o,
  off(p,c){const r=railRamp(p);if(!r)return null;const w=Math.max(.9,(p.w||.1)*.5+.7);
-  return(u,v)=>{const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));return Math.max(0,h-Math.max(0,Math.abs(u)-w)*SIDE)}},
+  return(u,v)=>{if(p.stairs && v>=0 && v<=p.len && u*p.stairs>=0 && u*p.stairs<=1.96) return (p.h0-p.h1)*(1-v/p.len);
+    const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));return Math.max(0,h-Math.max(0,Math.abs(u)-w)*SIDE)}},
  sections(p){const r=railRamp(p);if(!r)return[];const w=Math.max(.9,(p.w||.1)*.5+.7);
   const f=v=>{const x=clamp((v+r.L+GAP)/r.L);return r.h*(.5-.5*Math.cos(Math.PI*x))};return[...slab(range(-r.L-GAP,-GAP,12),f,()=>w),{v:.01-GAP,pts:slab([-GAP],f,()=>w)[0].pts.map(q=>[q[0],-.18])}]},
  bound:p=>{const r=railRamp(p);return(p.len||4)+3+(r?r.L:0)}}}

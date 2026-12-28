@@ -1,3 +1,4 @@
+import { parkSpec, parkKeys } from './parks.js';
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
 import { clamp } from './util.js'; import { unpack } from './unpack.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
 export const heading = (T, z) => { const j = clamp(Math.round(z + 1024), 7, 2040), X = T.pathX; return Math.atan2(X[j - 6] - X[j + 6], 12); };
@@ -72,7 +73,7 @@ export const LOCATIONS = {
   ...VENUES(place),
   ...PLACES(place),
 };
-export const locSpec = id => { const s = structuredClone({ ...LOCATIONS[id].spec, layout: null }); return { v: 1, id: 'loc-' + id, name: LOCATIONS[id].name, base: { type: 'real', loc: id }, ...s, layout: LOCATIONS[id].spec.layout }; };
+export const locSpec = id => { const park = parkKeys.get(id); if (park) return parkSpec(park.p, park.night); const s = structuredClone({ ...LOCATIONS[id].spec, layout: null }); return { v: 1, id: 'loc-' + id, name: LOCATIONS[id].name, base: { type: 'real', loc: id }, ...s, layout: LOCATIONS[id].spec.layout }; };
 export const runsAt = (T, spec) => spec.custom || spec.base.type !== 'real' ? [] : runsOf(LOCATIONS[spec.base.loc], T.pathX);
 export { SETS } from './venues.js';
 export const LEVELS = ['Beginner', 'Easy', 'Advanced', 'Expert only'];

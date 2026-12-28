@@ -15,12 +15,18 @@ export function buildProps(g, list, ter) {
   // two splayed legs on foot plates, with a bar between them near the snow
   const legs = (q, s, w, splay, col, r = .024) => { const [a, b] = [-1, 1].map(k => { const x = q.x + s.x * (w + splay) * k, z = q.z + s.z * (w + splay) * k, y = G(x, z); g.tube([V(q.x + s.x * w * k, q.y, q.z + s.z * w * k), V(x, y - .12, z)], r, col, [.45, .35], 6, false); heap(x, z, .27, .055); return V(x, y + .13, z); }); if (q.y - Math.min(a.y, b.y) > .22) g.tube([a, b], r * .8, col, [.45, .35], 6, false); };
   for (const o of list) {
-    const p = o.p, id = o.id | 0, paint = PAINT[id % 4], topc = TOPS[(id * 7 + 1) % 4];
+    const p = o.p, id = o.id | 0, paint = ter.spec?.street ? [.086,.093,.1] : PAINT[id % 4], topc = TOPS[(id * 7 + 1) % 4];
+    // Street furniture is detailed in the same site cells as the surrounding shops.
+    if (p.bench || p.coping) continue;
     for (const R of o.rails) {
       const pts = R.pts.map(q => V(q[0], q[1], q[2])), n = pts.length - 1, along = i => pts[Math.min(i + 1, n)].clone().sub(pts[Math.max(i - 1, 0)]).normalize(), at = s => { let k = 0; while (k < R.pts.length - 2 && s > R.S[k + 1]) k++; const t = (s - R.S[k]) / (R.S[k + 1] - R.S[k]), d = pts[k + 1].clone().sub(pts[k]).normalize(); return { q: pts[k].clone().lerp(pts[k + 1], t), s: V(-d.z, 0, d.x).normalize(), d }; };
       if (R.kind === 'round') { // the tube turns down at both ends and goes into the snow
         const c = pts.map(q => q.clone().add(V(0, -R.r, 0))), bend = e => { const d = along(e ? n : 0).multiplyScalar(e ? 1 : -1), q = c[e ? n : 0], y = G(q.x, q.z); return [[.10, -.012], [.19, -.055], [.25, -.13], [.27, -.24]].map(([a, h]) => q.clone().addScaledVector(d, a).add(V(0, h, 0))).concat([q.clone().addScaledVector(d, .27).setY(y - .3)]); };
-        g.pen(K.rail); g.tube([...bend(0).reverse(), ...c, ...bend(1)], R.r, paint, [.42, .1], 14, false); g.pen(K.frame); const m = Math.max(2, Math.round(R.len / 2.4)); for (let i = 0; i < m; i++) { const { q, s, d } = at((i + .5) / m * R.len); if (q.y - G(q.x, q.z) < .14) continue; q.y -= R.r * 2 + .02; g.box(T4(q.x, q.y + .012, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .22, .012, .13, paint, [.45, .3]); legs(q, s, .03, .10 + .30 * clamp(q.y - G(q.x, q.z)), paint); }
+        g.pen(K.rail); g.tube([...bend(0).reverse(), ...c, ...bend(1)], R.r, paint, [.42, .1], 14, false); g.pen(K.frame); const m = Math.max(2, Math.round(R.len / 2.4)); for (let i = 0; i < m; i++) { const { q, s, d } = at((i + .5) / m * R.len); if (q.y - G(q.x, q.z) < .14) continue; q.y -= R.r * 2 + .02; if (p.stairs) {
+          g.tube([V(q.x,G(q.x,q.z),q.z),q],.038,paint,[.31,.6],8);
+          continue;
+        }
+        g.box(T4(q.x, q.y + .012, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .22, .012, .13, paint, [.45, .3]); legs(q, s, .03, .10 + .30 * clamp(q.y - G(q.x, q.z)), paint); }
         for (const e of [0, n]) { const d = along(e).multiplyScalar(e ? .27 : -.27); heap(c[e].x + d.x, c[e].z + d.z, .34, .08); } g.pen();
       } else if (R.kind === 'tube') { // a rolled pipe, open at the high end
         const c = pts.map(q => q.clone().add(V(0, -R.r, 0))), d = along(0), L = c[0].clone(), H = c[n].clone(); g.pen(K.rail); const P = Array.from({ length: 13 }, (_, i) => L.clone().lerp(H, i / 12)); g.tube(P, R.r, HUE[(id * 3) % 4], [.40, .06], 28, false); g.pen(); for (const [e, k] of [[L, -1], [H, 1]]) { const a = e.clone(), b = e.clone().addScaledVector(d, -k * .9); g.tube([a, b], R.r - .014, [.05, .05, .052], [.8, .2], 24); g.tube([e.clone().addScaledVector(d, -k * .035), e.clone().addScaledVector(d, k * .002)], R.r + .006, STEEL, [.3, 1], 28, false); }

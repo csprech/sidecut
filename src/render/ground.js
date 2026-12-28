@@ -142,7 +142,7 @@ export class Ground {
     // height bounds per quadtree node, for culling
     this.tree.clear();
   }
-  canopy() { this.field.plant(this.T.trees); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } if (this.T.abyss) for (const [k, v] of this.T.abyss) s[k * 4 + 3] = v; this.tSurf.needsUpdate = true; }
+  canopy() { this.field.plant(this.T.trees, this.T.spec?.blocks); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } if (this.T.spec?.blocks) streetShade(this.T); if (this.T.abyss) for (const [k, v] of this.T.abyss) s[k * 4 + 3] = v; this.tSurf.needsUpdate = true; }
   normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.fo.value = t === this.nPlay ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
   composite(soft) { // terrain plus shaped features on a 2 m grid, used by the light transport
     const T = this.T, c = this.comp, p = T.play; for (let j = 0; j < 1024; j++) for (let i = 0; i < 512; i++) { const k = j * 2 * PW + i * 2; c[j * 512 + i] = (p[k] + p[k + 1] + p[k + PW] + p[k + PW + 1]) * .25; }
@@ -163,4 +163,25 @@ export class Ground {
 
   // choose quadtree nodes for a camera
   select(eye, frustum, maxDist = 1e9, coarse = 1) { this.uLod.value.y = this.T.ground(eye.x, eye.z); this.uEye.value.copy(eye); this.uFoc.value.set(this.foc.x, this.foc.z); const n = this.tree.pick(this.nodes.array, this.T, eye, this.uLod.value.y, this.foc, frustum, this.lodK * coarse, this.leaf, this.near, maxDist, this.pad || 14); this.mesh.geometry.instanceCount = n; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, n * 4); this.nodes.needsUpdate = true; return n; }
+}
+
+// Buildings occlude the sky in the light field. The surface map adds the shorter
+// contact shadows of walls, supports and furniture that fall between its 2 m cells.
+function streetShade(T) {
+  const mask = T.surf;
+  function stamp(x,z,a,b,soft,strength) {
+    const left = Math.max(0, Math.floor(x+512-a-soft)), right = Math.min(PW,Math.ceil(x+512+a+soft));
+    const start = Math.max(0,Math.floor(z+1024-b-soft)), end = Math.min(PH,Math.ceil(z+1024+b+soft));
+    for (let j = start; j < end; j++) for (let i = left; i < right; i++) {
+      const dx = Math.max(0,Math.abs(i+.5-512-x)-a), dz = Math.max(0,Math.abs(j+.5-1024-z)-b);
+      const k = 4*(j*PW+i)+3, fade = Math.max(0,1-Math.sqrt(dx*dx+dz*dz)/soft);
+      mask[k] = Math.max(mask[k], strength*fade);
+    }
+  }
+  for (const b of T.spec.blocks) stamp(b.x,b.z,b.w/2,b.d/2,2.3,220);
+  for (const [x,z] of T.spec.posts) stamp(x,z,.25,.25,1.05,210);
+  for (const {x,z,p} of T.features) {
+    if (p.bench) stamp(x,z-p.len/2,.34,p.len/2,1,255);
+    if (p.stairs) stamp(x+p.stairs,z-p.len/2,1,p.len/2,.84,228);
+  }
 }

@@ -71,8 +71,17 @@ class App {
     clearTimeout(this.svT); this.svT = 0; const g = this.game, s = g.spec, T = g.T; if (!s || this.loading || s.guest) return; if (s.custom) { if (!s.id || this.testing) return; if (g.dug) { s.sculpt = T.encodeDelta(); s.paint = T.encodePaint(); } mountains.save(s).then(ok => { if (!ok) this.ui.toast('There is no room left in this browser, so this was not saved.'); }).catch(console.error); return; }
     const added = s.features.filter(f => f.dug); if (!added.length && !g.spawns.length && !g.dug) { work.remove(s.id); return; } if (!work.save(s.id, { added, spawns: g.spawns, ...(g.dug ? { sculpt: T.encodeDelta(), paint: T.encodePaint() } : {}) })) this.ui.toast('There is no room left in this browser, so this was not saved.');
   }
-  get worked() { const g = this.game; return !g.spec.custom && (g.dug || g.spec.features.some(f => f.dug)); }
-  async clearWork() { const g = this.game, sp = g.spawns.map(s => ({ ...s })), id = g.spec.id; clearTimeout(this.svT); g.works.touched = false; if (sp.length) work.save(id, { added: [], spawns: sp }); else work.remove(id); await this.go(locSpec(g.spec.base.loc)); }
+  get worked() { const g = this.game; return !g.spec.custom && !g.spec.guest && (g.dug || g.spec.features.some(f => f.dug)); }
+  async clearWork() {
+    if (!this.worked) return;
+    const g = this.game, id = g.spec.id;
+    clearTimeout(this.svT);
+    this.svT = 0; // go() would otherwise save the old terrain again before reloading.
+    g.works.touched = false;
+    if (g.spawns.length) work.save(id, { added: [], spawns: g.spawns });
+    else work.remove(id);
+    await this.go(locSpec(g.spec.base.loc), g.runI);
+  }
   async quit() { this.scout.tr = null; if (this.svT) this.saveWork(); this.audio.engine(0, 0); this.ui.clear(); this.endLesson(); this.testing = false; const g = this.game; this.hud.show(false); if (g.spec.custom && !g.spec.id && !this.room.on) { await this.load(locSpec(this.opt.last)); } g.menuPose = false; g.mode = 'menu'; g.mesh.visible = true; g.e.cut = true; this.input.capture = false; this.ui.open('home'); }
   backFrom(name) { if (name === 'pause' || name === 'tour' && this.game.mode === 'pause') this.resume(); }
   // the next run of the freeride tour: to the face if you are not there, and to its gate

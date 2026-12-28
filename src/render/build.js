@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22 };
+export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27 };
 
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.x = []; this.k = 0; this.h0 = null; }
@@ -40,9 +40,11 @@ export function join(list) {
 }
 
 // ---------------------------------------------------------------- printed things: one sheet with the game's own name and the few words a venue needs
-const SW = 2048, SH = 1024, cell = (x, y, w, h) => [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (w - 3) / SW, (h - 3) / SH];
+const SW = 2048, SH = 1536, cell = (x, y, w, h) => [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (w - 3) / SW, (h - 3) / SH];
 export const SIGN = { black: cell(0, 0, 1024, 160), white: cell(1024, 0, 1024, 160), start: cell(0, 160, 512, 160), finish: cell(512, 160, 512, 160), judges: cell(1024, 160, 512, 160), patrol: cell(1536, 160, 512, 160), vblack: cell(0, 320, 176, 704), vwhite: cell(176, 320, 176, 704), slow: cell(352, 320, 512, 160), park: cell(864, 320, 512, 160), closed: cell(1376, 320, 512, 160),
   green: cell(352, 480, 160, 160), blue: cell(512, 480, 160, 160), red: cell(672, 480, 160, 160), diamond: cell(832, 480, 160, 160), map: cell(352, 640, 576, 384), step: cell(992, 480, 512, 160), load: cell(1504, 480, 512, 160), flagB: cell(928, 640, 384, 256), flagW: cell(1312, 640, 384, 256), plain: cell(1700, 644, 40, 40), dark: cell(1750, 644, 40, 40), bound: cell(1800, 644, 240, 220), bound1: cell(1800, 664, 240, 80), bound2: cell(1800, 752, 240, 80), canyon: cell(928, 900, 512, 120), experts: cell(1444, 900, 440, 120) };
+const shops = ['東京駅前', '雪の街', '喫茶店', '居酒屋', '大雪', '音楽館', 'ゲーム', '寿司', '電気街', '深夜営業', '新雪', '映画館'];
+export const SHOP = shops.map((_, i) => cell(160 * i, 1024, 160, 512));
 let sheet = null;
 export function signs() {
   if (sheet) return sheet; const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d'), t = sheet = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
@@ -54,7 +56,14 @@ export function signs() {
     { const [x, y, w, h] = at('map'); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const s = g.createLinearGradient(0, y, 0, y + h); s.addColorStop(0, '#5f8fbd'); s.addColorStop(.4, '#c9dbe8'); s.addColorStop(1, '#eef3f6'); g.fillStyle = s; g.fillRect(x, y, w, h); let e = 7; const R = () => (e = (e * 16807) % 2147483647) / 2147483647, ridge = (n, y0, amp, seed) => { e = seed; let L = Array.from({ length: 5 }, () => R()); for (let k = 0; k < n; k++) L = L.flatMap((v, i) => i ? [(v + L[i - 1]) / 2 + (R() - .5) * .75 ** k * .62 * .5 ** (k * .55), v] : [v]); return L.map((v, i) => [x + i / (L.length - 1) * w, y + (y0 - amp * v) * h]); };
       for (const [y0, amp, seed, lit, dark] of [[.40, .22, 11, '#dfe9f2', '#a9c0d6'], [.56, .40, 29, '#f8fbfd', '#9db6cf']]) { const L = ridge(5, y0, amp, seed); g.fillStyle = lit; g.beginPath(); g.moveTo(x, y + h); for (const p of L) g.lineTo(...p); g.lineTo(x + w, y + h); g.fill(); g.fillStyle = dark; for (let i = 1; i < L.length; i++) if (L[i][1] > L[i - 1][1]) { const d = (L[i][1] - L[i - 1][1]) * (1.5 + 3 * R()) + 6; g.beginPath(); g.moveTo(...L[i - 1]); g.lineTo(...L[i]); g.lineTo(L[i][0] + d * .35, L[i][1] + d); g.lineTo(L[i - 1][0] + d * .10, L[i - 1][1] + d * .8); g.fill(); } }
       for (let i = 0; i < 2600; i++) { const a = R(), b = .60 + .40 * R() ** .8, lane = Math.min(...[0, 1, 2, 3].map(k => Math.abs(a - [.30, .42, .55, .62][k] - .05 * Math.sin((b - .25) / .68 * 12 + k * 2) - ((b - .25) / .68 - .5) * .12 * (k - 1.5)))); if (lane < .022 || Math.sin(a * 21 + b * 9) + R() * 1.3 < .2) continue; g.fillStyle = ['#2c4636', '#38543f', '#223a2e'][i % 3]; g.beginPath(); g.moveTo(x + a * w - 2, y + b * h); g.lineTo(x + a * w + 2, y + b * h); g.lineTo(x + a * w, y + b * h - 7); g.fill(); } g.lineWidth = 3; for (const [col, a, b] of [['#1d7a37', .30, 0], ['#1b4ea0', .42, 1], ['#b3182a', .55, 2], ['#0b0b0c', .62, 3]]) { g.strokeStyle = col; g.beginPath(); for (let i = 0; i <= 20; i++) g.lineTo(x + (a + .05 * Math.sin(i * .6 + b * 2) + (i / 20 - .5) * .12 * (b - 1.5)) * w, y + (.25 + i / 20 * .68) * h); g.stroke(); } g.fillStyle = B; g.fillRect(x, y + h * .9, w, h * .1); g.restore(); }
-    for (const [k, col] of [['plain', W], ['dark', B]]) { const [x, y, w, h] = at(k); g.fillStyle = col; g.fillRect(x, y, w, h); } t.needsUpdate = true;
+    for (const [k, col] of [['plain', W], ['dark', B]]) { const [x, y, w, h] = at(k); g.fillStyle = col; g.fillRect(x, y, w, h); }
+    shops.forEach((word, i) => {
+      const x = i * 160;
+      g.fillStyle = '#070911'; g.fillRect(x, 1024, 160, 512);
+      g.strokeStyle = g.fillStyle = '#ffffff'; g.lineWidth = 5; g.strokeRect(x + 9, 1033, 142, 494);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 106px "Yu Gothic", Meiryo, sans-serif';
+      [...word].forEach((c, j) => g.fillText(c, x + 80, 1052 + (j + .5) * 456 / word.length));
+    }); t.needsUpdate = true;
   };
   draw(); document.fonts?.load('700 100px Heros').then(draw, () => { }); return t;
 }
@@ -78,7 +87,7 @@ const BUILT_V = `${POSE} uniform float uTime; uniform vec3 uCam; attribute vec3 
  vec4 w = M*vec4(p, 1.); vec3 N = flies ? n : mat3(M)*n; if (over > 0.) built(w.xyz, N, uTime, over); vA = 1.;
  if (tx.w > 0.){ float d = distance(uCam, w.xyz), want = d*uPxl*.55; if (want > tx.w){ vA = tx.w/want; w.xyz += normalize(N)*(want - tx.w); } } // a bar thinner than a pixel is drawn a pixel wide and lets that much of what is behind it through (after E. Persson, "Phone-wire AA")
  vP = w.xyz; vN = N; vC = color; vR = k == 5. ? vec2(rm.x, 0.) : rm; vT = tx; gl_Position = projectionMatrix*viewMatrix*w; }`;
-const BUILT_F = /* glsl */`varying vec3 vP, vN, vC; varying vec4 vT; varying vec2 vR; varying float vA; uniform sampler2D uSigns, uLive, uLiveE; uniform float uSnowLoad, uBias, uMs; uniform vec2 uWind;
+const BUILT_F = /* glsl */`varying vec3 vP, vN, vC; varying vec4 vT; varying vec2 vR; varying float vA; uniform sampler2D uSigns, uLive, uLiveE, uStore, uUpper; uniform float uSnowLoad, uBias, uMs; uniform vec2 uWind;
 float ignB(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }
 float nz(vec2 p){ return texture2D(uNoise, p).r; }
 // Hot-dip galvanised steel after some winters: zinc turns to a dull grey skin of carbonate that no longer mirrors the sky, crystals as large as a coin show through it, water leaves streaks down it, rust comes from the edges and the welds, and rime grows where the wind blows from
@@ -121,6 +130,48 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   else if (k == 21){ // a window: bars, panes that each lean a little their own way, lamps behind them, snow blown into the lower corners
     vec2 q = vec2(u, v), w = max(fwidth(q), 1e-4), a = abs(fract(q + .5) - .5), l = smoothstep(vec2(.055) + w*.8, max(vec2(.055) - w*.4, 0.), a); float bar = max(l.x, l.y), h = hash1(floor(q)), h2 = hash1(floor(q) + 5.); vec3 G = normalize(N + (T*(h - .5) + B*(h2 - .5))*.05), R = reflect(-V, G); float nv = max(dot(G, V), 0.), f = .07 + .93*pow(1. - nv, 5.); vec3 sky = R.y > .02 ? skyLod(R, 3.) : ambient(vP, R, 1.)*.8; glow = (sky*f + vec3(1., .56, .22)*vC.x*.030*(.5 + .8*h))*(1. - bar); alb = mix(vec3(.016, .017, .018), vec3(vC.y)*(.85 + .3*n), bar); ro = mix(.9, .7, bar); me = 0.; sn = smoothstep(.55, .12, v + (nz(vec2(u*.9, v*.9) + vP.xz) - .5)*1.3)*sat(uSnowLoad*1.2)*.9; }
   else if (k == 22){ ro = .10; wrap = .35; thru = .55; alb = vC*(.9 + .2*n); }
+  else if (k == 23){ // Facades use one quad per wall. Keep the mullions in screen space as the windows recede.
+    vec2 grid = vT.yz, aa = min(vec2(.25), fwidth(grid)*.6 + .002), q = abs(fract(grid) - .5);
+    vec2 width = vec2(vR.x, .32), pane = 1. - smoothstep(width - aa, width + aa, q);
+    float mullion = smoothstep(.015 - aa.x, .015 + aa.x, q.x), glass = pane.x*pane.y*(.4 + .6*mullion);
+    float h = hash1(floor(grid) + floor(vP.xz*.05)*7.), on = step(.53, h);
+    vec3 lamp = mix(vec3(1., .53, .21), vec3(.47, .76, 1.), smoothstep(.8, .95, h)*vR.y);
+    if (vR.y < .5 && vR.x > .25 && d < 65.) {
+      vec2 brick = vec2(dot(vP.xz, vec2(1.)) * 3., vP.y * 8.);
+      brick.x += mod(floor(brick.y), 2.) * .5;
+      vec2 seam = abs(fract(brick)-.5);
+      alb *= .84+.32*hash1(floor(brick));
+      alb = mix(alb, vec3(.32,.28,.24), smoothstep(.43,.49,max(seam.x,seam.y)) * smoothstep(55.,12.,d));
+    }
+    alb = mix(alb, vec3(.025, .047, .075), glass);
+    glow = glass*(skyLod(reflect(-V, N), 4.)*.18 + lamp*on*(.12 + .54*h)*(.75 + .25*fract(grid.y)));
+    ro = mix(.83, .2, glass); me = 0.;
+  }
+  else if (k == 26) {
+    vec3 shop = texture2D(uStore, vT.yz).rgb;
+    float pane = smoothstep(.02,.24,shop.r), fresnel = pow(1.-sat(dot(N,V)),4.);
+    alb = shop*.55;
+    glow = shop*mix(2.15,.83,uStreet.y)*vC + skyLod(reflect(-V,N),4.)*.07*fresnel;
+    ro = mix(.48,.18,pane); me = 0.;
+  }
+  else if (k == 27) {
+    // The four upper-storey materials repeat on whole bays, even on a short return wall.
+    vec2 tile = vT.yz/vec2(4.,3.);
+    vec2 tex = vR*.5 + .005 + fract(tile)*.49;
+    vec3 wall = textureGrad(uUpper,tex,u1/vec2(8.,6.),u2/vec2(8.,6.)).rgb;
+    float frame = smoothstep(.04,.25,wall.r);
+    if (vR.x > .5 && vR.y < .5 && wall.r > wall.g*1.65)
+      wall = mix(wall, vC*wall.r*3.,.91);
+    alb = wall*1.45;
+    float inside = smoothstep(.035,.27,wall.r-wall.b);
+    float lamp = hash1(floor(vT.yz) + floor(vP.xz*.031)*9.);
+    glow = wall*inside*(.2+.5*lamp);
+    ro = mix(.24,.79,frame); me = 0.;
+  }
+  else if (k == 24 || k == 25){
+    vec3 ink = k == 25 ? texture2D(uSigns, vT.yz).rgb : vec3(1.);
+    alb = vC*ink*.4; glow = vC*(ink*2.8 + .055); me = 0.;
+  }
   if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); if (me > .3){ steel(alb, ro, me, N, sn, near, T, B, u, v, max(fw, d*.0012)); } } }
   if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
   #ifndef MIP
@@ -130,7 +181,18 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), 1., sv, am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
   if (sn > .003){ float a = nz(vP.xz*.9), b = nz(vP.xz*2.7 + vP.y); vec3 S = normalize(N + vec3(a - .5, 0., b - .5)*.35); c = mix(c, snowLit(vP, S, N, V, d, sv, am, 1., .6, vec3(1.)), sn); }
   gl_FragColor = vec4(applyFog(c, vP), al); }`;
-export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad'), ...own, uSigns: { value: signs() } } });
+const uStore = { value: null }, uUpper = { value: null };
+export async function loadStreets() {
+  if (uStore.value && uUpper.value) return;
+  const load = async (uniform, name) => {
+    const map = await new THREE.TextureLoader().loadAsync('./assets/img/' + name + '.webp');
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    uniform.value = map;
+  };
+  await Promise.all([load(uStore,'storefronts'), load(uUpper,'upper-floors')]);
+}
+export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad'), ...own, uStore, uUpper, uSigns: { value: signs() } } });
 export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uNoise', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
  #ifdef USE_INSTANCING
  M = M*instanceMatrix;

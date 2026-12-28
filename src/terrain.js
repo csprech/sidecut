@@ -6,7 +6,7 @@ import {pistes,follow,offPiste} from './pistes.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
 import {coast} from './coast.js';import {crevasses} from './crevasse.js';
-import {frozenSnow} from './ice.js';import {solids} from './solid.js';
+import {frozenSnow} from './ice.js';import {footprintDistance,solids} from './solid.js';
 export const PW=1024,PH=2048,MN=1024,MC=8,FN=512,FC=128,BELT=384,BW=PW/2+BELT,BH=PH/2+BELT,OUT=336; // BELT: metres of ridable ground round the field, BW x BH cells of 2 m. OUT: so far beyond the field somebody comes and gets you
 const SOLID=[];
 export class Terrain{
@@ -70,7 +70,7 @@ export class Terrain{
  path(spec){const X=this.pathX;let x=spec.groom?.x0??0,vx=0;for(let j=PH-1;j>=0;j--){const z=j+.5-PH/2;const sl=(this.midAt(x+40,z)-this.midAt(x-40,z))/80;vx=vx*.985-sl*.012-x*.000012;vx=clamp(vx,-.3,.3);if(spec.base.type==='gen')vx=0;x=clamp(x+vx,-260,260);X[j]=x}if(this.lines?.length){const l=this.lines[0];for(let j=0;j<PH;j++)X[j]=clamp(l.x+Math.tan(l.h)*(l.z-(j+.5-PH/2)),-260,260)}else this.blur(X,60);if(spec.path)follow(this,spec.path)}
  generate(B){const M=this.mid=new Float32Array(MN*MN),F=this.far=new Float32Array(FN*FN),sl=Math.tan((B.steep??16)*Math.PI/180),sd=(B.seed||1)*17.31,R=(B.ridges??.5);
   const H=(x,z)=>{const r=Math.hypot(x,z),run=z*sl*(1-smooth(1500,5200,Math.abs(z))*.75);const v=smooth(200,1500,Math.abs(x));
-   let h=1900+run;h+=(ridged(x*.0006+sd,z*.0006,6,.5)-.35)*(60+900*v*smooth(300,3800,r)+240*R*v);h+=fbm(x*.004+sd,z*.004,4)*26*(B.bumps??.4)*(.35+v);h+=v*v*70*(B.bowl??.5);return h};
+   let h=1900+run;h+=(ridged(x*.0006+sd,z*.0006,6,.5)-.35)*(60+900*v*smooth(300,3800,r)+240*R*v);h+=fbm(x*.004+sd,z*.004,4)*26*(B.bumps??.4)*(.35+v);h+=v*v*70*(B.bowl??.5);return B.grade?lerp(1900+run,h,smooth(B.grade,B.grade+180,Math.abs(x))):h};
   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++)M[j*MN+i]=H((i-MN/2+.5)*MC,(j-MN/2+.5)*MC);
   for(let j=0;j<FN;j++)for(let i=0;i<FN;i++){const x=(i-FN/2+.5)*FC,z=(j-FN/2+.5)*FC,r=Math.hypot(x,z);F[j*FN+i]=lerp(H(x,z),700+ridged(x*.00011+sd,z*.00011,7,.5)*1900,smooth(4200,9000,r))}}
  plant(spec){for(const _ of this.planting(spec));}
@@ -92,10 +92,13 @@ export class Terrain{
  railNear(x,z){let m=9;for(const o of this.near(x,z)||[])for(const R of o.rails)for(let i=1;i<R.pts.length;i++){const a=R.pts[i-1],b=R.pts[i],dx=b[0]-a[0],dz=b[2]-a[2],t=clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1));m=Math.min(m,Math.hypot(a[0]+dx*t-x,a[2]+dz*t-z)-R.r)}return m}
  // a place to stand, or with ride on a place to start riding from: the way straight down from it has to be free too, for `far` metres
  clearSpot(x,z,r=1,ride=false){
-  const ok=(a,b,far,lax)=>{if(this.beyond(a,b)>OUT||this.water!==null&&!this.frozen&&this.height(a,b)===this.water)return false;if(this.rockAt(a,b)>.42||this.rockAt(a+.7,b)>.6||this.rockAt(a-.7,b)>.6||this.rockAt(a,b+.7)>.6||this.rockAt(a,b-.7)>.6)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;for(const q of solids(this,a,b,r+.5,SOLID)){const l=q.vx*q.vx+q.vz*q.vz,t=l?clamp(((a-q.x)*q.vx+(b-q.z)*q.vz)/l):0;if(Math.hypot(q.x+q.vx*t-a,q.z+q.vz*t-b)<Math.max(q.r,q.w)+r+.2)return false}
+  const ok=(a,b,far,lax)=>{if(this.beyond(a,b)>OUT||this.water!==null&&!this.frozen&&this.height(a,b)===this.water)return false;if(this.rockAt(a,b)>.42||this.rockAt(a+.7,b)>.6||this.rockAt(a-.7,b)>.6||this.rockAt(a,b+.7)>.6||this.rockAt(a,b-.7)>.6)return false;let c=true;this.treesNear(a,b,t=>{if(Math.hypot(t.x-a,t.z-b)<r+.3+t.s*.012)c=false});if(!c||this.railNear(a,b)<r+.5)return false;
+   for(const q of solids(this,a,b,r+.5,SOLID))if(footprintDistance(q,a,b)<r+.2)return false;
    if(Math.hypot(this.height(a+1,b)-this.height(a-1,b),this.height(a,b+1)-this.height(a,b-1))>=(ride?2.96:3.2))return false;if(!ride)return true;
    let px=a,pz=b,h=this.height(a,b),lo=h,vx=0,vz=-1,s0=null;for(let i=0;i<far;i++){const gx=this.height(px+.8,pz)-this.height(px-.8,pz),gz=this.height(px,pz+.8)-this.height(px,pz-.8),l=Math.hypot(gx,gz),k=i?.4:.9;if(l>.02){vx=vx*(1-k)-gx/l*k;vz=vz*(1-k)-gz/l*k}const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;px+=vx;pz+=vz;const q=this.height(px,pz),d=h-q;if(this.hit?.d.rock||i<8&&this.rockAt(px,pz)>.6||q>lo+.3||d>(lax?3.2:1.55)||!lax&&s0!==null&&(d-s0>.65||s0-d>.75))return false;s0=d;if((!lax||i<9)&&this.railNear(px,pz)<.75)return false;let t=false;if(!lax||i<6)this.treesNear(px,pz,e=>{if(Math.hypot(e.x-px,e.z-pz)<.8)t=true});if(t)return false;lo=Math.min(lo,q);h=q}return true};
-  for(const[far,n,lax]of ride?[[22,120,0],[15,170,0],[14,260,1]]:[[0,90,1]])for(let i=0;i<n;i++){const d=i*(ride?.12:.22),q=i*2.4,a=x+Math.cos(q)*d,b=z+Math.sin(q)*d;if(ok(a,b,far,lax))return{x:a,z:b}}return ride?this.clearSpot(x,z,r):{x:clamp(x,-PW/2-OUT,PW/2+OUT),z:clamp(z,-PH/2-OUT,PH/2+OUT)}}
+  // A crystal can be wider than the usual 20 m search radius, even before sled clearance.
+  const attempts=this.spec?.spire?160:90;
+  for(const[far,n,lax]of ride?[[22,120,0],[15,170,0],[14,260,1]]:[[0,attempts,1]])for(let i=0;i<n;i++){const d=i*(ride?.12:.22),q=i*2.4,a=x+Math.cos(q)*d,b=z+Math.sin(q)*d;if(ok(a,b,far,lax))return{x:a,z:b}}return ride?this.clearSpot(x,z,r):{x:clamp(x,-PW/2-OUT,PW/2+OUT),z:clamp(z,-PH/2-OUT,PH/2+OUT)}}
  treesNear(x,z,f){const cx=(x+4096)>>3,cz=(z+4096)>>3;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const L=this.treeCells.get((cx+i)*8192+cz+j);if(L)for(const t of L)f(t)}}
  // -------- editing
  brush(kind,x,z,r,amt,ref){const i0=clamp(Math.floor(x-r+PW/2),1,PW-2),i1=clamp(Math.ceil(x+r+PW/2),1,PW-2),j0=clamp(Math.floor(z-r+PH/2),1,PH-2),j1=clamp(Math.ceil(z+r+PH/2),1,PH-2),a=this.play,s=this.surf;

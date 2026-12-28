@@ -34,6 +34,13 @@ The left stick is your feet and the board. The right stick is your shoulders. Th
 
 You have to jump onto them, and you ride on from where you land: under the middle or under the nose, straight or across. Then the balance is yours. Push your weight with the left stick, press nose or tail, turn the board with your shoulders, throw to spin off. Steel, boxes and logs feel and sound different.
 
+## PARKS & CITIES
+
+Choose **Parks & cities** on the main menu, then **Day** or **Night** to ride. Pause and choose **Start a line** to switch streets or go straight to a jump line.
+
+- **Tokyo**, **Brooklyn** and **Bergen** are fictional street courses inspired by each city. Link median rails and alley boxes, or pick **Benches** or **Stair rails** under **Start a line**. Each staircase has a steel handrail and a stone ledge to grind.
+- **Orbit Park** has a 240 m opening box, a row of big jumps and a halfpipe lane. **Prism Peaks** puts the big jumps down the middle and a 180 m rainbow rail on the right.
+
 ## 31 REAL PLACES
 
 <table>

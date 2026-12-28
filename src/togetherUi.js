@@ -15,6 +15,7 @@ export class RoomUi {
   toast(t, ms = 4000) { this.app.ui.toast(t, ms); }
   on(what, v) {
     const U = this.app.ui, top = U.stack.at(-1)?.name, open = top === 'room' && !U.modal; if (what === 'riders' || what === 'state' || what === 'host' || what === 'play') { if (open && this.shape() !== this.was) this.redraw(); this.el.hidden = !this.r.on; }
+    if ((what === 'host' || what === 'ended') && top === 'pause' && !U.modal) U.refresh();
     if (what === 'refused') this.refused(v); else if (what === 'linked') this.hello(); else if (what === 'ended' && v !== 'left') { this.toast(WHY[v] || WHY.lost, 6000); if (top === 'watching') U.back(); } else if (what === 'keeps') this.toast(this.r.hosting ? 'Leave the room first. The others would be left waiting.' : 'The host chooses the mountain. Leave the room to go somewhere else.'); else if (what === 'hostsky') this.toast('The host chooses the weather.'); else if (what === 'big') this.toast('This mountain is too large to share. Your friends cannot come along.', 6000); else if (what === 'nomap') this.toast('The mountain of this room could not be loaded.', 6000); else if (what === 'full') this.toast('No more snow can be moved in this room.'); else if (what === 'note') this.news(); this.play.on(what, v);
   }
   refused(why) { const U = this.app.ui; if (!U.active) U.open('home'); U.dialog('No way in', h('p', {}, WHY[why] || WHY.silent), [['Go on alone']]); }

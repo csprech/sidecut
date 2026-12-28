@@ -1,5 +1,6 @@
 // The running world: owns terrain, renderer, rider, replay buffer and the per-frame order of operations. No interface code here.
 import * as THREE from 'three';
+import { loadStreets } from './render/build.js';
 import { wearing } from './render/clothes.js';
 import { PowderBed } from './powder.js';
 import { Terrain } from './terrain.js'; import { Rider, assistOf, defaultSetup, safeSpot, rollIn } from './physics.js'; import { cliffRecover, wayOff } from './cliff.js'; import { Body, Ragdoll, PN, at, blend, shift } from './pose.js'; import { TrickLog } from './tricks.js'; import { Tape } from './tape.js';
@@ -30,6 +31,7 @@ export class Game {
   }
   light(keep) {
     const s = this.spec, E = s.env, alt = this.alt = this.T.ground(0, 700); if (!keep) this.wx.begin(E, this.wxMode()); this.geoE = { lat: this.geo?.lat ?? 46, bearing: this.geo?.bearing ?? 150, ...E }; this.sky.update({ ...this.geoE, ...this.wx.now }, alt);
+    G.uStreet.value.set(s.street || 0, E.night ? 1 : 0);
     G.uTreeLine.value = s.trees?.line ?? 2000; G.uForest.value = clamp((s.trees?.density ?? .4) * 1.25 + .05); this.load0 = s.trees?.load ?? clamp(.14 + (s.powder ?? .5) * .45 + (E.snow || 0) * .3); /* load: rime and storms can leave more on the trees than the snow on the ground tells */ G.uSnowLoad.value = this.load0; if (Math.abs((this.forest.baked ?? -1) - G.uSnowLoad.value) > .01) this.forest.bakeAtlas(); this.air(0); this.ground.live = false; this.ground.relight(); this.e.cut = true;
   }
   // lessons keep the weather the place was set up with, unless you choose one yourself
@@ -54,7 +56,8 @@ export class Game {
     const load = clamp(this.load0 + X.cover * .4, 0, 1); G.uSnowLoad.value = load; if (Math.abs(this.forest.baked - load) > .09) this.forest.bakeAtlas();
   }
   async load(spec, progress) {
-    this.ready = false; const say = async t => { progress?.(t); await nextFrame(); }; await say('Surveying the mountain'); const T = this.T; this.geo = null; if (spec.base.type === 'real') { const b = await loadBase(spec.base.loc); T.mid = b.mid; T.far = b.far; T.own = b.own; T.ring = b.ring; T.wood = b.wood; T.cornices = b.cornices; T.skirt = b.skirt; T.lat = b.lat; T.bearing = b.bearing; this.geo = b; } else { T.cornices = []; T.wood = T.skirt = null; }
+    this.ready = false; const say = async t => { progress?.(t); await nextFrame(); }; await say('Surveying the mountain'); const T = this.T; this.geo = null; if (spec.base.type === 'real') { const b = await loadBase(spec.base.loc); T.mid = b.mid; T.far = b.far; T.own = b.own; T.ring = b.ring; T.wood = b.wood; T.cornices = b.cornices; T.skirt = b.skirt; T.lat = b.lat; T.bearing = b.bearing; this.geo = b; } else { T.cornices = []; T.own = T.ring = T.wood = T.skirt = T.lat = T.bearing = null; }
+    if (spec.street) await loadStreets();
     await say('Shaping the snow'); T.features = []; T.cells.clear(); await T.raise(spec, nextFrame, 45); this.heli.wash.mesh.userData.late = !T.pads?.length; if (T.pads?.length) this.heli.load(); this.spec = spec; this.rider ||= new Rider(T);
     this.powderBed = new PowderBed();
     this.rider.powderBed = null;

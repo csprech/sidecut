@@ -1,4 +1,5 @@
 // Snowmobile: a rigid body on six sprung contacts (two skis that steer, a driven track). The machine you see is in render/sledMesh.js; `look` is what moves on it.
+import { parkContact } from './solid.js';
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, DEG } from './util.js'; import { SledMesh } from './render/sledMesh.js'; import { drown } from './wade.js'; import { pit } from './crevasse.js'; import { SLED } from './powderData.js';
 
@@ -55,6 +56,7 @@ export class Sled {
     v.addScaledVector(F, dt / M); const lr = tq.dot(r) / I3[0], lu = tq.dot(u) / I3[1], lf = tq.dot(f) / I3[2]; w.addScaledVector(r, lr * dt).addScaledVector(u, lu * dt).addScaledVector(f, lf * dt); if (w.length() > 9) w.setLength(9);
     if (load > 0 && sp < .55 && I.rt < .05 && I.lt < .05 && n.y > .8 && u.y > .7) { const k = G * n.y * dt; v.x -= k * n.x; v.y += G * dt - k * n.y; v.z -= k * n.z; /* standing still it sits in the snow and stays: what pulls it down the slope is held, it does not creep */ v.multiplyScalar(Math.exp(-22 * dt)); w.multiplyScalar(Math.exp(-14 * dt)); }
     p.addScaledVector(v, dt); const wl = w.length(); if (wl > 1e-5) q.premultiply(Q1.setFromAxisAngle(a.copy(w).divideScalar(wl), wl * dt)).normalize();
+    if (parkContact(T, p, 1.08, v) > 7.5) this.crash = 'Hit an obstacle';
     T.treesNear(p.x, p.z, t => { for (const k of [.95, -.5]) { const x = p.x + f.x * k, z = p.z + f.z * k, R = .16 + t.s * .012 + .42, dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4 && p.y - t.y < t.s) { const nx = dx / d, nz = dz / d, vn = v.x * nx + v.z * nz; p.x += nx * (R - d); p.z += nz * (R - d); if (vn < 0) { if (vn < -7.5) this.crash = 'Hit a tree'; v.x -= nx * vn * 1.2; v.z -= nz * vn * 1.2; } } } });
     if (T.bergs?.length) for (const b of T.bergs) { const R = b.r * .78 + .65, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4 && p.y < T.water + b.h + .5) { const nx = dx / d, nz = dz / d, vn = v.x * nx + v.z * nz; p.x += nx * (R - d); p.z += nz * (R - d); if (vn < 0) { if (vn < -6.5) this.crash = 'Hit an iceberg'; v.x -= nx * vn * 1.2; v.z -= nz * vn * 1.2; } } }
     if (Math.abs(p.x) > 900) { p.x = clamp(p.x, -900, 900); v.x *= .5; } if (Math.abs(p.z) > 1412) { p.z = clamp(p.z, -1412, 1412); v.z *= .5; }

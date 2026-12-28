@@ -1,5 +1,6 @@
 // Off the board: walking on snow, and building with the shovel.
 // Jumps you shovel are ordinary features whose size follows the volume of snow moved. Pile, dig and pack work on the terrain itself.
+import { parkContact } from './solid.js';
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, wrap, DEG } from './util.js'; import { OUT } from './terrain.js';
 import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js'; import { onFoot } from './wade.js'; import { brink } from './crevasse.js';
@@ -19,6 +20,7 @@ export class Walker {
     // walls stop you, soft steps do not
     const tryMove = (dx, dz) => { const d = Math.hypot(dx, dz); if (d < 1e-6) return true; const h0 = T.height(p.x, p.z), r = .28 / d, x1 = p.x + dx + dx * r, z1 = p.z + dz + dz * r; if (T.height(x1, z1) - h0 > .28 * 1.7 + .12) return false; p.x = clamp(p.x + dx, -510 - OUT, 510 + OUT); p.z = clamp(p.z + dz, -1022 - OUT, 1022 + OUT); return true; };
     const dx = this.v.x * dt, dz = this.v.z * dt; if (!tryMove(dx, dz) && !tryMove(dx, 0) && !tryMove(0, dz)) this.v.multiplyScalar(.5);
+    parkContact(T, p, .34, this.v);
     T.treesNear(p.x, p.z, t => { const r = .14 + t.s * .012 + .26, x = p.x - t.x, z = p.z - t.z, d = Math.hypot(x, z); if (d < r && d > 1e-4) { p.x = t.x + x / d * r; p.z = t.z + z / d * r; } });
     const g = T.height(p.x, p.z); if (p.y > g + .35 || this.vy < -.5 && p.y > g) { this.air = true; this.vy -= 9.81 * dt; p.y = Math.max(g, p.y + this.vy * dt); } else { this.air = false; this.vy = 0; p.y = damp(p.y, g, 18, dt); if (p.y < g - .3) p.y = g - .3; }
     this.speed = Math.hypot(this.v.x, this.v.z);
