@@ -122,11 +122,13 @@ export class UI {
   }
   parkLines() {
     const A = this.app, g = A.game, s = g.spec, side = s.street + 31;
-    const lines = s.street ? [['Left street', -side], ['Main avenue', 0], ['Right street', side], ['Benches', s.street - 4], ['Stair rails', 4 - s.street]]
+    const lines = s.street ? [['Left street', -side], ['Main avenue', 0], ['Right street', side], ['Benches', s.street - 4], ['Stair rails', 4 - s.street], ['Stone ledges', 2.04 - s.street]]
       : s.park === 'orbit' ? [['Big air', -25], ['Ring rail', 0], ['Halfpipes', 35], ['Curves and rollers', -54]]
       : [['Curves and hips', -27], ['Big air', 0], ['Rainbows', 28], ['Outer boxes', 55]];
     this.dialog('Start a line', h('p', {}, s.name), [...lines.map(([name, x]) => [name, () => {
-      A.resume(); g.drop({ ...s.spawn, x });
+      g.spawn = { ...s.spawn, x };
+      g.activate(null);
+      A.resume(); g.drop();
     }]), ['Cancel']]);
   }
   // the mountain pages are in atlas.js

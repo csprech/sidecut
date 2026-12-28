@@ -19,6 +19,16 @@ for (const p of PARKS) {
   }
   if (p.id === 'tokyo') assert(s.env.night && s.env.snow > 0);
   T.build(s);
+  // A landing can swallow the middle of a slide even if both ends are clear.
+  for (const o of T.features) for (const { pts } of o.rails) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i-1], b = pts[i], n = Math.ceil(Math.hypot(b[0]-a[0], b[2]-a[2]) * 2);
+      for (let j = 0; j <= n; j++) {
+        const [x,y,z] = a.map((q,k) => q + (b[k]-q)*j/n);
+        assert(y - T.height(x,z) > .1, `${p.name} buried ${o.f.t} at ${x}, ${z}`);
+      }
+    }
+  }
   const speed = 2.6 + 9 * Math.sin(p.pitch * Math.PI / 180);
   const ride = (x, z, duration) => {
     const slides = [], landings = [];

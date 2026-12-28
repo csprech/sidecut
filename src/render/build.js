@@ -18,10 +18,24 @@ export class Geo {
   }
   box(M, sx, sy, sz, col, rm = [.6, 0]) { const c = [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => V(x * sx / 2, y * sy / 2, z * sz / 2).applyMatrix4(M)))); const f = [[4, 6, 7, 5], [0, 1, 3, 2], [2, 3, 7, 6], [0, 4, 5, 1], [1, 5, 7, 3], [0, 2, 6, 4]]; for (const q of f) this.quad(c[q[0]], c[q[1]], c[q[2]], c[q[3]], col, rm); }
   tube(pts, r, col, rm = [.35, 1], seg = 10, cap = true) { // pts: Vector3[]
-    const base = this.count, k0 = this.k, thin = k0 === K.rail || k0 >= K.pole, o = k0 ? (base * .618) % 37 : 0; let up = V(0, 1, 0), run = 0; const rad = i => typeof r === 'function' ? r(i / (pts.length - 1)) : r;
-    pts.forEach((p, i) => { if (i) run += p.distanceTo(pts[i - 1]); const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize(), hh = this.h0 ? this.over(p) : null; if (Math.abs(t.y) > .95) up = V(1, 0, 0); const s = V().crossVectors(t, up).normalize(), u = V().crossVectors(s, t); for (let k = 0; k <= seg; k++) { const a = k / seg * 6.28318, n = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a)); this.p.push(p.x + n.x * rad(i), p.y + n.y * rad(i), p.z + n.z * rad(i)); this.n.push(n.x, n.y, n.z); this.c.push(...(typeof col === 'function' ? col(i, k) : col)); this.m.push(...rm); this.t.push(k0, run + o, hh ?? (k0 === K.pole ? 0 : a * rad(i) + o), thin ? rad(i) : 0); } });
+    const base = this.count, k0 = this.k, thin = k0 === K.rail || k0 >= K.pole, o = k0 ? (base * .618) % 37 : 0;
+    const last = pts.length - 1, loop = last > 2 && pts[0].distanceToSquared(pts[last]) < 1e-10;
+    const rad = i => typeof r === 'function' ? r(i / last) : r;
+    // Carry the cross-section around bends. Choosing a fresh up axis at each
+    // sample twists elbows and collapses vertical loops at their crowns.
+    const turn = last > 1 && new THREE.Quaternion();
+    let run = 0, prev, s;
+    pts.forEach((p, i) => {
+      if (i) run += p.distanceTo(pts[i - 1]);
+      const before = i ? i - 1 : loop ? last - 1 : 0, after = i < last ? i + 1 : loop ? 1 : last;
+      const t = pts[after].clone().sub(pts[before]).normalize(), hh = this.h0 ? this.over(p) : null;
+      if (!i) s = V().crossVectors(t, Math.abs(t.y) > .95 ? V(1, 0, 0) : V(0, 1, 0)).normalize();
+      else if (turn) s.applyQuaternion(turn.setFromUnitVectors(prev, t));
+      prev = t;
+      const u = V().crossVectors(s, t);
+      for (let k = 0; k <= seg; k++) { const a = k / seg * 6.28318, n = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a)); this.p.push(p.x + n.x * rad(i), p.y + n.y * rad(i), p.z + n.z * rad(i)); this.n.push(n.x, n.y, n.z); this.c.push(...(typeof col === 'function' ? col(i, k) : col)); this.m.push(...rm); this.t.push(k0, run + o, hh ?? (k0 === K.pole ? 0 : a * rad(i) + o), thin ? rad(i) : 0); } });
     for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < seg; k++) { const a = base + i * (seg + 1) + k, b = a + seg + 1; this.x.push(a, a + 1, b, a + 1, b + 1, b); }
-    if (cap) for (const e of [0, pts.length - 1]) { const k = this.count, n = pts[e].clone().sub(pts[e ? e - 1 : 1]).normalize(), hh = this.h0 ? this.over(pts[e]) : 0; this.p.push(pts[e].x, pts[e].y, pts[e].z); this.n.push(n.x, n.y, n.z); this.c.push(...(typeof col === 'function' ? col(e, 0) : col)); this.m.push(...rm); this.t.push(k0, o, hh, 0); for (let j = 0; j <= seg; j++) { const s = (base + e * (seg + 1) + j) * 3; this.p.push(this.p[s], this.p[s + 1], this.p[s + 2]); this.n.push(n.x, n.y, n.z); this.c.push(...(typeof col === 'function' ? col(e, 0) : col)); this.m.push(...rm); this.t.push(k0, o, hh, 0); if (j) e ? this.x.push(k, k + j, k + j + 1) : this.x.push(k, k + j + 1, k + j); } }
+    if (cap && !loop) for (const e of [0, pts.length - 1]) { const k = this.count, n = pts[e].clone().sub(pts[e ? e - 1 : 1]).normalize(), hh = this.h0 ? this.over(pts[e]) : 0; this.p.push(pts[e].x, pts[e].y, pts[e].z); this.n.push(n.x, n.y, n.z); this.c.push(...(typeof col === 'function' ? col(e, 0) : col)); this.m.push(...rm); this.t.push(k0, o, hh, 0); for (let j = 0; j <= seg; j++) { const s = (base + e * (seg + 1) + j) * 3; this.p.push(this.p[s], this.p[s + 1], this.p[s + 2]); this.n.push(n.x, n.y, n.z); this.c.push(...(typeof col === 'function' ? col(e, 0) : col)); this.m.push(...rm); this.t.push(k0, o, hh, 0); if (j) e ? this.x.push(k, k + j, k + j + 1) : this.x.push(k, k + j + 1, k + j); } }
   }
   // cloth on a pole that the wind moves. at: foot of the sail, up: along the pole, len: how far it flies, stiff: 1 for a sail with a rod in its top, 0 for a flag that hangs down in still air
   flag(at, up, tall, len, cell, stiff = 0, nu = 7, nv = 5) {

@@ -42,7 +42,9 @@ export function parkSpec(p, night = !!p.night) {
       if (z < -840) continue;
       const at = z - 43, side = i % 2 ? 1 : -1, span = block - 62;
       if (brook && i % 3 === 1 || fjord && i % 4 === 2) add('roller', 0, at, { h: .85, w: 5, len: 14, n: 2 });
-      else if (plaza) jump(0, at, fjord ? 1.6 : 2.5, 12, 26);
+      // The landing fans out across both side lanes. Put it past their last
+      // rails on narrow streets, leaving room before the next block's ramps.
+      else if (plaza) jump(0, at - (brook ? 0 : fjord ? 33 : 44), fjord ? 1.6 : 2.5, 12, 26);
       else slide(center[i % center.length], 0, at, span, { rise: 1.4, h0: i % 3 === 2 ? .85 : .48 });
       // Level slatted seats and flights with a steel handrail and a grindable stone coping.
       const grade = Math.tan(p.pitch * Math.PI / 180), lane = w - 4;
@@ -82,7 +84,8 @@ export function parkSpec(p, night = !!p.night) {
       jump(0, z - 266, 5, 28, 30);
       add('pipe', 35, z, { w: 21, len: 210, h: 7 });
       jump(35, z - 248, 6, 34);
-      slide('curve', -54, z, 108, { bend: 19 });
+      // Keep the curve clear of the big air landing to its right.
+      slide('curve', -54, z, 108, { bend: 11 });
       add('roller', -54, z - 154, { h: 2, len: 23, n: 5, w: 12 });
     }
     for (let i = 0; i < 10; i++) jump(-25, 870 - i * 184, i ? 8 : 5, i ? 36 : 22, 29);

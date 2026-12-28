@@ -34,10 +34,19 @@ try {
     return [offered, localStorage.getItem(key) === saved];
   }), [false, true]);
   await host.evaluate(() => app.pause());
+  await host.evaluate(() => g.addSpawn(0, 975, 0));
   await menu(host, 'Start a line');
   await host.getByRole('button', { name: 'Benches' }).click();
   await host.waitForFunction(() => g.mode === 'ride' && Math.abs(g.rider.p.x - 4) < 1);
   await host.waitForFunction(() => g.rider.rail?.owner.p.bench, null, { timeout: 20000 });
+  assert.deepEqual(await host.evaluate(() => {
+    g.drop();
+    return [g.rider.p.x, g.marker, g.spawns.length, g.spec.spawn.x];
+  }), [4, null, 1, 0], 'Retry the selected line without deleting the saved marker or changing the default');
+  await host.evaluate(() => app.pause());
+  await menu(host, 'Start a line');
+  await host.getByRole('button', { name: 'Stone ledges' }).click();
+  await host.waitForFunction(() => g.rider.rail?.owner.p.coping, null, { timeout: 20000 });
   await host.evaluate(() => app.pause());
   await menu(host, 'Parks & cities');
   await host.getByRole('button', { name: 'Orbit Park by day' }).click();
