@@ -1,5 +1,6 @@
 {
   "lat": -43.67655, "lon": 170.21527, "bearing": 308,
   "play": "nz", "mid": "nz,cop30", "far": "cop30,tiles", "water": 704,
+  "land": { "box": [-5120, -6144, 5120, 4096] },
   "snow": { "depth": 2.8, "stick": 57, "bury": 3.5, "wind": 180 }
 }

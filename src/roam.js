@@ -17,7 +17,7 @@ export class Roam {
   constructor(game) { this.g = game; this.on = false; this.no = 0; }
   get away() { return !!this.kept; }
   // a new place: whatever was open is let go. The place can be ridden while its mountain is still being unpacked
-  close() { this.no++; this.on = false; this.next = this.J = this.B = this.box = null; this.help?.end(); this.help = this.busy = this.opening = null; const T = this.g.T; if (T) { if (this.kept) Object.assign(T, this.kept); T.region = T.kept = null; } this.kept = null; }
+  close() { this.no++; this.on = false; this.g.props?.built.clear(); this.next = this.J = this.B = this.box = null; this.help?.end(); this.help = this.busy = this.opening = null; const T = this.g.T; if (T) { if (this.kept) Object.assign(T, this.kept); T.region = T.kept = null; } this.kept = null; }
   load(spec) {
     this.close(); const id = spec.base.type === 'real' && !spec.custom && !spec.district && spec.base.loc; if (!id) return; const no = this.no; return this.opening = this.start(id, spec, no).catch(e => { if (no === this.no) { console.warn('the land round ' + id + ': ' + (e.message || e)); this.on = false; } });
   }
@@ -25,7 +25,7 @@ export class Roam {
     const all = await landsOf(); if (!all.includes(id) || no !== this.no) return; const root = new URL('./assets/land/' + id, document.baseURI).href, [J, b] = await Promise.all([fetch(root + '/land.json').then(r => { if (!r.ok) throw Error('land.json ' + r.status); return r.json(); }), loadBase(id)]); if (no !== this.no) return;
     const T = this.g.T, home = this.first(b); let r;
     const h = this.help = new Helper(); try { r = await h.ask({ open: [J, root, { own: b.own, far: b.far, ring: b.ring, wood: b.wood }], home }); } catch (e) { if (no !== this.no) return; console.warn('the land is unpacked on the page: ' + (e.message || e)); h.end(); const { Land } = await import('./land.js'), { fieldOf } = await import('./roamField.js'), L = await new Land(J, root, b).open(); this.help = { ask: m => m.home ? Object.assign(home, m.home) : fieldOf(L, m.spec, home), end() { } }; r = L; }
-    if (no !== this.no) return; this.J = J; this.mid = r.mid; this.W = r.W; this.H = r.H; this.cov = r.cov; this.B = builtOn(spec, J); this.box = J.box; this.wx = J.box[0] - J.wide; this.wz = J.box[1] - J.wide; T.region = this.box; this.on = true; this.g.hooks.land?.(this);
+    if (no !== this.no) return; this.J = J; this.mid = r.mid; this.W = r.W; this.H = r.H; this.cov = r.cov; this.B = builtOn(spec, J); this.box = J.box; this.wx = J.box[0] - J.wide; this.wz = J.box[1] - J.wide; T.region = this.box; this.on = true; this.g.props.built.load(this); this.g.hooks.land?.(this);
   }
   // the first field as it stands: where another one lies over it, both must show the same ground and the same trees
   first(b) { const H = this.kept || this.g.T; return { lat: b.lat, bearing: b.bearing, play: H.play.slice(), base: H.base.slice(), surf: H.surf.slice(), forms: H.forms, trees: H.trees.filter(t => !t.f).map(({ x, z, y, s, r, k }) => ({ x, z, y, s, r, k })) }; }

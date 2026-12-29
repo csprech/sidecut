@@ -1,2 +1,3 @@
 { "lat": -64.82232, "lon": -62.55703, "bearing": 230, "play": "rema", "mid": "rema,cop30", "far": "cop30,tiles", "water": 0, "shore": 1.1,
+  "land": { "box": [-5120, -6144, 5120, 4096] },
   "snow": { "depth": 2.4, "stick": 56, "bury": 2.0, "wind": 40 } }

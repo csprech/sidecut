@@ -1,1 +1,1 @@
-{"lat": 50.95020272842943, "lon": -118.08085407446735, "bearing": 263.6280431639434, "play": "canada", "mid": "canada,tiles", "far": "cop30,tiles", "snow": {"depth": 3.2, "stick": 58, "bury": 2.6, "wind": 240, "flute": 0.1, "least": 0.5}, "stand": true}
+{"lat": 50.95020272842943, "lon": -118.08085407446735, "bearing": 263.6280431639434, "play": "canada", "mid": "canada,tiles", "far": "cop30,tiles", "land": { "box": [-5120, -6144, 5120, 4096] }, "snow": {"depth": 3.2, "stick": 58, "bury": 2.6, "wind": 240, "flute": 0.1, "least": 0.5}, "stand": true}

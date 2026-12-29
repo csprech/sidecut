@@ -1,15 +1,15 @@
 """What people have built on a mountain, and what they call it: python tools/dem/osm.py <id> ...   (after land.py)
 Adds to assets/land/<id>/land.json, in metres of the field: lifts, pistes, houses, roads and names, from OpenStreetMap (c) OpenStreetMap contributors, Open Database Licence 1.0.
 
-  lifts   { n: name, k: chair | gondola | tram | drag, top: [x, z], foot: [x, z], t: [where its towers stand, 0 at the top to 1 at the foot], seats }
+  lifts   { n: name, k: chair | gondola | tram | drag | carpet, top: [x, z], foot: [x, z], t: [where its towers stand, 0 at the top to 1 at the foot], h: [how high each is], y: [the snow at the top, at every tower and at the foot], seats }
   pistes  { n, d: how hard, 0 green to 3 double black, w: metres across, g: 1 groomed, pts: [[x, z], ...] from the top down }
-  houses  [x, z, yaw, metres across, metres along, metres high, name or nothing]
+  houses  [x, z, yaw, metres across, metres along, metres high, the snow there above the sea, name or nothing]
   roads   { n, w, pts }, those a car can drive
   names   [text, kind: peak | place | lake | glacier | hut | pass, x, z]"""
 import sys, os, json, math, re, time, urllib.parse, xml.etree.ElementTree as ET, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bake, land; from dem import fetch, M
-CHAIR = {'chair_lift': 'chair', 'mixed_lift': 'chair', 'gondola': 'gondola', 'cable_car': 'tram', 't-bar': 'drag', 'j-bar': 'drag', 'platter': 'drag', 'drag_lift': 'drag', 'rope_tow': 'drag', 'magic_carpet': 'drag'}
+CHAIR = {'chair_lift': 'chair', 'mixed_lift': 'chair', 'gondola': 'gondola', 'cable_car': 'tram', 't-bar': 'drag', 'j-bar': 'drag', 'platter': 'drag', 'drag_lift': 'drag', 'rope_tow': 'drag', 'magic_carpet': 'carpet'}
 HARD = {'novice': 0, 'easy': 0, 'intermediate': 1, 'advanced': 2, 'expert': 3, 'freeride': 3, 'extreme': 3}
 ROAD = {'motorway': 12, 'trunk': 11, 'primary': 10, 'secondary': 8, 'tertiary': 7, 'unclassified': 6, 'residential': 6, 'service': 5}
 
@@ -48,10 +48,41 @@ def box(p):  # the smallest box round a ground plan: middle, heading, across, al
         d = d / l; u, v = p @ [-d[1], d[0]], p @ d; w, h = np.ptp(u), np.ptp(v)
         if best is None or w * h < best[0]: cu, cv = (u.max() + u.min()) / 2, (v.max() + v.min()) / 2; best = (w * h, cu * -d[1] + cv * d[0], cu * d[0] + cv * d[1], math.atan2(d[0], -d[1]), w, h)
     return best
+def surface(id, J):
+    """The snow at any spot of the squares, in metres above the sea."""
+    x0, z0, x1, z1 = J['box']; c = J['cell']; n = 1024 // c; T = {}
+    def at(x, z):
+        u, v = (min(max(x, x0 + c), x1 - c) - x0) / c - .5, (min(max(z, z0 + c), z1 - c) - z0) / c - .5; i, j = math.floor(u), math.floor(v); o = 0
+        for a, b, w in ((i, j, (1 - u + i) * (1 - v + j)), (i + 1, j, (u - i) * (1 - v + j)), (i, j + 1, (1 - u + i) * (v - j)), (i + 1, j + 1, (u - i) * (v - j))):
+            k = (a // n, b // n)
+            if k not in T: T[k] = land.data(id, f'{k[0]}_{k[1]}')[0]
+            o += w * float(T[k][b % n, a % n])
+        return o
+    return at
+TALL = (7, 8.5, 11, 14, 18, 23, 30, 40)  # how high a tower may be: src/render/built.js has one model for each
+def hang(a, b, k, t, G):
+    """Where the towers of a lift stand and how high, so that the rope keeps clear of the snow. t: those the map knows"""
+    L = math.dist(a, b); H = 7 if k == 'drag' else 11 if k == 'chair' else 14; clear = 3.5 if k == 'drag' else 6.5 if k == 'chair' else 8
+    if k == 'carpet': return [], [round(G(*a), 1), round(G(*b), 1)], []
+    if not t and k != 'tram': n = max(2, round((L - 70) / 95)); t = [(38 + (L - 76) * i / n) / L for i in range(n + 1)]
+    at = lambda v: G(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v); S = [0, *t, 1]; y = [at(v) for v in S]; h = [4.35, *[7 if k == 'drag' else 8.5 if i in (0, len(t) - 1) else H for i in range(len(t))], 4.35]
+    if k == 'tram': h[0] = h[-1] = 14
+    for _ in range(12):  # a span that would touch the ground lifts the tower next to it that is nearer to the spot
+        ok = True
+        for i in range(len(S) - 1):
+            n = max(3, int((S[i + 1] - S[i]) * L / 12)); span = (S[i + 1] - S[i]) * L; sag = min(1.35, span * span * .00015) if k != 'tram' else span * .025
+            for q in range(1, n):
+                e = q / n; low = (y[i] + h[i]) * (1 - e) + (y[i + 1] + h[i + 1]) * e - sag * 4 * e * (1 - e) - at(S[i] + (S[i + 1] - S[i]) * e)
+                if low < min(clear, (h[i] * (1 - e) + h[i + 1] * e) * .55):
+                    j = i if e < .5 and i > 0 else i + 1 if i + 1 < len(S) - 1 else i
+                    if 0 < j < len(S) - 1 and h[j] < TALL[-1]: h[j] = next(v for v in TALL if v > h[j]); ok = False
+                    break
+        if ok: break
+    return [round(v, 4) for v in t], [round(v, 1) for v in y], h[1:-1]
 num = lambda s, o=None: float(m.group()) if (m := re.search(r'\d+(\.\d+)?', str(s or ''))) else o
 def osm(id):
     P = bake.place(id); f = f'{bake.ROOT}/assets/land/{id}/land.json'; J = json.load(open(f, encoding='utf8')); P.update({k: J[k] for k in ('lat', 'lon', 'bearing')}); x0, z0, x1, z1 = J['box']; N, W, R = sheet(P, x0, z0, x1, z1); r1 = lambda v: round(float(v), 1)
-    H = land.wide(id); high = lambda x, z: float(H(x, z)); inn = lambda x, z, m=0: x0 + m < x < x1 - m and z0 + m < z < z1 - m; path = lambda ids: [N[i][:2] for i in ids if i in N]
+    H = land.wide(id); high = lambda x, z: float(H(x, z)); G = surface(id, J); inn = lambda x, z, m=0: x0 + m < x < x1 - m and z0 + m < z < z1 - m; path = lambda ids: [N[i][:2] for i in ids if i in N]
     lifts, pistes, houses, roads, names = [], [], [], [], []; mate = {}  # which way belongs to a named run
     for m, t in R.values():
         if t.get('piste:type') == 'downhill' or t.get('route') == 'piste':
@@ -64,10 +95,10 @@ def osm(id):
         closed = nd[0] == nd[-1] and len(p) > 3; t = {**{k: v for k, v in mate.get(i, {}).items() if k.startswith('piste:') or k == 'name'}, **t}; k = CHAIR.get(t.get('aerialway'))
         if k and not dead(t) and not closed:
             a, b = p[0], p[-1]; L = math.hypot(b[0] - a[0], b[1] - a[1])
-            if L < (60 if k == 'drag' else 150) or not (inn(*a, 40) and inn(*b, 40)): continue
+            if L < (40 if k in ('drag', 'carpet') else 150) or not (inn(*a, 40) and inn(*b, 40)): continue
             if high(*a) < high(*b): a, b, p, nd = b, a, p[::-1], nd[::-1]
             d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); tw = [((N[q][0] - a[0]) * d[0] + (N[q][1] - a[1]) * d[1]) / L for q in nd[1:-1] if q in N and N[q][2].get('aerialway') == 'pylon']; o = {'n': t.get('name', ''), 'k': k, 'top': [r1(a[0]), r1(a[1])], 'foot': [r1(b[0]), r1(b[1])]}
-            if len(tw) > 1 or k == 'tram' and tw: o['t'] = [round(v, 4) for v in sorted(tw) if .005 < v < .995]
+            o['t'], o['y'], o['h'] = hang(a, b, k, [v for v in sorted(tw) if .012 < v < .988] if len(tw) > 1 or k == 'tram' else [], G)
             s = num(t.get('aerialway:occupancy'));  o.update({'seats': int(s)} if s and k == 'chair' else {}); lifts.append(o)
         elif 'downhill' in t.get('piste:type', '') and not closed and t.get('area') != 'yes' and not dead(t):
             q = thin(p, 2.5); L = float(np.hypot(*np.diff(q, axis=0).T).sum())
@@ -77,7 +108,7 @@ def osm(id):
         elif t.get('building') and closed and t['building'] not in ('no', 'ruins'):
             q = box(p)
             if not q or q[4] * q[5] < 12 or not inn(q[1], q[2], 30): continue
-            h = num(t.get('height')) or (num(t.get('building:levels')) or (1.4 if q[4] * q[5] < 180 else 2.2 if q[4] * q[5] < 900 else 3)) * 3 + 1; houses.append([r1(q[1]), r1(q[2]), round(q[3], 3), r1(q[4]), r1(q[5]), r1(min(h, 45))] + ([t['name']] if t.get('name') else []))
+            h = num(t.get('height')) or (num(t.get('building:levels')) or (1.4 if q[4] * q[5] < 180 else 2.2 if q[4] * q[5] < 900 else 3)) * 3 + 1; houses.append([r1(q[1]), r1(q[2]), round(q[3], 3), r1(q[4]), r1(q[5]), r1(min(h, 45)), r1(G(q[1], q[2]))] + ([t['name']] if t.get('name') else []))
         elif t.get('highway') in ROAD and not dead(t):
             if t['highway'] == 'service' and t.get('service') in ('driveway', 'parking_aisle'): continue
             q = [v for v in p if inn(*v, 4)]
