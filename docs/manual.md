@@ -125,7 +125,37 @@ The rider is a rigged human model, and the jacket, trousers and hood were cut an
 
 **Rider and board** in the main menu has eleven outfits. **Cut** picks regular, baggy or extra baggy, and four sliders set jacket fit, jacket length, trouser fit and trouser length to anything in between. Then change any part: shell, anorak or hoodie with bibs; plain, check, camo or two-tone; helmet, beanie or hood; mitts or gloves; neck warmer up or down; a backpack or none; and the colours and board graphic. In a contest the rider always wears a helmet and leaves the pack at the start. Clothes do not change how the board rides.
 
-Use **Goggles**, **Boots** and **Bindings** for close-ups. The boot view lifts the cuffs so you can see the cable dials. Change the lens tint or boot colour under **Clothes**.
+### Accessories and hardware
+
+**Accessories** come with the outfit, so choosing another outfit takes them off. Rows that cannot be used are hidden: there is no helmet row while you wear a beanie.
+
+| Row | Choices |
+| --- | --- |
+| Helmet | Classic, Visor, Full face |
+| Beanie | Cuffed, Pom-pom, Earflaps with braids that swing |
+| Goggles | Framed, Frameless |
+| Lens | Mirror, Smoke, Prism |
+| Music | Headphones, over a beanie or round the neck |
+| Action camera | On the head or on the chest. Under a hood it always goes on the chest |
+| On the jacket | Lift pass, Radio with a shoulder microphone, Race bib with a number from 0 to 99 |
+| Waist | Hip pack, Pocket chain. With a backpack on, the hip pack moves to the front |
+| On the backpack | Shovel and probe, Rope and ice axe |
+
+**Hardware** belongs to the board and stays when you change outfits.
+
+| Row | Choices |
+| --- | --- |
+| Bindings | Two-strap, Step-in |
+| Highback | Solid, Skeletal, Winged |
+| Metal finish | Steel, Black, Gold, Oil slick |
+| Boot closure | Dual dial, Laces |
+| Stomp pad | Studs, Chevrons, Dots, Paw, None |
+| Nose mount | None, Camera |
+| Leash | None, Coiled |
+
+Accessories, hip pack, race bib, sidewall and stomp pad have their own colours under **Gear colors**. Other riders in a room see all of it. In a contest the headphones, waist and backpack items stay at the start. None of it changes how the board rides, and the cameras do not record.
+
+Use the buttons above the list for close-ups. The boot view lifts the cuffs so you can see the cable dials or laces.
 
 ### Board studio
 

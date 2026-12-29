@@ -40,16 +40,20 @@ export function colorLink(ui) {
   return button;
 }
 
+// Where the accessory color can be seen best, if anywhere
+export const accentView = w => w.audio || w.cam === 1 && w.head !== 2 ? 'Goggles' : w.carry && w.pack ? 'Backpack' : w.clip === 2 || w.cam ? 'Chest' : w.nose ? 'Board' : w.leash ? 'Bindings' : w.hip === 1 ? w.pack ? 'Chest' : 'Hips' : null;
+
 export function gearEditor(ui) {
-  const app = ui.app, o = app.opt.setup, w = wearing(o);
-  const stock = (BOARDS[o.boardGfx] || BOARDS[4]).c;
+  const app = ui.app, o = app.opt.setup, worn = wearing(o), w = { ...worn, accent: accentView(worn) };
+  const art = BOARDS[o.boardGfx] || BOARDS[4], stock = key => key === 'wall' && art.k !== 4 ? '#2b2b2d' : art.c;
   const parts = [
     ['jacket', 'Jacket'], ['pants', 'Pants'],
     ['gloves', w.hands ? 'Gloves' : 'Mitts', 'Gloves'], ['neck', 'Neck warmer', 'Neck'],
     w.head === 0 && ['helmet', 'Helmet', 'Goggles'], w.head === 1 && ['beanie', 'Beanie', 'Goggles'],
     w.body === 1 && ['hair', 'Hair', 'Goggles'],
     ['lens', 'Goggle lens', 'Goggles'], ['frame', 'Goggle frame', 'Goggles'], ['strap', 'Goggle strap', 'Goggles'],
-    ['boots', 'Boots', 'Boots'], ['trim', 'Boot trim', 'Boots'], ['bindings', 'Bindings', 'Bindings'],
+    w.accent && ['extra', 'Accessories', w.accent], w.hip === 1 && ['hip', 'Hip pack', w.pack ? 'Chest' : 'Hips'], w.clip === 3 && ['bib', 'Race bib', 'Chest'],
+    ['boots', 'Boots', 'Boots'], ['trim', 'Boot trim', 'Boots'], ['bindings', 'Bindings', 'Bindings'], ['wall', 'Sidewall', 'Board'], w.stomp < 4 && ['stomp', 'Stomp pad', 'Board'],
     w.pack && ['pack', 'Backpack', 'Backpack'], (!w.pack || w.head === 2) && ['hood', 'Hood', 'Backpack'],
     w.top === 2 && ['cord', 'Drawcord'], (w.pat || w.legs) && ['pattern', 'Pattern']
   ].filter(Boolean);
@@ -114,7 +118,7 @@ export function gearEditor(ui) {
     const [key, name, camera] = parts[i];
     title.textContent = name;
     app.game.inspectGear = camera || null;
-    rgb = rgbOf(gearColors(o)[DYE[key]] ?? stock);
+    rgb = rgbOf(gearColors(o)[DYE[key]] ?? stock(key));
     render();
   }
   function render(source) {
@@ -135,7 +139,7 @@ export function gearEditor(ui) {
     const c = gearColors(o);
     buttons.forEach((button, i) => {
       button.setAttribute('aria-pressed', i === active);
-      button.firstChild.style.background = c[DYE[parts[i][0]]] ?? stock;
+      button.firstChild.style.background = c[DYE[parts[i][0]]] ?? stock(parts[i][0]);
     });
   }
   select(0);

@@ -243,6 +243,18 @@ export class Game {
         target = v.pelvis.clone().lerp(v.neck, .66);
         view = v.chestF.clone().negate().addScaledVector(v.chestU, .3).addScaledVector(v.boardF, .45 * Math.sin(t * .5));
         distance = 1.55;
+      } else if (this.inspectGear === 'Chest') {
+        target = v.pelvis.clone().lerp(v.neck, .62);
+        view = v.chestF.clone().addScaledVector(v.chestU, .12).addScaledVector(v.boardF, .55 * Math.sin(t * .5));
+        distance = 1.45;
+      } else if (this.inspectGear === 'Hips') {
+        target = v.pelvis.clone().addScaledVector(v.chestU, .02);
+        view = v.chestF.clone().multiplyScalar(-Math.cos(t * .4)).addScaledVector(v.boardF, 1.1 * Math.sin(t * .4)).addScaledVector(v.chestU, .22);
+        distance = 1.45;
+      } else if (this.inspectGear === 'Board') {
+        target = v.board.clone();
+        view = across.clone().addScaledVector(up, 1.15).addScaledVector(forward, .5 * Math.sin(t * .4));
+        distance = 2.7;
       } else if (this.inspectGear === 'Neck') {
         target = v.neck.clone().lerp(v.crown, .18);
         view = v.headF.clone().addScaledVector(across, .95).addScaledVector(up, .42);
