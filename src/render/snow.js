@@ -189,15 +189,11 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
     vec3 Nr = normalize(mix(N, G, .42));
     for (int i = 0; i < MAX_SPOTS; i++) {
       if (float(i) >= uSpotN) break;
-      vec4 lp = uSpotP[i], lc = uSpotC[i];
-      vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
-      if (r2 > 1.65) continue;
-      L *= inversesqrt(max(d2, .01));
-      float att = (1. / (2.2 + d2 * .14)) * smoothstep(1.65, .08, r2);
+      vec3 L, E = spotAt(i, P, L); if (E.g < 1e-3) continue; E *= beamShade(i, P, Nm, L);
       float nl2 = dot(Nr, L), nm2 = smoothstep(-.14, .18, dot(Nm, L));
       vec3 H2 = normalize(V + L); float nh2 = sat(dot(normalize(mix(N, G, .55)), H2)), fr2 = .02 + .98 * pow(1. - sat(dot(V, H2)), 5.);
       float relief2 = 1. + (s.grain - .5) * .65 * smoothstep(22., 3., d);
-      c += lc.rgb * att * (alb / PI * sat((nl2 + .12) / 1.12) * nm2 * relief2 + fr2 * D_ggx(nh2, mix(.38, .15, hd)) * mix(.18, .28, hd) * sat(nl2 * 4.)) * s.ao;
+      c += E * (alb / PI * sat((nl2 + .12) / 1.12) * nm2 * relief2 + fr2 * D_ggx(nh2, mix(.38, .15, hd)) * mix(.18, .28, hd) * sat(nl2 * 4.)) * s.ao;
     }
   } else if (uStreet.x > 0.) {
     vec2 lane = vec2(abs(P.x) - (uStreet.x - 3.), mod(P.z + 12., 24.) - 12.);

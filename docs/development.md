@@ -32,6 +32,8 @@ Tests, films, reference pictures and how the rider was made. Run the commands in
 
 `node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/snow.mjs out.png all` shows every kind of snow alone from 1, 5, 20 and 100 m. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 
+`node tools/light.mjs shots/a sunset,dusk,toro high` takes the same views in different light (every hour, fog, storm, overcast, moonlight and the street spots at night), to judge a change to sun, sky, fog or lamps. Leave out the names for all of them. `ANGLE=swiftshader` draws without a graphics card; that takes minutes per picture.
+
 ### Comparing mountain scenes
 
 Use the same camera, time of day and weather for each comparison. These photographs guided the shapes and lighting in the game.

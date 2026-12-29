@@ -2,7 +2,7 @@ import { furniture, shops, sidewalk } from './street.js';
 import { K, SHOP, SIGN } from './build.js';
 import { DARK, WHITE } from './site.js';
 import { POSE } from './crowd.js';
-import { rng } from '../util.js';
+import { rng } from '../util.js'; import { TILT, TURN } from '../parks.js';
 
 const steel = [.087, .113, .14], amber = [1, .48, .09], pink = [1, .024, .18], blue = [.015, .62, 1];
 const paint = [[.57, .085, .035], [.08, .26, .25], [.83, .42, .08], [.68, .6, .42], [.26, .08, .06]];
@@ -920,6 +920,7 @@ function landmarks(S, list) {
   }
 }
 
+// Where the light of each kind sits is told to the lighting by HEADS in src/parks.js: move both together
 function streetLamp(S, x, z, h, r, theme, yaw = 0) {
   const side = yaw ? 1 : (Math.sign(x) || 1), F = S.at(x, z, yaw), { g, bar, box } = F;
   if (theme === 'tokyo-shibuya') {
@@ -986,9 +987,9 @@ function workLights(S, list, night) {
       const h = L.h;
       g.pen(K.frame);
       bar([0, h - 1.65, 0], [0, h, 0], .031, steel);
-      box(0, h, 0, .36, .21, .11, DARK, [.42, .3], -.72, -.32);
+      box(0, h, 0, .36, .21, .11, DARK, [.42, .3], TURN.deck, -TILT.deck);
       g.pen(K.neon);
-      box(-.045, h - .02, .05, .31, .16, .025, [1.2, 1.3, 1.5], [.3, 0], -.72, -.32);
+      box(-.045, h - .02, .05, .31, .16, .025, [5.4, 5.7, 6.3], [.3, 0], TURN.deck, -TILT.deck);
       continue;
     }
     if (L.kind !== 'flood') continue;
@@ -1004,9 +1005,9 @@ function workLights(S, list, night) {
     box(0, h, 0, .96, .08, .08, [.86, .58, .05]); // yellow cross-bar
     // Twin halogen/LED floodlight housings angled toward the spot
     for (const u of [-.34, .34]) {
-      box(u, h + .16, -.04, .34, .24, .18, [.14, .15, .17]);
+      box(u, h + .16, -.04, .34, .24, .18, [.14, .15, .17], undefined, 0, -TILT.flood);
       g.pen(K.neon);
-      box(u, h + .16, .06, .30, .20, .04, [1.55, 1.62, 1.75]);
+      box(u, h + .13, .055, .30, .20, .04, [10.5, 10.9, 11.8], undefined, 0, -TILT.flood);
       g.pen(K.frame);
     }
     // Compact red Honda-style portable generator beside the tripod

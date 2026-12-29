@@ -803,6 +803,24 @@ function dressSnowLandings(s) {
   }
 }
 
+// Where the street lamps of a spot have their light: [out along the arm, height, colour]. The lamps themselves are built in src/render/parks.js (streetLamp).
+const LANTERN = [-.95, 4.92, [9.4, 5.6, 2.2]], GLOBES = [0, 5.62, [9.2, 6.6, 3.7]], SHOEBOX = [-1.45, 5.80, [8.8, 7.7, 6.0]], COBRA = [-2.3, 6.02, [9.2, 4.6, 1.5]];
+const HEADS = { 'tokyo-shibuya': [0, 5.10, [9.2, 6.4, 3.6]], 'quebec-old': LANTERN, 'oslo-nordic': LANTERN, 'artdeco-school': GLOBES, 'philly-civic': GLOBES, 'sf-emb': GLOBES, 'barcelona-macba': SHOEBOX, 'socal-school': SHOEBOX, 'carlsbad-campus': SHOEBOX };
+export function lampHeads(s) {
+  const [out, h, col] = HEADS[s.theme] || COBRA;
+  return (s.posts || []).filter(p => !['planter', 'trestle', 'support'].includes(p[4])).map(([x, z, , , , yaw]) => {
+    const u = out * (yaw ? 1 : Math.sign(x) || 1), a = yaw || 0;
+    return { x: x + u * Math.cos(a), z: z + u * Math.sin(a), h, col };
+  });
+}
+// The way a work light shines: level and forward along its yaw, tipped down on to the snow. Street lamps shine all round.
+export const TILT = { flood: .30, deck: .32 }, TURN = { flood: 0, deck: -.72 };
+export function aimOf(L) {
+  if (!(L.kind in TILT)) return null;
+  const a = (L.yaw || 0) + TURN[L.kind], p = TILT[L.kind];
+  return [Math.sin(a) * Math.cos(p), -Math.sin(p), -Math.cos(a) * Math.cos(p)];
+}
+
 // Build realistic street-snowboarding night lighting (portable halogen tripod work-lights raking across the signature stairs/landing + warm amber perimeter streetlights) and crew props.
 function buildSpotLights(s, night) {
   const sp0 = s.spots[0] || { x: 0, z: 32, h: 0 };
@@ -839,11 +857,11 @@ function buildSpotLights(s, night) {
     { kind: 'flood', x: f1x, z: f1z, h: 3.5, r: 25, col: cool,    yaw: Math.atan2(-rx, rz) },
     { kind: 'flood', x: f2x, z: f2z, h: 3.6, r: 27, col: neutral, yaw: Math.atan2(rx, -rz) },
     { kind: 'flood', x: f3x, z: f3z, h: 3.4, r: 23, col: cool,    yaw: Math.atan2(-rx, rz) },
-    // 3 distant warm sodium streetlights for urban background depth
-    { kind: 'pole', x: -30, z: 26,  h: 6.2, r: 30, col: amber },
-    { kind: 'pole', x: 30,  z: 24,  h: 6.2, r: 30, col: amber },
-    { kind: 'pole', x: 0,   z: -32, h: 6.2, r: 32, col: amber },
   );
+  // The street lamps round the place light its edges (lampHeads). Where a corner has none, a glow comes from out of sight.
+  const heads = lampHeads(s);
+  for (const [x, z, r] of [[-30, 26, 30], [30, 24, 30], [0, -32, 32]])
+    if (!heads.some(q => Math.hypot(q.x - x, q.z - z) < 24)) s.lights.push({ kind: 'pole', x, z, h: 6.2, r, col: amber });
   // A small lamp on each rear scaffold upright picks up the jacket and
   // board at the start, including the lines away from the main floods.
   for (const f of s.features) if (f.t === 'dropin') {
