@@ -167,7 +167,7 @@ export class Editor {
   fromHere() { const p = this.cursor || this.g.free.p; if (this.blocked(p)) return; const at = { x: clamp(p.x, -500, 500), z: clamp(p.z, -1000, 1010), h: heading(this.T, p.z) }; this.app.test(at); this.g.marker = at; }
   pad(I, dt) {
     const p = this.app.input, ui = this.app.ui; if (Math.hypot(I.lx, I.ly, I.rx, I.ry) > .2) this.padAim = true; if (p.take('menu')) { this.uiFocus = !this.uiFocus; if (this.uiFocus) ui.focus(this.el.querySelector('.pal button') || ui.items(this.el)[0], true); else document.activeElement?.blur?.(); }
-    if (this.uiFocus) { for (const d of ['up', 'down', 'left', 'right']) if (p.navv[d]) ui.move(d, this.el); if (p.take('a')) { const e = document.activeElement, was = this.tool; if (e?.classList.contains('pick')) e.go(1); else if (this.el?.contains(e)) e.click(); if (this.arm && this.tool === was) { this.uiFocus = false; document.activeElement?.blur?.(); } else if (this.el && !this.el.contains(document.activeElement)) ui.focus(ui.items(this.el)[0], true); } if (p.take('b')) { this.uiFocus = false; document.activeElement?.blur?.(); } return true; }
+    if (this.uiFocus) { for (const d of ['up', 'down', 'left', 'right']) if (p.navv[d]) ui.move(d, this.el); if (p.take('a')) { const e = document.activeElement, was = this.tool, at = ui.items(this.el).indexOf(e); if (e?.classList.contains('pick')) e.go(1); else if (this.el?.contains(e)) e.click(); if (this.arm && this.tool === was) { this.uiFocus = false; document.activeElement?.blur?.(); } else if (this.el && !this.el.contains(document.activeElement)) { const L = ui.items(this.el); ui.focus(L[Math.min(Math.max(at, 0), L.length - 1)], true); } } if (p.take('b')) { this.uiFocus = false; document.activeElement?.blur?.(); } return true; }
     if (this.tool in BRUSH) { if (p.held.a && !this.stroke && !this.paO) this.begin(); if (!p.held.a && this.paO) this.release(); this.paO = p.held.a; p.take('a'); if (p.held.lb) { this.R = clamp(this.R * (1 - dt), 2, 80); } if (p.held.rb) { this.R = clamp(this.R * (1 + dt), 2, 80); } if (p.take('b')) this.tab('features'); if (p.take('x')) this.undo(); return false; }
     if (p.take('a')) { if (this.ghost) this.place(false); else if (this.arm === 'start') { this.press(); } else { const f = this.at(this.cast()); if (f && f === this.sel) this.lift(f); else this.select(f); } } if (p.take('b')) { if (this.ghost || this.arm) this.cancel(); else this.select(null); } if (p.take('x')) this.ghost ? this.cancel() : this.sel ? this.remove() : this.undo(); if (p.take('y')) this.duplicate(); if (p.take('r3')) this.align(); if (p.take('view')) { this.sel ? this.rideInto() : this.fromHere(); return true; } const r = (p.held.rb ? 1 : 0) - (p.held.lb ? 1 : 0); if (r) { if (this.ghost) this.turn(r * dt * 1.6); else { this.ra = (this.ra || 0) + dt; if (this.ra > .09) { this.ra = 0; this.turn(r * 5 * DEG); } } }
     return false;
@@ -191,6 +191,9 @@ export class Editor {
   }
 
   // ---- panels
+  // is the controller in the panels, or out on the mountain? The line at the foot says what the buttons do in either
+  get uiFocus() { return this.inUi; } set uiFocus(v) { this.inUi = v; this.sayHint(); }
+  sayHint() { if (!this.hintE || !this.hints) return; this.hintE.replaceChildren(this.inUi && this.app.input.kind !== 'key' ? this.app.ui.hint([['a', 'Select'], ['lr', 'Change'], ['b', 'Back to the mountain']], true) : this.hints()); }
   tab(t) { this.release(); this.cancel(); this.tool = t; this.sel = null; this.trajectory(); this.panel(); }
   panel() { if (!this.on) return; const keep = this.el?.querySelector('.pal')?.scrollTop || 0, same = this.lastTool === this.tool; this.lastTool = this.tool; this.el?.remove(); this.el = h('.screen.ed.ink', {}, this.top = h('.ebar'), this.pal = h('.pal'), this.ins = h('.insp'), this.hintE = h('.ehint'), this.xh = h('.xh', { hidden: true })); this.app.ui.root.prepend(this.el); this.bar(); this.side(); if (same) this.pal.scrollTop = keep; }
   bar() {
@@ -227,6 +230,6 @@ export class Editor {
       const E = s.env; let b, last = 0; const live = () => { const n = performance.now(); if (n - last > 90) { last = n; this.g.light(); } }, D = (l, k, a, c, st, f) => sl(l, () => E[k] ?? 0, v => { b ||= snap(s); E[k] = v; live(); }, a, c, st, f, () => { this.g.light(); if (b) this.commit(b); b = null; }), pc = v => Math.round(v * 100) + '%', cl = v => { const m = Math.round((v % 1) * 60); return `${Math.floor(v)}:${String(m).padStart(2, '0')}`; };
       P.replaceChildren(h('h4', {}, 'Weather'), h('.g', {}, Object.entries(s.base.urban ? STREET_SKIES : SKIES).map(([n, e]) => h('button', { onclick: () => { const q = snap(s); Object.assign(E, e); this.g.light(); this.commit(q); this.side(); } }, n))), D('Time of day', 'hour', 6, s.base.urban ? 22 : 20, .1, cl), D('Clouds', 'cloud', 0, 1, .02, pc), D('Haze', 'haze', .2, 10, .1, v => v.toFixed(1)), D('Snowfall', 'snow', 0, 1, .02, pc), D('Wind', 'wind', 0, 12, .1, v => Math.round(v * 3.6) + ' km/h'), D('Valley fog', 'valley', 0, 1, .02, pc), D('Cloud pattern', 'seed', 0, 1, .01, pc)); hint = pad ? [['menu', 'Panels'], ['ls', 'Fly'], ['rs', 'Look']] : [['Right drag', 'Look'], ['W A S D', 'Fly']];
     }
-    this.hintE.replaceChildren(H(pad, hint));
+    this.hints = () => H(pad, hint); this.sayHint();
   }
 }

@@ -10,7 +10,7 @@ The first start measures the graphics card and processor separately behind the l
 
 Pause a replay and hold the view still, and the game takes a photograph: in about four seconds it adds up 256 frames with real lens blur and soft shadows.
 
-Menus are set in one typeface, all capitals, on a twelve-column grid: black on white for pages, white on black over the mountain. Orange is only ever you: your place on the run and your weight on the board. The rules are at the top of `src/style.css`.
+Menus are set in one typeface, all capitals, on a twelve-column grid: black on white for pages, white on black over the mountain. Orange is only ever you: your place on the run, your weight on the board, and in the menus the thing you have picked with a controller or the keys. The rules are at the top of `src/style.css`, and how a picked thing looks is in `src/focus.css`.
 
 The snow is generated, not photographed. The game makes eight height tiles at load time for grain, chunks, old tracks, skied-out piste, wind-carved snow, powder, sun crust and loose snow that has slid downhill. Where each one lies follows the mountain. The run has 2.5 cm corduroy in 5.4 m passes, worn away where people ride and down to ice where the base shows. Ridges and windward slopes are blown hard, sunny slopes have a crust, and hollows stay soft. Small ripples fade into sheltered pockets between broader swells of powder. Deep tracks catch blue light reflected from their walls. Light goes through thin edges and gets lost in thick banks, and crystals flash when they happen to mirror the sun.
 

@@ -1,0 +1,31 @@
+/* What you are on. One look for whatever a controller or the arrow keys have picked, on every screen: orange with black words, and an edge in the colour of the text around it, so that it stands out without the colour too.
+   Black means switched on or chosen; orange means you are here. ui.js moves the class .f and sets .nav-on while something other than the mouse is choosing. */
+:root { --edge: var(--ink); } .ink { --edge: var(--paper); }
+.nav-on, .nav-on * { cursor: none !important; }
+body:not(.nav-on) .f:not(input, textarea):focus-visible { outline: none; }
+
+/* buttons, tabs, keys: filled */
+.nav-on #ui .f { --bg: var(--you); --fg: var(--ink); --mute: var(--ink); --rule: #0a0a0a59; position: relative; z-index: 2; background-color: var(--you); color: var(--ink); outline: 2px solid var(--edge); outline-offset: 0; }
+.nav-on #ui :is(.on, [aria-pressed=true], [aria-selected=true]).f { box-shadow: inset 0 -5px 0 var(--ink); } /* here, and switched on */
+.nav-on #ui .f i:not(.kd, .pist) { box-shadow: 0 0 0 1px var(--ink); } /* a swatch may be orange too */
+.nav-on #ui .ed .f { outline-offset: -2px; }
+
+/* rows: filled past their ends, with a mark in front */
+.nav-on #ui :is(.menu button, .ev, .loc, .wr, .xr, .lr).f { outline: none; box-shadow: -.18rem 0 var(--you), -.5rem 0 var(--edge), .5rem 0 var(--you); }
+.nav-on #ui :is(.wr, .xr, .lr).f { box-shadow: -.15rem 0 var(--you), -.45rem 0 var(--edge); }
+
+/* a setting: the whole row, because its name stands far from its value */
+.nav-on #ui :is(.set, label):has(> .pick.f, > .sl .f, > div > .pick.f) { --bg: var(--you); --fg: var(--ink); --mute: var(--ink); --rule: #0a0a0a59; position: relative; z-index: 2; background: var(--you); color: var(--ink); border-color: var(--ink); box-shadow: -.18rem 0 var(--you), -.5rem 0 var(--edge), .5rem 0 var(--you); }
+.nav-on #ui :is(.set, label) :is(.pick, .sl input).f { position: static; background: none; outline: none; box-shadow: none; }
+
+/* a line with a button at its end: the line is shaded, the button is filled */
+.nav-on #ui :is(.item, .rdr, .bsList > div, .set):has(.btn.f) { background: var(--hold); box-shadow: -.5rem 0 var(--hold), .5rem 0 var(--hold); }
+.nav-on #ui .park:has(.f) { border-top-color: var(--you); box-shadow: 0 -5px 0 var(--you); }
+
+/* pictures, colours and fields keep what is in them: a ring */
+.nav-on #ui :is(input, textarea, .thumbs button, .dyePalette button).f { outline: 4px solid var(--you); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+.nav-on #ui input[type=range].f { background-color: transparent; outline-width: 3px; outline-offset: 0; box-shadow: none; } .nav-on #ui .sl input.f { outline: none; }
+.nav-on #ui :is(input:not([type=range]), textarea).f { --bg: var(--paper); background-color: var(--paper); }
+.nav-on #ui .ebar input.f { --fg: var(--ink); outline-offset: -4px; box-shadow: none; }
+.nav-on #ui .bsFace.f { background: none; outline: none; color: inherit; box-shadow: none; } .nav-on #ui .bsFace.f span { background: var(--you); color: var(--ink); outline: 2px solid var(--paper); }
+.nav-on #ui .bsRail button.f { padding: 0 .5em; margin: 0 -.5em; }

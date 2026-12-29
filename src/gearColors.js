@@ -142,5 +142,6 @@ export function gearEditor(ui) {
   const panel = h('.index.dye', {}, ...ui.header('Colors', 'Select gear to preview its color.'),
     h('.dyeParts', {}, buttons), h('.dyeCurrent', {}, chip, title, hex), field, spectrum,
     channels.map(channel => channel.el), palette, reset);
+  panel.append(ui.foot(panel));
   return h('.home.rd', {}, panel, h('.stage'));
 }

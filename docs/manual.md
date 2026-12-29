@@ -41,6 +41,8 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 | View | View | Create | V | Replay | |
 | Menu | Menu | Options | Esc | Pause | |
 
+**In the menus** the thing you are on is orange. The D-pad or the left stick moves, A picks, B goes back, LB and RB go through the sections of a page, and the right stick scrolls. On the keyboard: arrows, Enter, Esc, Q and E. The line at the foot of each page says the same with the names on your controller.
+
 **Settings > Controls** shows both sticks live beside their curves. Each stick has its own sensitivity and curve. You can move every button and key, swap the sticks or the whole pad for left-handed use, press once for a grab instead of holding it, measure a worn stick or trigger, and set how strong the vibration is. Button names follow the controller you hold.
 
 **Vibration** is for your balance. The heavy motor is the tail of the board and the light one the nose, so on a rail you feel where your weight sits. You feel each joint in the steel go by, quicker the faster you ride, and a box, wood and a log each have their own grain. When you tip, pulses come on the side you are falling to, and they come quicker the less time is left. Two even beats before the end of a rail count you in, the third would be the moment to pop. In the air there is nothing, so that the landing counts. Xbox pads in Chrome and Edge also use the motors in the triggers for the two sides.
