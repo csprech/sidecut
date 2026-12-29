@@ -28,7 +28,7 @@ export class Snowfall {
         a *= pow(hw/(hw + L*.4), .55); if (a < .012) return; float mu = max(dot(v/d, uSun), 0.); vec3 col = uUp*1.3 + uSunCol*(.18 + .8*pow(mu, 6.))*cloudShade(w); // Flakes catch the lamps too, even under a dark cloud deck.
         if (uSpotN > .5) {
           col *= .16;
-          for (int i = 0; i < 6; i++) {
+          for (int i = 0; i < MAX_SPOTS; i++) {
             if (float(i) >= uSpotN) break;
             vec4 lp = uSpotP[i], lc = uSpotC[i];
             vec3 L = lp.xyz - w; float d2 = dot(L, L), r2 = d2 * lp.w;

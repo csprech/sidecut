@@ -53,6 +53,9 @@ export function buildProps(g, list, ter) {
             if (p.wharfRail) {
               g.box(T4(q.x, (foot + q.y) / 2, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .13, q.y - foot + .25, .13, [.22, .15, .10], [.85, 0]);
             } else {
+              // Weld the upright into the underside of the tube. Unlike a
+              // park rail, there is no mounting plate between the two.
+              q.y += .02 + R.r * .6;
               g.tube([V(q.x, foot - .18, q.z), q], p.guardrail ? .036 : .038, railCol, [.35, .5], 8);
               g.box(T4(q.x, foot + .02, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .16, .03, .16, [.18, .20, .22], [.45, .4]);
             }
@@ -134,8 +137,13 @@ export function buildProps(g, list, ter) {
         for (let i = 0; i < vs.length; i++) {
           const v = vs[i], hv = H(v);
           if (hv < .45) continue;
-          const topY = v <= D + .1 ? hv + 1.05 : hv + .18;
+          const topY = v <= D + .1 ? hv + 1.09 : hv + .18;
           g.tube([P(uOut, v, -.25), P(uOut, v, topY)], .048, scafCol, [.42, .55], 6);
+          // Clamp collars at the handrail joints and a capped tube end.
+          if (v <= D) for (const h of [.52, 1.02]) {
+            g.tube([P(uOut, v, hv + h - .06), P(uOut, v, hv + h + .06)], .065, galv, [.38, .62], 8);
+          }
+          g.tube([P(uOut, v, topY), P(uOut, v, topY + .045)], .052, INK, [.65, 0], 8);
           if (i > 0) {
             const vp = vs[i - 1], hp = H(vp);
             for (const level of [1.2, 2.6, 4.0]) {
@@ -158,8 +166,7 @@ export function buildProps(g, list, ter) {
       g.tube([P(-hw - .26, 0, p.h + 1.02), P(hw + .26, 0, p.h + 1.02)], .042, accentCol, [.42, .35], 5, false);
       g.tube([P(-hw - .26, 0, .3), P(hw + .26, 0, p.h - .3)], .028, scafCol, [.42, .55], 5, false);
       g.tube([P(hw + .26, 0, .3), P(-hw - .26, 0, p.h - .3)], .028, scafCol, [.42, .55], 5, false);
-      // Weathered plywood retaining side-boards along the upper ramp & back face (holds the shoveled snow!)
-      g.pen(K.timber);
+      // Weathered plywood retaining side-boards along the upper ramp.
       for (const k of [-1, 1]) {
         const uPly = k * (hw + .14);
         for (let i = 0; i < vs.length - 1; i++) {
@@ -167,9 +174,20 @@ export function buildProps(g, list, ter) {
           if (h0 < .35) continue;
           const a = P(uPly, v0, Math.max(0, h0 - .95)), b = P(uPly, v1, Math.max(0, h1 - .95));
           const c = P(uPly, v1, h1 + .05), d = P(uPly, v0, h0 + .05);
-          if (k > 0) g.quad(a, b, c, d, ply, [.84, 0]); else g.quad(b, a, d, c, ply, [.84, 0]);
+          // The exposed plywood edge has thickness and a steel fixing
+          // strap at each upright, tying it back to the scaffold.
+          const outside = uPly + k * .045;
+          g.pen(K.timber);
+          g.quad(a, b, c, d, ply, [.84, 0]);
+          g.quad(d, c, P(outside, v1, h1 + .05), P(outside, v0, h0 + .05), ply, [.77, 0]);
+          g.quad(P(outside, v0, h0 + .05), P(outside, v1, h1 + .05),
+            P(outside, v1, Math.max(0, h1 - .95)), P(outside, v0, Math.max(0, h0 - .95)), plyDark, [.85, 0]);
+          g.pen(K.frame);
+          g.box(place(o, k * (hw + .2), v0, h0 - .085), .16, .30, .075, galv, [.45, .55]);
+          g.tube([P(uPly, v0, h0 - .04), P(uPly - k * .04, v0, h0 - .04)], .019, INK, [.38, .42], 6);
         }
       }
+      g.pen(K.timber);
       // Back plywood retaining panel + timber climb ladder on the left rear corner
       g.quad(P(-hw - .14, -.08, 0), P(hw + .14, -.08, 0), P(hw + .14, -.08, p.h + .05), P(-hw - .14, -.08, p.h + .05), plyDark, [.86, 0]);
       const lx = -hw - .55;

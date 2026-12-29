@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27, crystal: 28, urban: 29, masonry: 30 };
+export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27, crystal: 28, urban: 29, masonry: 30, asphalt: 31 };
 
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.x = []; this.k = 0; this.h0 = null; }
@@ -220,43 +220,54 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     ro = mix(.82, .16, darkGlass); me = 0.;
   }
   else if (k == 30) {
-    // Seamless architectural construction material atlas with dual-scale stochastic blend (zero obvious tile grid) + winter weathering & aggregate grain.
-    float conc = step(.5, vR.x) * step(.5, vR.y);
-    float brick = step(vR.x, .5) * step(.5, vR.y);
-    float gran = step(vR.x, .5) * step(vR.y, .5);
-    float cobble = step(.5, vR.x) * step(vR.y, .5);
-    vec2 puv = vT.yz * (brick > .5 ? .24 : cobble > .5 ? .26 : .20);
-    vec2 uvA = fract(puv), uvB = fract(mat2(.8, -.6, .6, .8) * puv * .73 + vec2(.37, .61));
-    vec3 mA = textureGrad(uUrbanM, vR*.5 + .012 + uvA*.476, u1*.12, u2*.12).rgb;
-    vec3 mB = textureGrad(uUrbanM, vR*.5 + .012 + uvB*.476, u1*.10, u2*.10).rgb;
-    float mixW = brick > .5 ? .0 : smoothstep(.22, .78, nz(vP.xz*.065 + vP.y*.05));
-    vec3 matC = mix(mA, mB, mixW);
-    // On horizontal concrete slabs, soften vertical form tie-holes and add real architectural expansion joints + brushed aggregate grit.
+    // Keep courses level across adjacent faces, even on narrow piers
+    // where the automatic long axis of the quad points vertically.
+    bool horizontal = abs(N.y) > .7;
+    bool conc = vR.x > .5 && vR.y > .5, brick = vR.x < .5 && vR.y > .5;
+    bool cobble = vR.x > .5 && vR.y < .5, gran = vR.x < .5 && vR.y < .5;
+    vec2 plane = horizontal ? vP.xz : vec2(dot(vP.xz, normalize(vec2(-N.z, N.x))), vP.y);
+    // One tile contains seven bricks across or three blocks of granite.
+    float scale = brick ? .70 : cobble ? .62 : gran ? .36 : .26;
+    vec2 uv = plane * scale;
+    vec2 gradX = dFdx(uv)*.49, gradY = dFdy(uv)*.49;
+    vec3 matC = textureGrad(uUrbanM, vR*.5 + .005 + fract(uv)*.49, gradX, gradY).rgb;
     float flatSurf = smoothstep(.65, .92, N.y);
-    if (conc > .5 && flatSurf > .01) {
-      vec3 avgC = vec3(dot(matC, vec3(.3, .59, .11)));
-      matC = mix(matC, max(matC, avgC * .78), flatSurf * .85);
+    // Broom-finished paving has aggregate and brush streaks, no form ties.
+    if (conc && horizontal) {
+      float brush = nz(plane*vec2(.27, 5.2)) - .5;
+      matC = vec3(.48,.465,.44) * (.82 + .34*n + .12*brush) + .22*(clamp(matC,.32,.64) - .48);
     }
     float macro = nz(vP.xz*.045 + .2)*.65 + nz(vP.xz*.16 + vP.y*.12)*.35;
     float grit = nz(vP.xz*3.6 + vP.y*3.2) - .5;
     float damp = smoothstep(.42, .78, nz(vP.xz*.09 + 1.7)*.7 + nz(vP.xz*.31)*.3) * flatSurf;
     alb = matC * vC * (.78 + .32*macro + .14*grit) * mix(1., .68, damp*.55);
-    // Crisp architectural expansion joints on flat concrete & granite plaza slabs
-    if ((conc > .5 || gran > .5) && flatSurf > .3) {
-      float pitch = gran > .5 ? 1.8 : 3.2;
-      vec2 j = abs(fract(vP.xz / pitch) - .5);
-      float seam = smoothstep(.016, .003, min(j.x, j.y)) * smoothstep(38., 6., d);
+    if (conc && flatSurf > .3) {
+      vec2 j = abs(fract(vP.xz / 3.2) - .5);
+      float seam = (1. - smoothstep(.0006, .0024 + min(.004, fw*.08), min(j.x, j.y))) * (1. - smoothstep(8., 46., d));
       alb *= 1. - seam * .34;
     }
     float lum = dot(matC, vec3(.299, .587, .114));
-    float gx = dFdx(lum + grit*.12), gy = dFdy(lum + grit*.12);
-    N = normalize(N - (T*gx + B*gy)*near*3.1);
-    ro = cobble > .5 ? mix(.46, .14, smoothstep(.24, .48, lum)) : gran > .5 ? mix(.54, .26, lum) : mix(.84, .50, lum);
-    ro = mix(ro, .18, damp * .65);
+    // Convert screen derivatives back to a surface gradient so relief
+    // stays fixed as the camera rotates and falls off at grazing angles.
+    vec3 r1 = cross(p2, N), r2 = cross(N, p1);
+    float det = dot(p1, r1), height = lum + grit*.10;
+    vec3 slope = r1*dFdx(height) + r2*dFdy(height);
+    N = normalize(N - near*sign(det)*slope*(conc ? .003 : .008)/max(abs(det), .000005));
+    ro = cobble ? mix(.63, .38, smoothstep(.10, .35, lum)) : gran ? mix(.6, .34, lum) : mix(.84, .50, lum);
+    ro = mix(ro, .23, damp * .65);
     me = 0.;
     // Subtle windblown winter snow & slush dusting along edges without hiding the stone/concrete texture
     float frost = flatSurf * smoothstep(.58, .90, nz(vP.xz*.19 + .4)*.62 + nz(vP.xz*.63)*.38 + (uSnowLoad - .60)*.30);
-    sn = frost * (cobble > .5 ? .26 : .34);
+    sn = frost * (cobble ? .26 : .34);
+  }
+  else if (k == 31) {
+    // Wet aggregate, including patches of tar too smooth to hold snow.
+    float wet = smoothstep(.35,.69,nz(vP.xz*.038)*.72 + n*.28);
+    float chips = nz(vP.xz*5.1) - .5;
+    alb = vC * (.14 + .11*chips + .045*n) * (1. - .42*wet);
+    ro = mix(.81,.30,wet) + chips*.12;
+    N = normalize(N + near*.16*(T*chips + B*(n - .5)));
+    me = 0.;
   }
   else if (k == 24 || k == 25){
     // Use the UV derivatives from before the material branches. At distance,

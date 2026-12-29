@@ -27,6 +27,17 @@ const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye; varying vec3
   if (shaped < .5 && d < 900.){ vec2 wp = RW*P.xz*vec2(.009, .0034) + 2.; float h0 = textureLod(uNoise, wp, 3.2).r; vec2 dr = vec2(textureLod(uNoise, wp + vec2(.016, 0.), 3.2).r - h0, textureLod(uNoise, wp + vec2(0., .016), 3.2).r - h0)/.016*vec2(.009, .0034); Nm = normalize(Nm - vec3(dr*RW, 0.).xzy*.65*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))*smoothstep(.45, .75, Nm.y)); N = Nm; } /* loose snow lies in the same low drifts as the ground beside it, so no edge shows */
   // the last steps before a lip are raked and shaved by hand and stay hard; past the knuckle the landing is chewed up and soft
   float wall = shaped*smoothstep(.93, .72, Nm.y), shave = shaped*smoothstep(4.5, 1.5, abs(vDye.x))*(1. - .6*wall), chewed = shaped*smoothstep(-1., 4., vDye.y)*step(vDye.y, 8.99); Kind k; k.lane = 0.; k.ice = 0.; k.cord = shaped*(1. - worn*.94)*(1. - wall*.8)*(1. - shave*.7)*(1. - chewed)*(1. - fresh*.85); k.tracks = shaped*mix(.22, .85, worn)*(1. - shave*.8)*(1. - .7*fresh); k.skied = sat(shaped*worn*.55 + chewed*.6 + wall*.8)*(1. - shave)*(1. - fresh); k.loose = chewed*.38*smoothstep(.3, .6, n3) + (1. - shaped)*.03; k.wind = 0.; k.crust = 0.; k.sluff = 0.; k.pow = max(1. - shaped, fresh*.8); k.sel = vec2(smoothstep(.44, .56, n1), smoothstep(.56, .44, n1)); k.sel /= max(max(k.sel.x, k.sel.y), .5);
+  // Hand-packed street snow has shovel marks and crushed ice. Leave the
+  // long grooves to the player's board, with loose crumbs on the banks.
+  if (uStreet.x > 0. && shaped > .5) {
+    float churn = smoothstep(.32, .70, n3*.62 + n1*.38);
+    k.cord = 0.;
+    k.tracks = 0.;
+    k.skied = (.19 + .32*churn)*(1. - fresh);
+    k.loose = (.05 + .22*churn + .32*wall)*(1. - fresh);
+    k.pow = max(k.pow, .15 + .28*wall);
+    k.crust = .14*(1. - churn);
+  }
   Snow sn = snowAt(P.xz, mat2(T.xz, B.xz), vUv2, vUv2, k, vec3(dot(uSun, T), dot(uSun, B), dot(uSun, Nm)), d); sn.hard = max(sn.hard, max(shave*.45, wall*.35)*(1. - fresh));
   vec2 sl = sn.s*smoothstep(260., 120., d); N = normalize(Nm - T*sl.x - B*sl.y); vec3 Gn = normalize(Nm - T*(sl.x + sn.g.x) - B*(sl.y + sn.g.y)), Hh = normalize(V + uSun);
   float sv = sunVis(P, Nm)*turn(Nm)*sn.dim; vec3 amb = snowAmb(P, Nm, N);

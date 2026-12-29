@@ -33,14 +33,12 @@ export class Game {
     const s = this.spec, E = s.base.urban ? { ...s.env, night: s.env.hour >= 18 || s.env.hour <= 6 } : s.env, alt = this.alt = this.T.ground(0, 700); if (!keep) this.wx.begin(E, this.wxMode()); this.geoE = { lat: this.geo?.lat ?? 46, bearing: this.geo?.bearing ?? 150, ...E }; this.sky.update({ ...this.geoE, ...this.wx.now }, alt);
     G.uStreet.value.set(s.street || 0, E.night ? 1 : 0, s.park === 'orbit' && E.night ? 1 : 0);
     const L = E.night && s.lights?.length ? s.lights : [];
-    G.uSpotN.value = Math.min(6, L.length);
-    for (let i = 0; i < 6; i++) {
+    G.uSpotN.value = Math.min(G.uSpotP.value.length, L.length);
+    for (let i = 0; i < G.uSpotN.value; i++) {
       const q = L[i];
-      if (q) {
-        const y = this.T.height(q.x, q.z) + (q.h ?? 3.5);
-        G.uSpotP.value[i].set(q.x, y, q.z, 1 / Math.max(25, (q.r || 22) ** 2));
-        G.uSpotC.value[i].set(q.col[0], q.col[1], q.col[2], q.kind === 'flood' ? 1 : 0);
-      } else { G.uSpotP.value[i].set(0, -1e4, 0, 1); G.uSpotC.value[i].set(0, 0, 0, 0); }
+      const y = (q.kind === 'deck' ? this.T.ground(q.x, q.z) : this.T.height(q.x, q.z)) + (q.h ?? 3.5);
+      G.uSpotP.value[i].set(q.x, y, q.z, 1 / Math.max(25, (q.r || 22) ** 2));
+      G.uSpotC.value[i].set(q.col[0], q.col[1], q.col[2], q.kind === 'pole' ? 0 : 1);
     }
     if (L.length) this.sky.direct.multiplyScalar(.16);
     G.uTreeLine.value = s.trees?.line ?? 2000; G.uForest.value = clamp((s.trees?.density ?? .4) * 1.25 + .05); this.load0 = s.trees?.load ?? clamp(.14 + (s.powder ?? .5) * .45 + (E.snow || 0) * .3); /* load: rime and storms can leave more on the trees than the snow on the ground tells */ G.uSnowLoad.value = this.load0; if (Math.abs((this.forest.baked ?? -1) - G.uSnowLoad.value) > .01) this.forest.bakeAtlas(); this.air(0); this.ground.live = false; this.ground.relight(); this.e.cut = true;

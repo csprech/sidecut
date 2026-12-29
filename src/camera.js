@@ -45,9 +45,31 @@ export class FollowCam {
     // the wide lens opens a little with speed while the operator closes in, so the rider keeps his size
     const open = smooth(5, 32, S.speed), f = clamp((V.fov + open * (V.fly ? 4 : 11) + (air ? big * 3 : 0)) * this.fovK, 24, 118), near = Math.pow(Math.tan(V.fov * this.fovK * .00873) / Math.tan(f * .00873), .75), dist = V.d * far * near * (1 + this.air * (V.fly ? .1 : .24));
     a.copy(D); if (orbit) a.applyAxisAngle(UP, orbit); const rx = -a.z, rz = a.x, open1 = S.sideK ?? 1; { const to = Math.max(B ? .5 * smooth(3.4, 2.4, B.t) + .5 * smooth(1.9, .8, B.t) : 0, rail ? .8 : 0, L ? smooth(3.6, 2.4, L.t) * .42 : 0); this.show = damp(this.show, to, to > this.show ? 3.6 : 1.7, dt); } /* he steps to the side in time, or you would cover up the very thing you are riding to */ { const to = V.fly ? 0 : Math.max(this.air * 1.05, this.show * .85) * (V.side > .5 ? .25 : 1); this.sd = damp(this.sd, to, air ? 3.4 : to > this.sd ? 4.2 : 1.6, dt); } const side = (V.side + this.sd) * open1 * far + this.dodge;
+    // On a scaffold the ground behind the camera is several metres below
+    // the rider. Start above the rear rail and ease down as the deck clears.
+    // Keep the lens inside the side rails even on the outermost start lines.
+    const ground = T.height(S.c.x, S.c.z);
+    const ramp = T.hit?.f?.t === 'dropin' ? T.hit : null;
+    const along = (x, z) => (x - ramp.x) * ramp.s - (z - ramp.z) * ramp.c;
+    const launch = ramp ? .65 * dist * smooth(dist + 5, 2, along(S.c.x, S.c.z)) : 0;
     // the place to be: behind on the snow with the lens at hip height, or flying along
-    const dy = cut ? 0 : P.y - S.c.y, back = Math.sqrt(Math.max(.35 * dist * dist, dist * dist - dy * dy - (V.side > .5 ? 0 : side * side * .8))) /* a step to the side is no step back */, tx = S.c.x - a.x * back + rx * side, tz = S.c.z - a.z * back + rz * side; let hx = cut ? tx : P.x, hz = cut ? tz : P.z;
-    const H = (x, z) => T.height(x, z), g0 = (H(hx, hz) * 2 + H(hx + a.x * .9, hz + a.z * .9) + H(hx - a.x * .6, hz - a.z * .6)) / 4, g1 = (H(hx + W.x * .12, hz + W.z * .12) - H(hx, hz)) / .12, h = lerp(V.h, V.low, this.low) * (S.far || 1) + O.height; let yg = g0 + h; if (rail) yg = Math.max(yg, S.c.y - .16 + O.height); if (!V.fly) yg = Math.max(yg, S.c.y - dist * .48); /* up a pipe wall he climbs after you */
+    const dy = cut ? launch : P.y - S.c.y, back = Math.sqrt(Math.max(.35 * dist * dist, dist * dist - dy * dy - (V.side > .5 ? 0 : side * side * .8))) /* a step to the side is no step back */;
+    let tx = S.c.x - a.x * back + rx * side, tz = S.c.z - a.z * back + rz * side;
+    if (ramp) {
+      const u = (tx - ramp.x) * ramp.c + (tz - ramp.z) * ramp.s, edge = ramp.p.w * .5 - .18;
+      const shift = clamp(u, -edge, edge) - u;
+      tx += ramp.c * shift;
+      tz += ramp.s * shift;
+    }
+    const hx = cut ? tx : P.x, hz = cut ? tz : P.z;
+    // Ignore the vertical back of the scaffold when predicting camera velocity.
+    const H = (x, z) => ramp && along(x, z) < 0 ? T.ground(ramp.x, ramp.z) + ramp.p.h : T.height(x, z);
+    const g0 = (H(hx, hz) * 2 + H(hx + a.x * .9, hz + a.z * .9) + H(hx - a.x * .6, hz - a.z * .6)) / 4, g1 = (H(hx + W.x * .12, hz + W.z * .12) - H(hx, hz)) / .12, h = lerp(V.h, V.low, this.low) * (S.far || 1) + O.height; let yg = g0 + h;
+    if (launch > 0) yg = Math.max(yg, S.c.y + launch);
+    // A low, offset lens can sit beside the narrow snow takeoff while
+    // the board climbs it. Follow the rider up the bank in that case.
+    if (T.spec?.base?.spot) yg = Math.max(yg, S.c.y - .06);
+    if (rail) yg = Math.max(yg, S.c.y - .16 + O.height); if (!V.fly) yg = Math.max(yg, S.c.y - dist * .48); /* up a pipe wall he climbs after you */
     const p = air ? clamp(this.airT / Math.max(.3, this.airT + this.tl)) : 1, fall = air && !V.fly && !S.wall ? S.c.y - this.landAt.y : 0, over = fall > 4 ? Math.sin(clamp(Math.atan2(fall, Math.max(1, Math.hypot(this.landAt.x - S.c.x, this.landAt.z - S.c.z))) - .40, 0, .80)) * smooth(4, 12, fall) * dist : 0 /* off a cliff the way goes down and not out: he stays above you, and past you there is the place to land */, ya = S.c.y + (V.fly ? V.h * .8 : S.wall ? -.55 : Math.max(over, lerp(.1, 1.4, smooth(0, .62, p)) * far)) + O.height * .5, k = this.air * (S.wall ? .6 : 1), ty = lerp(yg, ya, k), tvy = lerp(clamp(g1, -14, 14), v.y, k);
     if (cut) { P.set(tx, ty, tz); W.set(v.x, tvy, v.z); this.rv.set(v.x, 0, v.z); } else {
       // speed: he is a little late to notice when you speed up, quicker when you brake
@@ -60,7 +82,7 @@ export class FollowCam {
     this.trees(S, T, dt, rx, rz, cut);
     parkContact(T, P, .55, this.vel);
     // the lens stays out of the snow, and high enough to see the rider over a roll or a lip
-    let up = 0; const y = H(P.x, P.z), ry = Math.max(S.c.y + .1, air ? -1e9 : H(S.c.x, S.c.z) + .6) /* down in the snow after a drop his head is what you see */; for (const q of [.25, .5, .75]) { const need = H(lerp(P.x, S.c.x, q), lerp(P.z, S.c.z, q)) + .16 - lerp(P.y, ry, q); if (need > 0) up = Math.max(up, need / (1 - q)); } this.lift = cut ? up : damp(this.lift, Math.min(up, 2.4), up > this.lift ? 9 : 2.6, dt); if (P.y < y + .30) { P.y = y + .30; W.y = Math.max(W.y, clamp(g1, -14, 14)); }
+    let up = 0; const y = H(P.x, P.z), ry = Math.max(S.c.y + .1, air ? -1e9 : ground + .6) /* down in the snow after a drop his head is what you see */; for (const q of [.25, .5, .75]) { const need = H(lerp(P.x, S.c.x, q), lerp(P.z, S.c.z, q)) + .16 - lerp(P.y, ry, q); if (need > 0) up = Math.max(up, need / (1 - q)); } this.lift = cut ? up : damp(this.lift, Math.min(up, 2.4), up > this.lift ? 9 : 2.6, dt); if (P.y < y + .30) { P.y = y + .30; W.y = Math.max(W.y, clamp(g1, -14, 14)); }
     // the ground gives him a knock too, from where it happened, and what trembles or is rough comes up through it. The hands themselves hardly move
     const t = this.t, live = O.shake * (V.fly ? .25 : 1), J = this.jolt.step(dt, this.jolt.sense(T, S.c, S.heli, dt), air ? 0 : S.grain || 0, S.speed), hand = live * (air ? .55 : 1) * (.0009 + .0018 * smooth(4, 26, S.speed) + .0022 * smooth(3, 22, this.rough)), cam = this.cam, C = cam.position; C.set(P.x + noise(t * .8, 3.1) * hand * 6, Math.max(P.y + this.lift, y + .24) + noise(t * 1.1, 9.7) * hand * 4, P.z);
     // hands: hold the rider where he belongs in the picture, a little below the middle on the snow, above it in the air so that the landing shows

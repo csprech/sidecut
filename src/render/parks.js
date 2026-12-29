@@ -493,7 +493,7 @@ function urbanPlates(S, list) {
     const F = S.at(x, z, yaw, S.T.ground(x, z)), { g, box } = F;
     const tile = kind === 'brick' ? M_BRICK : kind === 'conc' ? M_CONC : kind === 'gran' ? M_GRAN : M_PAVE;
     const tint = col || (kind === 'brick' ? [1.02, .90, .82] : kind === 'conc' ? [.86, .85, .82] : kind === 'gran' ? [.98, .96, .93] : kind === 'asphalt' ? [.42, .44, .47] : [.76, .78, .82]);
-    g.pen(K.masonry);
+    g.pen(kind === 'asphalt' ? K.asphalt : K.masonry);
     box(0, h / 2 - .12, 0, w, h + .24, d, tint, tile);
     if (curb) {
       // Crisp dressed granite curb edging along the perimeter of the raised sidewalk/plaza
@@ -981,6 +981,16 @@ function streetLamp(S, x, z, h, r, theme, yaw = 0) {
 function workLights(S, list, night) {
   if (!night || !list?.length) return;
   for (const L of list) {
+    if (L.kind === 'deck') {
+      const { g, bar, box } = S.at(L.x, L.z, L.yaw, S.T.ground(L.x, L.z));
+      const h = L.h;
+      g.pen(K.frame);
+      bar([0, h - 1.65, 0], [0, h, 0], .031, steel);
+      box(0, h, 0, .36, .21, .11, DARK, [.42, .3], -.72, -.32);
+      g.pen(K.neon);
+      box(-.045, h - .02, .05, .31, .16, .025, [1.2, 1.3, 1.5], [.3, 0], -.72, -.32);
+      continue;
+    }
     if (L.kind !== 'flood') continue;
     const F = S.at(L.x, L.z, L.yaw || 0, S.T.ground(L.x, L.z)), { g, box, bar } = F;
     const h = L.h ?? 3.4;

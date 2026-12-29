@@ -205,7 +205,7 @@ function buildBrooklynBanks(s, p) {
     { kind: 'slopeZ', x0: -18, x1: 18, z0: 5, z1: 14, z2: 52, h: 1.5, edge: 5 },
   ];
   // Monumental vaulted Brooklyn Bridge approach arches joining end-to-end East–West along the North half of the plaza (z = +20)!
-  for (const ax of [-32, -8, 16, 40]) {
+  for (const ax of [-28, -4, 20, 44]) {
     s.landmarks.push({ kind: 'bridgeArches', x: ax, z: 20, w: 21, yaw: 0 });
   }
   // Soaring Brooklyn Bridge granite suspension tower & cables rising to the East toward the East River!
@@ -251,14 +251,14 @@ function buildBrooklynBanks(s, p) {
     { x: -46, z: 2, len: 48, yaw: 0, kind: 'iron', h: 1.8 },
   );
   s.cars.push(
-    { x: -32, z: -34, yaw: Q90, taxi: true }, { x: -24, z: -34, yaw: Q90 },
-    { x: 8, z: -34, yaw: Q90, taxi: true }, { x: 28, z: -34, yaw: Q90, van: true },
+    { x: -32, z: -43, yaw: Q90, taxi: true }, { x: -24, z: -43, yaw: Q90 },
+    { x: 8, z: -43, yaw: Q90, taxi: true }, { x: 28, z: -43, yaw: Q90, van: true },
     { x: -18, z: 50, yaw: -Q90, taxi: true }, { x: 18, z: 50, yaw: -Q90 },
   );
   // Real Brooklyn Banks setting: dominated by the Brooklyn Bridge brick viaduct arches, with just 3 spaced Lower Manhattan buildings on the west (Pace Univ / Park Row)
   s.blocks.push(
     { x: -60, z: 28, w: 20, d: 26, h: 28, row: 0, yaw: 0, face: 1 },
-    { x: -62, z: -6, w: 20, d: 24, h: 22, row: 0, yaw: 0, face: 1 },
+    { x: -70, z: -6, w: 20, d: 24, h: 22, row: 0, yaw: 0, face: 1 },
     { x: 60, z: 34, w: 18, d: 22, h: 19, row: 0, yaw: 0, face: -1 },
   );
   H.perimeterDress(rnd, { x0: -49, x1: 50, z0: -32, z1: 48 }, 24, .55);
@@ -616,7 +616,7 @@ function buildShibuyaBattleship(s, p) {
     { kind: 'slopeZ', x0: -52, x1: 52, z0: 0, z1: 16, z2: 64, h: 3.0, edge: 5 },
   ];
   // Iconic Shibuya 109 curved cylindrical neon corner tower + glazed pedestrian skywalk + glowing Yokocho izakaya alley arch!
-  s.landmarks.push({ kind: 'shibuya109', x: -42, z: -32 });
+  s.landmarks.push({ kind: 'shibuya109', x: -48, z: -46 });
   s.skywalks.push({ x: 0, z: -4, span: 44, yaw: 0 });
   s.arches.push({ x: 34, z: -18, w: 16, col: 0, yaw: Q90 });
   s.arches.push({ x: -34, z: 22, w: 16, col: 1, yaw: Q90 });
@@ -767,9 +767,11 @@ function dressSnowLandings(s) {
   for (const f of src) {
     const p = f.p || {}, r = f.r || 0;
     if (f.t === 'dropin') {
-      const v0 = (p.deck || 3.5) + (p.len || 16) - 1.8;
+      // Overlap the transition before it sinks below the pavement and
+      // leave room for the feathered leading edge of the snow.
+      const v0 = (p.deck || 3.5) + (p.len || 16) - 4.2;
       const [x, z] = worldOf(f, 0, v0);
-      addPad(x, z, r, Math.max(5.2, (p.w || 4.6) + 1.4), 10.5, .15);
+      addPad(x, z, r, Math.max(5.2, (p.w || 4.6) + 1.4), 12.9, .15);
     } else if (f.t === 'curve') {
       const n = 20, a = (p.bend || 45) * Math.PI / 180;
       let u = 0, v = 0;
@@ -806,9 +808,11 @@ function buildSpotLights(s, night) {
   const sp0 = s.spots[0] || { x: 0, z: 32, h: 0 };
   const fx = Math.sin(sp0.h || 0), fz = -Math.cos(sp0.h || 0);
   const rx = -fz, rz = fx;
+  const ramp = s.features.find(f => f.t === 'dropin');
+  const shovelOffset = ramp.p.w * .5 + 1.2;
   // Crew touches (snow shovel stuck in snowbank + filmer standing cleanly off to the side of the landing)
   s.crew.push(
-    { kind: 'shovel', x: +(sp0.x + rx * 4.2 + fx * 15).toFixed(1), z: +(sp0.z + rz * 4.2 + fz * 15).toFixed(1), yaw: .4 },
+    { kind: 'shovel', x: +(ramp.x + rx * shovelOffset + fx * 17).toFixed(1), z: +(ramp.z + rz * shovelOffset + fz * 17).toFixed(1), yaw: .4 },
     { kind: 'filmer', x: +(rx * 11.5 - fx * 4).toFixed(1), z: +(rz * 11.5 - fz * 4).toFixed(1), yaw: Math.atan2(-rx, rz) },
   );
   if (!night) return;
@@ -840,6 +844,13 @@ function buildSpotLights(s, night) {
     { kind: 'pole', x: 30,  z: 24,  h: 6.2, r: 30, col: amber },
     { kind: 'pole', x: 0,   z: -32, h: 6.2, r: 32, col: amber },
   );
+  // A small lamp on each rear scaffold upright picks up the jacket and
+  // board at the start, including the lines away from the main floods.
+  for (const f of s.features) if (f.t === 'dropin') {
+    const u = f.p.w / 2 + .26, yaw = f.r || 0;
+    s.lights.push({ kind: 'deck', x: f.x + u * Math.cos(yaw), z: f.z + u * Math.sin(yaw),
+      h: f.p.h + 2.65, r: 19, col: [3.6, 3.85, 4.2], yaw });
+  }
 }
 
 export function parkSpec(p, night = !!p.night) {

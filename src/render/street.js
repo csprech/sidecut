@@ -1,5 +1,6 @@
 // All measurements are in metres, in the local frame of the facade or feature.
 import * as THREE from 'three';
+import { noise } from '../util.js';
 import { K } from './build.js';
 import { DARK, WHITE } from './site.js';
 import { POSE } from './crowd.js';
@@ -12,6 +13,22 @@ const brickCol = [1.05, .92, .84], macbaStone = [1.08, 1.09, 1.12], loveGranite 
 const M_BRICK = [0, 1], M_CONC = [1, 1], M_GRAN = [0, 0], M_PAVE = [1, 0];
 const boxColors = [[.42, .11, .065], [.075, .13, .22], [.14, .19, .11], [.46, .29, .07]];
 const stallColors = [[.54, .09, .045], [.74, .44, .09], [.09, .24, .23], [.58, .50, .34]];
+
+// Snow collects against the riser, dwindles to bare patches in the
+// middle of a flight and banks up at both cheeks.
+function stepSnow(F, center, width, y, back, depth, seed) {
+  const n = Math.ceil(width / .38), g = F.g;
+  g.pen(K.snow);
+  let prev;
+  for (let j = 0; j <= n; j++) {
+    const t = j / n * 2 - 1, u = center + t * (width / 2 - .025);
+    const fill = Math.max(0, .32 + .56 * t ** 4 + .64 * noise(u * 1.3, seed * .71));
+    const h = .065 * fill, run = depth * Math.min(.66, .54 * fill);
+    const row = [F.p(u, y + h, back), F.p(u, y + h * .42, back + run * .47), F.p(u, y - .006, back + run)];
+    if (prev) for (let k = 0; k < 2; k++) g.quad(prev[k], row[k], row[k + 1], prev[k + 1], WHITE, [.82, 0]);
+    prev = row;
+  }
+}
 
 export function furniture(S, list = S.T.features) {
   for (const o of list) {
@@ -42,8 +59,7 @@ export function furniture(S, list = S.T.features) {
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
         g.pen(K.masonry); box(1.5, y - .55, v, 7.8, 1.1, depth, [.84, .81, .76], M_CONC);
-        const drift = .20 + .12 * ((i * 7 + seed) % 3) / 2;
-        g.pen(K.snow); box(1.5, y + .005, v - depth * (.5 - drift * .5), 7.6, .038, depth * drift, WHITE);
+        stepSnow(F, 1.5, 7.6, y, v - depth / 2, depth, seed + i);
         g.pen(K.frame); box(1.5, y - .032, v + depth * .5, 7.8, .036, .024, iron);
       }
     } else if (eltoro) {
@@ -52,8 +68,7 @@ export function furniture(S, list = S.T.features) {
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
         g.pen(K.masonry); box(0, y - .55, v, 8.4, 1.1, depth, [.74, .71, .67], M_CONC);
-        const drift = .18 + .14 * ((i * 5 + seed) % 4) / 3;
-        g.pen(K.snow); box(0, y + .005, v - depth * (.5 - drift * .5), 8.2, .038, depth * drift, WHITE);
+        stepSnow(F, 0, 8.2, y, v - depth / 2, depth, seed + i);
         g.pen(K.frame); box(0, y - .032, v + depth * .5, 8.4, .036, .024, iron);
       }
     } else if (multiStair && rail) {
@@ -68,8 +83,7 @@ export function furniture(S, list = S.T.features) {
       for (let i = 0; i < nSteps; i++) {
         const v = (i + .5) * depth, y = sampleH(v);
         g.pen(K.masonry); box(0, y - .6, v, 4.8, 1.2, depth, [.62, .64, .68], M_GRAN);
-        const drift = .22 + .12 * ((i * 3 + seed) % 3) / 2;
-        g.pen(K.snow); box(0, y + .005, v - depth * (.5 - drift * .5), 4.68, .038, depth * drift, WHITE);
+        stepSnow(F, 0, 4.68, y, v - depth / 2, depth, seed + i);
         g.pen(K.frame); box(0, y - .032, v + depth * .5, 4.8, .034, .022, iron);
       }
     } else if (stairs || subway) {
@@ -79,8 +93,7 @@ export function furniture(S, list = S.T.features) {
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
         g.pen(K.masonry); box(dir * .98, y - .47, v, 1.96, .9, depth, [.74, .72, .69], subway ? M_CONC : M_GRAN);
-        const drift = .20 + .12 * ((i * 5 + seed) % 3) / 2;
-        g.pen(K.snow); box(dir * .98, y + .005, v - depth * (.5 - drift * .5), 1.88, .036, depth * drift, WHITE);
+        stepSnow(F, dir * .98, 1.88, y, v - depth / 2, depth, seed + i);
         g.pen(K.frame); box(dir * .98, y - .034, v + depth * .5, 1.96, .036, .02, iron);
       }
       if (subway) {
@@ -127,10 +140,15 @@ export function furniture(S, list = S.T.features) {
         }
       } else {
         g.pen(K.masonry);
-        const n = Math.max(4, Math.round(len / 2));
-        for (let i = 0; i < n; i++) {
-          const v = len * (i + .5) / n, y = top(v);
-          box(0, y - .68, v, w, 1.04, len / n - .005, wallCol, wallTile);
+        // One continuous wall follows the rake of the cap. Stacked
+        // upright boxes used to leave triangular gaps under the coping.
+        const face = (u, v, inset) => F.p(u, top(v) - inset, v);
+        const hw = w / 2;
+        for (const k of [-hw, hw]) {
+          g.quad(face(k, 0, .12), face(k, len, .12), face(k, len, 1.2), face(k, 0, 1.2), wallCol, wallTile);
+        }
+        for (const v of [0, len]) {
+          g.quad(face(-hw, v, .12), face(hw, v, .12), face(hw, v, 1.2), face(-hw, v, 1.2), wallCol, wallTile);
         }
         box(0, top(len / 2) - .076, len / 2, w + .02, .15, Math.hypot(len, drop), capCol, M_CONC, 0, Math.atan2(drop, len));
         g.pen(K.rail);
@@ -453,23 +471,25 @@ function palmTree(g, p, box, side, R, planterCol) {
   // Dried palm frond skirt just beneath the green crown
   g.pen(K.bark);
   g.tube([p(tx, ty - .75, tz), p(tx, ty - .05, tz)], t => .34 - .12 * t, [.34, .24, .15], [.92, 0], 7);
-  // Radiating arching green palm fronds with light snow dusting on top!
-  const fronds = 9;
-  for (let i = 0; i < fronds; i++) {
-    const a = (i + R() * .35) / fronds * Math.PI * 2, len = 1.9 + R() * .85;
-    const dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx;
-    const arch = i % 3 === 0 ? .85 : .42;
-    const q = (s, w) => {
-      const r = len * s, y = ty + arch * Math.sin(s * Math.PI * .78) - .75 * s * s;
-      return p(tx + dx * r + sx * w, y, tz + dz * r + sz * w);
+  // Fan palms have upright new growth above a skirt of drooping leaves.
+  // Divide each pleated blade into fingers with uneven, split tips.
+  g.pen(K.plain);
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.4 + sway, dx = Math.cos(a), dz = Math.sin(a);
+    const age = i / 17, pitch = 1.1 - age * 1.75, len = 2.15 + .45 * Math.sin(i * 13 + H);
+    const point = (t, w, fall) => {
+      const r = len * t * Math.cos(pitch);
+      return p(tx + dx * r - dz * w, ty + len * t * Math.sin(pitch) - fall, tz + dz * r + dx * w);
     };
-    const col = i % 2 ? [.13, .28, .14] : [.17, .32, .16];
-    g.pen(K.board);
-    g.quad(q(0, .06), q(0, -.06), q(.52, -.42), q(.52, .42), col, [.78, 0]);
-    g.quad(q(.52, .42), q(.52, -.42), q(1, -.04), q(1, .04), col, [.78, 0]);
-    if (i % 2 === 0) {
-      g.pen(K.snow);
-      g.quad(q(.08, .05), q(.08, -.05), q(.62, -.16), q(.62, .16), WHITE, [.86, 0]);
+    const leaf = age > .86 ? [.20, .145, .064] : [.064 + age*.03, .19 - age*.07, .064];
+    g.quad(point(0, -.04, 0), point(0, .04, 0), point(.5, .12, .03), point(.5, -.12, .03), leaf, [.78, 0]);
+    const fold = j => point(.72 - .09 * j*j, j * .62, .07 + .2 * j*j);
+    const tip = j => point(1 - .17 * j*j, j * .86, .22 + age*.46 + .12*Math.sin(j*16 + i));
+    for (let j = -4; j < 4; j++) {
+      const l = j / 4, r = l + .25;
+      const col = j % 2 ? leaf : leaf.map(c => c * 1.26);
+      g.quad(point(.5, .12*l, .03), point(.5, .12*r, .03), fold(r), fold(l), col, [.78, 0]);
+      g.quad(fold(l), fold(r), tip(r - .10), tip(l + .10), col, [.78, 0]);
     }
   }
 }

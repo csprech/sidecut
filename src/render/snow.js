@@ -158,7 +158,7 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
     // Famous spots at night: deep dark winter ambient outside the beams, lit by crisp generator floodlights & warm amber perimeter lamps.
     amb *= vec3(.16, .21, .34);
     vec3 Nr = normalize(mix(N, G, .42));
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < MAX_SPOTS; i++) {
       if (float(i) >= uSpotN) break;
       vec4 lp = uSpotP[i], lc = uSpotC[i];
       vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;

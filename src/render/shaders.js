@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { PCSS } from './shadow.js'; import { BLOCKS, DRAWN } from '../blocks.js';
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
+const MAX_SPOTS = 10; // six plaza lights and up to four drop-in decks
 export const G = {
   uStreet: { value: V3() }, // avenue half-width, night, Orbit lights
-  uSpotP: { value: Array.from({ length: 6 }, () => V4()) },
-  uSpotC: { value: Array.from({ length: 6 }, () => V4()) },
+  uSpotP: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
+  uSpotC: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
   uSpotN: { value: 0 },
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
@@ -34,7 +35,8 @@ float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
-uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[6], uSpotC[6]; uniform float uTime, uCloud, uSpotN; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+#define MAX_SPOTS ${MAX_SPOTS}
+uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[MAX_SPOTS], uSpotC[MAX_SPOTS]; uniform float uTime, uCloud, uSpotN; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
 // Only the nearest arch reaches the snow here. Its two feet are brightest.
 vec3 ringLight(vec3 P){
   float i = clamp(floor((940.-P.z)/82.+.5),0.,23.);
@@ -155,7 +157,7 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float
   vec3 F = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - vh, 5.); vec3 sp = F*D_ggx(nh, max(a, .02))*.25/max((l1*(1. - k) + k)*(nv*(1. - k) + k), .02);
   vec3 c = uSunCol*gRed*sv*(alb/PI*dl + sp*l1);
   if (uSpotN > .5) {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < MAX_SPOTS; i++) {
       if (float(i) >= uSpotN) break;
       vec4 lp = uSpotP[i], lc = uSpotC[i];
       vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
@@ -166,7 +168,10 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float
       vec3 H2 = normalize(V + L); float nh2 = sat(dot(N, H2)), vh2 = sat(dot(V, H2));
       vec3 F2 = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - vh2, 5.);
       vec3 sp2 = F2 * D_ggx(nh2, max(a, .025)) * .25 / max((l2 * (1. - k) + k) * (nv * (1. - k) + k), .02);
-      c += lc.rgb * att * (alb / PI * dl2 + sp2 * l2 * mix(.65, 1.35, lc.w));
+      // Diffuse bounce from lit snow reaches the underside and back of
+      // the rider even when the work light is in front of the board.
+      float bounce = .105 * (1. - .75 * sat(N.y)) * lc.w;
+      c += lc.rgb * att * (alb / PI * (dl2 + bounce) + sp2 * l2 * mix(.65, 1.35, lc.w));
     }
   }
   vec3 R = reflect(-V, N); vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - nv, 5.);
@@ -188,7 +193,7 @@ vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float
     c += uSunCol*sv*gl*11.*sparkle*uGlint*smoothstep(45., 22., d)*sat(nl*3.); }
   #endif
   if (uSpotN > .5) {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < MAX_SPOTS; i++) {
       if (float(i) >= uSpotN) break;
       vec4 lp = uSpotP[i], lc = uSpotC[i];
       vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
