@@ -87,24 +87,25 @@ export function buildProps(g, list, ter) {
     if (t === 'wallride') {
       const run = o.d.geo(p).run, n = 9, at = (i, v, dy = .01) => { const u = lerp(-.8, run, i / n), [x, z] = o.world(u, v); return V(x, G(x, z) + o.d.h(p, { run }, u) + dy, z); };
       if (ter.spec?.street) {
-        // Urban retaining bank matched to each famous spot's regional masonry.
+        // Urban retaining bank matched to each famous spot's regional masonry using real PBR textures.
         const pk = ter.spec.theme || ter.spec.base?.urban || ter.spec.park;
         const bricky = pk === 'brooklyn' || pk === 'manhattan-bridge' || pk === 'sf-emb' || pk === 'socal-school' || pk === 'carlsbad-campus';
         const bright = pk === 'tokyo' || pk === 'tokyo-shibuya' || pk === 'artdeco-school' || pk === 'barcelona-macba' || pk === 'philly-civic';
-        const faceCol = bricky ? [.36, .14, .085] : bright ? [.48, .49, .52] : [.28, .30, .33];
-        const capCol = bricky ? [.46, .44, .42] : bright ? [.62, .63, .66] : [.36, .38, .41];
+        const tile = bricky ? [0, 1] : bright ? [1, 1] : [0, 0];
+        const faceCol = bricky ? [1.05, .96, .92] : bright ? [.92, .93, .95] : [.76, .78, .82];
+        const capCol = [.88, .88, .86];
         const back = (v, u, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); };
-        g.pen(bricky || bright ? K.frame : K.stone);
-        for (let i = 0; i < n; i++) g.quad(at(i, 0), at(i, p.len), at(i + 1, p.len), at(i + 1, 0), i === n - 1 ? capCol : faceCol, [.75, 0]);
+        g.pen(K.masonry);
+        for (let i = 0; i < n; i++) g.quad(at(i, 0), at(i, p.len), at(i + 1, p.len), at(i + 1, 0), i === n - 1 ? capCol : faceCol, i === n - 1 ? [0, 0] : tile);
         // Solid masonry retaining back & end walls
         const backU = run + .9;
-        g.quad(at(n, 0), at(n, p.len), back(p.len, backU, p.h), back(0, backU, p.h), capCol, [.72, 0]);
-        g.quad(back(0, backU, p.h), back(p.len, backU, p.h), back(p.len, backU, -.4), back(0, backU, -.4), faceCol.map(c => c * .78), [.82, 0]);
+        g.quad(at(n, 0), at(n, p.len), back(p.len, backU, p.h), back(0, backU, p.h), capCol, [0, 0]);
+        g.quad(back(0, backU, p.h), back(p.len, backU, p.h), back(p.len, backU, -.4), back(0, backU, -.4), faceCol.map(c => c * .82), tile);
         for (const v of [0, p.len]) {
           for (let i = 0; i < n; i++) {
             const a = at(i, v), b = at(i + 1, v), c = back(v, backU, -.4);
-            if (v === 0) g.quad(a, b, back(v, backU, p.h), c, faceCol.map(k => k * .82), [.82, 0]);
-            else g.quad(b, a, c, back(v, backU, p.h), faceCol.map(k => k * .82), [.82, 0]);
+            if (v === 0) g.quad(a, b, back(v, backU, p.h), c, faceCol.map(k => k * .85), tile);
+            else g.quad(b, a, c, back(v, backU, p.h), faceCol.map(k => k * .85), tile);
           }
         }
         g.pen(K.rail); g.tube([at(n, 0, -.02), at(n, p.len, -.02)], .048, STEEL, [.32, .85], 12);
@@ -119,6 +120,73 @@ export function buildProps(g, list, ter) {
       }
     }
     else if (t === 'roof') { const e = (v, k, y) => { const [x, z] = o.world(k, v); return V(x, y + lerp(G(...o.world(0, 0)), G(...o.world(0, p.len)), clamp(v / p.len)), z); }, a = -.35, b = p.len + .35, tile = [.075, .082, .09], brick = [.36, .33, .30], ey = p.h0 - .95; g.pen(K.frame); for (const k of [-1, 1]) { for (let i = 0; i < 5; i++) { const f = i / 5, f1 = (i + 1.12) / 5, hh = q => p.h0 - .1 - .95 * Math.pow(q, .8), w = q => k * (p.w / 2 + q * 1.35); g.quad(e(a, w(f), hh(f) + .05), e(b, w(f), hh(f) + .05), e(b, w(f1), hh(f1)), e(a, w(f1), hh(f1)), tile, [.7, .1]); } g.pen(K.timber); g.quad(e(.15, k * 1.25, ey + .1), e(p.len - .15, k * 1.25, ey + .1), e(p.len - .15, k * 1.25, -.6), e(.15, k * 1.25, -.6), brick, [.85, 0]); g.pen(K.frame); } g.pen(K.timber); for (const v of [.15, p.len - .15]) { g.quad(e(v, -1.25, -.6), e(v, 1.25, -.6), e(v, 1.25, ey + .1), e(v, -1.25, ey + .1), brick, [.85, 0]); g.quad(e(v, -1.25, ey + .1), e(v, 1.25, ey + .1), e(v, .1, p.h0 - .15), e(v, -.1, p.h0 - .15), [.10, .105, .11], [.6, 0]); } g.pen(); for (let v = .4; v < p.len; v += 1.3) for (const k of [-1, 1]) { const [x, z] = o.world(k * 1.35, v); heap(x, z, .5, .2, o.f.r || 0, 1.3); } }
+    else if (t === 'dropin') {
+      // Real street-snowboarding scaffolding & plywood snow drop-in ramp tower!
+      const D = p.deck || 3.5, L = p.len || 16, hw = p.w / 2, H = v => o.d.h(p, v);
+      const P = (u, v, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); };
+      const galv = [.54, .56, .58], ply = [.48, .35, .21], plyDark = [.34, .24, .14];
+      // Galvanized steel scaffold bays supporting the deck & upper half of the snow transition
+      const vs = [0, D * .55, D, D + L * .22, D + L * .45, D + L * .68];
+      const scafCol = [.26, .28, .31], accentCol = [.78, .22, .05];
+      g.pen(K.frame);
+      for (const k of [-1, 1]) {
+        const uOut = k * (hw + .26);
+        for (let i = 0; i < vs.length; i++) {
+          const v = vs[i], hv = H(v);
+          if (hv < .45) continue;
+          const topY = v <= D + .1 ? hv + 1.05 : hv + .18;
+          g.tube([P(uOut, v, -.25), P(uOut, v, topY)], .048, scafCol, [.42, .55], 6);
+          if (i > 0) {
+            const vp = vs[i - 1], hp = H(vp);
+            for (const level of [1.2, 2.6, 4.0]) {
+              if (level < Math.min(hv, hp) - .15) {
+                g.tube([P(uOut, vp, level), P(uOut, v, level)], .036, scafCol, [.42, .55], 5, false);
+              }
+            }
+            const hiA = Math.max(.35, hp - .25), hiB = Math.max(.35, hv - .25);
+            g.tube([P(uOut, vp, .25), P(uOut, v, hiB)], .028, scafCol, [.42, .55], 4, false);
+            g.tube([P(uOut, vp, hiA), P(uOut, v, .25)], .028, scafCol, [.42, .55], 4, false);
+            if (v <= D + .1) {
+              g.tube([P(uOut, vp, hp + .52), P(uOut, v, hv + .52)], .032, scafCol, [.42, .55], 5, false);
+              g.tube([P(uOut, vp, hp + 1.02), P(uOut, v, hv + 1.02)], .038, accentCol, [.42, .35], 5, false);
+            }
+          }
+        }
+      }
+      // Back scaffold cross-frame & safety handrail behind the rider
+      g.tube([P(-hw - .26, 0, p.h + .52), P(hw + .26, 0, p.h + .52)], .034, scafCol, [.42, .55], 5, false);
+      g.tube([P(-hw - .26, 0, p.h + 1.02), P(hw + .26, 0, p.h + 1.02)], .042, accentCol, [.42, .35], 5, false);
+      g.tube([P(-hw - .26, 0, .3), P(hw + .26, 0, p.h - .3)], .028, scafCol, [.42, .55], 5, false);
+      g.tube([P(hw + .26, 0, .3), P(-hw - .26, 0, p.h - .3)], .028, scafCol, [.42, .55], 5, false);
+      // Weathered plywood retaining side-boards along the upper ramp & back face (holds the shoveled snow!)
+      g.pen(K.timber);
+      for (const k of [-1, 1]) {
+        const uPly = k * (hw + .14);
+        for (let i = 0; i < vs.length - 1; i++) {
+          const v0 = vs[i], v1 = vs[i + 1], h0 = H(v0), h1 = H(v1);
+          if (h0 < .35) continue;
+          const a = P(uPly, v0, Math.max(0, h0 - .95)), b = P(uPly, v1, Math.max(0, h1 - .95));
+          const c = P(uPly, v1, h1 + .05), d = P(uPly, v0, h0 + .05);
+          if (k > 0) g.quad(a, b, c, d, ply, [.84, 0]); else g.quad(b, a, d, c, ply, [.84, 0]);
+        }
+      }
+      // Back plywood retaining panel + timber climb ladder on the left rear corner
+      g.quad(P(-hw - .14, -.08, 0), P(hw + .14, -.08, 0), P(hw + .14, -.08, p.h + .05), P(-hw - .14, -.08, p.h + .05), plyDark, [.86, 0]);
+      const lx = -hw - .55;
+      g.tube([P(lx - .24, -.45, -.2), P(lx - .24, -.12, p.h + .2)], .036, LUMBER, [.85, 0], 5);
+      g.tube([P(lx + .24, -.45, -.2), P(lx + .24, -.12, p.h + .2)], .036, LUMBER, [.85, 0], 5);
+      const rungs = Math.max(4, Math.round(p.h / .36));
+      for (let r = 1; r <= rungs; r++) {
+        const t = r / rungs, ry = t * p.h, rv = lerp(-.45, -.12, t);
+        g.tube([P(lx - .24, rv, ry), P(lx + .24, rv, ry)], .02, LUMBER, [.85, 0], 4, false);
+      }
+      // Shoveled snow mounds piled around the base of the drop-in flanks
+      for (let v = D; v <= D + L; v += 3.2) for (const k of [-1, 1]) {
+        const [hx, hz] = o.world(k * (hw + .65), v);
+        heap(hx, hz, .75, .18);
+      }
+      g.pen();
+    }
     else if (t === 'deck') { g.pen(K.bark); const bark = i => { const s = .75 + .5 * ((i * 7 + id * 3) % 5) / 5; return [.20 * s, .14 * s, .09 * s]; }, n = Math.max(2, Math.ceil(p.h / .3)), P = (u, v, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); }, H = v => o.d.h(p, v); for (let i = 0; i <= n; i++) { const y = -.25 + (p.h + .1) * i / n; g.tube([P(-p.w / 2 - .35, p.len + .06, y), P(p.w / 2 + .35, p.len + .06, y)], .15, bark(i), [.95, 0], 9); } for (const k of [-1, 1]) for (let i = 0; i < n; i++) { const y = p.h * (i + .7) / n - .12; let v0 = p.len; while (v0 > 0 && H(v0) > y + .1) v0 -= .2; if (p.len - v0 > .6) g.tube([P(k * (p.w / 2 + .2), v0, y), P(k * (p.w / 2 + .2), p.len + .3, y)], .13, bark(i + 3), [.95, 0], 9); } for (const k of [-1, 1]) g.tube([P(k * (p.w / 2 + .1), p.len + .26, -.5), P(k * (p.w / 2 + .1), p.len + .26, p.h + .15)], .11, bark(k + 5), [.95, 0], 9); g.pen(); for (let u = -p.w / 2; u <= p.w / 2; u += 1.1) { const [x, z] = o.world(u, p.len + .35); heap(x, z, .8, .3); } }
     else if (t === 'wall') { const n = Math.floor(p.len / 2.4); for (let i = 0; i < n; i++) for (const k of [-1, 1]) g.box(place(o, k * .85, 1.2 + i * 2.4, p.h + .3), .42, .85, 1.35, [.8, .84, .88], [.8, 0]); const jt = [.5, .57, .66], fs = (k, v, y) => { const [x, z] = o.world(k * (1.13 + (p.h - y) / 4), v); return V(x, G(x, z) + y, z); }, bar = (k, a, b, y, t) => g.quad(fs(k, a, y + t), fs(k, b, y + t), fs(k, b, y), fs(k, a, y), jt, [.9, 0]); for (const k of [-1, 1]) for (let y = p.h - .5, r = 0; y > .1; y -= .55, r++) for (let v = .6; v < p.len - 1.9; v += 1.4) { bar(k, v, v + 1.4, y, .035); const q = v + (r % 2) * .7; g.quad(fs(k, q, y + .55), fs(k, q + .035, y + .55), fs(k, q + .035, y), fs(k, q, y), jt, [.9, 0]); } }
     else if (t === 'flags') { for (const k of [-1, 1]) { const m = place(o, k * p.w / 2, 0, 0), b = V(0, 0, 0).applyMatrix4(m); g.pen(K.pole, G); g.tube([b.clone().add(V(0, -.3, 0)), b.clone().add(V(0, 1.75, 0))], .014, [.55, .40, .20], [.6, 0], 6); g.flag(b.clone().add(V(0, 1.05, 0)), V(0, 1, 0), .66, .5, id & 1 ? SIGN.dark : SIGN.red, .55, 5, 3); g.pen(); heap(b.x, b.z, .2, .05); } }

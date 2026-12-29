@@ -50,6 +50,7 @@ export class Terrain{
   const CX=new Float64Array(PW*4),CI=new Int32Array(PW*4);for(let i=0;i<PW;i++){const px=(i+.5-PW/2)/MC+MN/2-.5,ix=Math.floor(px),x=px-ix,x2=x*x,x3=x2*x,o=i*4;CX[o]=(1-3*x+3*x2-x3)/6;CX[o+1]=(4-6*x2+3*x3)/6;CX[o+2]=(1+3*x+3*x2-3*x3)/6;CX[o+3]=x3/6;CI[o]=ix-1;CI[o+1]=ix;CI[o+2]=ix+1;CI[o+3]=ix+2}const M=this.mid; // midAt for two million cells in rows: the same sum as bspline(), with what repeats worked out once
   for(let j=0;j<PH;j++){if((j&31)===31)yield;const z=j+.5-PH/2,cx=this.pathX[j],py=z/MC+MN/2-.5,iy=Math.floor(py),y=py-iy,y2=y*y,y3=y2*y,wy0=(1-3*y+3*y2-y3)/6,wy1=(4-6*y2+3*y3)/6,wy2=(1+3*y+3*y2-3*y3)/6,wy3=y3/6,r0=(iy-1)*MN,r1=iy*MN,r2=(iy+1)*MN,r3=(iy+2)*MN,fall=lay[j],calm=this.glade?lerp(.12,1,smooth(.08,.4,fall)):1,pack=this.glade?1-lerp(.42,1,smooth(.2,.36,fall)):0;for(let i=0;i<PW;i++){const x=i+.5-PW/2,k=j*PW+i,o=i*4,wx0=CX[o],wx1=CX[o+1],wx2=CX[o+2],wx3=CX[o+3],c0=CI[o],c1=CI[o+1],c2=CI[o+2],c3=CI[o+3];let h=wy0*(M[r0+c0]*wx0+M[r0+c1]*wx1+M[r0+c2]*wx2+M[r0+c3]*wx3)+wy1*(M[r1+c0]*wx0+M[r1+c1]*wx1+M[r1+c2]*wx2+M[r1+c3]*wx3)+wy2*(M[r2+c0]*wx0+M[r2+c1]*wx1+M[r2+c2]*wx2+M[r2+c3]*wx3)+wy3*(M[r3+c0]*wx0+M[r3+c1]*wx1+M[r3+c2]*wx2+M[r3+c3]*wx3);
     const e=Math.min(PW/2-Math.abs(x),PH/2-Math.abs(z)),ed=smooth(8,70,e),d=Math.abs(x-cx);if(own)h=lerp(h,own.h[k],smooth(2,40,e));
+    if(B.spot)h=this.spotH(B,x,z);
     const wild=groomed?smooth(w*.5,w*.5+30,d):1;
     // wind-shaped detail the survey cannot see
     const amp=ed*wild,dr=amp?ridged(x*.021+3,z*.013,2,.45)-.45:0,ro=amp?N(x*.055,z*.05+9)*.5+N(x*.12+4,z*.11)*.16:0;/* none where the groomer went */
@@ -70,7 +71,59 @@ export class Terrain{
  lineEdge(x,z){let e=1e9;for(const l of this.lines){const[s,u]=l.local(x,z);e=Math.min(e,l.edge(s,u))}return e}
  blur(a,s){const n=a.length,r=Math.round(s);for(let p=0;p<3;p++){const c=new Float64Array(n+2*r+1);let t=0;for(let i=0;i<n+2*r;i++){t+=a[clamp(i-r,0,n-1)];c[i+1]=t}for(let i=0;i<n;i++)a[i]=(c[i+2*r]-c[i])/(2*r)}}
  path(spec){const X=this.pathX;let x=spec.groom?.x0??0,vx=0;for(let j=PH-1;j>=0;j--){const z=j+.5-PH/2;const sl=(this.midAt(x+40,z)-this.midAt(x-40,z))/80;vx=vx*.985-sl*.012-x*.000012;vx=clamp(vx,-.3,.3);if(spec.base.type==='gen')vx=0;x=clamp(x+vx,-260,260);X[j]=x}if(this.lines?.length){const l=this.lines[0];for(let j=0;j<PH;j++)X[j]=clamp(l.x+Math.tan(l.h)*(l.z-(j+.5-PH/2)),-260,260)}else this.blur(X,60);if(spec.path)follow(this,spec.path)}
- generate(B){const M=this.mid=new Float32Array(MN*MN),F=this.far=new Float32Array(FN*FN),sl=Math.tan((B.steep??16)*Math.PI/180),sd=(B.seed||1)*17.31,R=(B.ridges??.5);
+ spotH(B,x,z){
+  const base=B.elev??35; let h=base;
+  if(B.terraces){
+    for(const t of B.terraces){
+      const e=t.edge??4;
+      if(t.kind==='stepZ'){
+        const fx=smooth(t.x0-e,t.x0,x)*(1-smooth(t.x1,t.x1+e,x));
+        const fz=smooth(t.z0,t.z1,z);
+        h+=t.h*fx*fz;
+      }else if(t.kind==='plateau'){
+        const fx=smooth(t.x0-e,t.x0,x)*(1-smooth(t.x1,t.x1+e,x));
+        const fz=smooth(t.z0-e,t.z0,z)*(1-smooth(t.z1,t.z1+e,z));
+        h+=t.h*fx*fz;
+      }else if(t.kind==='slopeZ'){
+        const fx=smooth(t.x0-e,t.x0,x)*(1-smooth(t.x1,t.x1+e,x));
+        const fz=clamp((z-t.z0)/(t.z1-t.z0));
+        const cap=t.z2!==undefined?1-smooth(t.z2,t.z2+e,z):1;
+        h+=t.h*fx*fz*cap;
+      }else if(t.kind==='slopeX'){
+        const fz=smooth(t.z0-e,t.z0,z)*(1-smooth(t.z1,t.z1+e,z));
+        const fx=clamp((x-t.x0)/(t.x1-t.x0));
+        const cap=t.x2!==undefined?1-smooth(t.x2,t.x2+e,x):1;
+        h+=t.h*fx*fz*cap;
+      }
+    }
+  }
+  const r=Math.hypot(x,z);
+  const hz=B.horizon||'flat-city';
+  if(r>260){
+    const sd=(B.seed||1)*17.31;
+    if(hz==='coastal-hills'){
+      const f=smooth(600,2600,r), n=ridged(x*.00028+sd,z*.00028,5,.48);
+      h+=f*n*190*(.35+.65*smooth(-800,1200,z));
+    }else if(hz==='bay-hills'){
+      const f=smooth(700,3200,r), n=ridged(x*.00024+sd,z*.00024,5,.45);
+      h+=f*n*150*smooth(-200,1400,-x);
+    }else if(hz==='nordic-hills'){
+      const f=smooth(350,2200,r), n=ridged(x*.00034+sd,z*.00034,5,.5);
+      h+=f*n*230*(.4+.6*smooth(-400,1000,z));
+    }else{
+      const f=smooth(800,3600,r);
+      h+=f*(fbm(x*.00025+sd,z*.00025,4)+.3)*28;
+    }
+  }
+  return h;
+ }
+ generate(B){const M=this.mid=new Float32Array(MN*MN),F=this.far=new Float32Array(FN*FN);
+  if(B.spot){
+   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++)M[j*MN+i]=this.spotH(B,(i-MN/2+.5)*MC,(j-MN/2+.5)*MC);
+   for(let j=0;j<FN;j++)for(let i=0;i<FN;i++)F[j*FN+i]=this.spotH(B,(i-FN/2+.5)*FC,(j-FN/2+.5)*FC);
+   return;
+  }
+  const sl=Math.tan((B.steep??16)*Math.PI/180),sd=(B.seed||1)*17.31,R=(B.ridges??.5);
   const H=(x,z)=>{const r=Math.hypot(x,z),run=z*sl*(1-smooth(1500,5200,Math.abs(z))*.75);const v=smooth(200,1500,Math.abs(x));
    let h=1900+run;h+=(ridged(x*.0006+sd,z*.0006,6,.5)-.35)*(60+900*v*smooth(300,3800,r)+240*R*v);h+=fbm(x*.004+sd,z*.004,4)*26*(B.bumps??.4)*(.35+v);h+=v*v*70*(B.bowl??.5);return B.grade?lerp(1900+run,h,smooth(B.grade,B.grade+180,Math.abs(x))):h};
   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++)M[j*MN+i]=H((i-MN/2+.5)*MC,(j-MN/2+.5)*MC);

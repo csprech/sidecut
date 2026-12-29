@@ -173,16 +173,20 @@ export class Ground {
 // contact shadows of walls, supports and furniture that fall between its 2 m cells.
 function streetShade(T) {
   const mask = T.surf;
-  function stamp(x,z,a,b,soft,strength) {
-    const left = Math.max(0, Math.floor(x+512-a-soft)), right = Math.min(PW,Math.ceil(x+512+a+soft));
-    const start = Math.max(0,Math.floor(z+1024-b-soft)), end = Math.min(PH,Math.ceil(z+1024+b+soft));
+  function stamp(x,z,a,b,soft,strength,yaw=0) {
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    const rx = Math.abs(c)*a + Math.abs(s)*b, rz = Math.abs(s)*a + Math.abs(c)*b;
+    const left = Math.max(0, Math.floor(x+512-rx-soft)), right = Math.min(PW,Math.ceil(x+512+rx+soft));
+    const start = Math.max(0,Math.floor(z+1024-rz-soft)), end = Math.min(PH,Math.ceil(z+1024+rz+soft));
     for (let j = start; j < end; j++) for (let i = left; i < right; i++) {
-      const dx = Math.max(0,Math.abs(i+.5-512-x)-a), dz = Math.max(0,Math.abs(j+.5-1024-z)-b);
+      const wx = i+.5-512-x, wz = j+.5-1024-z;
+      const lx = yaw ? wx*c + wz*s : wx, lz = yaw ? -wx*s + wz*c : wz;
+      const dx = Math.max(0,Math.abs(lx)-a), dz = Math.max(0,Math.abs(lz)-b);
       const k = 4*(j*PW+i)+3, fade = Math.max(0,1-Math.sqrt(dx*dx+dz*dz)/soft);
       mask[k] = Math.max(mask[k], strength*fade);
     }
   }
-  for (const b of (T.district || T.spec).blocks) stamp(b.x,b.z,b.w/2,b.d/2,2.3,220);
+  for (const b of (T.district || T.spec).blocks) stamp(b.x,b.z,b.w/2,b.d/2,2.3,220,b.yaw||0);
   for (const [x,z] of (T.district || T.spec).posts) stamp(x,z,.25,.25,1.05,210);
   for (const o of T.features) {
     const p = o.p;

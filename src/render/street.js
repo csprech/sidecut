@@ -5,10 +5,11 @@ import { DARK, WHITE } from './site.js';
 import { POSE } from './crowd.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const brass = [.32, .21, .095], wood = [.29, .122, .05], stone = [.23, .235, .24];
-const warm = [1, .64, .32], iron = [.054, .056, .061], concrete = [.36, .37, .39];
+const brass = [.32, .21, .095], wood = [.29, .122, .05], stone = [.76, .77, .79];
+const warm = [1, .64, .32], iron = [.054, .056, .061], concrete = [.86, .87, .88];
 const hazard = [.92, .62, .04], cyan = [.04, .72, 1], mint = [.06, .88, .54];
-const brickCol = [.38, .15, .10], macbaStone = [.74, .75, .77], loveGranite = [.54, .50, .48];
+const brickCol = [1.05, .92, .84], macbaStone = [1.08, 1.09, 1.12], loveGranite = [.96, .88, .85];
+const M_BRICK = [0, 1], M_CONC = [1, 1], M_GRAN = [0, 0], M_PAVE = [1, 0];
 const boxColors = [[.42, .11, .065], [.075, .13, .22], [.14, .19, .11], [.46, .29, .07]];
 const stallColors = [[.54, .09, .045], [.74, .44, .09], [.09, .24, .23], [.58, .50, .34]];
 
@@ -36,25 +37,25 @@ export function furniture(S, list = S.T.features) {
       g.pen(K.rail);
       for (const k of [-1, 1]) box(k * w / 2, h0 - .036, len / 2, .022, .07, len, brass);
     } else if (hollywood16) {
-      // Iconic Hollywood High 16-Stair: 7.8 m wide pale concrete 16-step staircase centered between twin handrails.
+      // Iconic Hollywood High 16-Stair: 7.8 m wide brushed cream-concrete 16-step staircase centered between twin handrails.
       const steps = 16, depth = len / steps;
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
-        g.pen(K.stone); box(1.5, y - .55, v, 7.8, 1.1, depth, [.62, .60, .57]);
-        g.pen(K.snow); box(1.5, y - .008, v, 7.76, .052, depth, WHITE);
-        g.pen(K.frame); box(1.5, y - .04, v + depth * .5, 7.8, .045, .024, iron);
+        g.pen(K.masonry); box(1.5, y - .55, v, 7.8, 1.1, depth, [.94, .91, .86], M_CONC);
+        g.pen(K.snow); box(1.5, y - .008, v, 7.72, .045, depth * .92, WHITE);
+        g.pen(K.frame); box(1.5, y - .038, v + depth * .5, 7.8, .042, .024, iron);
       }
     } else if (eltoro) {
-      // Iconic El Toro 20-Stair: 8.4 m wide pale-concrete 20-step staircase with snow treads & steel nosings.
+      // Iconic El Toro 20-Stair: 8.4 m wide weathered poured-concrete 20-step staircase with snow treads & steel nosings.
       const steps = 20, depth = len / steps;
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
-        g.pen(K.stone); box(0, y - .55, v, 8.4, 1.1, depth, [.52, .51, .49]);
-        g.pen(K.snow); box(0, y - .008, v, 8.36, .052, depth, WHITE);
-        g.pen(K.frame); box(0, y - .04, v + depth * .5, 8.4, .045, .024, iron);
+        g.pen(K.masonry); box(0, y - .55, v, 8.4, 1.1, depth, [.86, .84, .80], M_CONC);
+        g.pen(K.snow); box(0, y - .008, v, 8.32, .045, depth * .92, WHITE);
+        g.pen(K.frame); box(0, y - .038, v + depth * .5, 8.4, .042, .024, iron);
       }
     } else if (multiStair && rail) {
-      // Famous Nordic 3-flight stone hillside staircase with two flat mid-landings matching the double-kink rail!
+      // Famous Nordic 3-flight dressed granite hillside staircase with two flat mid-landings matching the double-kink rail!
       const pts = rail.pts, nSteps = 22, depth = len / nSteps;
       const sampleH = v => {
         const s = v / len * rail.len;
@@ -64,20 +65,19 @@ export function furniture(S, list = S.T.features) {
       };
       for (let i = 0; i < nSteps; i++) {
         const v = (i + .5) * depth, y = sampleH(v);
-        g.pen(K.stone); box(0, y - .6, v, 4.8, 1.2, depth, [.28, .29, .31]);
-        g.pen(K.snow); box(0, y - .008, v, 4.76, .052, depth, WHITE);
-        g.pen(K.frame); box(0, y - .04, v + depth * .5, 4.8, .04, .022, iron);
+        g.pen(K.masonry); box(0, y - .6, v, 4.8, 1.2, depth, [.68, .70, .74], M_GRAN);
+        g.pen(K.snow); box(0, y - .008, v, 4.72, .045, depth * .9, WHITE);
+        g.pen(K.frame); box(0, y - .038, v + depth * .5, 4.8, .038, .022, iron);
       }
     } else if (stairs || subway) {
-      // A flight follows the same descent as the handrail. The board rides the
-      // snow packed across the nosings while the exposed faces retain their steps.
+      // A flight follows the same descent as the handrail. Exposed steps use real poured concrete / granite masonry.
       const dir = stairs || subway;
       const steps = Math.max(4, Math.round(-drop / .165)), depth = len / steps;
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
-        g.pen(K.stone); box(dir * .98, y - .47, v, 1.96, .9, depth, stone);
-        g.pen(K.snow); box(dir * .98, y - .009, v, 1.96, .056, depth, WHITE);
-        g.pen(K.frame); box(dir * .98, y - .044, v + depth * .5, 1.96, .045, .02, iron);
+        g.pen(K.masonry); box(dir * .98, y - .47, v, 1.96, .9, depth, [.82, .82, .80], subway ? M_CONC : M_GRAN);
+        g.pen(K.snow); box(dir * .98, y - .009, v, 1.92, .046, depth * .9, WHITE);
+        g.pen(K.frame); box(dir * .98, y - .042, v + depth * .5, 1.96, .042, .02, iron);
       }
       if (subway) {
         // Tokyo Metro entrance shelter: high glass-and-steel canopy over the
@@ -101,52 +101,52 @@ export function furniture(S, list = S.T.features) {
         box(outer - dir * .08, ym - .1, (v0 + v1) / 2, .06, .08, cLen - .4, warm, [.5, 0], 0, sl);
       }
     } else if (coping) {
-      const wallCol = p.eltoroWall ? brickCol : p.hollywoodHubba ? [.62, .60, .57] : stone;
-      const capCol = p.eltoroWall ? [.58, .56, .53] : p.hollywoodHubba ? [.70, .68, .65] : [.37, .39, .43];
+      const wallCol = p.eltoroWall ? brickCol : p.hollywoodHubba ? [.94, .91, .86] : stone;
+      const wallTile = p.eltoroWall ? M_BRICK : p.hollywoodHubba ? M_CONC : M_GRAN;
+      const capCol = p.eltoroWall ? [.88, .86, .82] : p.hollywoodHubba ? [.96, .94, .90] : [.82, .84, .88];
       if (rail && p.kinks) {
-        // Multi-segment kinked hubba wall (e.g. Oslo 3-flight flanking granite hubbas)
+        // Multi-segment kinked hubba wall (e.g. Oslo 3-flight flanking dressed granite hubbas)
         const pts = rail.pts;
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
           const sx = -dz / segL, sz = dx / segL, hw = w / 2;
           const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
           const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
-          g.pen(K.stone);
-          g.quad(P(a, hw, a[1] - .01), P(a, -hw, a[1] - .01), P(b, -hw, b[1] - .01), P(b, hw, b[1] - .01), capCol, [.62, 0]);
+          g.pen(K.masonry);
+          g.quad(P(a, hw, a[1] - .01), P(a, -hw, a[1] - .01), P(b, -hw, b[1] - .01), P(b, hw, b[1] - .01), capCol, M_GRAN);
           for (const k of [-1, 1]) {
             const q0 = P(a, k * hw, a[1] - .01), q1 = P(b, k * hw, b[1] - .01), q2 = P(b, k * hw, gb), q3 = P(a, k * hw, ga);
-            if (k > 0) g.quad(q0, q1, q2, q3, wallCol, [.82, 0]); else g.quad(q1, q0, q3, q2, wallCol, [.82, 0]);
+            if (k > 0) g.quad(q0, q1, q2, q3, wallCol, wallTile); else g.quad(q1, q0, q3, q2, wallCol, wallTile);
           }
           g.pen(K.rail);
           for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .02, iron, [.35, .6], 6, false);
         }
       } else {
-        g.pen(p.eltoroWall || p.hollywoodHubba ? K.frame : K.stone);
-        const n = Math.max(4, Math.round(len));
+        g.pen(K.masonry);
+        const n = Math.max(4, Math.round(len / 2));
         for (let i = 0; i < n; i++) {
           const v = len * (i + .5) / n, y = top(v);
-          box(0, y - .68, v, w, 1.04, len / n - .008, wallCol, [.78, 0]);
+          box(0, y - .68, v, w, 1.04, len / n - .005, wallCol, wallTile);
         }
-        g.pen(K.frame);
-        box(0, top(len / 2) - .076, len / 2, w + .01, .15, Math.hypot(len, drop), capCol, [.34, .22], 0, Math.atan2(drop, len));
+        box(0, top(len / 2) - .076, len / 2, w + .02, .15, Math.hypot(len, drop), capCol, M_CONC, 0, Math.atan2(drop, len));
         g.pen(K.rail);
         for (const k of [-1, 1]) bar([k * w / 2, h0 - .02, 0], [k * w / 2, top(len) - .02, len], .02, iron);
       }
     } else if (battleship && rail) {
-      // Iconic snowboard-video Battleship bevelled brutalist concrete double-kink hubba!
+      // Iconic snowboard-video Battleship bevelled board-formed brutalist concrete double-kink hubba!
       const pts = rail.pts, hw = w / 2, baseW = hw + .22;
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
         const sx = -dz / segL, sz = dx / segL;
         const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
         const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
-        g.pen(K.stone);
-        g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.44, .46, .49], [.55, 0]);
+        g.pen(K.masonry);
+        g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.82, .84, .88], M_CONC);
         for (const k of [-1, 1]) {
           const a0 = P(a, k * hw, a[1] - .012), b0 = P(b, k * hw, b[1] - .012);
           const a1 = P(a, k * baseW, ga), b1 = P(b, k * baseW, gb);
-          if (k > 0) g.quad(a0, b0, b1, a1, [.30, .32, .35], [.78, 0]);
-          else g.quad(b0, a0, a1, b1, [.30, .32, .35], [.78, 0]);
+          if (k > 0) g.quad(a0, b0, b1, a1, [.66, .68, .72], M_CONC);
+          else g.quad(b0, a0, a1, b1, [.66, .68, .72], M_CONC);
         }
         g.pen(K.rail);
         for (const k of [-1, 1]) g.tube([P(a, k * (hw - .01), a[1] - .02), P(b, k * (hw - .01), b[1] - .02)], .028, [.62, .64, .67], [.3, .8], 8, false);
@@ -156,20 +156,20 @@ export function furniture(S, list = S.T.features) {
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .45;
       const bodyH = Math.max(.5, ym - foot - .04);
-      g.pen(K.frame);
-      box(0, ym - bodyH / 2 - .02, len / 2, w - .04, bodyH, full, [.74, .75, .77], [.52, .05], 0, sl);
-      box(0, ym - .05, len / 2, w + .04, .1, full + .04, [.82, .83, .85], [.45, .05], 0, sl);
+      g.pen(K.masonry);
+      box(0, ym - bodyH / 2 - .02, len / 2, w - .04, bodyH, full, [1.06, 1.07, 1.09], M_GRAN, 0, sl);
+      box(0, ym - .05, len / 2, w + .04, .1, full + .04, [1.12, 1.13, 1.15], M_GRAN, 0, sl);
       if (p.macba4) {
         for (let s = 0; s < 4; s++) {
           const sv = (s + .5) * len / 4, sy = top(sv) - .06 - s * .14;
-          box(w / 2 + 1.1, sy - .4, sv, 2.1, .8, len / 4 - .02, [.76, .77, .79], [.55, .05]);
-          g.pen(K.snow); box(w / 2 + 1.1, sy + .01, sv, 2.04, .04, len / 4 - .06, WHITE); g.pen(K.frame);
+          box(w / 2 + 1.1, sy - .4, sv, 2.1, .8, len / 4 - .02, [1.06, 1.07, 1.09], M_GRAN);
+          g.pen(K.snow); box(w / 2 + 1.1, sy + .01, sv, 2.04, .035, len / 4 - .08, WHITE); g.pen(K.masonry);
         }
       }
       g.pen(K.rail);
       for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .022, [.58, .60, .63]);
     } else if (emb) {
-      // Classic Embarcadero ("EMB") stacked brick risers & overhanging concrete slab manual pads (straight or curved C-Block).
+      // Classic Embarcadero ("EMB") stacked running-bond brick risers & overhanging concrete slab manual pads!
       if (rail && rail.pts.length > 3) {
         const pts = rail.pts, hw = w / 2;
         for (let i = 0; i < pts.length - 1; i++) {
@@ -177,12 +177,12 @@ export function furniture(S, list = S.T.features) {
           const sx = -dz / segL, sz = dx / segL;
           const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
           const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
-          g.pen(K.frame);
-          g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.64, .63, .60], [.62, 0]);
+          g.pen(K.masonry);
+          g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.92, .90, .86], M_CONC);
           for (const k of [-1, 1]) {
             const a0 = P(a, k * hw, a[1] - .012), b0 = P(b, k * hw, b[1] - .012);
             const a1 = P(a, k * (hw - .04), ga), b1 = P(b, k * (hw - .04), gb);
-            if (k > 0) g.quad(a0, b0, b1, a1, [.44, .18, .12], [.82, 0]); else g.quad(b0, a0, a1, b1, [.44, .18, .12], [.82, 0]);
+            if (k > 0) g.quad(a0, b0, b1, a1, [1.02, .88, .80], M_BRICK); else g.quad(b0, a0, a1, b1, [1.02, .88, .80], M_BRICK);
           }
           g.pen(K.rail);
           for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .022, [.56, .58, .60], [.35, .6], 6, false);
@@ -191,9 +191,9 @@ export function furniture(S, list = S.T.features) {
         const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
         const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .45;
         const bodyH = Math.max(.45, ym - foot - .12);
-        g.pen(K.frame);
-        box(0, ym - bodyH / 2 - .1, len / 2, w - .16, bodyH, full - .14, [.44, .18, .12], [.82, 0], 0, sl);
-        box(0, ym - .06, len / 2, w + .04, .12, full + .06, [.64, .63, .60], [.62, 0], 0, sl);
+        g.pen(K.masonry);
+        box(0, ym - bodyH / 2 - .1, len / 2, w - .16, bodyH, full - .14, [1.02, .88, .80], M_BRICK, 0, sl);
+        box(0, ym - .06, len / 2, w + .04, .12, full + .06, [.94, .92, .88], M_CONC, 0, sl);
         g.pen(K.rail);
         for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .024, [.56, .58, .60]);
       }
@@ -201,16 +201,16 @@ export function furniture(S, list = S.T.features) {
       // Classic LOVE Park dressed pale pink-grey Philadelphia granite fountain ledges!
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const segs = Math.max(4, Math.round(len / 2.2));
-      g.pen(K.frame);
+      g.pen(K.masonry);
       for (let i = 0; i < segs; i++) {
         const v = len * (i + .5) / segs, y = top(v), fy = groundAt(0, v) - .4, bh = Math.max(.45, y - fy - .12);
-        box(0, fy + bh / 2, v, w - .08, bh, len / segs - .03, [.60, .56, .54], [.68, 0]);
+        box(0, fy + bh / 2, v, w - .08, bh, len / segs - .03, loveGranite, M_GRAN);
       }
-      box(0, ym - .065, len / 2, w + .06, .13, full, [.68, .64, .62], [.62, 0], 0, sl);
+      box(0, ym - .065, len / 2, w + .06, .13, full, [1.02, .95, .92], M_GRAN, 0, sl);
       g.pen(K.rail);
       for (const k of [-1, 1]) bar([k * (w / 2 + .02), h0 - .02, 0], [k * (w / 2 + .02), top(len) - .02, len], .024, [.54, .56, .58]);
     } else if (bridgeArch && rail) {
-      // Famous Quebec / Scandinavian Arched Stone Footbridge Rainbow!
+      // Famous Old Quebec Arched Dressed-Stone Footbridge Rainbow!
       const pts = rail.pts, hw = w / 2;
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
@@ -221,30 +221,27 @@ export function furniture(S, list = S.T.features) {
         const yaBot = archCut > .28 ? Math.max(ga - .3, a[1] - .78) : ga - .4;
         const ybBot = archCut > .28 ? Math.max(gb - .3, b[1] - .78) : gb - .4;
         const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
-        g.pen(K.stone);
-        g.quad(P(a, hw, a[1] - .015), P(a, -hw, a[1] - .015), P(b, -hw, b[1] - .015), P(b, hw, b[1] - .015), [.38, .39, .42], [.68, 0]);
+        g.pen(K.masonry);
+        g.quad(P(a, hw, a[1] - .015), P(a, -hw, a[1] - .015), P(b, -hw, b[1] - .015), P(b, hw, b[1] - .015), [.80, .78, .75], M_GRAN);
         for (const k of [-1, 1]) {
           const a0 = P(a, k * hw, a[1] - .015), b0 = P(b, k * hw, b[1] - .015);
           const a1 = P(a, k * (hw + .08), yaBot), b1 = P(b, k * (hw + .08), ybBot);
-          if (k > 0) g.quad(a0, b0, b1, a1, [.27, .28, .30], [.82, 0]);
-          else g.quad(b0, a0, a1, b1, [.27, .28, .30], [.82, 0]);
+          if (k > 0) g.quad(a0, b0, b1, a1, [.66, .64, .61], M_GRAN);
+          else g.quad(b0, a0, a1, b1, [.66, .64, .61], M_GRAN);
         }
         g.pen(K.rail);
         for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .026, iron, [.35, .7], 8, false);
       }
     } else if (planterBox) {
-      // Modern Tokyo granite/concrete plaza planter with brushed steel grind
-      // coping and warm recessed toe-kick LED glow.
+      // Modern Tokyo dressed granite plaza planter with brushed steel grind coping and warm recessed toe-kick LED glow.
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const segs = Math.max(3, Math.round(len / 3));
-      g.pen(K.stone);
+      g.pen(K.masonry);
       for (let i = 0; i < segs; i++) {
         const v = len * (i + .5) / segs, y = top(v), f = groundAt(0, v) - .35, bh = Math.max(.4, y - f - .1);
-        box(0, f + bh / 2, v, w - .1, bh, len / segs - .03, [.30, .31, .34]);
+        box(0, f + bh / 2, v, w - .1, bh, len / segs - .03, [.68, .70, .74], M_GRAN);
       }
-      // Overhanging granite cap + dark toe-kick + warm under-lip LED strip
-      g.pen(K.frame);
-      box(0, ym - .055, len / 2, w + .04, .11, full, [.42, .44, .47], [.36, .18], 0, sl);
+      box(0, ym - .055, len / 2, w + .04, .11, full, [.84, .86, .90], M_GRAN, 0, sl);
       g.pen(K.snow);
       box(0, ym + .005, len / 2, w - .26, .04, full - .35, WHITE, [.85, 0], 0, sl);
       g.pen(K.rail);
@@ -285,8 +282,8 @@ export function furniture(S, list = S.T.features) {
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .5;
       const bodyH = Math.max(.8, ym - foot - .04);
-      g.pen(K.stone);
-      box(0, ym - bodyH / 2 - .02, len / 2, w - .06, bodyH, full, concrete, [.78, 0], 0, sl);
+      g.pen(K.masonry);
+      box(0, ym - bodyH / 2 - .02, len / 2, w - .06, bodyH, full, concrete, M_CONC, 0, sl);
       // Hazard stripe & steel coping along outer side
       const edgeSide = Math.sign(dock) || 1;
       g.pen(K.frame);
@@ -300,8 +297,7 @@ export function furniture(S, list = S.T.features) {
       g.pen(K.rail);
       for (const k of [-1, 1]) bar([k * (w / 2 - .01), h0 - .02, 0], [k * (w / 2 - .01), top(len) - .02, len], .024, [.56, .58, .60]);
     } else if (jersey && rail) {
-      // Precast concrete NYC Jersey barrier rendered along the exact rail polyline
-      // (works for straight, kinked, and curved barriers alike!).
+      // Precast concrete NYC Jersey barrier rendered along the exact rail polyline with poured concrete texture.
       const pts = rail.pts;
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
@@ -312,33 +308,29 @@ export function furniture(S, list = S.T.features) {
         const wt = .13, wm = .21, wb = .34;
         const yaT = a[1] - .015, ybT = b[1] - .015;
         const yaM = Math.max(ga + .16, yaT - .46), ybM = Math.max(gb + .16, ybT - .46);
-        g.pen(K.stone);
-        // Flat top crest
-        g.quad(P(a, wt, yaT), P(a, -wt, yaT), P(b, -wt, ybT), P(b, wt, ybT), [.44, .45, .47], [.72, 0]);
-        // Upper tapered walls & flared lower feet on both sides
+        g.pen(K.masonry);
+        g.quad(P(a, wt, yaT), P(a, -wt, yaT), P(b, -wt, ybT), P(b, wt, ybT), [.92, .92, .94], M_CONC);
         for (const k of [-1, 1]) {
           const a0 = P(a, k * wt, yaT), b0 = P(b, k * wt, ybT);
           const a1 = P(a, k * wm, yaM), b1 = P(b, k * wm, ybM);
           const a2 = P(a, k * wb, ga), b2 = P(b, k * wb, gb);
           if (k > 0) {
-            g.quad(a0, b0, b1, a1, concrete, [.82, 0]);
-            g.quad(a1, b1, b2, a2, [.29, .30, .32], [.86, 0]);
+            g.quad(a0, b0, b1, a1, concrete, M_CONC);
+            g.quad(a1, b1, b2, a2, [.72, .73, .75], M_CONC);
           } else {
-            g.quad(b0, a0, a1, b1, concrete, [.82, 0]);
-            g.quad(b1, a1, a2, b2, [.29, .30, .32], [.86, 0]);
+            g.quad(b0, a0, a1, b1, concrete, M_CONC);
+            g.quad(b1, a1, a2, b2, [.72, .73, .75], M_CONC);
           }
         }
-        // Subtle steel grind edge along crest
         g.pen(K.rail);
         g.tube([V(a[0], yaT, a[2]), V(b[0], ybT, b[2])], .032, [.52, .53, .55], [.4, .5], 6, false);
-        // End caps at start & end
         if (i === 0) {
-          g.pen(K.stone);
-          g.quad(P(a, -wt, yaT), P(a, wt, yaT), P(a, wb, ga), P(a, -wb, ga), [.31, .32, .34], [.85, 0]);
+          g.pen(K.masonry);
+          g.quad(P(a, -wt, yaT), P(a, wt, yaT), P(a, wb, ga), P(a, -wb, ga), [.76, .76, .78], M_CONC);
         }
         if (i === pts.length - 2) {
-          g.pen(K.stone);
-          g.quad(P(b, wt, ybT), P(b, -wt, ybT), P(b, -wb, gb), P(b, wb, gb), [.31, .32, .34], [.85, 0]);
+          g.pen(K.masonry);
+          g.quad(P(b, wt, ybT), P(b, -wt, ybT), P(b, -wb, gb), P(b, wb, gb), [.76, .76, .78], M_CONC);
         }
       }
     } else if (dumpster) {
@@ -383,16 +375,16 @@ export function furniture(S, list = S.T.features) {
       g.pen(K.rail);
       for (const k of [-1, 1]) bar([k * (w / 2 + .03), h0 - .02, 0], [k * (w / 2 + .03), top(len) - .02, len], .022, iron);
     } else if (quay) {
-      // Bergen dressed Nordic granite harbor / terrace retaining wall with capstones & iron edge.
+      // Bergen / Nordic dressed granite harbor / terrace retaining wall with capstones & iron edge.
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const segs = Math.max(4, Math.round(len / 1.8));
-      g.pen(K.stone);
+      g.pen(K.masonry);
       for (let i = 0; i < segs; i++) {
         const v = len * (i + .5) / segs, y = top(v), fy = groundAt(0, v) - .4, bh = Math.max(.45, y - fy - .12);
-        const shade = .88 + (i % 3) * .06;
-        box(0, fy + bh / 2, v, w - .06, bh, len / segs - .03, [.26 * shade, .27 * shade, .29 * shade]);
+        const shade = .74 + (i % 3) * .05;
+        box(0, fy + bh / 2, v, w - .06, bh, len / segs - .03, [shade, shade * 1.02, shade * 1.06], M_GRAN);
       }
-      box(0, ym - .065, len / 2, w + .04, .13, full, [.36, .38, .41], [.68, 0], 0, sl);
+      box(0, ym - .065, len / 2, w + .04, .13, full, [.84, .86, .90], M_GRAN, 0, sl);
       g.pen(K.rail);
       for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .022, iron);
     }

@@ -58,9 +58,12 @@ function structures(T, S) {
     const y = T.ground(o.x, o.z) + o.h;
     // Shop windows project 45 cm from the wall on both sides of the first
     // row, on the avenue side only in the second row.
-    const x = o.x - (o.row === 1 ? Math.sign(o.x)*.225 : 0);
+    const yaw = o.yaw || 0, s = Math.sin(yaw), c = Math.cos(yaw);
+    const shift = !yaw && o.row === 1 ? -Math.sign(o.x) * .225 : 0;
+    const cx = o.x + c * shift, cz = o.z + s * shift;
     const width = o.w + (o.row === 0 ? .9 : o.row === 1 ? .45 : 0);
-    put(slab([x, y, o.z - o.d / 2], [x, y, o.z + o.d / 2], width / 2, o.h + 6, 'house'), Math.hypot(width, o.d) / 2);
+    const hd = o.d / 2;
+    put(slab([cx - s * hd, y, cz + c * hd], [cx + s * hd, y, cz - c * hd], width / 2, o.h + 6, 'house'), Math.hypot(width, o.d) / 2);
   }
   for (const o of housesOf(S)) { const y = T.ground(o.x, o.z) + o.h, P = (u, v) => [o.x + o.rx * u + o.fx * v, y, o.z + o.rz * u + o.fz * v], a = o.d / 2, b = o.w / 2; if (o.shell) for (const [p, q] of [[P(-b, -a), P(-b, a)], [P(b, -a), P(b, a)], [P(-b, a * .64), P(b, a * .64)]]) put(slab(p, q, .15, o.h + 4, 'house'), Math.max(a, b)); else put(slab(P(0, -a), P(0, a), b, o.h + o.low, 'house'), o.R); }
   for (const [x, z, h, r] of T.district?.posts || S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, S.park || T.district ? 'post' : 'tree'), r); }

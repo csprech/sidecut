@@ -96,6 +96,12 @@ export const CATALOG={
   off(p){return(u,v)=>v<=0||v>p.len?0:Math.max(0,this.h(p,v)-Math.max(0,Math.abs(u)-p.w/2)*6)},
   sections(p){const s=slab(range(0,p.len,14),v=>this.h(p,v),()=>p.w/2,6);return[...s,{v:p.len+.12,pts:s.at(-1).pts.map(q=>[q[0],-.18])}]},
   bound:p=>p.len+p.w+1,lip:p=>({v:p.len,h:p.h,th:Math.atan(p.h/p.len),far:p.len+3,end:p.len+30})},
+ // Street-snowboarding packed-snow drop-in roll-in ramp on scaffolding/plywood deck: smoothly accelerates a rider onto flat ground
+ dropin:{name:'Snow drop-in',cat:'Transition',params:[N('h','Height',1.5,8,.2,4.8,'m'),N('len','Transition length',8,28,1,16,'m'),N('w','Width',2.5,9,.5,4.6,'m'),N('deck','Top deck',2,6,.5,3.5,'m')],
+  h(p,v){const D=p.deck||3.5,L=p.len||16,m0=.26;if(v<-1.2||v>D+L)return 0;if(v<0)return p.h*(1+v/1.2);const y0=Math.max(.5,p.h-m0*D);if(v<=D)return p.h-m0*v;const t=(v-D)/L,t2=t*t,t3=t2*t;return Math.max(0,(2*t3-3*t2+1)*y0+(t3-2*t2+t)*(-m0*L))},
+  off(p){const D=p.deck||3.5,L=p.len||16;return(u,v)=>v<-1.2||v>D+L?0:Math.max(0,this.h(p,v)-Math.max(0,Math.abs(u)-p.w/2)*3.2)},
+  sections(p){const D=p.deck||3.5,L=p.len||16,vs=[-.05,...range(0,D,4),...range(D+L/22,D+L,22)];return[{v:-.2,pts:slab([0],v=>this.h(p,v),()=>p.w/2,3.2)[0].pts.map(q=>[q[0],-.18])},...slab(vs,v=>this.h(p,v),()=>p.w/2,3.2)]},
+  bound:p=>(p.deck||3.5)+(p.len||16)+p.w+2},
  // deep snow over a boulder: level on top, rolling over into a steep front, and round the foot a fan of what slid off it, so that it grows out of the slope. No two sag alike
  pillow:{name:'Snow pillow',cat:'Nature',soft:true,round:true,params:[N('h','Height',.5,4,.1,1.6,'m'),N('w','Width',2,12,.5,6,'m'),N('len','Length',2,12,.5,6,'m')],
   foot:p=>(1.2+1.2*p.h)/(p.w+p.len),edge:(p,c,d)=>1+.16*noise(p.h*7.31+p.w*3.17+c*.9,p.len*1.73-d*.9),

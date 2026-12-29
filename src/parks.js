@@ -1,633 +1,712 @@
-// Famous street snowboarding and snow-covered skate spots. The location key carries day/night light to other riders.
-import { rng, lerp } from './util.js';
+// Famous street snowboarding and snow-covered skate spots.
+// Each map recreates the real-world plaza, campus, or street location in 360 degrees
+// with realistic flat/terraced topography and packed-snow drop-in ramps for speed.
+import { rng } from './util.js';
 
 export const PARKS = [
-  { id: 'el-toro', name: 'El Toro 20-Stair', line: 'Lake Forest, CA', note: 'The legendary 20-stair with three black handrails and brick hubbas, flowing through a snow-covered SoCal campus.', seed: 41, night: false, street: 16, pitch: 10, theme: 'socal-school' },
-  { id: 'brooklyn-banks', name: 'Brooklyn Banks', line: 'New York, NY', note: 'Sweeping red-brick banks under the vaulted Brooklyn Bridge arches, plus the 9-stair, wall-to-rail and Small Banks.', seed: 72, night: false, street: 18, pitch: 10, theme: 'manhattan-bridge' },
-  { id: 'love-park', name: 'LOVE Park', line: 'Philadelphia, PA', note: 'Launch the LOVE Fountain Gap over frozen blue ice, grind sweeping granite fountain ledges and link the 4-block steps.', seed: 53, night: false, street: 20, pitch: 9.5, theme: 'philly-civic' },
-  { id: 'macba', name: 'MACBA Plaza', line: 'Barcelona', note: 'Session the long low white-granite Big Ledge and MACBA 4-Block drop beside the bright modernist museum facade.', seed: 64, night: false, street: 22, pitch: 9, theme: 'barcelona-macba' },
-  { id: 'hollywood-high', name: 'Hollywood High 16', line: 'Los Angeles, CA', note: 'Hit the iconic 16-stair handrails and wide square concrete hubbas, then link the 12-stair and campus quad.', seed: 85, night: false, street: 16, pitch: 10, theme: 'artdeco-school' },
-  { id: 'carlsbad', name: 'Carlsbad Gap', line: 'Carlsbad, CA', note: 'Clear the classic wide 11-stair sidewalk gap between brick campus walls, or grind the flanking handrail and brick hubbas.', seed: 91, night: false, street: 16, pitch: 10, theme: 'carlsbad-campus' },
-  { id: 'emb', name: 'Embarcadero (EMB)', line: 'San Francisco, CA', note: 'Link the stacked brick-and-concrete EMB manual blocks, Gonz Gap, C-Block ledge and 7-stair waterfront plaza.', seed: 37, night: false, street: 20, pitch: 9.5, theme: 'sf-emb' },
-  { id: 'oslo-kink', name: 'Oslo Double-Kink', line: 'Oslo / Helsinki', note: 'Drop into a 3-flight Nordic granite staircase with a continuous double-kink iron handrail, painted gables and harbor quay.', seed: 21, night: true, street: 16, pitch: 11, theme: 'oslo-nordic' },
-  { id: 'shibuya-battleship', name: 'Shibuya Battleship', line: 'Tokyo', note: 'Grind the brutalist concrete Battleship double-kink beside the neon metro stairset, Shibuya C-Rail and Yokocho alley.', seed: 48, night: true, street: 20, pitch: 10, theme: 'tokyo-shibuya' },
-  { id: 'quebec-bridge', name: 'Quebec Bridge', line: 'Quebec City', note: 'Slide an arched stone footbridge rainbow rail into a steep brick wallride-to-downrail and festoon-lit old-town kinks.', seed: 29, night: true, street: 14, pitch: 11, theme: 'quebec-old' },
+  { id: 'el-toro', name: 'El Toro 20-Stair', line: 'Lake Forest, CA', note: 'El Toro High School: drop off the upper-quad snow ramp into the iconic 20-stair handrails and brick cheek hubbas.', seed: 41, night: false, street: 24, elev: 115, horizon: 'coastal-hills', theme: 'socal-school' },
+  { id: 'brooklyn-banks', name: 'Brooklyn Banks', line: 'New York, NY', note: 'The brick plaza beneath the vaulted Manhattan approach of the Brooklyn Bridge: Big Banks, 9-stair, and Small Banks.', seed: 72, night: false, street: 28, elev: 18, horizon: 'flat-city', theme: 'manhattan-bridge' },
+  { id: 'love-park', name: 'LOVE Park', line: 'Philadelphia, PA', note: 'JFK Plaza in Center City: launch the frozen LOVE Fountain Gap, grind pink-grey granite ledges, and hit the 4-block facing City Hall.', seed: 53, night: false, street: 32, elev: 24, horizon: 'flat-city', theme: 'philly-civic' },
+  { id: 'macba', name: 'MACBA Plaza', line: 'Barcelona', note: 'Plaça dels Àngels in El Raval: session the long white-granite Big Ledge and 4-Block right along the modernist MACBA museum.', seed: 64, night: false, street: 32, elev: 28, horizon: 'coastal-hills', theme: 'barcelona-macba' },
+  { id: 'hollywood-high', name: 'Hollywood High 16', line: 'Los Angeles, CA', note: '1930s Art Deco campus at Highland & Sunset: drop into the 16-stair rails, chunky square concrete hubbas, and adjacent 12-stair.', seed: 85, night: false, street: 26, elev: 105, horizon: 'coastal-hills', theme: 'artdeco-school' },
+  { id: 'carlsbad', name: 'Carlsbad Gap', line: 'Carlsbad, CA', note: 'Carlsbad High campus terrace: launch off the upper snow drop-in cleanly over the 11-stair sidewalk gap between tan-brick walls.', seed: 91, night: false, street: 26, elev: 32, horizon: 'coastal-hills', theme: 'carlsbad-campus' },
+  { id: 'emb', name: 'Embarcadero (EMB)', line: 'San Francisco, CA', note: 'Justin Herman Plaza at the foot of Market St: stacked brick-and-concrete EMB blocks, Gonz Gap, C-Block, Vaillancourt Fountain and Ferry Building.', seed: 37, night: false, street: 32, elev: 12, horizon: 'bay-hills', theme: 'sf-emb' },
+  { id: 'oslo-kink', name: 'Oslo Double-Kink', line: 'Oslo / Helsinki', note: 'Historic Nordic winter street terrace descending a 3-flight granite staircase with a continuous double-kink rail into a festoon-lit harbor square.', seed: 21, night: true, street: 24, elev: 36, horizon: 'nordic-hills', theme: 'oslo-nordic' },
+  { id: 'shibuya-battleship', name: 'Shibuya Battleship', line: 'Tokyo', note: 'Neon Shibuya metro concourse dropping down the brutalist concrete Battleship double-kink into Scramble square and the curved Shibuya C-Rail.', seed: 48, night: true, street: 28, elev: 26, horizon: 'flat-city', theme: 'tokyo-shibuya' },
+  { id: 'quebec-bridge', name: 'Quebec Bridge', line: 'Quebec City', note: 'Vieux-Québec rampart terrace crossing the arched stone footbridge rainbow into snow-packed Petit-Champlain beneath Château Frontenac.', seed: 29, night: true, street: 22, elev: 44, horizon: 'nordic-hills', theme: 'quebec-old' },
 ];
 const key = (p, night) => 'park-' + p.id + (night ? '-night' : '-day');
 export const parkKeys = new Map(PARKS.flatMap(p => [false, true].map(night => [key(p, night), { p, night }])));
 
-function spotHelpers(s, p) {
-  const grade = Math.tan(p.pitch * Math.PI / 180);
+const Q90 = Math.PI / 2;
+
+function spotHelpers(s) {
   const add = (t, x, z, params, r = 0) => s.features.push({ t, x, z, p: params, r });
   const slide = (t, x, z, len, extra = {}, r = 0) => add(t, x, z, {
-    len, h0: .48, h1: .48, w: t === 'box' ? .86 : .16, ramp: 1,
-    entry: (extra.h0 ?? .48) + .16, ...extra
+    len, h0: .52, h1: .52, w: t === 'box' ? .86 : .16, ramp: 1,
+    entry: (extra.h0 ?? .52) + .16, ...extra
   }, r);
-  const jump = (x, z, h, gap, ang = 28, w = 5, r = 0) => add('kicker', x, z, { h, gap, w, ang, land: 14 }, r);
-  const lip = (x, z, h, ang = 31, w = 5.6, r = 0) => add('lip', x, z, { h, ang, w }, r);
-  const bench = (x, start, r = 0) => slide('box', x, start, 3.2, { bench: true, w: .58, h0: .38, h1: .38 + 3.2 * grade, entry: .48 }, r);
-  const stairs = (x, start, dir = Math.sign(x) || -1, len = 7, r = 0) => {
-    const rise = .65 * (len / 7);
-    slide('rail', x, start, len, { stairs: dir, h0: rise + .81, h1: .81, entry: rise + .96 }, r);
-    slide('box', x + dir * 1.96, start, len, { coping: true, w: .32, h0: rise + .34, h1: .34, entry: rise + .48 }, r);
+  const lip = (x, z, h, ang = 30, w = 5.6, r = 0) => add('lip', x, z, { h, ang, w }, r);
+  const bench = (x, z, r = 0) => slide('box', x, z, 3.2, { bench: true, w: .58, h0: .44, h1: .44, entry: .52 }, r);
+  const stairs = (x, z, dir = -1, len = 7, rise = .9, r = 0) => {
+    slide('rail', x, z, len, { stairs: dir, h0: rise + .82, h1: .82, entry: rise + .96 }, r);
+    slide('box', x + dir * 1.96 * Math.cos(r), z + dir * 1.96 * Math.sin(r), len, { coping: true, w: .36, h0: rise + .36, h1: .36, entry: rise + .50 }, r);
   };
-  const subway = (x, start, dir = Math.sign(x) || 1, len = 11) => {
-    slide('rail', x, start, len, { subway: dir, stairs: dir, h0: 1.55, h1: .82, entry: 1.70 });
-    slide('box', x + dir * 2.1, start, len, { coping: true, w: .36, h0: 1.05, h1: .36, entry: 1.18 });
-  };
-  const planter = (x, start, len = 12, r = 0) => slide('box', x, start, len, { planterBox: true, w: 1.18, h0: .54, h1: .54, entry: .68 }, r);
-  const guardrail = (t, x, start, len, extra = {}, r = 0) => slide(t, x, start, len, { guardrail: true, w: .14, h0: .68, h1: .68, entry: .82, ...extra }, r);
-  const container = (x, start, len = 14, extra = {}, r = 0) => slide('box', x, start, len, { container: true, w: 2.38, h0: .82, h1: 1.04, entry: .98, ...extra }, r);
-  const dock = (x, start, len = 18, dir = 1, r = 0) => slide('box', x, start, len, { dock: dir, w: 2.45, h0: .78, h1: .78, entry: .94 }, r);
-  const jersey = (t, x, start, len = 14, extra = {}, r = 0) => slide(t, x, start, len, { jersey: true, w: .34, h0: .74, h1: .74, entry: .86, ...extra }, r);
-  const dumpster = (x, start, r = 0) => slide('box', x, start, 5.2, { dumpster: true, w: 1.65, h0: .82, h1: 1.12, entry: .96 }, r);
-  const stall = (x, start, len = 8.5, r = 0) => slide('box', x, start, len, { stall: true, w: 1.55, h0: .88, h1: .88, entry: 1.02 }, r);
-  const quay = (x, start, len = 16, r = 0) => slide('box', x, start, len, { quay: true, w: .74, h0: .56, h1: .56, entry: .7 }, r);
-  const wharfRail = (t, x, start, len = 14, extra = {}, r = 0) => slide(t, x, start, len, { wharfRail: true, w: .16, h0: .64, h1: .64, entry: .78, ...extra }, r);
+  const planter = (x, z, len = 12, r = 0) => slide('box', x, z, len, { planterBox: true, w: 1.18, h0: .54, h1: .54, entry: .68 }, r);
+  const guardrail = (t, x, z, len, extra = {}, r = 0) => slide(t, x, z, len, { guardrail: true, w: .14, h0: .66, h1: .66, entry: .80, ...extra }, r);
+  const jersey = (t, x, z, len = 12, extra = {}, r = 0) => slide(t, x, z, len, { jersey: true, w: .34, h0: .72, h1: .72, entry: .84, ...extra }, r);
+  const container = (x, z, len = 12, extra = {}, r = 0) => slide('box', x, z, len, { container: true, w: 2.38, h0: .82, h1: .82, entry: .96, ...extra }, r);
+  const dock = (x, z, len = 16, dir = 1, r = 0) => slide('box', x, z, len, { dock: dir, w: 2.45, h0: .78, h1: .78, entry: .92 }, r);
+  const dumpster = (x, z, r = 0) => slide('box', x, z, 5.0, { dumpster: true, w: 1.65, h0: .82, h1: .95, entry: .96 }, r);
+  const stall = (x, z, len = 8.5, r = 0) => slide('box', x, z, len, { stall: true, w: 1.55, h0: .88, h1: .88, entry: 1.02 }, r);
+  const quay = (x, z, len = 16, r = 0) => slide('box', x, z, len, { quay: true, w: .74, h0: .56, h1: .56, entry: .70 }, r);
+  const wharfRail = (t, x, z, len = 14, extra = {}, r = 0) => slide(t, x, z, len, { wharfRail: true, w: .16, h0: .64, h1: .64, entry: .78, ...extra }, r);
+  const loveLedge = (x, z, len = 20, r = 0) => slide('box', x, z, len, { loveLedge: true, w: .96, h0: .56, h1: .56, entry: .68 }, r);
 
-  // ---- Signature Famous Spot Assemblies ----
-  const elToro = (x, start) => {
-    const len = 13, rise = 1.85;
-    slide('rail', x, start, len, { eltoro: true, stairSpan: [-4.2, 4.2], w: .11, h0: rise + .82, h1: .82, entry: rise + .96 });
-    for (const u of [-2.7, 2.7]) slide('rail', x + u, start, len, { eltoroRail: true, w: .11, h0: rise + .82, h1: .82, entry: rise + .96 });
-    for (const u of [-4.6, 4.6]) slide('box', x + u, start, len, { coping: true, eltoroWall: true, w: .52, h0: rise + .42, h1: .42, entry: rise + .56 });
-    s.landmarks.push({ kind: 'eltoro', x, z: start });
+  // Packed-snow drop-in ramp on scaffolding deck. Returns a helper that computes exact spawn coordinates at lateral offset `u`.
+  const dropIn = (x, z, r = 0, opts = {}) => {
+    const p = { h: 4.8, len: 16, w: 4.8, deck: 3.5, ...opts };
+    add('dropin', x, z, p, r);
+    const c = Math.cos(r), sn = Math.sin(r);
+    return (u = 0, v = 2.0) => ({ x: +(x + u * c + v * sn).toFixed(2), z: +(z + u * sn - v * c).toFixed(2), h: r });
   };
-  const hollywood16 = (x, start) => {
-    // Legendary Hollywood High 16-Stair: twin handrails + twin wide square concrete hubbas!
-    const len = 11.5, rise = 1.55;
-    slide('rail', x - 1.5, start, len, { hollywood16: true, stairSpan: [-2.4, 5.4], w: .11, h0: rise + .78, h1: .78, entry: rise + .92 });
-    slide('rail', x + 1.5, start, len, { eltoroRail: true, w: .11, h0: rise + .78, h1: .78, entry: rise + .92 });
-    for (const u of [-4.3, 4.3]) slide('box', x + u, start, len, { coping: true, hollywoodHubba: true, w: .92, h0: rise + .46, h1: .46, entry: rise + .60 });
-    s.landmarks.push({ kind: 'hollywoodWall', x, z: start });
-  };
-  const carlsbadGap = (x, start) => {
-    // Classic Carlsbad Gap: wide snow terrace launching cleanly over an 11-stair sidewalk gap between tan-brick walls!
-    lip(x, start + 14, 1.85, 30, 5.4);
-    s.landmarks.push({ kind: 'carlsbadWalls', x, z: start });
-    slide('rail', x - 4.6, start + 4, 9, { stairs: -1, h0: 1.55, h1: .76, entry: 1.66 });
-    slide('box', x - 6.6, start + 4, 9, { coping: true, eltoroWall: true, w: .5, h0: 1.12, h1: .38, entry: 1.24 });
-    slide('box', x + 5.2, start + 4, 10, { coping: true, eltoroWall: true, w: .55, h0: 1.05, h1: .38, entry: 1.18 });
-  };
-  const osloKink = (x, start) => {
-    const len = 18, rise = 1.65;
-    slide('kink', x, start, len, { multiStair: true, kinks: 2, stairSpan: [-2.4, 2.4], w: .11, h0: rise + .78, h1: .78, entry: rise + .92 });
-    for (const u of [-2.85, 2.85]) slide('kink', x + u, start, len, { coping: true, kinks: 2, w: .44, h0: rise + .40, h1: .40, entry: rise + .54 });
-  };
-  const battleship = (x, start, dir = 1) => {
-    const len = 16;
-    slide('kink', x, start, len, { kinks: 2, subway: dir, stairs: dir, w: .12, h0: 1.55, h1: .78, entry: 1.68 });
-    slide('kink', x + dir * 2.6, start, len, { kinks: 2, battleship: true, w: .92, h0: 1.38, h1: .42, entry: 1.50 });
-  };
-  const macba = (x, start, r = 0) => {
-    slide('box', x - 3.6, start, 24, { macba: true, w: .88, h0: .52, h1: .52, entry: .64 }, r);
-    slide('box', x + 4.4, start - 6, 9.5, { macba: true, macba4: true, w: 2.1, h0: 1.05, h1: .42, entry: 1.15 }, r);
-  };
-  const embBlocks = (x, start) => {
-    slide('box', x - 3.2, start, 12, { emb: true, w: 1.65, h0: .48, h1: .48, entry: .58 });
-    slide('box', x, start - 10, 13, { emb: true, w: 1.85, h0: .78, h1: .78, entry: .90 });
-    slide('box', x + 3.2, start - 20, 12, { emb: true, w: 1.65, h0: .56, h1: .56, entry: .68 });
-  };
-  const loveLedge = (x, start, len = 22, r = 0) => slide('box', x, start, len, { loveLedge: true, w: .96, h0: .56, h1: .56, entry: .68 }, r);
-  const bridgeArch = (x, start, len = 18) => slide('rainbow', x, start, len, { bridgeArch: true, w: .62, h0: .45, rise: 1.85, entry: .62 });
 
-  const rowBlocks = (xEdge, dir, zTop, zBot, width, n, hFn, row, extra = {}) => {
-    const span = zTop - zBot;
-    if (span < 8) return;
-    const count = Math.max(1, n), d = span / count;
-    for (let j = 0; j < count; j++) {
-      const w = width - (extra.jitter || 0) * (extra.rnd ? extra.rnd() : 0);
-      const x = xEdge + dir * (w / 2);
-      s.blocks.push({ x, z: zTop - d * (j + .5), w, d: d - .65, h: hFn(), row, ...extra.props });
+  // Place a row of buildings along ANY line segment (from [x0,z0] to [x1,z1]), facing inward to the left or right of the line.
+  // side = +1 -> building sits to the right of direction (x0->x1) and faces left (toward plaza).
+  const wallRow = (x0, z0, x1, z1, depth, count, hFn, row, extra = {}) => {
+    const dx = x1 - x0, dz = z1 - z0, span = Math.hypot(dx, dz);
+    if (span < 4) return;
+    // Site.at(x, z, yaw): local +v is (sin(yaw), -cos(yaw)), local +u is (cos(yaw), sin(yaw))
+    const yaw = Math.atan2(dx, -dz);
+    const ux = Math.cos(yaw), uz = Math.sin(yaw);
+    const side = extra.side ?? 1; // +1 = building shifted +u, faces -u (face: -1); -1 = shifted -u, faces +u (face: +1)
+    const step = span / count, rnd = extra.rnd;
+    for (let i = 0; i < count; i++) {
+      const t = (i + .5) / count;
+      const w = depth - (extra.jitter || 0) * (rnd ? rnd() : 0);
+      const bx = x0 + dx * t + ux * side * (w / 2);
+      const bz = z0 + dz * t + uz * side * (w / 2);
+      s.blocks.push({
+        x: +bx.toFixed(2), z: +bz.toFixed(2), w: +w.toFixed(2), d: +(step - .65).toFixed(2),
+        h: +hFn().toFixed(2), row, yaw: +yaw.toFixed(4), face: -side, ...(extra.props || {})
+      });
     }
   };
-  // Frame an open plaza/campus corridor along z ∈ [zEnd, 992] with surrounding buildings & street lamps.
-  const frameDistrict = (rnd, zones, hNear, hBack, extra = {}) => {
-    for (const z of zones) {
-      const { top, bot, hw, gap = 18, yard, sideGable, wharf, noPosts } = z, end = bot + gap;
-      for (const side of [-1, 1]) {
-        rowBlocks(side * hw, side, top, end, extra.w0 || 18, Math.max(2, Math.round((top - end) / (extra.d0 || 16))), hNear, 0, { jitter: 1.8, rnd, props: { yard, sideGable, wharf } });
-        rowBlocks(side * (hw + (extra.w0 || 18) + 14), side, top, end, 24, Math.max(2, Math.round((top - end) / 22)), hBack, 1, { jitter: 2.2, rnd });
-        rowBlocks(side * (hw + (extra.w0 || 18) + 50), side, top, end, 26, Math.max(2, Math.round((top - end) / 26)), hBack, 2, { jitter: 2.4, rnd });
-      }
-      if (!noPosts) for (let q = top - 12; q > end + 8; q -= 28) for (const side of [-1, 1]) {
-        const px = side * (hw - 1.1);
-        if (!s.features.some(f => Math.abs(f.x - px) < 3.5 && q < f.z + 4 && q > f.z - (f.p.len || 10) - 4)) {
-          s.posts.push([px, q, 6, .088]);
-        }
-      }
+
+  // Enclose a rectangular real-world plaza/campus [xMin..xMax, zMin..zMax] on ALL FOUR SIDES with multi-ring city architecture!
+  const enclose = (rnd, box, hNear, hMid, hFar, opt = {}) => {
+    const { x0, x1, z0, z1 } = box, w0 = opt.w0 || 16, d0 = opt.d0 || 16, gap = opt.streetGap || 14;
+    const open = opt.open || {}, openAll = opt.openAll || {};
+    const rings = [
+      { pad: 0, w: w0, row: 0, h: hNear, pitch: d0 },
+      { pad: w0 + gap, w: 22, row: 1, h: hMid, pitch: 22 },
+      { pad: w0 + gap + 34, w: 26, row: 2, h: hFar, pitch: 28 },
+    ];
+    for (const rg of rings) {
+      const a0 = x0 - rg.pad, a1 = x1 + rg.pad, b0 = z0 - rg.pad, b1 = z1 + rg.pad;
+      const nx = Math.max(2, Math.round((a1 - a0) / rg.pitch));
+      const nz = Math.max(2, Math.round((b1 - b0) / rg.pitch));
+      if (!openAll.west && !(rg.row === 0 && open.west)) wallRow(a0, b1, a0, b0, rg.w, nz, rg.h, rg.row, { side: -1, jitter: 1.5, rnd, props: opt.props });
+      if (!openAll.east && !(rg.row === 0 && open.east)) wallRow(a1, b1, a1, b0, rg.w, nz, rg.h, rg.row, { side: 1, jitter: 1.5, rnd, props: opt.props });
+      if (!openAll.north && !(rg.row === 0 && open.north)) wallRow(a0 - rg.w * .4, b1, a1 + rg.w * .4, b1, rg.w, nx + 1, rg.h, rg.row, { side: 1, jitter: 1.5, rnd, props: opt.props });
+      if (!openAll.south && !(rg.row === 0 && open.south)) wallRow(a0 - rg.w * .4, b0, a1 + rg.w * .4, b0, rg.w, nx + 1, rg.h, rg.row, { side: -1, jitter: 1.5, rnd, props: opt.props });
     }
   };
+
+  // Place perimeter streetlamps & sidewalk trees/pedestrians cleanly around a plaza without touching any feature or drop-in.
+  const clearOfFeatures = (x, z, pad = 4.2) => !s.features.some(f => {
+    const dx = x - f.x, dz = z - f.z;
+    const rad = Math.max((f.p.len || 10) + (f.p.deck || 0) + 4, (f.p.w || 4) + 3);
+    if (dx * dx + dz * dz > (rad + pad) * (rad + pad)) return false;
+    const c = Math.cos(f.r || 0), sn = Math.sin(f.r || 0);
+    const u = dx * c + dz * sn, v = dx * sn - dz * c;
+    const hw = ((f.p.w || 2) * .5) + (f.p.eltoro ? 4.8 : f.p.hollywood16 ? 4.8 : f.p.multiStair ? 3.2 : pad);
+    return Math.abs(u) < hw + pad && v > -pad - 2 && v < (f.p.len || 10) + (f.p.deck || 0) + pad;
+  });
+
+  const perimeterDress = (rnd, box, step = 18, treeChance = .62) => {
+    const { x0, x1, z0, z1 } = box;
+    const putLamp = (x, z, yaw) => { if (clearOfFeatures(x, z, 3.8)) s.posts.push([+x.toFixed(1), +z.toFixed(1), 6, .088, null, yaw]); };
+    const putItem = (x, z, side) => {
+      if (!clearOfFeatures(x, z, 4.0)) return;
+      if (s.posts.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.6)) return;
+      const tree = rnd() < treeChance;
+      s.sidewalk.push({ x: +x.toFixed(1), z: +z.toFixed(1), tree, side });
+      if (tree) s.posts.push([+x.toFixed(1), +z.toFixed(1), 3, .36, 'planter']);
+    };
+    for (let z = z0 + 8; z <= z1 - 8; z += step) {
+      putLamp(x0 + 1.5, z, Math.PI);
+      putLamp(x1 - 1.5, z, 0);
+      putItem(x0 + 3.2, z + step * .45, -1);
+      putItem(x1 - 3.2, z + step * .45, 1);
+    }
+    for (let x = x0 + 10; x <= x1 - 10; x += step) {
+      putLamp(x, z1 - 1.5, -Q90);
+      putLamp(x, z0 + 1.5, Q90);
+      putItem(x + step * .45, z1 - 3.2, 1);
+      putItem(x + step * .45, z0 + 3.2, -1);
+    }
+  };
+
   return {
-    grade, add, slide, jump, lip, bench, stairs, subway, planter, guardrail, container, dock, jersey, dumpster, stall, quay, wharfRail,
-    elToro, hollywood16, carlsbadGap, osloKink, battleship, macba, embBlocks, loveLedge, bridgeArch, rowBlocks, frameDistrict
+    add, slide, lip, bench, stairs, planter, guardrail, jersey, container, dock, dumpster, stall, quay, wharfRail, loveLedge,
+    dropIn, wallRow, enclose, perimeterDress
   };
 }
 
-function addSidewalk(s, rnd, halfAt) {
-  s.sidewalk = [];
-  const cali = s.theme === 'socal-school' || s.theme === 'artdeco-school' || s.theme === 'carlsbad-campus' || s.theme === 'sf-emb';
-  for (const side of [-1, 1]) for (let z = 974; z > -860; z -= (cali ? 15 : 18) + rnd() * (cali ? 7 : 10)) {
-    const hw = halfAt(z), x = (hw - 1.45) * side;
-    if (s.posts.some(([u, v]) => Math.abs(x - u) < 1.5 && Math.abs(z - v) < 2.6)) continue;
-    if (s.features.some(f => Math.abs(f.x - x) < 3.6 && z < f.z + 6 && z > f.z - (f.p.len || 12) - 5)) continue;
-    if (s.blocks.some(b => Math.abs(b.x - x) < b.w / 2 + 1.2 && Math.abs(b.z - z) < b.d / 2 + 1.2)) continue;
-    if (!s.blocks.some(b => b.row < 2 && Math.abs(b.z - z) < b.d * .55 && Math.abs(Math.abs(b.x - x) - b.w / 2) < 5)) continue;
-    const tree = rnd() < (cali ? .74 : .52);
-    s.sidewalk.push({ x, z, tree, side });
-    if (tree) s.posts.push([x, z, 3, .37, 'planter']);
-  }
-}
-
-// ------------------------------------------------------------------ 1. EL TORO 20-STAIR
+// ------------------------------------------------------------------ 1. EL TORO 20-STAIR (Lake Forest, CA)
 function buildElToro(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hSchool = () => 6.8 + rnd() * 2.8, hBack = () => 8.5 + rnd() * 3.8;
-  const zones = [
-    { top: 992, bot: 850, hw: 24, gap: 20 },
-    { top: 850, bot: 690, hw: 28, gap: 22 },
-    { top: 690, bot: 530, hw: 24, gap: 20 },
-    { top: 530, bot: 360, hw: 30, gap: 22, yard: true },
-    { top: 360, bot: 190, hw: 24, gap: 20 },
-    { top: 190, bot: 20, hw: 28, gap: 22 },
-    { top: 20, bot: -150, hw: 24, gap: 20 },
-    { top: -150, bot: -330, hw: 28, gap: 22 },
-    { top: -330, bot: -510, hw: 24, gap: 20 },
-    { top: -510, bot: -700, hw: 28, gap: 22 },
-    { top: -700, bot: -900, hw: 24, gap: 20 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real El Toro High School elevation: flat upper quad (+3.6m, z >= 14) -> 20-stair drop (z = 14..1) -> flat lower courtyard (0m, z <= 1)
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -56, x1: 56, z0: 1, z1: 14, z2: 68, h: 3.6, edge: 6 },
   ];
-  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 16, d0: 22 });
+  // Main 11.5m wide snow drop-in ramp on the flat upper campus quad feeding ALL 3 handrails & both brick hubbas!
+  const topRamp = H.dropIn(0, 44, 0, { h: 4.5, len: 16, w: 11.5, deck: 3.5 });
+  // Signature El Toro 20-Stair (13m run, 3.6m real elevation drop! Handrails sit ~0.88m above the steps)
+  const len = 13;
+  H.slide('rail', 0, 14, len, { eltoro: true, stairSpan: [-4.2, 4.2], w: .11, h0: .90, h1: .86, ramp: 1, rampW: .95, entry: .94 });
+  for (const u of [-2.7, 2.7]) H.slide('rail', u, 14, len, { eltoroRail: true, w: .11, h0: .90, h1: .86, ramp: 1, rampW: .9, entry: .94 });
+  for (const u of [-4.6, 4.6]) H.slide('box', u, 14, len, { coping: true, eltoroWall: true, w: .54, h0: .54, h1: .46, ramp: 1, rampW: .9, entry: .60 });
+  s.landmarks.push({ kind: 'eltoro', x: 0, z: 14 });
 
-  // Main feature right from spawn: El Toro 20-Stair!
-  H.elToro(0, 944);
-  H.bench(-14, 954); H.bench(14, 954);
-  H.planter(-13, 922, 16); H.planter(13, 922, 16);
-  // Lower campus quad flow
-  H.stairs(-7, 892, -1, 10);
-  H.stairs(7, 892, 1, 10);
-  H.jersey('curve', 0, 840, 22, { bend: 18, h0: .68 });
-  H.add('wallride', -20, 800, { h: 2.9, ang: 58, len: 12 }, Math.PI);
-  H.dock(21, 792, 24, 1);
-  H.elToro(0, 742);
-  // Campus parking & repeating quad lines further down
-  for (let z = 650, i = 0; z > -860; z -= 155, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 3 === 0) {
-      H.elToro(flip * 4, z);
-      H.bench(-flip * 15, z + 6);
-    } else if (i % 3 === 1) {
-      H.dock(-flip * 18, z, 24, -flip);
-      H.container(flip * 8, z - 8, 18, { h0: .88, h1: 1.1 }, -flip * .1);
-      H.jersey('kink', -flip * 6, z - 46, 20, { h0: .84, h1: .44 });
-    } else {
-      H.stairs(-8, z, -1, 9);
-      H.stairs(8, z - 12, 1, 9);
-      H.planter(0, z - 36, 18);
-      H.add('wallride', flip * 19, z - 48, { h: 2.8, ang: 60, len: 11 }, flip > 0 ? 0 : Math.PI);
-    }
-  }
+  // Lower campus quad (non-straight cross-courtyard line heading West -> East, clear of El Toro's landing run-out!)
+  const quadRamp = H.dropIn(-36, -30, Q90, { h: 4.5, len: 15, w: 4.8, deck: 3.5 });
+  H.planter(-6, -30, 14, Q90);
+  H.add('table', 14, -30, { len: 3.4, w: .95, h0: .74, ramp: 1, entry: .86 }, Q90);
+  H.add('wallride', 28, -36, { h: 2.9, ang: 58, len: 13 }, 0);
+  // Campus benches & upper walkway rail
+  H.bench(-16, 20, 0); H.bench(16, 20, 0);
+  H.stairs(-18, 13, -1, 10, .1, 0);
+  H.jersey('curve', 15, -10, 16, { bend: -24, h0: .64 }, .2);
+
+  // Realistic campus paving, sidewalks, Toledo Way street & parking lot
+  s.plates.push(
+    { x: 0, z: 40, w: 84, d: 52, kind: 'conc', h: .04, col: [.90, .88, .84] }, // upper concrete campus quad
+    { x: 0, z: -22, w: 86, d: 46, kind: 'conc', h: .04, col: [.86, .84, .80] }, // lower campus amphitheater courtyard
+    { x: 0, z: -56, w: 120, d: 18, kind: 'asphalt', h: .02, stripe: true }, // Toledo Way street along south edge
+    { x: -16, z: -56, w: 6, d: 14, kind: 'asphalt', h: .03, crosswalk: true },
+    { x: 24, z: -56, w: 6, d: 14, kind: 'asphalt', h: .03, crosswalk: true },
+  );
+  // Chain-link SoCal high school perimeter fencing & parked cars along Toledo Way
+  s.fences.push(
+    { x: -24, z: -46, len: 36, yaw: Q90, kind: 'chainlink', h: 1.9 },
+    { x: 24, z: -46, len: 36, yaw: Q90, kind: 'chainlink', h: 1.9 },
+    { x: 42, z: -18, len: 52, yaw: 0, kind: 'chainlink', h: 1.9 },
+  );
+  s.cars.push(
+    { x: -30, z: -52, yaw: Q90 }, { x: -22, z: -52, yaw: Q90 }, { x: -6, z: -52, yaw: Q90, van: true },
+    { x: 10, z: -52, yaw: Q90 }, { x: 32, z: -52, yaw: Q90 }, { x: 42, z: -60, yaw: -Q90 },
+  );
+  // 360° El Toro High School 1–2 story tan-brick/stucco wings enclosing the campus
+  const hSchool = () => 6.6 + rnd() * 2.4, hBack = () => 7.5 + rnd() * 3.5;
+  H.enclose(rnd, { x0: -44, x1: 44, z0: -68, z1: 66 }, hSchool, hBack, hBack, { w0: 15, d0: 20, streetGap: 18, open: { south: true } });
+  // Suburban houses / buildings across Toledo Way on the south side
+  H.wallRow(-60, -68, 60, -68, 16, 6, hBack, 1, { side: -1, jitter: 2, rnd });
+  H.perimeterDress(rnd, { x0: -43, x1: 43, z0: -46, z1: 64 }, 17, .74);
+
   s.spots = [
-    { name: 'El Toro Center Rail', x: 0, z: 978, h: 0 },
-    { name: 'El Toro Left Rail', x: -2.7, z: 978, h: 0 },
-    { name: 'El Toro Right Rail', x: 2.7, z: 978, h: 0 },
-    { name: 'Brick Cheek Hubba', x: -4.6, z: 978, h: 0 },
-    { name: 'Lower Campus Quad', x: 0, z: 866, h: 0 },
+    { name: 'El Toro Center Rail', ...topRamp(0) },
+    { name: 'El Toro Left Rail', ...topRamp(-2.7) },
+    { name: 'El Toro Right Rail', ...topRamp(2.7) },
+    { name: 'Brick Cheek Hubba', ...topRamp(-4.6) },
+    { name: 'Lower Campus Quad (East)', ...quadRamp(0) },
   ];
-  addSidewalk(s, rnd, () => 24);
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 6, z: -4, h: -.5 };
 }
 
-// ------------------------------------------------------------------ 2. BROOKLYN BANKS
+// ------------------------------------------------------------------ 2. BROOKLYN BANKS (New York, NY)
 function buildBrooklynBanks(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hLoft = () => 15 + rnd() * 18, hWare = () => 13 + rnd() * 14;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 140, i++) {
-    zones.push({ top: z, bot: z - 140, hw: i % 2 === 0 ? 22 : 30, gap: 20, yard: i % 2 === 1 });
-  }
-  H.frameDistrict(rnd, zones, hLoft, hWare, { w0: 20, d0: 18 });
-  // Monumental vaulted Brooklyn Bridge brick arches & iconic granite suspension tower over Big Banks!
-  s.landmarks.push({ kind: 'bridgeTower', x: -34, z: 922 });
-  s.landmarks.push({ kind: 'bridgeTower', x: 34, z: 644 });
-  for (const az of [948, 904, 860, 670, 626, 390, 346, 110, -170, -450]) {
-    s.landmarks.push({ kind: 'bridgeArches', x: 0, z: az, w: 26 });
-  }
-  s.crossings.push(840, 560, 280, 0, -280, -560);
-  // Big Banks opening (right from spawn!)
-  H.add('wallride', -12.5, 956, { h: 3.1, ang: 58, len: 14 }, Math.PI);
-  H.add('wallride', 12.5, 956, { h: 3.1, ang: 58, len: 14 }, 0);
-  H.stairs(0, 952, 1, 9);
-  H.jersey('rail', -5.5, 926, 20, { h0: .58, h1: .58 });
-  H.add('wallride', -12.5, 910, { h: 3.0, ang: 58, len: 13 }, Math.PI);
-  H.add('wallride', 12.5, 910, { h: 3.0, ang: 58, len: 13 }, 0);
-  H.add('hip', 0, 886, { h: 2.3, ang: 34, w: 6, len: 16, land: 26 });
-  H.bench(-8, 868); H.bench(8, 868);
-  // Small Banks + under-bridge yards continuing down
-  for (let z = 824, i = 0; z > -860; z -= 140, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      // Open industrial under-bridge yard with shipping containers, docks & dumpsters
-      H.container(-flip * 9, z, 18, { h0: .9, h1: 1.12 }, flip * .1);
-      H.container(flip * 10, z - 12, 18, { h0: .86, h1: 1.06 }, -flip * .12);
-      H.dock(-24, z - 8, 26, -1);
-      H.dock(24, z - 14, 26, 1);
-      H.dumpster(0, z - 44, flip * .15);
-      H.jersey('kink', flip * 12, z - 56, 22, { h0: .85, h1: .45 });
-      H.add('wallride', -flip * 22, z - 62, { h: 3.0, ang: 58, len: 12 }, flip < 0 ? 0 : Math.PI);
-    } else {
-      // Vaulted Brooklyn Banks brick section
-      H.add('wallride', -12.5, z, { h: 3.1, ang: 58, len: 14 }, Math.PI);
-      H.add('wallride', 12.5, z - 18, { h: 3.1, ang: 58, len: 14 }, 0);
-      H.stairs(flip * 4, z - 4, flip, 9);
-      H.jersey('curve', -flip * 4, z - 36, 20, { bend: flip * 20, h0: .66 });
-      H.add('hip', 0, z - 68, { h: 2.3, ang: 34, w: 6, len: 16, land: 26 });
-    }
-  }
-  s.spots = [
-    { name: 'Big Banks & 9-Stair', x: 0, z: 978, h: 0 },
-    { name: 'Left Brick Bank', x: -11.5, z: 978, h: 0 },
-    { name: 'Right Brick Bank', x: 11.5, z: 978, h: 0 },
-    { name: 'Under-Bridge Freight Yard', x: 0, z: 846, h: 0 },
-    { name: 'Small Banks Arches', x: 0, z: 702, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Brooklyn Banks: upper viaduct terrace (+1.5m, z >= 14) stepping down the iconic 9-stair (z = 14..5) to the flat lower brick plaza (0m)!
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -18, x1: 18, z0: 5, z1: 14, z2: 52, h: 1.5, edge: 5 },
   ];
-  addSidewalk(s, rnd, () => 22);
+  // Monumental vaulted Brooklyn Bridge approach arches joining end-to-end East–West along the North half of the plaza (z = +20)!
+  for (const ax of [-32, -8, 16, 40]) {
+    s.landmarks.push({ kind: 'bridgeArches', x: ax, z: 20, w: 21, yaw: 0 });
+  }
+  // Soaring Brooklyn Bridge granite suspension tower & cables rising to the East toward the East River!
+  s.landmarks.push({ kind: 'bridgeTower', x: 66, z: 20, yaw: Q90 });
+
+  // Continuous red-brick Big Banks flanking the viaduct piers (leaving the central 9-stair lane x∈[-12,+12] wide open!)
+  H.add('wallride', -12, 22, { h: 3.2, ang: 54, len: 16 }, -Q90);
+  H.add('wallride', 28, 22, { h: 3.2, ang: 54, len: 16 }, -Q90);
+  // Opposite south brick banks (Small Banks)
+  H.add('wallride', -26, -24, { h: 2.7, ang: 52, len: 14 }, Q90);
+  H.add('wallride', 12, -24, { h: 2.7, ang: 52, len: 14 }, Q90);
+
+  // Drop-in #1 (North -> South): iconic Brooklyn Banks 9-Stair & Brick Wallie Hip!
+  const mainRamp = H.dropIn(0, 44, 0, { h: 4.4, len: 15, w: 6.4, deck: 3.5 });
+  H.slide('rail', 0, 14, 9, { stairs: 1, h0: .88, h1: .82, ramp: 1, rampW: .95, entry: .94 }, 0);
+  H.slide('box', 1.96, 14, 9, { coping: true, eltoroWall: true, w: .44, h0: .48, h1: .40, ramp: 1, rampW: .9, entry: .54 }, 0);
+  H.add('hip', 0, -10, { h: 2.0, ang: 32, w: 5.8, len: 11, land: 28 }, 0);
+
+  // Drop-in #2 (West -> East): classic Big Banks line carving straight along the brick banks beneath the arches!
+  const banksRamp = H.dropIn(-44, 2, Q90, { h: 4.8, len: 16, w: 5.0, deck: 3.5 });
+  H.jersey('rail', -16, 2, 12, { h0: .62, h1: .62 }, Q90);
+  H.bench(14, 2, Q90);
+  H.dumpster(26, 4, Q90 + .12);
+
+  // Drop-in #3 (East -> West): Small Banks & under-bridge freight/dock line!
+  const smallRamp = H.dropIn(42, -33, -Q90, { h: 4.8, len: 16, w: 4.8, deck: 3.5 });
+  H.jersey('curve', 14, -33, 16, { bend: 20, h0: .66 }, -Q90);
+  H.container(-12, -34, 13, { h0: .84, h1: .84 }, -Q90);
+  H.dock(-32, -24, 16, -1, 0);
+
+  // Classic NYC red-brick plaza floor + Frankfort St / Rose St asphalt & crosswalks
+  s.plates.push(
+    { x: 0, z: 4, w: 94, d: 62, kind: 'brick', h: .04, curb: true, col: [1.02, .88, .78] },
+    { x: 0, z: -38, w: 124, d: 16, kind: 'asphalt', h: .02, stripe: true },
+    { x: 0, z: 54, w: 124, d: 16, kind: 'asphalt', h: .02, stripe: true },
+    { x: -16, z: -38, w: 6, d: 13, kind: 'asphalt', h: .03, crosswalk: true },
+    { x: 22, z: -38, w: 6, d: 13, kind: 'asphalt', h: .03, crosswalk: true },
+  );
+  // Iconic black wrought-iron Brooklyn Banks park fencing & yellow NYC cabs on Frankfort St
+  s.fences.push(
+    { x: -28, z: -28, len: 34, yaw: Q90, kind: 'iron', h: 1.8 },
+    { x: 26, z: -28, len: 34, yaw: Q90, kind: 'iron', h: 1.8 },
+    { x: -46, z: 2, len: 48, yaw: 0, kind: 'iron', h: 1.8 },
+  );
+  s.cars.push(
+    { x: -32, z: -34, yaw: Q90, taxi: true }, { x: -24, z: -34, yaw: Q90 },
+    { x: 8, z: -34, yaw: Q90, taxi: true }, { x: 28, z: -34, yaw: Q90, van: true },
+    { x: -18, z: 50, yaw: -Q90, taxi: true }, { x: 18, z: 50, yaw: -Q90 },
+  );
+  // 360° Lower Manhattan / Civic Center brick lofts & towers
+  const hLoft = () => 16 + rnd() * 14, hMid = () => 24 + rnd() * 24, hFar = () => 34 + rnd() * 40;
+  H.enclose(rnd, { x0: -52, x1: 54, z0: -48, z1: 64 }, hLoft, hMid, hFar, { w0: 18, d0: 16, streetGap: 16 });
+  H.perimeterDress(rnd, { x0: -49, x1: 50, z0: -32, z1: 48 }, 20, .48);
+
+  s.spots = [
+    { name: 'Brooklyn Banks 9-Stair', ...mainRamp(0) },
+    { name: 'Big Banks Arches (East)', ...banksRamp(0) },
+    { name: 'Small Banks & Docks (West)', ...smallRamp(0) },
+    { name: 'Brick Hip Line', ...mainRamp(2.2) },
+  ];
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: -10, z: -4, h: .4 };
 }
 
-// ------------------------------------------------------------------ 3. LOVE PARK
+// ------------------------------------------------------------------ 3. LOVE PARK (Philadelphia, PA)
 function buildLovePark(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hCity = () => 18 + rnd() * 24, hBack = () => 24 + rnd() * 34;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 148, i++) {
-    zones.push({ top: z, bot: z - 148, hw: i % 2 === 0 ? 28 : 22, gap: 22 });
-  }
-  H.frameDistrict(rnd, zones, hCity, hBack, { w0: 20, d0: 20 });
-  // Iconic red LOVE sculpture & Philadelphia City Hall clocktower flanking JFK Plaza!
-  s.landmarks.push({ kind: 'loveStatue', x: -16.5, z: 944 });
-  s.landmarks.push({ kind: 'phillyHall', x: 38, z: 860 });
-  s.landmarks.push({ kind: 'loveStatue', x: 16.5, z: 642 });
-
-  // Opening right at spawn: LOVE Park Frozen Fountain Gap + sweeping granite ledges!
-  H.lip(0, 956, 1.85, 31, 5.8);
-  s.landmarks.push({ kind: 'loveFountain', x: 0, z: 942 });
-  H.loveLedge(-10.5, 958, 24, -.06);
-  H.loveLedge(10.5, 958, 24, .06);
-  H.loveLedge(-18, 922, 18);
-  H.loveLedge(18, 922, 18);
-  // Lower LOVE 4-block steps & terraced granite plaza
-  H.stairs(-5, 902, -1, 8);
-  H.stairs(5, 902, 1, 8);
-  H.loveLedge(0, 872, 22);
-  for (let z = 816, i = 0; z > -860; z -= 148, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.loveLedge(-11, z, 22, -.05);
-      H.loveLedge(11, z - 8, 22, .05);
-      H.guardrail('kink', 0, z - 24, 22, { h0: .82, h1: .44 });
-      H.stairs(flip * 9, z - 60, flip, 8);
-      H.bench(-flip * 9, z - 66);
-      H.loveLedge(0, z - 82, 20);
-    } else {
-      // Repeat lower frozen fountain terrace!
-      H.lip(0, z - 12, 1.85, 31, 5.8);
-      s.landmarks.push({ kind: 'loveFountain', x: 0, z: z - 26 });
-      H.loveLedge(-10.5, z - 10, 22, -.06);
-      H.loveLedge(10.5, z - 10, 22, .06);
-      H.stairs(-7, z - 66, -1, 8);
-      H.stairs(7, z - 66, 1, 8);
-    }
-  }
-  s.spots = [
-    { name: 'LOVE Fountain Gap', x: 0, z: 978, h: 0 },
-    { name: 'Left Granite Ledge', x: -10.5, z: 978, h: 0 },
-    { name: 'Right Granite Ledge', x: 10.5, z: 978, h: 0 },
-    { name: 'Fountain Steps', x: -5, z: 924, h: 0 },
-    { name: 'Lower Granite Plaza', x: 0, z: 834, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real LOVE Park (JFK Plaza): flat sunken square granite plaza surrounded by slightly raised (+1.4m) street-level perimeter terrace!
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -58, x1: 58, z0: 26, z1: 36, z2: 64, h: 1.4, edge: 5 },
   ];
-  addSidewalk(s, rnd, () => 26);
+  // Centerpiece: Iconic tiered pink-grey granite LOVE Fountain with frozen cyan ice pool!
+  s.landmarks.push({ kind: 'loveFountain', x: 0, z: 4 });
+  // Iconic red LOVE Sculpture positioned authentically on the east focal terrace facing cleanly back into JFK Plaza!
+  s.landmarks.push({ kind: 'loveStatue', x: 24, z: -18, yaw: -2.25 });
+  // Philadelphia City Hall clocktower rising directly across 15th Street to the East!
+  s.landmarks.push({ kind: 'phillyHall', x: 70, z: -10 });
+
+  // Drop-in #1 (North terrace -> South): launches cleanly across the LOVE Fountain Gap AND serves both flanking granite ledges!
+  const mainRamp = H.dropIn(0, 44, 0, { h: 5.2, len: 16, w: 12.0, deck: 3.5 });
+  H.lip(0, 15, 1.85, 31, 5.8, 0); // LOVE Fountain Gap!
+  H.loveLedge(-11, 16, 24, 0);
+  H.loveLedge(11, 16, 24, 0);
+
+  // Drop-in #2 (West plaza -> East toward LOVE Sculpture & City Hall!): cross-plaza ledges & 4-block steps!
+  const eastRamp = H.dropIn(-42, -26, Q90, { h: 4.8, len: 16, w: 6.0, deck: 3.5 });
+  H.loveLedge(-14, -26, 22, Q90);
+  H.stairs(-12, -34, -1, 8, .9, Q90);
+  H.guardrail('kink', 16, -24, 16, { h0: .82, h1: .44 }, 0);
+  H.bench(-22, 4, 0); H.bench(22, 4, 0);
+
+  // Dressed pink-grey granite plaza paving + surrounding Arch St, JFK Blvd, 15th & 16th St asphalt + crosswalks
+  s.plates.push(
+    { x: 0, z: 0, w: 86, d: 80, kind: 'gran', h: .04, curb: true, col: [.96, .90, .87] },
+    { x: 0, z: -48, w: 124, d: 16, kind: 'asphalt', h: .02, stripe: true },
+    { x: 0, z: 54, w: 124, d: 16, kind: 'asphalt', h: .02, stripe: true },
+    { x: 52, z: 0, w: 16, d: 112, kind: 'asphalt', h: .02, stripe: true },
+    { x: -52, z: 0, w: 16, d: 112, kind: 'asphalt', h: .02, stripe: true },
+    { x: 52, z: -18, w: 13, d: 6, kind: 'asphalt', h: .03, crosswalk: true },
+    { x: 0, z: -48, w: 6, d: 13, kind: 'asphalt', h: .03, crosswalk: true },
+  );
+  s.cars.push(
+    { x: 48, z: -32, yaw: 0 }, { x: 48, z: -6, yaw: 0, taxi: true }, { x: 48, z: 18, yaw: 0 },
+    { x: -22, z: -44, yaw: Q90 }, { x: 16, z: -44, yaw: Q90, van: true },
+    { x: -48, z: 12, yaw: Math.PI }, { x: -48, z: -16, yaw: Math.PI, taxi: true },
+  );
+  // 360° Center City Philadelphia skyline enclosing all 4 sides of JFK Plaza
+  const hCity = () => 22 + rnd() * 20, hMid = () => 30 + rnd() * 28, hFar = () => 38 + rnd() * 44;
+  H.enclose(rnd, { x0: -60, x1: 60, z0: -58, z1: 62 }, hCity, hMid, hFar, { w0: 18, d0: 18, streetGap: 18 });
+  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -38, z1: 38 }, 19, .58);
+
+  s.spots = [
+    { name: 'LOVE Fountain Gap', ...mainRamp(0) },
+    { name: 'Left Granite Ledge', ...mainRamp(-10.5) },
+    { name: 'Right Granite Ledge', ...mainRamp(10.5) },
+    { name: 'Plaza Ledges to City Hall (East)', ...eastRamp(0) },
+  ];
+  // Widen the north drop-in slightly or place dedicated side spawns: wait, mainRamp has w = 12 ([-6..+6]), so let's add dedicated side snow roll-ins for Left & Right ledges!
+  const leftRamp = H.dropIn(-11, 44, 0, { h: 4.5, len: 16, w: 4.2, deck: 3.5 });
+  const rightRamp = H.dropIn(11, 44, 0, { h: 4.5, len: 16, w: 4.2, deck: 3.5 });
+  s.spots[1] = { name: 'Left Granite Ledge', ...leftRamp(0) };
+  s.spots[2] = { name: 'Right Granite Ledge', ...rightRamp(0) };
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: -16, z: -10, h: -.7 };
 }
 
-// ------------------------------------------------------------------ 4. MACBA PLAZA
+// ------------------------------------------------------------------ 4. MACBA PLAZA (Plaça dels Àngels, Barcelona)
 function buildMacba(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hOld = () => 13 + rnd() * 5, hBack = () => 15 + rnd() * 6;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 136, i++) {
-    zones.push({ top: z, bot: z - 136, hw: i % 2 === 0 ? 28 : 22, gap: 18 });
-  }
-  H.frameDistrict(rnd, zones, hOld, hBack, { w0: 18, d0: 15 });
-  for (let z = 948; z > -860; z -= 272) {
-    s.landmarks.push({ kind: 'macbaMuseum', x: 26, z });
-    s.landmarks.push({ kind: 'conventArch', x: -27, z: z - 10 });
-  }
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Plaça dels Àngels: completely FLAT wide bright-granite rectangular plaza!
+  s.base.terraces = [];
+  // Along the ENTIRE North edge: Richard Meier's bright white modernist MACBA Museum facing South into the plaza!
+  s.landmarks.push({ kind: 'macbaMuseum', x: 0, z: 36, yaw: Q90 });
+  // Directly opposite along the South edge: historic honey-sandstone Gothic Convent dels Àngels facing North!
+  s.landmarks.push({ kind: 'conventArch', x: 0, z: -34, yaw: Q90 });
 
-  // Opening right at spawn: MACBA Big Ledge + MACBA 4-Block + Museum Flat-Bar!
-  H.macba(0, 954);
-  H.guardrail('rail', -12, 952, 20, { h0: .52, h1: .52 });
-  H.bench(14, 948);
-  H.slide('box', 0, 916, 18, { macba: true, w: 1.1, h0: .62, h1: .62, entry: .74 });
-  H.guardrail('curve', -11, 902, 20, { bend: 24, h0: .54 });
-  H.slide('box', 11, 896, 18, { macba: true, w: .9, h0: .55, h1: .55, entry: .68 });
+  // Main Drop-in (West -> East, parallel to the white MACBA Museum facade!):
+  // Hits the legendary long low white-granite MACBA Big Ledge, MACBA 4-Block, and Museum Flat-Bar!
+  const westRamp = H.dropIn(-44, 12, Q90, { h: 4.8, len: 16, w: 10.5, deck: 3.5 });
+  // Legendary MACBA Big Ledge (~26m long!) running East-West right in front of the museum!
+  H.slide('box', -14, 15.5, 26, { macba: true, w: .92, h0: .50, h1: .50, entry: .62 }, Q90);
+  // Iconic MACBA 4-Block drop right alongside the Big Ledge!
+  H.slide('box', -8, 8.5, 11, { macba: true, macba4: true, w: 2.1, h0: 1.02, h1: .44, entry: 1.14 }, Q90);
+  // Museum Flat-Bar & mid-plaza granite bench
+  H.guardrail('rail', 14, 10, 14, { h0: .50, h1: .50 }, Q90);
 
-  for (let z = 836, i = 0; z > -860; z -= 136, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.slide('box', -flip * 8, z, 20, { macba: true, w: .9, h0: .52, h1: .52, entry: .64 });
-      H.guardrail('kink', flip * 6, z - 8, 22, { h0: .78, h1: .40 });
-      H.stairs(-flip * 10, z - 44, -flip, 8);
-      H.add('roller', 0, z - 56, { h: .85, w: 6, len: 11, n: 3 });
-      H.slide('box', flip * 10, z - 66, 18, { macba: true, w: .9, h0: .54, h1: .54, entry: .66 });
-    } else {
-      H.macba(0, z - 8);
-      H.guardrail('curve', -13, z - 20, 20, { bend: 26, h0: .54 });
-      H.slide('box', 0, z - 56, 20, { macba: true, w: 1.0, h0: .60, h1: .60, entry: .72 });
-    }
-  }
+  // Drop-in #2 (East -> West across the open plaza opposite the Convent!)
+  const eastRamp = H.dropIn(42, -10, -Q90, { h: 4.6, len: 16, w: 5.5, deck: 3.5 });
+  H.guardrail('curve', 14, -10, 18, { bend: 24, h0: .54 }, -Q90);
+  H.slide('box', -8, -10, 18, { macba: true, w: 1.05, h0: .58, h1: .58, entry: .70 }, -Q90);
+  H.bench(0, -22, Q90); H.bench(-18, -22, Q90);
+
+  // Wide pale-granite Plaça dels Àngels paving + narrow cobblestone El Raval alleys
+  s.plates.push(
+    { x: 0, z: 0, w: 98, d: 62, kind: 'gran', h: .04, col: [1.06, 1.05, 1.02] },
+    { x: -56, z: 0, w: 14, d: 86, kind: 'pave', h: .02 },
+    { x: 56, z: 0, w: 14, d: 86, kind: 'pave', h: .02 },
+  );
+  // 360° El Raval historic Mediterranean stucco apartments enclosing the entire plaza tightly!
+  const hRaval = () => 13.5 + rnd() * 4.5, hBack = () => 15 + rnd() * 6;
+  H.enclose(rnd, { x0: -52, x1: 52, z0: -38, z1: 38 }, hRaval, hBack, hBack, { w0: 16, d0: 15, streetGap: 14, open: { north: true, south: true } });
+  // Fill North & South flanking corners beside MACBA & Convent + back Raval blocks
+  H.wallRow(-54, 42, -32, 42, 16, 2, hRaval, 0, { side: 1, rnd });
+  H.wallRow(32, 42, 54, 42, 16, 2, hRaval, 0, { side: 1, rnd });
+  H.wallRow(-54, -40, -26, -40, 16, 2, hRaval, 0, { side: -1, rnd });
+  H.wallRow(26, -40, 54, -40, 16, 2, hRaval, 0, { side: -1, rnd });
+  H.wallRow(-72, 62, 72, 62, 20, 6, hBack, 1, { side: 1, rnd });
+  H.wallRow(-72, -58, 72, -58, 20, 6, hBack, 1, { side: -1, rnd });
+  H.perimeterDress(rnd, { x0: -48, x1: 48, z0: -28, z1: 28 }, 20, .42);
+
   s.spots = [
-    { name: 'MACBA Big Ledge', x: -3.6, z: 978, h: 0 },
-    { name: 'MACBA 4-Block', x: 4.4, z: 978, h: 0 },
-    { name: 'Museum Flat-Bar', x: -12, z: 978, h: 0 },
-    { name: 'Plaza Curve & Ledge', x: 0, z: 932, h: 0 },
-    { name: 'Lower Museum Square', x: 0, z: 716, h: 0 },
+    { name: 'MACBA Big Ledge (East)', ...westRamp(3.5) },
+    { name: 'MACBA 4-Block (East)', ...westRamp(-3.5) },
+    { name: 'Museum Flat-Bar Line', ...westRamp(-2.0) },
+    { name: 'Convent Plaza Curve (West)', ...eastRamp(0) },
   ];
-  addSidewalk(s, rnd, () => 24);
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: -16, z: -2, h: 1.1 };
 }
 
-// ------------------------------------------------------------------ 5. HOLLYWOOD HIGH 16
+// ------------------------------------------------------------------ 5. HOLLYWOOD HIGH 16 (Los Angeles, CA)
 function buildHollywoodHigh(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hSchool = () => 9.5 + rnd() * 3.5, hBack = () => 12 + rnd() * 6;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 142, i++) {
-    zones.push({ top: z, bot: z - 142, hw: i % 2 === 0 ? 24 : 28, gap: 20 });
-  }
-  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 18, d0: 20 });
-
-  // Opening right at spawn: Hollywood High 16-Stair (twin handrails + twin chunky square concrete hubbas!)
-  H.hollywood16(0, 946);
-  H.bench(-14, 954); H.bench(14, 954);
-  // Iconic Hollywood High 12-Stair & campus locker-wall bank right below!
-  H.stairs(-6, 902, -1, 9);
-  H.stairs(6, 902, 1, 9);
-  H.add('wallride', -16, 872, { h: 2.8, ang: 60, len: 12 }, Math.PI);
-  H.planter(12, 870, 18);
-
-  for (let z = 820, i = 0; z > -860; z -= 142, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 3 === 0) {
-      H.add('table', -8, z, { len: 3.4, w: .95, h0: .75, ramp: 1, entry: .86 });
-      H.add('table', 8, z - 12, { len: 3.4, w: .95, h0: .75, ramp: 1, entry: .86 });
-      H.jersey('kink', 0, z - 32, 22, { h0: .82, h1: .44 });
-      H.stairs(flip * 10, z - 66, flip, 9);
-      H.add('wallride', -flip * 18, z - 70, { h: 2.9, ang: 58, len: 12 }, flip < 0 ? 0 : Math.PI);
-    } else if (i % 3 === 1) {
-      H.hollywood16(0, z - 24);
-      H.planter(-15, z - 12, 16);
-      H.planter(15, z - 12, 16);
-    } else {
-      H.planter(-10, z, 20);
-      H.planter(10, z, 20);
-      H.guardrail('curve', 0, z - 22, 20, { bend: flip * 24, h0: .58 });
-      H.stairs(-8, z - 60, -1, 8);
-      H.stairs(8, z - 60, 1, 8);
-    }
-  }
-  s.spots = [
-    { name: 'Hollywood 16 Rail', x: -1.5, z: 978, h: 0 },
-    { name: 'Left Square Hubba', x: -4.3, z: 978, h: 0 },
-    { name: 'Right Square Hubba', x: 4.3, z: 978, h: 0 },
-    { name: 'Hollywood 12-Stair', x: -6, z: 924, h: 0 },
-    { name: 'Campus Quad', x: 0, z: 842, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Hollywood High campus: flat upper terrace (+2.9m, z >= 12) dropping down the 16-stair (z = 12..0.5) to flat lower quad (0m)
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -52, x1: 52, z0: .5, z1: 12, z2: 64, h: 2.9, edge: 6 },
   ];
-  addSidewalk(s, rnd, () => 24);
+  // Main wide snow drop-in ramp on the upper Art Deco terrace serving both 16-stair handrails & both chunky square hubbas!
+  const topRamp = H.dropIn(0, 42, 0, { h: 4.5, len: 16, w: 11.0, deck: 3.5 });
+  // Signature Hollywood High 16-Stair (11.5m run, 2.9m real elevation drop! Twin handrails + twin wide square concrete hubbas!)
+  const len = 11.5;
+  H.slide('rail', -1.5, 12, len, { hollywood16: true, stairSpan: [-2.4, 5.4], w: .11, h0: .86, h1: .82, ramp: 1, rampW: .9, entry: .90 });
+  H.slide('rail', 1.5, 12, len, { eltoroRail: true, w: .11, h0: .86, h1: .82, ramp: 1, rampW: .9, entry: .90 });
+  for (const u of [-4.3, 4.3]) H.slide('box', u, 12, len, { coping: true, hollywoodHubba: true, w: .96, h0: .54, h1: .46, ramp: 1, rampW: .95, entry: .60 });
+  s.landmarks.push({ kind: 'hollywoodWall', x: 0, z: 12 });
+
+  // Adjacent Hollywood High 12-Stair on the east side of the campus!
+  const ramp12 = H.dropIn(18, 40, 0, { h: 4.3, len: 15, w: 4.4, deck: 3.5 });
+  H.stairs(18, 12, 1, 10, .1, 0);
+
+  // Lower campus quad cross-line (West -> East) with lunch tables, planter ledge & Art Deco locker wallride!
+  const quadRamp = H.dropIn(-34, -20, Q90, { h: 4.5, len: 15, w: 4.8, deck: 3.5 });
+  H.add('table', -6, -20, { len: 3.4, w: .95, h0: .74, ramp: 1, entry: .86 }, Q90);
+  H.planter(6, -20, 16, Q90);
+  H.add('wallride', 28, -26, { h: 2.8, ang: 60, len: 12 }, 0);
+  H.bench(-16, 18, 0); H.bench(-16, -6, Q90);
+
+  // Concrete LA campus paving + Highland Ave & Sunset Blvd asphalt + crosswalks + wrought-iron fence + parked cars
+  s.plates.push(
+    { x: 0, z: 36, w: 80, d: 48, kind: 'conc', h: .04, col: [.92, .90, .86] },
+    { x: 0, z: -20, w: 84, d: 42, kind: 'conc', h: .04, col: [.88, .86, .82] },
+    { x: 0, z: -50, w: 120, d: 18, kind: 'asphalt', h: .02, stripe: true },
+    { x: 10, z: -50, w: 6, d: 14, kind: 'asphalt', h: .03, crosswalk: true },
+  );
+  s.fences.push(
+    { x: -22, z: -41, len: 36, yaw: Q90, kind: 'iron', h: 1.9 },
+    { x: 24, z: -41, len: 32, yaw: Q90, kind: 'iron', h: 1.9 },
+  );
+  s.cars.push(
+    { x: -28, z: -46, yaw: Q90 }, { x: -16, z: -46, yaw: Q90 }, { x: 2, z: -46, yaw: Q90, van: true },
+    { x: 22, z: -46, yaw: Q90 }, { x: 34, z: -54, yaw: -Q90 },
+  );
+  // 360° 1930s Art Deco Hollywood High wings & Sunset Blvd storefronts
+  const hSchool = () => 10.5 + rnd() * 3.0, hMid = () => 11 + rnd() * 5, hFar = () => 12 + rnd() * 8;
+  H.enclose(rnd, { x0: -44, x1: 44, z0: -62, z1: 62 }, hSchool, hMid, hFar, { w0: 16, d0: 20, streetGap: 18, open: { south: true } });
+  H.wallRow(-62, -62, 62, -62, 16, 6, hMid, 1, { side: -1, jitter: 2, rnd });
+  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -40, z1: 58 }, 16, .74);
+
+  s.spots = [
+    { name: 'Hollywood 16 Rail', ...topRamp(-1.5) },
+    { name: 'Left Square Hubba', ...topRamp(-4.3) },
+    { name: 'Right Square Hubba', ...topRamp(4.3) },
+    { name: 'Hollywood 12-Stair', ...ramp12(0) },
+    { name: 'Lower Campus Quad (East)', ...quadRamp(0) },
+  ];
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 8, z: -4, h: -.5 };
 }
 
-// ------------------------------------------------------------------ 6. CARLSBAD GAP
+// ------------------------------------------------------------------ 6. CARLSBAD GAP (Carlsbad, CA)
 function buildCarlsbad(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hSchool = () => 5.8 + rnd() * 2.2, hBack = () => 7 + rnd() * 3;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 142, i++) {
-    zones.push({ top: z, bot: z - 142, hw: i % 2 === 0 ? 24 : 28, gap: 24 });
-  }
-  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 16, d0: 22 });
-
-  // Opening right at spawn: The legendary Carlsbad Gap (wide 11-stair sidewalk gap between tan-brick walls!)
-  H.carlsbadGap(0, 944);
-  // Campus brick banks, lunch tables & stair kinks below
-  H.add('wallride', -15, 906, { h: 2.8, ang: 58, len: 12 }, Math.PI);
-  H.add('wallride', 15, 906, { h: 2.8, ang: 58, len: 12 }, 0);
-  H.embBlocks(0, 902);
-
-  for (let z = 820, i = 0; z > -860; z -= 142, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.stairs(-9, z, -1, 9);
-      H.planter(9, z - 4, 20);
-      H.jersey('curve', 0, z - 36, 20, { bend: flip * 22, h0: .66 });
-      H.add('table', -flip * 10, z - 66, { len: 3.4, w: .95, h0: .74, ramp: 1, entry: .86 });
-      H.guardrail('kink', flip * 8, z - 66, 22, { h0: .82, h1: .44 });
-    } else {
-      H.carlsbadGap(0, z - 18);
-      H.planter(-16, z - 56, 18);
-      H.planter(16, z - 56, 18);
-    }
-  }
-  s.spots = [
-    { name: 'The Carlsbad Gap', x: 0, z: 978, h: 0 },
-    { name: 'Carlsbad 11-Stair Rail', x: -4.6, z: 978, h: 0 },
-    { name: 'Left Brick Hubba', x: -6.6, z: 978, h: 0 },
-    { name: 'Right Brick Hubba', x: 5.2, z: 978, h: 0 },
-    { name: 'Lower Brick Banks', x: 0, z: 924, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Carlsbad High School: flat upper lawn/patio (+2.4m, z >= 10) dropping across the 11-stair sidewalk gap (z = 10..2) to flat lower courtyard (0m)
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -50, x1: 50, z0: 2, z1: 10, z2: 64, h: 2.4, edge: 5 },
   ];
-  addSidewalk(s, rnd, () => 24);
+  // Tall wide snow drop-in ramp on the flat upper campus patio to launch CLEANLY over the entire 11-stair Carlsbad Gap!
+  const gapRamp = H.dropIn(0, 44, 0, { h: 5.4, len: 17, w: 13.0, deck: 3.5 });
+  // Signature Carlsbad Gap: crisp snow kicker launching over the 11-step concrete stairs between tan-brick campus walls!
+  H.lip(0, 16, 1.75, 29, 5.4, 0);
+  s.landmarks.push({ kind: 'carlsbadWalls', x: 0, z: 4 });
+  // Flanking 11-stair handrail & both tan-brick cheek hubbas
+  H.slide('rail', -4.6, 10, 8.5, { stairs: -1, h0: .88, h1: .80, ramp: 1, rampW: .9, entry: .94 });
+  H.slide('box', -6.6, 10, 8.5, { coping: true, eltoroWall: true, w: .52, h0: .56, h1: .44, ramp: 1, rampW: .9, entry: .62 });
+  H.slide('box', 5.2, 10, 9.5, { coping: true, eltoroWall: true, w: .56, h0: .54, h1: .44, ramp: 1, rampW: .9, entry: .60 });
+
+  // Lower campus quad cross-line (West -> East) with brick banks, campus tables & curved bench!
+  const lowerRamp = H.dropIn(-32, -20, Q90, { h: 4.5, len: 15, w: 4.8, deck: 3.5 });
+  H.add('table', -4, -20, { len: 3.4, w: .95, h0: .74, ramp: 1, entry: .86 }, Q90);
+  H.planter(8, -20, 16, Q90);
+  H.add('wallride', 28, -26, { h: 2.8, ang: 58, len: 12 }, 0);
+  H.add('wallride', -18, -6, { h: 2.7, ang: 56, len: 11 }, Math.PI);
+
+  // Coastal SoCal campus concrete walkways, parking street & chain-link fencing
+  s.plates.push(
+    { x: 0, z: 36, w: 78, d: 46, kind: 'conc', h: .04, col: [.92, .89, .83] },
+    { x: 0, z: -20, w: 82, d: 42, kind: 'conc', h: .04, col: [.88, .85, .80] },
+    { x: 0, z: -50, w: 120, d: 18, kind: 'asphalt', h: .02, stripe: true },
+  );
+  s.fences.push(
+    { x: -24, z: -41, len: 34, yaw: Q90, kind: 'chainlink', h: 1.8 },
+    { x: 24, z: -41, len: 34, yaw: Q90, kind: 'chainlink', h: 1.8 },
+  );
+  s.cars.push({ x: -26, z: -46, yaw: Q90 }, { x: -12, z: -46, yaw: Q90, van: true }, { x: 14, z: -46, yaw: Q90 }, { x: 28, z: -54, yaw: -Q90 });
+  // Low 1-story Carlsbad High tan-brick & Spanish clay-tile roof wings enclosing the courtyard!
+  const hLow = () => 5.6 + rnd() * 1.8, hBack = () => 6.5 + rnd() * 2.5;
+  H.enclose(rnd, { x0: -42, x1: 42, z0: -60, z1: 62 }, hLow, hBack, hBack, { w0: 15, d0: 20, streetGap: 18, open: { south: true } });
+  H.wallRow(-60, -60, 60, -60, 15, 6, hBack, 1, { side: -1, jitter: 2, rnd });
+  H.perimeterDress(rnd, { x0: -40, x1: 40, z0: -40, z1: 58 }, 15, .76);
+
+  s.spots = [
+    { name: 'The Carlsbad Gap', ...gapRamp(0) },
+    { name: 'Carlsbad 11-Stair Rail', ...gapRamp(-4.6) },
+    { name: 'Right Brick Hubba', ...gapRamp(5.2) },
+    { name: 'Lower Brick Quad (East)', ...lowerRamp(0) },
+  ];
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 8, z: -6, h: -.5 };
 }
 
-// ------------------------------------------------------------------ 7. EMBARCADERO (EMB)
+// ------------------------------------------------------------------ 7. EMBARCADERO / EMB (San Francisco, CA)
 function buildEmb(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hPlaza = () => 22 + rnd() * 30, hBack = () => 34 + rnd() * 44;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 144, i++) {
-    zones.push({ top: z, bot: z - 144, hw: i % 2 === 0 ? 26 : 22, gap: 20 });
-  }
-  H.frameDistrict(rnd, zones, hPlaza, hBack, { w0: 20, d0: 20 });
-  // San Francisco Embarcadero landmarks: Vaillancourt concrete fountain, Ferry Building clocktower & Transamerica Pyramid!
-  s.landmarks.push({ kind: 'vaillancourt', x: -19.5, z: 940 });
-  s.landmarks.push({ kind: 'ferryTower', x: 34, z: 890 });
-  s.landmarks.push({ kind: 'sfPyramid', x: -46, z: 830 });
-  s.landmarks.push({ kind: 'vaillancourt', x: 19.5, z: 654 });
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Justin Herman Plaza: completely FLAT red-brick paved waterfront plaza at the foot of Market St!
+  s.base.terraces = [];
+  // Iconic San Francisco Embarcadero landmarks in their real-world relative positions!
+  s.landmarks.push({ kind: 'vaillancourt', x: -22, z: 24 }); // Brutalist concrete Vaillancourt Fountain on north edge!
+  s.landmarks.push({ kind: 'ferryTower', x: 64, z: 0 }); // Ferry Building clocktower directly East across Embarcadero Blvd!
+  s.landmarks.push({ kind: 'sfPyramid', x: -78, z: 54 }); // Transamerica Pyramid rising in the NW Financial District skyline!
 
-  // Opening right at spawn: 3-tier EMB brick-and-concrete blocks + Gonz Gap + C-Block + 7-Stair!
-  H.embBlocks(0, 958);
-  H.lip(-12, 956, 1.65, 30, 4.8); // Gonz Gap!
-  H.slide('curve', 12, 956, 18, { emb: true, w: 1.0, h0: .54, h1: .54, bend: -28, entry: .68 }); // C-Block!
-  H.stairs(-10, 916, -1, 7); // EMB 7-Stair!
-  H.stairs(10, 916, 1, 7);
-  H.slide('box', 0, 892, 20, { emb: true, w: 1.75, h0: .64, h1: .64, entry: .76 });
+  // Drop-in #1 (North -> South): classic EMB Stacked Brick Blocks + Gonz Gap + Curved C-Block Ledge!
+  const mainRamp = H.dropIn(0, 44, 0, { h: 5.2, len: 16, w: 6.8, deck: 3.5 });
+  H.slide('box', -2.6, 16, 11, { emb: true, w: 1.65, h0: .48, h1: .48, entry: .58 }, 0);
+  H.slide('box', 0, 4, 12, { emb: true, w: 1.85, h0: .76, h1: .76, entry: .88 }, 0);
+  H.slide('box', 2.8, -9, 11, { emb: true, w: 1.65, h0: .56, h1: .56, entry: .68 }, 0);
 
-  for (let z = 824, i = 0; z > -860; z -= 144, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.slide('box', -11, z, 20, { emb: true, w: 1.5, h0: .54, h1: .54, entry: .66 });
-      H.slide('box', 11, z - 8, 20, { emb: true, w: 1.5, h0: .68, h1: .68, entry: .80 });
-      H.guardrail('kink', 0, z - 24, 22, { h0: .82, h1: .44 });
-      H.add('wallride', flip * 19, z - 54, { h: 2.9, ang: 58, len: 12 }, flip > 0 ? 0 : Math.PI);
-      H.stairs(-flip * 8, z - 62, -flip, 8);
-    } else {
-      H.embBlocks(0, z - 6);
-      H.lip(-12, z - 12, 1.7, 30, 4.8);
-      H.guardrail('curve', 12, z - 14, 18, { bend: -26, h0: .58 });
-      H.stairs(-9, z - 60, -1, 7);
-    }
-  }
+  // Drop-in #2 (North-East -> South): iconic Curved EMB C-Block Ledge!
+  const cRamp = H.dropIn(16, 44, 0, { h: 4.6, len: 16, w: 4.4, deck: 3.5 });
+  H.slide('curve', 16, 16, 18, { emb: true, w: 1.0, h0: .54, h1: .54, bend: -28, entry: .66 }, 0);
+
+  // Drop-in #3 (West -> East facing the Ferry Building clocktower!): Gonz Gap & EMB 7-Stair waterfront line!
+  const eastRamp = H.dropIn(-42, -28, Q90, { h: 5.0, len: 16, w: 6.0, deck: 3.5 });
+  H.lip(-14, -28, 1.65, 30, 4.8, Q90); // Gonz Gap!
+  H.stairs(10, -28, -1, 7, 1.05, Q90); // EMB 7-Stair!
+  H.slide('box', 24, -22, 12, { emb: true, w: 1.5, h0: .58, h1: .58, entry: .70 }, Q90);
+
+  // Red-brick Justin Herman Plaza + wide Embarcadero Blvd & Market St asphalt with crosswalks
+  s.plates.push(
+    { x: 0, z: 2, w: 84, d: 76, kind: 'brick', h: .04, curb: true, col: [1.02, .88, .78] },
+    { x: 50, z: 0, w: 18, d: 120, kind: 'asphalt', h: .02, stripe: true }, // The Embarcadero Blvd
+    { x: 0, z: -48, w: 120, d: 18, kind: 'asphalt', h: .02, stripe: true }, // Market Street
+    { x: 50, z: -20, w: 14, d: 6, kind: 'asphalt', h: .03, crosswalk: true },
+    { x: -12, z: -48, w: 6, d: 14, kind: 'asphalt', h: .03, crosswalk: true },
+  );
+  s.cars.push(
+    { x: 46, z: -34, yaw: 0 }, { x: 46, z: -6, yaw: 0, taxi: true }, { x: 46, z: 22, yaw: 0, van: true },
+    { x: -24, z: -44, yaw: Q90 }, { x: 14, z: -44, yaw: Q90, taxi: true },
+  );
+  // 360° Embarcadero Center high-rises framing West, North, South — East bayfront stays open behind the Ferry Building toward SF Bay!
+  const hPlaza = () => 24 + rnd() * 24, hMid = () => 34 + rnd() * 34, hFar = () => 42 + rnd() * 48;
+  H.enclose(rnd, { x0: -54, x1: 68, z0: -58, z1: 58 }, hPlaza, hMid, hFar, { w0: 18, d0: 18, streetGap: 18, openAll: { east: true } });
+  H.perimeterDress(rnd, { x0: -41, x1: 40, z0: -35, z1: 38 }, 18, .66);
+
   s.spots = [
-    { name: 'EMB Stacked Blocks', x: -3.2, z: 978, h: 0 },
-    { name: 'Gonz Gap', x: -12, z: 978, h: 0 },
-    { name: 'C-Block Ledge', x: 12, z: 978, h: 0 },
-    { name: 'EMB 7-Stair', x: -10, z: 936, h: 0 },
-    { name: 'Lower Waterfront', x: 0, z: 846, h: 0 },
+    { name: 'EMB Stacked Blocks', ...mainRamp(-2.6) },
+    { name: 'C-Block Curved Ledge', ...cRamp(0) },
+    { name: 'Gonz Gap to Ferry Building (East)', ...eastRamp(0) },
+    { name: 'Center Block Manual Pad', ...mainRamp(0) },
   ];
-  addSidewalk(s, rnd, () => 24);
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 10, z: -12, h: -.8 };
 }
 
-// ------------------------------------------------------------------ 8. OSLO DOUBLE-KINK
+// ------------------------------------------------------------------ 8. OSLO DOUBLE-KINK (Oslo / Helsinki)
 function buildOsloKink(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hTown = () => 11 + rnd() * 5, hBack = () => 13 + rnd() * 6;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 130, i++) {
-    zones.push({ top: z, bot: z - 130, hw: i % 2 === 0 ? 20 : 24, gap: 18, sideGable: i % 2 === 1 });
-  }
-  H.frameDistrict(rnd, zones, hTown, hBack, { w0: 16, d0: 13 });
-  for (let z = 964; z > -860; z -= 65) s.garlands.push({ x: 0, z, w: 38 });
-
-  // Opening right at spawn: Iconic Nordic 3-Flight Stone Hillside Staircase with Double-Kink Iron Handrail!
-  H.osloKink(0, 944);
-  H.stall(-12, 948, 9);
-  H.quay(12, 946, 18);
-  // Lower Nordic old-town double-kink & harbor quay line
-  H.wharfRail('curve', -7, 898, 18, { bend: 22, h0: .54 });
-  H.quay(8, 896, 20);
-  H.bench(-12, 876);
-
-  for (let z = 836, i = 0; z > -860; z -= 130, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.quay(-flip * 9, z, 20);
-      H.stall(flip * 10, z - 8, 9.5);
-      H.wharfRail('kink', 0, z - 24, 22, { kinks: 2, h0: 1.25, h1: .45 });
-      H.add('wallride', -flip * 16, z - 56, { h: 2.8, ang: 58, len: 11 }, flip < 0 ? 0 : Math.PI);
-      H.add('roof', flip * 10, z - 62, { len: 11, h0: 1.45, w: .65, ramp: 1, entry: 1.6 });
-    } else {
-      H.osloKink(0, z - 24);
-      H.stall(-13, z - 16, 9);
-      H.quay(13, z - 18, 18);
-    }
-  }
-  s.spots = [
-    { name: 'Oslo Double-Kink Rail', x: 0, z: 978, h: 0 },
-    { name: 'Left Granite Hubba', x: -2.85, z: 978, h: 0 },
-    { name: 'Right Granite Hubba', x: 2.85, z: 978, h: 0 },
-    { name: 'Nordic Market Quay', x: 12, z: 974, h: 0 },
-    { name: 'Lower Triple-Kink', x: 0, z: 730, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Nordic hillside winter street spot: flat upper residential street (+4.2m, z >= 18) -> 3-flight stone stairs (z = 18..0) -> flat harbor square (0m)
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -48, x1: 48, z0: 0, z1: 18, z2: 64, h: 4.2, edge: 5 },
   ];
-  addSidewalk(s, rnd, () => 20);
+  // Compact snow roll-in ramp on the upper Nordic street feeding the iconic 3-flight double-kink!
+  const topRamp = H.dropIn(0, 44, 0, { h: 3.4, len: 14, w: 8.6, deck: 3.5 });
+  // Signature 3-Flight Nordic Granite Staircase (18m run, 4.2m real drop!) + Double-Kink Iron Handrail + Flanking Granite Hubbas!
+  H.slide('kink', 0, 18, 18, { multiStair: true, kinks: 2, stairSpan: [-2.4, 2.4], w: .11, h0: .88, h1: .82, ramp: 1, rampW: .95, entry: .94 });
+  for (const u of [-2.85, 2.85]) H.slide('kink', u, 18, 18, { coping: true, kinks: 2, w: .46, h0: .54, h1: .44, ramp: 1, rampW: .9, entry: .60 });
+
+  // Lower harbor square cross-line (East -> West under glowing festoon lights, clear of the double-kink run-out!)
+  const quayRamp = H.dropIn(34, -28, -Q90, { h: 4.6, len: 15, w: 4.8, deck: 3.5 });
+  H.quay(10, -28, 12, -Q90);
+  H.wharfRail('curve', -12, -28, 13, { bend: 24, h0: .56, ramp: 1, entry: .68 }, -Q90);
+  H.stall(-16, -6, 9, 0);
+  H.stall(16, -6, 9, 0);
+  H.add('wallride', -30, -34, { h: 2.8, ang: 58, len: 11 }, Math.PI);
+  H.bench(-12, 22, 0); H.bench(12, 22, 0);
+
+  // Warm crisscrossing overhead Scandinavian festoon string lights over both upper street & lower square!
+  s.garlands.push(
+    { x: 0, z: 32, w: 46, yaw: 0 }, { x: 0, z: 10, w: 46, yaw: 0 },
+    { x: 0, z: -12, w: 54, yaw: .22 }, { x: 0, z: -26, w: 54, yaw: -.22 },
+  );
+  // Dark winter Scandinavian cobblestone street & harbor square paving
+  s.plates.push(
+    { x: 0, z: 38, w: 62, d: 38, kind: 'pave', h: .04 },
+    { x: 0, z: -18, w: 72, d: 38, kind: 'pave', h: .04, curb: true },
+    { x: 0, z: -46, w: 96, d: 14, kind: 'asphalt', h: .02 },
+  );
+  s.cars.push({ x: -24, z: -44, yaw: Q90 }, { x: 18, z: -44, yaw: -Q90, van: true });
+  // 360° Scandinavian neoclassical apartment blocks enclosing the hillside & harbor square
+  const hTown = () => 12 + rnd() * 5, hMid = () => 14 + rnd() * 6, hFar = () => 15 + rnd() * 7;
+  H.enclose(rnd, { x0: -38, x1: 38, z0: -54, z1: 58 }, hTown, hMid, hFar, { w0: 15, d0: 14, streetGap: 14, props: { sideGable: true } });
+  H.perimeterDress(rnd, { x0: -36, x1: 36, z0: -36, z1: 54 }, 18, .46);
+
+  s.spots = [
+    { name: 'Oslo Double-Kink Rail', ...topRamp(0) },
+    { name: 'Left Granite Hubba', ...topRamp(-2.85) },
+    { name: 'Right Granite Hubba', ...topRamp(2.85) },
+    { name: 'Harbor Quay Line (West)', ...quayRamp(0) },
+  ];
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 7, z: -6, h: -.5 };
 }
 
-// ------------------------------------------------------------------ 9. SHIBUYA BATTLESHIP
+// ------------------------------------------------------------------ 9. SHIBUYA BATTLESHIP (Tokyo, Japan)
 function buildShibuyaBattleship(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hMain = () => 18 + rnd() ** 1.6 * 38, hBack = () => 28 + rnd() ** 1.4 * 58;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 136, i++) {
-    zones.push({ top: z, bot: z - 136, hw: i % 2 === 0 ? 28 : 22, gap: 20 });
-  }
-  H.frameDistrict(rnd, zones, hMain, hBack, { w0: 18, d0: 14 });
-  for (let z = 924; z > -840; z -= 136) s.skywalks.push({ z, x: 0, span: 28 });
-  s.landmarks.push({ kind: 'shibuya109', x: -34, z: 912 });
-  s.landmarks.push({ kind: 'shibuya109', x: 34, z: 640 });
-  for (let z = 846, i = 0; z > -860; z -= 272, i++) {
-    s.arches.push({ x: i % 2 ? 12 : -12, z, w: 18, col: i % 6 });
-    s.crossings.push(z + 10);
-  }
-
-  // Opening right at spawn: Battleship double-kink hubba & Tokyo Metro double-kink rail!
-  H.battleship(-2.6, 954, 1);
-  H.planter(-14, 956, 18, .12);
-  H.guardrail('curve', 14, 954, 19, { bend: -68, h0: .60, entry: .76 }); // Shibuya C-Rail!
-  H.add('wallride', -21, 910, { h: 2.9, ang: 60, len: 12 }, Math.PI);
-  H.planter(10, 906, 18, -.14);
-  H.bench(-12, 886);
-
-  for (let z = 830, i = 0; z > -860; z -= 136, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.guardrail('curve', -flip * 10, z, 19, { bend: flip * 70, h0: .62, entry: .78 });
-      H.planter(flip * 10, z - 4, 18);
-      H.add('wallride', -flip * 16, z - 36, { h: 2.9, ang: 60, len: 12 }, flip < 0 ? 0 : Math.PI);
-      H.guardrail('kink', flip * 4, z - 46, 22, { kinks: 2, h0: 1.25, h1: .44 });
-      H.bench(-flip * 8, z - 74);
-    } else {
-      H.battleship(-2.6, z - 8, 1);
-      H.planter(-14, z - 10, 18);
-      H.guardrail('rainbow', 14, z - 16, 18, { rise: 1.3, h0: .46 });
-      H.add('wallride', 21, z - 56, { h: 2.9, ang: 60, len: 12 }, 0);
-    }
-  }
-  s.spots = [
-    { name: 'Battleship Hubba', x: 0, z: 978, h: 0 },
-    { name: 'Metro Double-Kink', x: -2.6, z: 978, h: 0 },
-    { name: 'Shibuya C-Rail', x: 14, z: 978, h: 0 },
-    { name: 'Overpass Wallride', x: -19, z: 936, h: 0 },
-    { name: 'Lower Scramble Plaza', x: 0, z: 716, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real sunken Tokyo urban plaza: upper metro concourse (+3.0m, z >= 16) -> Battleship & Metro stairs (z = 16..0) -> flat Shibuya Scramble square (0m)
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -52, x1: 52, z0: 0, z1: 16, z2: 64, h: 3.0, edge: 5 },
   ];
-  addSidewalk(s, rnd, () => 24);
+  // Iconic Shibuya 109 curved cylindrical neon corner tower + glazed pedestrian skywalk + glowing Yokocho izakaya alley arch!
+  s.landmarks.push({ kind: 'shibuya109', x: -42, z: -32 });
+  s.skywalks.push({ x: 0, z: -4, span: 44, yaw: 0 });
+  s.arches.push({ x: 34, z: -18, w: 16, col: 0, yaw: Q90 });
+  s.arches.push({ x: -34, z: 22, w: 16, col: 1, yaw: Q90 });
+
+  // Drop-in #1 (Upper Metro Concourse -> South): launches right onto Battleship brutalist concrete double-kink & Metro rail!
+  const topRamp = H.dropIn(-1.2, 42, 0, { h: 3.6, len: 15, w: 7.2, deck: 3.5 });
+  H.slide('kink', -2.6, 16, 16, { kinks: 2, subway: 1, stairs: 1, w: .12, h0: .92, h1: .82, ramp: 1, rampW: .95, entry: .98 });
+  H.slide('kink', 0, 16, 16, { kinks: 2, battleship: true, w: .96, h0: .72, h1: .46, ramp: 1, rampW: 1.0, entry: .78 });
+
+  // Drop-in #2 (West Shibuya Scramble Square -> East): launches across the zebra crosswalks onto the iconic Shibuya C-Rail & LED Planter!
+  const cRamp = H.dropIn(-38, -24, Q90, { h: 4.8, len: 16, w: 5.2, deck: 3.5 });
+  H.guardrail('curve', -10, -24, 19, { bend: -62, h0: .60, entry: .74 }, Q90); // Shibuya C-Rail!
+  H.planter(-12, -33, 16, Q90);
+  H.add('wallride', 24, -30, { h: 2.9, ang: 60, len: 12 }, 0);
+  H.planter(14, 34, 14, 0);
+  H.bench(-16, 22, 0);
+
+  // Shibuya Scramble wet asphalt intersection + iconic multi-direction white zebra crosswalks + granite station concourse
+  s.plates.push(
+    { x: 0, z: 38, w: 80, d: 44, kind: 'gran', h: .04, col: [.78, .80, .84] },
+    { x: 0, z: -20, w: 86, d: 44, kind: 'asphalt', h: .03 },
+    { x: -16, z: -20, w: 12, d: 7, kind: 'asphalt', h: .035, crosswalk: true },
+    { x: 14, z: -20, w: 12, d: 7, kind: 'asphalt', h: .035, crosswalk: true },
+    { x: 0, z: -34, w: 16, d: 7, kind: 'asphalt', h: .035, crosswalk: true, yaw: .35 },
+  );
+  s.cars.push(
+    { x: -24, z: -38, yaw: Q90, taxi: true }, { x: -12, z: -38, yaw: Q90, van: true },
+    { x: 18, z: -38, yaw: -Q90 }, { x: 28, z: -38, yaw: -Q90, van: true },
+  );
+  // 360° Dense neon Tokyo commercial skyline enclosing all 4 sides of the plaza!
+  const hMain = () => 18 + rnd() ** 1.4 * 26, hMid = () => 28 + rnd() * 34, hFar = () => 36 + rnd() * 48;
+  H.enclose(rnd, { x0: -44, x1: 44, z0: -46, z1: 60 }, hMain, hMid, hFar, { w0: 17, d0: 14, streetGap: 14 });
+  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -40, z1: 56 }, 18, .48);
+
+  s.spots = [
+    { name: 'Battleship Hubba', ...topRamp(1.2) },
+    { name: 'Metro Double-Kink', ...topRamp(-1.4) },
+    { name: 'Shibuya C-Rail', ...cRamp(0) },
+    { name: 'LED Granite Planter', ...cRamp(-9.5) },
+  ];
+  // Give LED Granite Planter its own aligned roll-in spot on the wide C-Rail ramp? Better: widen cRamp or place dedicated ramp at z = -10!
+  const planRamp = H.dropIn(-38, -33, Q90, { h: 4.5, len: 15, w: 4.2, deck: 3.5 });
+  s.spots[3] = { name: 'LED Granite Planter', ...planRamp(0) };
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 9, z: -8, h: -.5 };
 }
 
-// ------------------------------------------------------------------ 10. QUEBEC BRIDGE
+// ------------------------------------------------------------------ 10. QUEBEC BRIDGE (Vieux-Québec, Canada)
 function buildQuebecBridge(s, p) {
-  const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hTown = () => 10 + rnd() * 4.5, hBack = () => 12 + rnd() * 6;
-  const zones = [];
-  for (let z = 992, i = 0; z > -900; z -= 130, i++) {
-    zones.push({ top: z, bot: z - 130, hw: i % 2 === 0 ? 18 : 22, gap: 18 });
-  }
-  H.frameDistrict(rnd, zones, hTown, hBack, { w0: 15, d0: 13 });
-  s.landmarks.push({ kind: 'chateauTurret', x: 30, z: 904 });
-  s.landmarks.push({ kind: 'chateauTurret', x: -30, z: 644 });
-  for (let z = 964; z > -860; z -= 65) s.garlands.push({ x: 0, z, w: 36 });
-
-  // Opening right at spawn: Iconic Arched Stone Footbridge Rainbow -> Stone Wallride-to-Downrail -> Old-Town Kinks!
-  H.bridgeArch(0, 956, 18);
-  H.quay(-10, 956, 20);
-  H.stall(10, 954, 9);
-  H.add('wallride', -12.5, 916, { h: 3.0, ang: 58, len: 12 }, Math.PI);
-  H.wharfRail('kink', -6.5, 902, 20, { kinks: 2, h0: 1.18, h1: .44 });
-  H.stairs(8, 912, 1, 9);
-
-  for (let z = 836, i = 0; z > -860; z -= 130, i++) {
-    const flip = i % 2 ? -1 : 1;
-    if (i % 2 === 0) {
-      H.add('roof', -flip * 9, z, { len: 11, h0: 1.5, w: .65, ramp: 1, entry: 1.66 });
-      H.quay(flip * 9, z - 4, 22);
-      H.add('wallride', -flip * 15, z - 44, { h: 3.0, ang: 58, len: 12 }, flip < 0 ? 0 : Math.PI);
-      H.wharfRail('kink', flip * 4, z - 50, 20, { kinks: 2, h0: 1.25, h1: .45 });
-    } else {
-      H.bridgeArch(0, z - 6, 18);
-      H.quay(-10.5, z - 8, 20);
-      H.stall(10.5, z - 10, 9);
-      H.stairs(-7, z - 54, -1, 9);
-      H.wharfRail('curve', 7, z - 54, 18, { bend: -20, h0: .54 });
-    }
-  }
-  s.spots = [
-    { name: 'Stone Bridge Rainbow', x: 0, z: 978, h: 0 },
-    { name: 'Wallride to Downrail', x: -10.5, z: 942, h: 0 },
-    { name: 'Granite Quay Ledge', x: -10, z: 978, h: 0 },
-    { name: 'Old-Town Stairset', x: 8, z: 936, h: 0 },
-    { name: 'Lower Bridge Span', x: 0, z: 726, h: 0 },
+  const rnd = rng(p.seed), H = spotHelpers(s);
+  // Real Vieux-Québec winter street spot: upper rampart cobblestone terrace (+3.4m, z >= 14) -> sunken stone passage -> flat Petit-Champlain square (0m, z <= -2)
+  s.base.terraces = [
+    { kind: 'slopeZ', x0: -46, x1: 46, z0: -2, z1: 14, z2: 60, h: 3.4, edge: 5 },
   ];
-  addSidewalk(s, rnd, () => 18);
+  // Towering Château Frontenac rising dramatically above the upper rampart terrace!
+  s.landmarks.push({ kind: 'chateauTurret', x: 34, z: 30 });
+
+  // Drop-in #1 (Upper Rampart Street -> South): drops across the iconic Arched Stone Footbridge Rainbow into Petit-Champlain!
+  const topRamp = H.dropIn(0, 42, 0, { h: 3.8, len: 15, w: 5.2, deck: 3.5 });
+  H.slide('rainbow', 0, 14, 18, { bridgeArch: true, w: .66, h0: .46, rise: 1.85, ramp: 1, rampW: 1.0, entry: .62 }, 0);
+
+  // Drop-in #2 (Lower Petit-Champlain Square, East -> West, clear of the Stone Bridge landing run-out!)
+  const sqRamp = H.dropIn(30, -28, -Q90, { h: 4.6, len: 15, w: 5.4, deck: 3.5 });
+  H.quay(10, -28, 12, -Q90);
+  H.wharfRail('kink', -14, -28, 13, { kinks: 2, h0: 1.05, h1: .44, ramp: 1, entry: 1.15 }, -Q90);
+  H.add('wallride', -31, -36, { h: 3.0, ang: 58, len: 12 }, Math.PI);
+  H.add('roof', 12, 18, { len: 10, h0: 1.45, w: .62, ramp: 1, entry: 1.6 }, 0);
+  H.stairs(-12, 14, -1, 10, .1, 0);
+  H.stall(-16, -6, 9, 0);
+  H.stall(18, -6, 9, 0);
+
+  // Warm Old Quebec festoon string lights crisscrossing the historic square
+  s.garlands.push(
+    { x: 0, z: 30, w: 42, yaw: 0 }, { x: 0, z: 6, w: 44, yaw: .18 },
+    { x: 0, z: -14, w: 48, yaw: -.2 }, { x: 0, z: -28, w: 48, yaw: .15 },
+  );
+  // Historic Old Quebec winter cobblestone terraces & iron rampart fencing
+  s.plates.push(
+    { x: 0, z: 36, w: 56, d: 36, kind: 'pave', h: .04 },
+    { x: 0, z: -20, w: 68, d: 38, kind: 'pave', h: .04, curb: true },
+  );
+  s.fences.push(
+    { x: -14, z: 15, len: 14, yaw: Q90, kind: 'iron', h: 1.4 },
+    { x: 14, z: 15, len: 14, yaw: Q90, kind: 'iron', h: 1.4 },
+  );
+  // 360° 17th-century Old Quebec cut-stone townhouses with verdigris-copper pitched roofs
+  const hTown = () => 10.5 + rnd() * 4.5, hMid = () => 12 + rnd() * 5, hFar = () => 14 + rnd() * 6;
+  H.enclose(rnd, { x0: -36, x1: 36, z0: -44, z1: 56 }, hTown, hMid, hFar, { w0: 15, d0: 13, streetGap: 12 });
+  H.perimeterDress(rnd, { x0: -34, x1: 34, z0: -38, z1: 52 }, 17, .42);
+
+  // Dedicated secondary drop-ins on the upper terrace for the Old-Town Stairset & Bistro Roof!
+  const stRamp = H.dropIn(-12, 40, 0, { h: 3.4, len: 14, w: 4.2, deck: 3.5 });
+  const roofRamp = H.dropIn(12, 44, 0, { h: 4.2, len: 15, w: 4.2, deck: 3.5 });
+  s.spots = [
+    { name: 'Stone Bridge Rainbow', ...topRamp(0) },
+    { name: 'Granite Quay & Kinks (West)', ...sqRamp(0) },
+    { name: 'Old-Town Stairset', ...stRamp(0) },
+    { name: 'Bistro Roof Ridge', ...roofRamp(0) },
+  ];
+  s.spawn = { ...s.spots[0] };
+  s.menuSpot = { x: 8, z: -8, h: -.5 };
 }
 
 const BUILDERS = {
@@ -647,11 +726,12 @@ export function parkSpec(p, night = !!p.night) {
   const loc = key(p, night);
   const s = {
     v: 1, id: 'park-' + p.id, park: p.id, theme: p.theme, street: p.street, name: p.name,
-    base: { type: 'gen', loc, seed: p.seed, steep: p.pitch, grade: 220, bumps: .25, bowl: 1.6 },
-    rough: 0, powder: .25, ice: .03, groom: { width: 0, smooth: 2 }, trees: { density: 0 },
-    env: { hour: night ? 22 : 10, night, cloud: night ? .86 : .72, haze: night ? 3.2 : 2.2, snow: night ? .55 : .38, wind: 1.5, seed: p.seed / 100 },
-    spawn: { x: 0, z: 978, h: 0 }, features: [],
-    blocks: [], crossings: [], posts: [], tracks: [], skywalks: [], arches: [], garlands: [], landmarks: [], spots: []
+    base: { type: 'gen', loc, seed: p.seed, spot: true, elev: p.elev ?? 30, horizon: p.horizon || 'flat-city', terraces: [], steep: 0, grade: 0, bumps: 0, bowl: 0 },
+    rough: 0, powder: .22, ice: .03, groom: { width: 0, smooth: 2 }, trees: { density: 0 },
+    env: { hour: night ? 22 : 11, night, cloud: night ? .82 : .58, haze: night ? 2.6 : 1.8, snow: night ? .48 : .22, wind: 1.2, seed: p.seed / 100 },
+    spawn: { x: 0, z: 42, h: 0 }, menuSpot: { x: 8, z: -6, h: -.5 }, features: [],
+    blocks: [], crossings: [], posts: [], tracks: [], skywalks: [], arches: [], garlands: [], landmarks: [],
+    plates: [], fences: [], cars: [], sidewalk: [], spots: []
   };
   BUILDERS[p.id](s, p);
   return s;

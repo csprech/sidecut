@@ -51,12 +51,18 @@ export class Field {
     this.svPass.uniforms.uCity.value = !!blocks;
     // Keep snow elevation intact. Only visibility and bounce rays intersect the city volume.
     for (const b of blocks || []) {
-      const x0 = Math.round((b.x + 512 - b.w/2)/2), x1 = Math.round((b.x + 512 + b.w/2)/2);
-      const z0 = Math.round((b.z + 1024 - b.d/2)/2), z1 = Math.round((b.z + 1024 + b.d/2)/2);
-      for (let j = Math.max(0,z0); j < Math.min(z1,FH); j++) for (let i = x0; i < x1; i++) {
-        const k = 4*(j*FW+i);
-        A[k+2] = Math.round(b.h*2);
-        A[k+3] = b.row < 2 ? 200 : 0;
+      const yaw = b.yaw || 0, s = Math.sin(yaw), c = Math.cos(yaw), hw = b.w / 2, hd = b.d / 2;
+      const rx = Math.abs(c) * hw + Math.abs(s) * hd, rz = Math.abs(s) * hw + Math.abs(c) * hd;
+      const x0 = Math.max(0, Math.floor((b.x + 512 - rx) / 2)), x1 = Math.min(FW, Math.ceil((b.x + 512 + rx) / 2));
+      const z0 = Math.max(0, Math.floor((b.z + 1024 - rz) / 2)), z1 = Math.min(FH, Math.ceil((b.z + 1024 + rz) / 2));
+      for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
+        if (yaw) {
+          const dx = i * 2 + 1 - 512 - b.x, dz = j * 2 + 1 - 1024 - b.z;
+          if (Math.abs(dx * c + dz * s) > hw || Math.abs(-dx * s + dz * c) > hd) continue;
+        }
+        const k = 4 * (j * FW + i);
+        A[k + 2] = Math.min(255, Math.round(b.h * 2));
+        A[k + 3] = b.row < 2 ? 200 : 0;
       }
     }
     this.treeTex.needsUpdate = true;

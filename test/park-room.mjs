@@ -34,15 +34,15 @@ try {
     return [offered, localStorage.getItem(key) === saved];
   }), [false, true]);
   await host.evaluate(() => app.pause());
-  await host.evaluate(() => g.addSpawn(0, 975, 0));
+  await host.evaluate(() => g.addSpawn(0, 40, 0));
   await menu(host, 'Start a line');
   await host.getByRole('button', { name: 'Shibuya C-Rail' }).click();
-  await host.waitForFunction(() => g.mode === 'ride' && Math.abs(g.rider.p.x - 14) < 1);
+  await host.waitForFunction(() => g.mode === 'ride' && Math.abs(g.rider.p.z + 24) < 1);
   await host.waitForFunction(() => g.rider.rail?.owner.p.guardrail, null, { timeout: 20000 });
   assert.deepEqual(await host.evaluate(() => {
     g.drop();
-    return [g.rider.p.x, g.marker, g.spawns.length, g.spec.spawn.x];
-  }), [14, null, 1, 0], 'Retry the selected line without deleting the saved marker or changing the default');
+    return [Math.round(g.rider.p.x), Math.round(g.rider.p.z), g.marker, g.spawns.length, g.spec.spawn.x];
+  }), [-36, -24, null, 1, 0], 'Retry the selected line without deleting the saved marker or changing the default');
   await host.evaluate(() => app.pause());
   await menu(host, 'Start a line');
   await host.getByRole('button', { name: 'Battleship Hubba' }).click();
@@ -65,12 +65,12 @@ try {
   assert.equal((await details(guest))[1], 1);
   // Clear before the delayed save fires. Reloading must keep only the marker.
   assert.deepEqual(await guest.evaluate(async () => {
-    g.addSpawn(-11.5, 978, 0);
-    g.spec.features.push({ t: 'kicker', x: 4, z: 800, r: 0, p: {}, dug: 1 });
+    g.addSpawn(-10, 40, 0);
+    g.spec.features.push({ t: 'kicker', x: 4, z: -18, r: 0, p: {}, dug: 1 });
     app.saveSoon();
     await app.clearWork();
     return [app.worked, g.marker?.x, g.spec.base.loc];
-  }), [false, -11.5, 'park-brooklyn-banks-night']);
+  }), [false, -10, 'park-brooklyn-banks-night']);
   assert.equal(errs, 0);
   console.log('Famous spots starts, late join and host map change passed.');
 } finally { await end(); }

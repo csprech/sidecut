@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27, crystal: 28 };
+export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27, crystal: 28, urban: 29, masonry: 30 };
 
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.x = []; this.k = 0; this.h0 = null; }
@@ -101,7 +101,7 @@ const BUILT_V = `${POSE} uniform float uTime; uniform vec3 uCam; attribute vec3 
  vec4 w = M*vec4(p, 1.); vec3 N = flies ? n : mat3(M)*n; if (over > 0.) built(w.xyz, N, uTime, over); vA = 1.;
  if (tx.w > 0.){ float d = distance(uCam, w.xyz), want = d*uPxl*.55; if (want > tx.w){ vA = tx.w/want; w.xyz += normalize(N)*(want - tx.w); } } // a bar thinner than a pixel is drawn a pixel wide and lets that much of what is behind it through (after E. Persson, "Phone-wire AA")
  vP = w.xyz; vN = N; vC = color; vR = k == 5. ? vec2(rm.x, 0.) : rm; vT = tx; gl_Position = projectionMatrix*viewMatrix*w; }`;
-const BUILT_F = /* glsl */`varying vec3 vP, vN, vC; varying vec4 vT; varying vec2 vR; varying float vA; uniform sampler2D uSigns, uLive, uLiveE, uStore, uUpper; uniform float uSnowLoad, uBias, uMs; uniform vec2 uWind;
+const BUILT_F = /* glsl */`varying vec3 vP, vN, vC; varying vec4 vT; varying vec2 vR; varying float vA; uniform sampler2D uSigns, uLive, uLiveE, uStore, uUpper, uUrban, uUrbanM; uniform float uSnowLoad, uBias, uMs; uniform vec2 uWind;
 float ignB(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }
 float nz(vec2 p){ return texture2D(uNoise, p).r; }
 // Hot-dip galvanised steel after some winters: zinc turns to a dull grey skin of carbonate that no longer mirrors the sky, crystals as large as a coin show through it, water leaves streaks down it, rust comes from the edges and the welds, and rime grows where the wind blows from
@@ -196,6 +196,43 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     glow = wall*inside*(.2+.5*lamp);
     ro = mix(.24,.79,frame); me = 0.;
   }
+  else if (k == 29) {
+    // Regional architectural facade atlas (SoCal school, Art Deco/civic limestone, Barcelona Raval, Old Quebec/Nordic stone).
+    vec2 tile = vT.yz/vec2(3.,3.);
+    vec2 tex = vR*.5 + .006 + fract(tile)*.488;
+    vec3 wall = textureGrad(uUrban, tex, u1/vec2(6.,6.), u2/vec2(6.,6.)).rgb;
+    float lum = dot(wall, vec3(.299, .587, .114));
+    float darkGlass = 1. - smoothstep(.05, .17, lum);
+    float warmPane = smoothstep(.03, .14, wall.r - wall.b) * smoothstep(.42, .08, lum);
+    float lamp = hash1(floor(vT.yz) + floor(vP.xz*.037)*11.);
+    vec3 tint = mix(vec3(1.), vC*1.28, .42);
+    alb = wall * tint * 1.18;
+    // Crisp architectural relief from texture luminance gradient
+    float gx = dFdx(lum), gy = dFdy(lum);
+    N = normalize(N - (T*gx + B*gy)*near*1.8*(1. - darkGlass*.8));
+    vec3 refl = skyLod(reflect(-V, N), 3.)*(.04 + .22*pow(1. - sat(dot(N, V)), 4.));
+    float nightGlow = mix(.14, .88, uStreet.y) * (.35 + .65*step(.44, lamp));
+    glow = darkGlass*refl + (vec3(1., .68, .34)*warmPane + vec3(.95, .74, .44)*darkGlass*step(.58, lamp)*.32)*nightGlow;
+    ro = mix(.82, .18, darkGlass); me = 0.;
+  }
+  else if (k == 30) {
+    // Seamless architectural construction material atlas: (0,1) brick, (1,1) poured concrete, (0,0) dressed granite, (1,0) winter cobble/plaza pavers.
+    vec2 uv = fract(vT.yz * .28);
+    vec2 tex = vR*.5 + .008 + uv*.484;
+    vec3 matC = textureGrad(uUrbanM, tex, u1*.14, u2*.14).rgb;
+    float lum = dot(matC, vec3(.299, .587, .114));
+    float varN = nz(vP.xz*.11 + vP.y*.09);
+    alb = matC * vC * (.94 + .24*varN);
+    float gx = dFdx(lum), gy = dFdy(lum);
+    N = normalize(N - (T*gx + B*gy)*near*2.6);
+    float cobble = step(.5, vR.x) * step(vR.y, .5);
+    float gran = step(vR.x, .5) * step(vR.y, .5);
+    ro = cobble > .5 ? mix(.62, .22, smoothstep(.26, .48, lum)) : gran > .5 ? mix(.58, .36, lum) : mix(.86, .62, lum);
+    me = 0.;
+    // Keep exposed paving/brick/concrete readable with patchy winter frost & windblown snow rather than total whiteout
+    float frost = smoothstep(.78, .96, N.y) * smoothstep(.52, .86, nz(vP.xz*.19 + .4)*.65 + nz(vP.xz*.63)*.35 + (uSnowLoad - .55)*.35);
+    sn = frost * (cobble > .5 ? .34 : .48);
+  }
   else if (k == 24 || k == 25){
     // Use the UV derivatives from before the material branches. At distance,
     // fade fine strokes into the average light of one panel, never neighbouring
@@ -209,7 +246,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     alb = vC*ink*.32; glow = vC*(ink*2.55 + (k==25 ? .18 : .055)); me = 0.; ro = .68;
   }
   if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); if (me > .3){ steel(alb, ro, me, N, sn, near, T, B, u, v, max(fw, d*.0012)); } } }
-  if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22 && k != 28){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
+  if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22 && k != 28 && k != 30){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
   #ifndef MIP
   if (al < .25 && uMs > .5){ if (al*4. <= ignB(gl_FragCoord.xy)) discard; al = .26; } // less than one of the four samples: some of the pixels get one, the rest none
   if (al < .99){ if (uMs < .5 || al < .02){ if (al <= ignB(gl_FragCoord.xy)) discard; al = 1.; } }
@@ -217,18 +254,19 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), 1., sv, am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
   if (sn > .003){ float a = nz(vP.xz*.9), b = nz(vP.xz*2.7 + vP.y); vec3 S = normalize(N + vec3(a - .5, 0., b - .5)*.35); c = mix(c, snowLit(vP, S, N, V, d, sv, am, 1., .6, vec3(1.)), sn); }
   gl_FragColor = vec4(applyFog(c, vP), al); }`;
-const uStore = { value: null }, uUpper = { value: null };
+const uStore = { value: null }, uUpper = { value: null }, uUrban = { value: null }, uUrbanM = { value: null };
 export async function loadStreets() {
-  if (uStore.value && uUpper.value) return;
+  if (uStore.value && uUpper.value && uUrban.value && uUrbanM.value) return;
   const load = async (uniform, name) => {
+    if (uniform.value) return;
     const map = await new THREE.TextureLoader().loadAsync('./assets/img/' + name + '.webp');
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     uniform.value = map;
   };
-  await Promise.all([load(uStore,'storefronts'), load(uUpper,'upper-floors')]);
+  await Promise.all([load(uStore,'storefronts'), load(uUpper,'upper-floors'), load(uUrban,'urban-facades'), load(uUrbanM,'urban-materials')]);
 }
-export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad'), ...own, uStore, uUpper, uSigns: { value: signs() } } });
+export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad'), ...own, uStore, uUpper, uUrban, uUrbanM, uSigns: { value: signs() } } });
 export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uNoise', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
  #ifdef USE_INSTANCING
  M = M*instanceMatrix;
