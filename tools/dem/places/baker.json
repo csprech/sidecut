@@ -1,0 +1,1 @@
+{"lat": 48.8558, "lon": -121.6585, "bearing": 28.0, "play": "usgs", "mid": "usgs", "snow": {"depth": 4.2, "stick": 60, "bury": 3, "wind": 220, "flute": 0.1, "cornice": 1, "least": 0.6}, "far": "cop30,tiles", "land": {"box": [-4096, -4096, 6144, 4096]}, "stand": true}

@@ -47,7 +47,7 @@ export const LOCATIONS = {
     },
   },
   niseko: {
-    name: 'Niseko', region: 'Hokkaido, Japan', elev: [978, 437], level: 1, blurb: 'Storm-day birch and bottomless powder. Slash, butter and find pillows between the trees.',
+    name: 'Niseko', own: true, region: 'Hokkaido, Japan', elev: [978, 437], level: 1, blurb: 'Storm-day birch and bottomless powder. Slash, butter and find pillows between the trees.',
     lat: 42.87, spec: {
       groom: { width: 0, smooth: 60, x0: 0 }, rough: 1.5, powder: .98, ice: 0, trees: { density: .62, line: 1400, size: .85 }, spawn: { z: 1000 },
       env: { hour: 11.5, cloud: .84, haze: 6, wind: 2.2, snow: .85, seed: .35 },

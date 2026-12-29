@@ -84,7 +84,7 @@ export const VENUES = place => ({
       layout: place(scatter(47, [[838, 480, 31, [S, R, C, P, R], 58], [440, 0, 30, [P, S, C, B, R], 44], [-40, -860, 40, [P, C, B, G, S], 26]])) },
   },
   aspen: {
-    name: 'Buttermilk, X Games Aspen', set: 'x', region: 'Colorado, USA', elev: [2527, 2403], level: 2, lat: 39.2,
+    name: 'Buttermilk, X Games Aspen', own: true, set: 'x', region: 'Colorado, USA', elev: [2527, 2403], level: 2, lat: 39.2,
     blurb: 'Home of the winter X Games since 2002. A 173 m SuperPipe with 6.7 m walls, the slopestyle line, Big Air and Knuckle Huck.',
     ...venue([
       style({ x: 25, z: 420, deg: 0, w: 40, top: [[18, 23], [150, 13.4]], out: [72, 5], jumps: [{ len: 88, deg: 13.6, h: 3, ang: 31, gap: 17, u: -8, w: 8, side: [{ h: 2.2, ang: 27, gap: 12, u: 9, w: 6 }] }, { len: 90, deg: 15.6, h: 3.4, ang: 32, gap: 19, u: -8, w: 8, side: [{ h: 2.6, ang: 29, gap: 15, u: 9, w: 6 }] }, { len: 92, deg: 15.4, h: 3.7, ang: 32, gap: 20 }], runs: [{ name: 'Slopestyle', sub: '518 m. Three rail sections, then three jumps', end: 478, hits: 6 }],

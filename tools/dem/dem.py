@@ -7,6 +7,7 @@ Sources, finest first:
   usgs    3DEP 1 m lidar, then the 10 m model, USA, public domain
   nz      LINZ 1 m lidar, then 8 m, New Zealand, CC BY 4.0
   canada  HRDEM mosaic, 1 m lidar where it was flown (c) Government of Canada (NRCan), Open Government Licence - Canada
+  austria ALS DTM 1 m, Austria (c) BEV, CC BY 4.0
   gsi     1 m, 5 m and 10 m models, Japan (c) Geospatial Information Authority of Japan
   arctic  ArcticDEM v4.1 2 m: everything north of 60 N, all of Alaska, Greenland and Kamchatka. Polar Geospatial Center, CC BY 4.0
   rema    REMA v2 2 m, Antarctica. Polar Geospatial Center, CC BY 4.0
@@ -20,7 +21,7 @@ from rasterio.io import MemoryFile
 from rasterio.warp import transform
 from rasterio.enums import Resampling
 from rasterio.windows import Window
-from scipy.ndimage import map_coordinates, distance_transform_edt
+from scipy.ndimage import map_coordinates, distance_transform_edt, binary_dilation
 
 CACHE = os.environ.get('DEM_CACHE', os.path.join(os.path.dirname(__file__), '..', 'cache', 'dem')); os.makedirs(CACHE, exist_ok=True)
 os.environ.setdefault('GDAL_DISABLE_READDIR_ON_OPEN', 'EMPTY_DIR'); os.environ.setdefault('GDAL_HTTP_MAX_RETRY', '4'); os.environ.setdefault('GDAL_HTTP_RETRY_DELAY', '1')
@@ -93,19 +94,19 @@ def swiss(lo, la, res):
         if p: out.append(p)
     return out
 
-def wms(url, crs, make, lim=2000):
+def wms(url, crs, make, lim=2000, rim=0):  # rim: cells next to a hole that the server has mixed with it and that are wrong
     def f(lo, la, res):
         r = max(1., res); x0, y0, x1, y1 = box(crs, lo, la, 20); x0, y0 = math.floor(x0 / r) * r, math.floor(y0 / r) * r; W, H = int((x1 - x0) / r) + 2, int((y1 - y0) / r) + 2; out = []
         for j in range(0, H, lim):
             for i in range(0, W, lim):
                 w, h = min(lim, W - i) + 3, min(lim, H - j) + 3; b = fetch(url + urllib.parse.urlencode(make(x0 + i * r, y0 + j * r, x0 + (i + w) * r, y0 + (j + h) * r, w, h)))
                 try:
-                    with MemoryFile(b) as m, m.open() as d: a = clean(d.read(1), d.nodata); out.append(Patch(a, rasterio.transform.from_bounds(x0 + i * r, y0 + j * r, x0 + (i + w) * r, y0 + (j + h) * r, a.shape[1], a.shape[0]), crs))
+                    with MemoryFile(b) as m, m.open() as d: a = clean(d.read(1), d.nodata); a = np.where(binary_dilation(~np.isfinite(a), iterations=rim), np.nan, a) if rim else a; out.append(Patch(a, rasterio.transform.from_bounds(x0 + i * r, y0 + j * r, x0 + (i + w) * r, y0 + (j + h) * r, a.shape[1], a.shape[0]), crs))
                 except rasterio.errors.RasterioIOError: print('no data', b[:200])
         return out
     return f
 norway = wms('https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833?', 'EPSG:25833', lambda a, b, c, d, w, h: {'service': 'WCS', 'version': '1.0.0', 'request': 'GetCoverage', 'coverage': 'nhm_dtm_topo_25833', 'crs': 'EPSG:25833', 'bbox': f'{a},{b},{c},{d}', 'width': w, 'height': h, 'format': 'GeoTIFF'})
-_ign = lambda layer: wms('https://data.geopf.fr/wms-r/wms?', 'EPSG:2154', lambda a, b, c, d, w, h: {'SERVICE': 'WMS', 'VERSION': '1.3.0', 'REQUEST': 'GetMap', 'LAYERS': layer, 'STYLES': '', 'CRS': 'EPSG:2154', 'BBOX': f'{a},{b},{c},{d}', 'WIDTH': w, 'HEIGHT': h, 'FORMAT': 'image/geotiff'})
+_ign = lambda layer: wms('https://data.geopf.fr/wms-r/wms?', 'EPSG:2154', lambda a, b, c, d, w, h: {'SERVICE': 'WMS', 'VERSION': '1.3.0', 'REQUEST': 'GetMap', 'LAYERS': layer, 'STYLES': '', 'CRS': 'EPSG:2154', 'BBOX': f'{a},{b},{c},{d}', 'WIDTH': w, 'HEIGHT': h, 'FORMAT': 'image/geotiff'}, rim=4)
 ign = _ign('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'); ign2 = _ign('ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES')
 
 def tiled(url, dec):  # web map tiles
@@ -161,6 +162,9 @@ def canada(lo, la, res):
     j = json.loads(fetch(f'https://datacube.services.geo.ca/stac/api/collections/hrdem-mosaic-1m/items?bbox={lo.min():.5f},{la.min():.5f},{lo.max():.5f},{la.max():.5f}&limit=20') or b'{"features":[]}')
     return [p for p in (cog(i['assets']['dtm']['href'], box('EPSG:3979', lo, la, 30), step=max(1, int(res))) for i in j['features']) if p]
 
+def austria(lo, la, res):  # sheets of 50 x 50 km in the European grid
+    b = box('EPSG:3035', lo, la, 30); H = 50000; return [p for y in range(int(b[1] // H), int(b[3] // H) + 1) for x in range(int(b[0] // H), int(b[2] // H) + 1) if (p := cog(f'https://data.bev.gv.at/download/ALS/DTM/20230915/ALS_DTM_CRS3035RES50000mN{y * H}E{x * H}.tif', b, step=max(1, int(res))))]
+
 def cop30(lo, la, res):
     out = []
     for a in range(math.floor(la.min()), math.floor(la.max()) + 1):
@@ -169,7 +173,7 @@ def cop30(lo, la, res):
             if p: out.append(p)
     return out
 
-SOURCES = {'swiss': swiss, 'ign': ign, 'ign2': ign2, 'norway': norway, 'usgs': usgs, 'nz': nz, 'gsi': gsi, 'canada': canada, 'arctic': pgc('arcticdem', 'EPSG:3413', 4000000, 'v4.1'), 'rema': pgc('rema', 'EPSG:3031', 3000000, 'v2.0'), 'cop30': cop30, 'tiles': tilesOne}
+SOURCES = {'swiss': swiss, 'austria': austria, 'ign': ign, 'ign2': ign2, 'norway': norway, 'usgs': usgs, 'nz': nz, 'gsi': gsi, 'canada': canada, 'arctic': pgc('arcticdem', 'EPSG:3413', 4000000, 'v4.1'), 'rema': pgc('rema', 'EPSG:3031', 3000000, 'v2.0'), 'cop30': cop30, 'tiles': tilesOne}
 
 def grid(sources, lat, lon, E, N, res):
     """Heights at E, N (metres east and north of lat, lon), taking each source where the ones before have a hole. Seams are blended over 12 cells."""
