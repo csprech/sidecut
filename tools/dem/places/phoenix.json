@@ -1,1 +1,1 @@
-{"lat": 37.579163974243755, "lon": 128.32255570039322, "bearing": 20.62954943336058, "play": "cop30", "mid": "cop30,tiles", "far": "cop30,tiles", "snow": {"depth": 1.0, "stick": 48, "bury": 1.4, "wind": 310, "flute": 0, "cornice": 0, "least": 0.6}, "stand": true}
+{"lat": 37.579163974243755, "lon": 128.32255570039322, "bearing": 20.62954943336058, "play": "cop30", "mid": "cop30,tiles", "far": "cop30,tiles", "snow": {"depth": 1.0, "stick": 48, "bury": 1.4, "wind": 310, "flute": 0, "cornice": 0, "least": 0.6}, "stand": true, "land": {"box": [-4096, -4096, 4096, 4096]}}

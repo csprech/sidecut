@@ -95,7 +95,7 @@ export const VENUES = place => ({
     ], { rough: .7, powder: .4, ice: .16, trees: { density: .42, line: 3300, size: .95 }, env: { hour: 14.6, cloud: .2, haze: .8, wind: 1, snow: 0, seed: .11 } }),
   },
   livigno: {
-    name: 'Livigno, Milano Cortina 2026', set: 'oly', region: 'Lombardy, Italy', elev: [1980, 1815], level: 2, lat: 46.54,
+    name: 'Livigno, Milano Cortina 2026', own: true, set: 'oly', region: 'Lombardy, Italy', elev: [1980, 1815], level: 2, lat: 46.54,
     blurb: 'The snow park on the Mottolino side of the valley. Slopestyle, halfpipe and big air at their official sizes, all finishing side by side.',
     ...venue([
       style({ x: 0, z: 445, deg: 0, w: 44, y0: 1980, top: [[16, 24], [200, 17.5]], out: [73, 6], jumps: [{ len: 108, deg: 15.45, h: 3.6, ang: 32, gap: 21, u: -9, w: 8, side: [{ h: 2.9, ang: 29, gap: 17, u: 10, w: 7 }] }, { len: 114, deg: 13.4, h: 4, ang: 33, gap: 22, u: -9, w: 8, side: [{ h: 3.3, ang: 30, gap: 18, u: 10, w: 7 }] }, { len: 118, deg: 14.2, h: 4.4, ang: 33, gap: 24, w: 10 }], runs: [{ name: 'Slopestyle', sub: '650 m, 165 m drop. Three rail sections, then three jumps', end: 596, hits: 6 }],
@@ -105,7 +105,7 @@ export const VENUES = place => ({
     ], { rough: .7, powder: .4, ice: .14, trees: { density: .22, line: 2150, size: .9 }, env: { hour: 8.8, cloud: .14, haze: .8, wind: 1, snow: 0, seed: .27 } }),
   },
   genting: {
-    name: 'Genting Snow Park, Beijing 2022', set: 'oly', region: 'Zhangjiakou, China', elev: [2054, 1874], level: 3, lat: 40.96,
+    name: 'Genting Snow Park, Beijing 2022', own: true, set: 'oly', region: 'Zhangjiakou, China', elev: [2054, 1874], level: 3, lat: 40.96,
     blurb: 'The course with its own Great Wall. A watchtower to slide in the second section, two angled kickers, then a five metre final jump.',
     ...venue([
       style({ x: 0, z: 425, deg: 0, w: 48, y0: 2054, top: [[16, 24], [95, 20], [135, 16.6]], out: [70, 5], jumps: [{ len: 112, deg: 14.6, h: 3.4, ang: 32, gap: 19, u: -10, w: 7, skew: 12, side: [{ h: 3.4, ang: 32, gap: 19, u: 10, w: 7, skew: -12 }] }, { len: 116, deg: 14.8, h: 3.8, ang: 32, gap: 21, w: 8, also: [['quarter', -24, -18, { h: 4.2, ang: 72, w: 9 }, -28], ['quarter', -24, 18, { h: 4.2, ang: 72, w: 9 }, 28]] }, { len: 120, deg: 13.9, h: 5, ang: 35, gap: 21, w: 10 }], runs: [{ name: 'Slopestyle', sub: 'Three rail sections behind the wall, then three jumps', end: 632, hits: 6 }],
@@ -117,7 +117,7 @@ export const VENUES = place => ({
     ], { rough: .8, powder: .22, ice: .26, trees: { density: .3, line: 2400, size: .75 }, env: { hour: 8.9, cloud: .06, haze: .9, wind: 3.4, snow: 0, seed: .83 } }),
   },
   phoenix: {
-    name: 'Phoenix Park, PyeongChang 2018', set: 'oly', region: 'Gangwon, South Korea', elev: [856, 693], level: 2, lat: 37.58,
+    name: 'Phoenix Park, PyeongChang 2018', own: true, set: 'oly', region: 'Gangwon, South Korea', elev: [856, 693], level: 2, lat: 37.58,
     blurb: 'Sections with a choice at every turn, and jumps with side takeoffs that throw you across the fall line. Cold, dry, firm snow.',
     ...venue([
       style({ x: 200, z: 385, deg: 0, w: 46, y0: 856, top: [[16, 24], [200, 15.6]], out: [84, 6], jumps: [{ len: 120, deg: 15.2, h: 3.5, ang: 32, gap: 20, u: 9, w: 8, side: [{ h: 3.3, ang: 31, gap: 18, u: -11, w: 7, skew: 10 }] }, { len: 124, deg: 13, h: 3.9, ang: 33, gap: 21, u: -9, w: 8, side: [{ h: 3.4, ang: 31, gap: 18, u: 11, w: 7, skew: -10 }] }, { len: 126, deg: 13.7, h: 4.6, ang: 34, gap: 23, w: 10 }], runs: [{ name: 'Slopestyle', sub: '690 m, 163 m drop. Three rail sections, then three jumps', end: 640, hits: 6 }],
@@ -126,7 +126,7 @@ export const VENUES = place => ({
     ], { rough: .8, powder: .28, ice: .24, trees: { density: .5, line: 1500, size: .8 }, env: { hour: 8.7, cloud: .1, haze: 1.1, wind: 2.6, snow: 0, seed: .57 } }),
   },
   rosa: {
-    name: 'Rosa Khutor, Sochi 2014', set: 'oly', region: 'Krasnodar Krai, Russia', elev: [1190, 1043], level: 2, lat: 43.65,
+    name: 'Rosa Khutor, Sochi 2014', own: true, set: 'oly', region: 'Krasnodar Krai, Russia', elev: [1190, 1043], level: 2, lat: 43.65,
     blurb: 'Where slopestyle made its Olympic debut. Three rail sections and three kickers that grow on the way down, in soft Caucasus snow.',
     ...venue([
       style({ x: -90, z: 325, deg: -12.7, w: 44, y0: 1190, top: [[16, 24], [180, 13.6]], out: [74, 5.5], jumps: [{ len: 112, deg: 15.6, h: 3.2, ang: 31, gap: 18 }, { len: 116, deg: 13.2, h: 3.9, ang: 33, gap: 21 }, { len: 120, deg: 14.3, h: 4.6, ang: 34, gap: 24, w: 10 }], runs: [{ name: 'Slopestyle', sub: '635 m, 147 m drop. Three rail sections, then three jumps', end: 588, hits: 6 }],

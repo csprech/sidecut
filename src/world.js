@@ -24,7 +24,7 @@ export const LOCATIONS = {
     },
   },
   laax: {
-    name: 'Laax', region: 'Graubünden, Switzerland', elev: [2245, 1704], level: 2, blurb: 'A 180 m superpipe cut into the Crap Sogn Gion side, then a freestyle line to the valley.',
+    name: 'Laax', own: true, region: 'Graubünden, Switzerland', elev: [2245, 1704], level: 2, blurb: 'A 180 m superpipe cut into the Crap Sogn Gion side, then a freestyle line to the valley.',
     lat: 46.83, spec: {
       groom: { width: 62, smooth: 60, x0: 0 }, rough: .8, powder: .35, ice: .22, trees: { density: .5, line: 1960, size: 1 }, markers: true, lift: { x: -84 }, spawn: { z: 992 },
       env: { hour: 15, cloud: .3, haze: .9, wind: 1, snow: 0, seed: .52 },
@@ -36,7 +36,7 @@ export const LOCATIONS = {
     },
   },
   whistler: {
-    name: 'Whistler Blackcomb', region: 'British Columbia, Canada', elev: [2000, 1475], level: 2, blurb: 'Late-day light over the Coast Range, cedar-dark trees and a park that keeps getting bigger.',
+    name: 'Whistler Blackcomb', own: true, region: 'British Columbia, Canada', elev: [2000, 1475], level: 2, blurb: 'Late-day light over the Coast Range, cedar-dark trees and a park that keeps getting bigger.',
     lat: 50.1, spec: {
       groom: { width: 48, smooth: 54, x0: 0 }, rough: 1, powder: .6, ice: .08, trees: { density: .85, line: 2050, size: 1.25 }, lift: { x: 66 }, spawn: { z: 880 },
       env: { hour: 15.4, cloud: .42, haze: 1.3, wind: 1.5, snow: 0, valley: .55, seed: .77 },

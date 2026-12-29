@@ -43,13 +43,14 @@ def unpack(b):
 # ---- the ground
 def axes(x0, z0, x1, z1, c): return np.meshgrid(np.arange(x0 + c / 2, x1, c), np.arange(z0 + c / 2, z1, c))
 def survey(id, P, off, x0, z0, x1, z1, c):
-    """Bare ground in blocks of 2 km, kept in the cache, so that a broken run goes on where it stopped."""
+    """Bare ground in blocks of 2 km, kept in the cache, so that a broken run goes on where it stopped. A survey that covers the field need not cover the whole mountain: where it ends, the sources of the wide land go on."""
+    src = ','.join(dict.fromkeys([*P['play'].split(','), *P['mid'].split(','), 'cop30']))
     out = np.zeros((int((z1 - z0) / c), int((x1 - x0) / c)), np.float32); B = int(2048 / c); key = f"{P['lat']:.4f}{P['lon']:.4f}{P['bearing']}{P['play']}"
     for j in range(0, out.shape[0], B):
         for i in range(0, out.shape[1], B):
             h, w = min(B, out.shape[0] - j), min(B, out.shape[1] - i); X, Z = axes(x0 + i * c - 32 * c, z0 + j * c - 32 * c, x0 + (i + w + 32) * c, z0 + (j + h + 32) * c, c); f = os.path.join(CACHE, 'land' + ring.hashlib.sha1(f'{key}{X[0, 0]}{Z[0, 0]}{w}{h}{c}'.encode()).hexdigest()[:18] + '.npy')
             if os.path.exists(f): g = np.load(f)
-            else: g = bake.heights(P, P['play'], X, Z, c, off).astype(np.float32); np.save(f, g); print(f'  {id} survey {j // B},{i // B}', flush=True)
+            else: g = bake.heights(P, src, X, Z, c, off).astype(np.float32); assert np.isfinite(g).all(), f'{id}: no survey at {i // B}, {j // B}'; np.save(f, g); print(f'  {id} survey {j // B},{i // B}', flush=True)
             out[j:j + h, i:i + w] = g[32:-32, 32:-32]
     return out
 
