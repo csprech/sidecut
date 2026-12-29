@@ -28,7 +28,7 @@ const M = 76, G = 9.81, BODY = .86, PACK = 430, BASE = .34; // rider with gear, 
 export const resist = (z, v, loose) => { const r = Math.min(360, lerp(240, 90, loose) * (1 + .7 * z)), a = 1 + 2 * z; return BASE * (r * PACK / (PACK - r) * v * v + lerp(9000, 1500, loose) * a * a) / M; };
 // How far the board can go into the snow of this place, measured straight into the slope, m, and how loose that snow is. Places with a survey know how much snow lies there, elsewhere only how powdery it is
 export function under(T, x, z, sf, ny, o = {}) {
-  const d = T.hit?.d, p = clamp(sf.powder), i = Math.floor(x + 512), j = Math.floor(z + 1024); o.loose = d ? d.soft ? .7 : 0 : sf.rock ? 0 : smooth(.28, .85, p);
+  const d = T.hit?.d, p = clamp(sf.powder), i = Math.floor(x + (T.ix ?? 512)), j = Math.floor(z + (T.iz ?? 1024)); o.loose = d ? d.soft ? .7 : 0 : sf.rock ? 0 : smooth(.28, .85, p);
   const q = d ? d.soft ? 1.1 : 0 : T.depthAt ? T.depthAt(x, z) : T.own && i >= 0 && j >= 0 && i < 1024 && j < 2048 ? T.own.snow[j * 1024 + i] * .02 : 1.3 * smooth(.25, 1, p); o.deep = o.loose > 0 ? Math.max(0, q - .04) * ny * smooth(0, .15, o.loose) : 0; return o;
 }
 // What a rider can still take once the legs are used up, as a part of what goes on a hard slope: down in a hole the board cannot slide away under the knock
@@ -80,7 +80,7 @@ export const rockWear = (sp, load, rock, dt) => rock > .3 && sp > .5 ? clamp(roc
 export const hidden = (cx, cz, d) => { if (d <= .04 || d >= .45) return false; const q = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453; return q - Math.floor(q) < smooth(.45, .14, d) * .32; };
 export function sharkAt(T, x, z, sf, sink, load, sp) {
   if (sp < 2.5 || sf.rock || sf.groom > .25 || T.hit || !(T.own || T.depthAt)) return null;
-  const i = Math.floor(x + 512), j = Math.floor(z + 1024), d = T.depthAt ? T.depthAt(x, z) : i >= 0 && j >= 0 && i < 1024 && j < 2048 ? T.own.snow[j * 1024 + i] * .02 : 2;
+  const i = Math.floor(x + (T.ix ?? 512)), j = Math.floor(z + (T.iz ?? 1024)), d = T.depthAt ? T.depthAt(x, z) : i >= 0 && j >= 0 && i < 1024 && j < 2048 ? T.own.snow[j * 1024 + i] * .02 : 2;
   if (d <= .04 || d >= .45) return null;
   const cx = Math.floor(x / 1.6), cz = Math.floor(z / 1.6); if (!hidden(cx, cz, d)) return null; // deterministic rock distribution in thin snowpack
   if (d - (.20 + sink + .10 * clamp(load, .5, 2.5)) > .05) return null; // riding light clears deeper tips

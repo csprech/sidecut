@@ -17,16 +17,16 @@ export function inSlot(o, x, z, out = {}) {
 const Q = {};
 // metres to take off at a spot. The wall is as steep as a grid of one metre can stand up, the rim a little rounded, a bridge sags
 export function dig(o, x, z) { const q = inSlot(o, x, z, Q); if (q.k < -3) return 0; const D = o.D * Math.min(1, 1.5 * (1 - (q.s / o.L) ** 2)) * (.75 + .5 * noise(q.s * .11, o.id * 1.7)), rim = q.w > .3 ? .10 * smooth(-1.5 / q.w, 0, q.k) : 0, hole = D * smooth(-.05, Math.min(.72, 1.35 / Math.max(q.w, .6)), q.k); return rim + lerp(Math.min(.12 * q.w + .05, .5) * smooth(-.1, .7, q.k), hole, q.open); }
-const box = o => { const r = Math.abs(o.bend) + o.w * 2.5 + 3, ex = Math.abs(o.c) * o.L + r, ez = Math.abs(o.s) * o.L + r; return [clamp(Math.floor(o.x - ex + PW / 2), 1, PW - 2), clamp(Math.floor(o.z - ez + PH / 2), 1, PH - 2), clamp(Math.ceil(o.x + ex + PW / 2), 1, PW - 2), clamp(Math.ceil(o.z + ez + PH / 2), 1, PH - 2)]; };
+const box = (T, o) => { const r = Math.abs(o.bend) + o.w * 2.5 + 3, ex = Math.abs(o.c) * o.L + r, ez = Math.abs(o.s) * o.L + r; return [clamp(Math.floor(o.x - ex + T.ix), 1, PW - 2), clamp(Math.floor(o.z - ez + T.iz), 1, PH - 2), clamp(Math.ceil(o.x + ex + T.ix), 1, PW - 2), clamp(Math.ceil(o.z + ez + T.iz), 1, PH - 2)]; };
 const deepOf = d => d > .7 ? 40 + 215 * clamp(d / 14) : 0; // what the picture reads: 0 outside, 40 at the rim, 255 fourteen metres down
 // called while the terrain is built, after the shore. A list in spec.crevasses goes before the one in slots.js; an empty one means none
 export function crevasses(T, spec) {
-  T.crevasses = []; T.abyss = null; const list = spec.crevasses ?? (spec.base?.type === 'real' ? SLOTS[spec.base.loc] : null); if (!list?.length) return; T.abyss = new Map(); T.crevasses = list.map(compile); const N = T.base, P = T.play, S = T.surf;
-  for (const o of T.crevasses) { const [i0, j0, i1, j1] = box(o), L = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = dig(o, i + .5 - PW / 2, j + .5 - PH / 2); if (d >= .02) L.push(j * PW + i, d); } for (let i = 0; i < L.length; i += 2) { const k = L[i], d = L[i + 1]; N[k] = P[k] -= d; if (d > .7) { S[k * 4 + 1] *= .15; S[k * 4 + 2] = 235; T.abyss.set(k, Math.max(T.abyss.get(k) || 0, deepOf(d))); } } }
+  T.crevasses = []; T.abyss = null; let list = spec.crevasses ?? (spec.base?.type === 'real' ? SLOTS[spec.base.loc] : null); if (!list?.length) return; if (spec.part) list = list.filter(([x, z]) => Math.abs(x - T.ox) < 505 && Math.abs(z - T.oz) < 1015); T.abyss = new Map(); T.crevasses = list.map(compile); const N = T.base, P = T.play, S = T.surf;
+  for (const o of T.crevasses) { const [i0, j0, i1, j1] = box(T, o), L = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = dig(o, i + .5 - T.ix, j + .5 - T.iz); if (d >= .02) L.push(j * PW + i, d); } for (let i = 0; i < L.length; i += 2) { const k = L[i], d = L[i + 1]; N[k] = P[k] -= d; if (d > .7) { S[k * 4 + 1] *= .15; S[k * 4 + 2] = 235; T.abyss.set(k, Math.max(T.abyss.get(k) || 0, deepOf(d))); } } }
 }
 // A bridge gives way. Returns what it takes for the ground to be drawn anew
 function fall(T, o, b) {
-  const [i0, j0, i1, j1] = box(o), was = [], S = T.surf, r = b.w * .5 + 3; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i + .5 - PW / 2, z = j + .5 - PH / 2; if ((x - b.x) ** 2 + (z - b.z) ** 2 < (r + o.w * 1.6) ** 2) was.push(j * PW + i, x, z, dig(o, x, z)); }
+  const [i0, j0, i1, j1] = box(T, o), was = [], S = T.surf, r = b.w * .5 + 3; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i + .5 - T.ix, z = j + .5 - T.iz; if ((x - b.x) ** 2 + (z - b.z) ** 2 < (r + o.w * 1.6) ** 2) was.push(j * PW + i, x, z, dig(o, x, z)); }
   b.whole = false; for (let i = 0; i < was.length; i += 4) { const k = was[i], d = dig(o, was[i + 1], was[i + 2]), e = d - was[i + 3]; if (e < .02) continue; T.play[k] -= e; T.base[k] -= e; if (d > .7) { S[k * 4 + 1] *= .15; S[k * 4 + 2] = 235; T.abyss.set(k, deepOf(d)); S[k * 4 + 3] = deepOf(d); } } T.holed?.(o, b);
 }
 // the slot somebody is over or in, within r metres of its rim, or null

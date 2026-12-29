@@ -8,7 +8,7 @@ export function frozenSnow(x, z, seed = 0) { const u = x * .8 - z * .6, v = x * 
 // Deterministic placement of icebergs (tabular slabs, sculpted spires, growlers) and sea-ice floes in open water.
 // Never puts ice on dry land, never overlaps shore or spawn, and respects lake masks (T.pool).
 export function placeIce(T, spec) {
-  T.bergs = []; T.floes = [];
+  T.bergs = []; T.floes = []; if (spec.part) return; // those of the place stand where they stand, whatever field you see them from
   const W = spec.water; if (!W || T.water === null || T.water === undefined || T.frozen) return;
   const ice = clamp(W.ice || 0, 0, 1); if (!(ice > .02)) return;
   const L = T.water, kind = W.kind || 'sea', lake = kind === 'lake';

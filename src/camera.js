@@ -132,7 +132,7 @@ export class FreeCam {
   constructor(cam) { this.cam = cam; this.p = new V3(); this.yaw = 0; this.pitch = -.35; this.v = new V3(); }
   from(cam) { this.p.copy(cam.position); cam.getWorldDirection(a); this.yaw = Math.atan2(a.x, -a.z); this.pitch = Math.asin(clamp(a.y, -1, 1)); this.v.set(0, 0, 0); }
   dir(o = a) { return o.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
-  move(f, r, u, spd, dt, T, min = .8) { const d = this.dir(new V3()), s = new V3(Math.cos(this.yaw), 0, Math.sin(this.yaw)); b.set(0, 0, 0).addScaledVector(d, f).addScaledVector(s, r); b.y += u; b.multiplyScalar(spd); this.v.lerp(b, 1 - Math.exp(-9 * dt)); this.p.addScaledVector(this.v, dt); this.p.x = clamp(this.p.x, -900, 900); this.p.z = clamp(this.p.z, -1400, 1500); this.p.y = Math.max(this.p.y, T.height(this.p.x, this.p.z) + min); }
+  move(f, r, u, spd, dt, T, min = .8) { const d = this.dir(new V3()), s = new V3(Math.cos(this.yaw), 0, Math.sin(this.yaw)); b.set(0, 0, 0).addScaledVector(d, f).addScaledVector(s, r); b.y += u; b.multiplyScalar(spd); this.v.lerp(b, 1 - Math.exp(-9 * dt)); this.p.addScaledVector(this.v, dt); this.p.x = clamp(this.p.x, (T.ox || 0) - 900, (T.ox || 0) + 900); this.p.z = clamp(this.p.z, (T.oz || 0) - 1400, (T.oz || 0) + 1500); this.p.y = Math.max(this.p.y, T.height(this.p.x, this.p.z) + min); }
   turn(dx, dy) { this.yaw += dx; this.pitch = clamp(this.pitch + dy, -1.5, 1.35); }
   apply(fov = 60, dt = .016) { const c = this.cam; c.position.copy(this.p); c.up.copy(UP); c.lookAt(b.copy(this.p).add(this.dir())); if (Math.abs(c.fov - fov) > .05) { c.fov = damp(c.fov, fov, 8, dt); c.updateProjectionMatrix(); } }
 }

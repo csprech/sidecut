@@ -4,11 +4,11 @@
 // The picture walks each line of sight through that layer. Solid noise, carried along with the cloud, breaks it up into billows; the sun is dimmed by the cloud on the way in, and light that went through many grains fills the shade
 // (M. Wrenninge et al., Oz: The Great and Volumetric, 2013). Drawn small, added up over some frames, then laid over the finished picture by depth.
 import * as THREE from 'three';
-import { G, material, use, fsq, pass, rt } from './shaders.js';
+import { G, AT, material, use, fsq, pass, rt } from './shaders.js';
 import { TS, BX } from '../avalanche.js';
 import { clamp } from '../util.js';
 const PW = 1024, PH = 2048, N = 256, KEEP = 16; // cells along the map, s that a place where snow slid is still looked after
-const HEAD = `uniform highp sampler2D uPlayH; float gH(vec2 p){ return textureLod(uPlayH, (p + vec2(${PW / 2}., ${PH / 2}.))/vec2(${PW}., ${PH}.), 0.).r; }\n`, M4 = () => ({ value: new THREE.Matrix4() }), V4 = () => ({ value: new THREE.Vector4() }), T0 = () => ({ value: null });
+const HEAD = AT + `uniform highp sampler2D uPlayH; float gH(vec2 p){ return textureLod(uPlayH, (p - uAt + vec2(${PW / 2}., ${PH / 2}.))/vec2(${PW}., ${PH}.), 0.).r; }\n`, M4 = () => ({ value: new THREE.Matrix4() }), V4 = () => ({ value: new THREE.Vector4() }), T0 = () => ({ value: null });
 
 export class Dust {
   constructor(e, sky) {
@@ -60,7 +60,7 @@ export class Dust {
   frame(S, dt, splat, wind, see) {
     if (!this.k) return; const F = this.fed; if (dt > 0 || !this.live) { this.t += dt; for (let q = 0; q < S.n; q++) { const s = S.live[q]; if (S.vm[s] > 2.4 && S.hm[s] > .02) { const k = S.bz[s] * BX + S.bx[s], f = F.get(k); if (f) f.t = this.t; else F.set(k, { t: this.t, y: S.b[s * TS * TS + 136], v: 0 }); } } }
     if (!F.size) { if (this.live) this.off(); return; } let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, X = 0, Z = 0, W = 0;
-    for (const [k, f] of F) { const a = this.t - f.t; if (a > KEEP) { F.delete(k); continue; } const x = k % BX * TS - PW / 2, z = Math.floor(k / BX) * TS - PH / 2, m = 5 + a * 1.6, dx = wind.x * a * .7, dz = wind.z * a * .7; x0 = Math.min(x0, x - m, x - m + dx); x1 = Math.max(x1, x + TS + m, x + TS + m + dx); z0 = Math.min(z0, z - m, z - m + dz); z1 = Math.max(z1, z + TS + m, z + TS + m + dz); y0 = Math.min(y0, f.y - 24); y1 = Math.max(y1, f.y + 28); const w = Math.exp(-a * .35); X += w * (x + 8); Z += w * (z + 8); W += w; }
+    for (const [k, f] of F) { const a = this.t - f.t; if (a > KEEP) { F.delete(k); continue; } const x = k % BX * TS + G.uAt.value.x - PW / 2, z = Math.floor(k / BX) * TS + G.uAt.value.y - PH / 2, m = 5 + a * 1.6, dx = wind.x * a * .7, dz = wind.z * a * .7; x0 = Math.min(x0, x - m, x - m + dx); x1 = Math.max(x1, x + TS + m, x + TS + m + dx); z0 = Math.min(z0, z - m, z - m + dz); z1 = Math.max(z1, z + TS + m, z + TS + m + dz); y0 = Math.min(y0, f.y - 24); y1 = Math.max(y1, f.y + 28); const w = Math.exp(-a * .35); X += w * (x + 8); Z += w * (z + 8); W += w; }
     if (!W) return this.off(); const r = this.r, cell = this.cell, half = N * cell / 2, cx = Math.round((X / W - half) / cell) * cell, cz = Math.round((Z / W - half) / cell) * cell, u = this.mSim.uniforms, O = this.uO.value; if (!this.o) { this.o = { x: cx, z: cz }; const c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setClearColor(0, 0); for (const t of this.s) { r.setRenderTarget(t); r.clear(true, false, false); } r.setClearColor(c, a); this.fresh = true; }
     if (dt > 0) { u.uP.value.set(this.o.x, this.o.z, 0, 0); const L = 6 * cell, to = (a, b) => Math.abs(b - a) > L ? a + Math.sign(b - a) * Math.min(Math.abs(b - a) - L * .5, Math.ceil(60 * dt / cell) * cell) : a; this.o.x = Math.round(to(this.o.x, cx) / cell) * cell; this.o.z = Math.round(to(this.o.z, cz) / cell) * cell; O.set(this.o.x, this.o.z, N * cell, 1 / (N * cell)); this.uT.value = this.t % 1300; splat(this.src, O); u.uWas.value = this.s[0].texture; u.uSrc.value = this.src.texture; u.uDt.value = Math.min(dt, .05); u.uCell.value = cell; u.uBlow.value.set(wind.x * .55, wind.z * .55); pass(r, this.mSim, this.s[1]); this.s.reverse(); this.dt = dt; } else this.dt = 0;
     this.uDust.value = this.s[0].texture; const y = this.mRay.uniforms, h = N * cell; y.uBox.value.set(Math.max(x0, this.o.x), Math.max(z0, this.o.z), Math.min(x1, this.o.x + h), Math.min(z1, this.o.z + h)); y.uBoxY.value.set(y0, y1); y.uSee.value.copy(see); y.uCell.value = cell; this.live = true; this.mesh.visible = true;

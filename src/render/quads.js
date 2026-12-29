@@ -3,6 +3,7 @@
 // Inside the 1 m play field, exact min/max bounds are kept in a 16 m pyramid so sculpted canyons, walls and jumps are never culled.
 // Squares that lie wholly inside a side of the view are not tested against that side again further down, and the nearest child comes first,
 // so that near ground is drawn before what it hides.
+// The squares are counted from the middle of the field; what comes in and goes out is in places on the mountain.
 import { PW, PH } from '../terrain.js';
 const CAP = 65536, OFF = [0, 8192, 10240, 10752, 10880, 10912], LW = [64, 32, 16, 8, 4, 2], PTOT = 10920;
 export class Quads {
@@ -50,7 +51,7 @@ export class Quads {
     let lo = 1e9, hi = -1e9;
     if (!purePlay) {
       const st = s > 2048 ? 12 : 4, x0 = x > -E ? x : -E, z0 = z > -E ? z : -E, dx = ((X < E ? X : E) - x0) / st, dz = ((Z < E ? Z : E) - z0) / st;
-      for (let i = 0; i <= st; i++) for (let j = 0; j <= st; j++) { const h = T.wide(x0 + dx * i, z0 + dz * j); if (h < lo) lo = h; if (h > hi) hi = h; }
+      for (let i = 0; i <= st; i++) for (let j = 0; j <= st; j++) { const h = T.wide(x0 + dx * i + T.ox, z0 + dz * j + T.oz); if (h < lo) lo = h; if (h > hi) hi = h; }
       const p = Math.min(s * .3, 260) + pad; lo -= p; hi += p;
     }
     if (inPlay) {
@@ -69,8 +70,8 @@ export class Quads {
   }
   // writes x, z, size and distance of the squares into `out` and returns how many there are. hy: height of the ground under the camera, foc: where the rider is, frustum: what is in view
   pick(out, T, eye, hy, foc, frustum, K, leaf, near, maxDist, pad) {
-    if (this.n > CAP - 16384) this.resetNodes(); if (T.play && this.pT !== T) this.bake(T); this.T = T; this.pad = pad; this.out = out; this.c = 0; this.ex = eye.x; this.ez = eye.z; this.ey2 = (eye.y - hy) * (eye.y - hy); this.fx = foc.x; this.fz = foc.z; this.K = K; this.leaf = leaf; this.near = near; this.far2 = maxDist * maxDist;
-    let m = 0; if (frustum) { const p = this.pl; for (let i = 0; i < 6; i++) { const q = frustum.planes[i], n = q.normal; p[i * 4] = n.x; p[i * 4 + 1] = n.y; p[i * 4 + 2] = n.z; p[i * 4 + 3] = q.constant; } m = 63; }
+    if (this.n > CAP - 16384) this.resetNodes(); if (T.play && this.pT !== T) this.bake(T); this.T = T; this.pad = pad; this.out = out; this.c = 0; const ox = this.ox = T.ox || 0, oz = this.oz = T.oz || 0; this.ex = eye.x - ox; this.ez = eye.z - oz; this.ey2 = (eye.y - hy) * (eye.y - hy); this.fx = foc.x - ox; this.fz = foc.z - oz; this.K = K; this.leaf = leaf; this.near = near; this.far2 = maxDist * maxDist;
+    let m = 0; if (frustum) { const p = this.pl; for (let i = 0; i < 6; i++) { const q = frustum.planes[i], n = q.normal; p[i * 4] = n.x; p[i * 4 + 1] = n.y; p[i * 4 + 2] = n.z; p[i * 4 + 3] = q.constant + n.x * ox + n.z * oz; } m = 63; }
     this.walk(-this.root / 2, -this.root / 2, this.root, 1, m); return this.c;
   }
   walk(x, z, s, b, m) {
@@ -82,6 +83,6 @@ export class Quads {
       const h = s / 2, cx = x + h, cz = z + h, q = (ex > cx ? 1 : 0) | (ez > cz ? 2 : 0); let k = b, one = 0; if (h >= 16 && (this.kid[b] || this.n < CAP - 4)) { k = this.kid[b]; if (!k) { k = this.kid[b] = this.n; this.n += 4; for (let i = k; i < k + 4; i++) { this.kid[i] = 0; this.lo[i] = NaN; } } one = 1; } // squares under 16 m share the bounds of the one above
       for (let i = 0; i < 4; i++) { const c = i ^ q; this.walk(c & 1 ? cx : x, c & 2 ? cz : z, h, k + c * one, m); } return;
     }
-    if (this.c < this.max) { const o = this.c++ * 4, a = this.out; a[o] = x; a[o + 1] = z; a[o + 2] = s; a[o + 3] = r; }
+    if (this.c < this.max) { const o = this.c++ * 4, a = this.out; a[o] = x + this.ox; a[o + 1] = z + this.oz; a[o + 2] = s; a[o + 3] = r; }
   }
 }

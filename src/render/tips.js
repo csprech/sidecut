@@ -20,13 +20,13 @@ export class Tips {
   load(T) { this.T = T; this.found.clear(); this.at = ''; }
   // the stones of one square: x, y, z, half its width; turned by, height, how long, snow on it; the slope there
   square(i, j) {
-    const T = this.T, o = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const cx = i * N + a, cz = j * N + b, x = (cx + .5) * CELL, z = (cz + .5) * CELL; if (Math.abs(x) > 505 || Math.abs(z) > 1015) continue; if (!hidden(cx, cz, .15)) continue; const d = T.depthAt(x, z); if (T.hit || !hidden(cx, cz, d) || (T.water ?? -1e9) > T.ground(x, z) - .3 || T.surface(x, z, this.s ||= {}).groom > .25 || this.s.rock) continue;
+    const T = this.T, o = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const cx = i * N + a, cz = j * N + b, x = (cx + .5) * CELL, z = (cz + .5) * CELL; if (T.beyond(x, z) > -8) continue; if (!hidden(cx, cz, .15)) continue; const d = T.depthAt(x, z); if (T.hit || !hidden(cx, cz, d) || (T.water ?? -1e9) > T.ground(x, z) - .3 || T.surface(x, z, this.s ||= {}).groom > .25 || this.s.rock) continue;
       const r = k => { const v = Math.sin(cx * 41.3 + cz * 17.9 + k * 7.7) * 9631.7; return v - Math.floor(v); }, X = x + (r(1) - .5) * .9, Z = z + (r(2) - .5) * .9, w = lerp(.15, .38, r(3) * r(3)) * lerp(1.1, .85, d / .45), G = (a, b) => T.ground(X + a, Z + b); o.push(X, G(0, 0) - .02, Z, w, r(4) * 6.28, lerp(.17, .08, d / .45) * (.7 + .6 * r(5)), .55 + .7 * r(6), lerp(.02, .28, d / .45), G(.4, 0) / .8 - G(-.4, 0) / .8, G(0, .4) / .8 - G(0, -.4) / .8); }
     return o;
   }
   tick() {
     const T = this.T; if (!T?.play || !this.on) { this.m.visible = false; return; } const c = this.e.cam.position, ci = Math.floor(c.x / SIDE), cj = Math.floor(c.z / SIDE), n = Math.ceil(FAR / SIDE), here = ci + ',' + cj; let fresh = 0, left = false; if (here === this.at) return; if (c.y - T.ground(c.x, c.z) > FAR) { this.m.visible = false; return; }
-    const L = []; for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) { const k = i * 4096 + j; let q = this.found.get(k); if (!q) { if (fresh >= NEW) { left = true; continue; } fresh++; this.found.set(k, q = this.square(i, j)); } if (q.length) L.push(q); }
+    const L = []; for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) { const k = i * 16384 + j; let q = this.found.get(k); if (!q) { if (fresh >= NEW) { left = true; continue; } fresh++; this.found.set(k, q = this.square(i, j)); } if (q.length) L.push(q); }
     if (left && !fresh) return; const [A, B, C] = this.b; let m = 0; for (const q of L) for (let k = 0; k < q.length && m < MAX; k += 10, m++) { for (let e = 0; e < 4; e++) { A.array[m * 4 + e] = q[k + e]; B.array[m * 4 + e] = q[k + 4 + e]; } C.array[m * 2] = q[k + 8]; C.array[m * 2 + 1] = q[k + 9]; }
     this.g.instanceCount = m; this.m.visible = m > 0; for (const b of this.b) { b.clearUpdateRanges(); b.addUpdateRange(0, m * b.itemSize); b.needsUpdate = true; } if (!left) this.at = here; if (this.found.size > 1500) this.found.clear();
   }

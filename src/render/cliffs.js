@@ -147,14 +147,14 @@ export function buildCliffRocks(T, stone, density = 1) {
   const hasRock = !!T.rock, surf = T.surf, spawn = T.spec?.spawn || { x: 0, z: 990 }, water = T.water;
   const cells = new Map(), cellSz = 192;
   const bucketAt = (x, z) => {
-    const cx = Math.floor((x + 512) / cellSz), cz = Math.floor((z + 1024) / cellSz), key = cx * 64 + cz;
+    const cx = Math.floor((x + T.ix) / cellSz), cz = Math.floor((z + T.iz) / cellSz), key = cx * 64 + cz;
     let b = cells.get(key);
     if (!b) cells.set(key, b = { P: [], N: [], K: [], X: [] });
     return b;
   };
   const blocked = (x, z) => {
-    if (Math.abs(x) > 492 || Math.abs(z) > 1002) return true;
-    const i = clamp(Math.floor(x + PW / 2), 0, PW - 1), j = clamp(Math.floor(z + PH / 2), 0, PH - 1);
+    if (T.beyond(x, z) > -20) return true;
+    const i = clamp(Math.floor(x + T.ix), 0, PW - 1), j = clamp(Math.floor(z + T.iz), 0, PH - 1);
     if (surf[(j * PW + i) * 4] > 18) return true;
     if (T.lines?.length && T.lineEdge(x, z) < 20) return true;
     if (Math.hypot(x - (spawn.x ?? 0), z - (spawn.z ?? 990)) < 22) return true;
@@ -162,11 +162,11 @@ export function buildCliffRocks(T, stone, density = 1) {
     if (near && near.some(o => (x - o.x) ** 2 + (z - o.z) ** 2 < (o.R + 7) ** 2)) return true;
     return false;
   };
-  const rnd = rng(1031 + Math.round((T.lat ?? 46) * 17)), step = 13 / Math.sqrt(Math.max(.35, density));
+  const seed = 1031 + Math.round((T.lat ?? 46) * 17), step = 13 / Math.sqrt(Math.max(.35, density));
   const dipX = stone.lean[0], dipZ = stone.lean[1];
   let nTalus = 0; const maxTalus = Math.round(280 * density);
-  for (let z = -986; z < 986; z += step) {
-    for (let x = -484; x < 484; x += step) {
+  for (let j = Math.ceil((T.oz - 986) / step); j * step < T.oz + 986; j++) {
+    for (let i = Math.ceil((T.ox - 484) / step); i * step < T.ox + 484; i++) { const x = i * step, z = j * step, rnd = rng(seed ^ Math.imul(i, 73856093) ^ Math.imul(j, 19349663)); // the stones of a square belong to it, whatever field it is seen from
       const px = x + (rnd() - .5) * step * .85, pz = z + (rnd() - .5) * step * .85;
       if (blocked(px, pz)) continue;
       const h = T.ground(px, pz);

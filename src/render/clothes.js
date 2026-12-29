@@ -147,7 +147,7 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     if (top) return mix(alb, uC2, max(smoothstep(.004, -.004, 1.315 + abs(L.x)*.16 - L.y)*(1. - m), m*step(a.x, .15))); return mix(alb, uC2, smoothstep(.70, .74, n0.x*sign(L.x))); }
 #ifdef GEAR
   vec3 mirrored(vec3 R, float sv, vec3 am){ // what a mirror sees from here: the sky, the real skyline, and below it lit snow and dark forest
-    vec2 d = normalize(R.xz + 1e-4); float top = -.05; for (int i = 0; i < 7; i++){ float s = 130.*pow(1.95, float(i)); vec2 q = uCam.xz + d*s; if (max(abs(q.x), abs(q.y)) < 4000.) top = max(top, (textureLod(uMidH, q/8192. + .5, 0.).r - vP.y)/s); }
+    vec2 d = normalize(R.xz + 1e-4); float top = -.05; for (int i = 0; i < 7; i++){ float s = 130.*pow(1.95, float(i)); vec2 q = uCam.xz - uAt + d*s; if (max(abs(q.x), abs(q.y)) < 4000.) top = max(top, (textureLod(uMidH, q/8192. + .5, 0.).r - vP.y)/s); }
     float el = R.y/max(length(R.xz), .05), n = textureLod(uNoise, vec2(atan(d.y, d.x)*2.2282, .31 + clamp(el, -1., 1.)*3.1), 0.).r, wood = smoothstep(.25, .62, n)*.7; vec3 snowy = .80*(uSunCol*max(uSun.y, .05)/PI*mix(.55, 1., sv) + am), far = mix(snowy, snowy*vec3(.10, .13, .13), wood*smoothstep(-.45, -.02, el - top)); far = mix(far, shAmb(vec3(0., 1., 0.))*.9, .25*smoothstep(-.5, 0., el - top)); return mix(far, skyLod(vec3(R.x, max(R.y, .01), R.z), .5), smoothstep(-.012, .012, el - top - (n - .5)*.03)); }
 #endif
   void main(){ int k = int(vQ.x + .5), m = int(vM.x + .5);

@@ -914,7 +914,7 @@ export class Rider {
   collide() {
     const S = this, T = S.ter, p = S.p, H = S.hard ||= []; if (--S.look > 0 && Math.abs(p.x - S.hx) + Math.abs(p.z - S.hz) < .9); else { S.look = 90; S.hx = p.x; S.hz = p.z; solids(T, p.x, p.z, 2.7, H); }
     if (H.length) S.bump(H); if (S.mode === 'bail') return; if (S.shy > 0) { S.shy -= DT; if (S.push && S.mode === 'ground') { const d = wrap(S.shyA - Math.atan2(S.f.x, -S.f.z)); S.f.applyAxisAngle(S.u, -clamp(d * 4, -2.4, 2.4) * DT); S.basis(); } }
-    const X = HALF_X + LAST, Z = HALF_Z + LAST; if (Math.abs(p.x) > X && S.v.x * p.x > 0) S.v.x *= .9; if (Math.abs(p.z) > Z && S.v.z * p.z > 0) S.v.z *= .9; /* the ground goes on, and long before this somebody has come for you */
+    if (T.region) return; const X = HALF_X + LAST, Z = HALF_Z + LAST; if (Math.abs(p.x) > X && S.v.x * p.x > 0) S.v.x *= .9; if (Math.abs(p.z) > Z && S.v.z * p.z > 0) S.v.z *= .9; /* the ground goes on, and long before this somebody has come for you */
   }
   // pushing along with one foot out and up against something: turn the board along it, to the side it already points to, and get past
   along(nx, nz, side) {
@@ -980,7 +980,7 @@ export const rollIn = R => { const d = -R.f.y, st = smooth(.82, .68, R.n.y), al 
 // how much room there is beside somebody riding here: the nearest rail, trunk, hut or post, or snow and rock standing up like a wall, m
 const roomAt = (T, p, r) => { let m = ELBOW; for (const q of solids(T, p.x, p.z, ELBOW, NEAR)) m = Math.min(m, footprintDistance(q, p.x, p.z)); for (const d of [-1.6, -.8, .8, 1.6]) if (T.height(p.x + r.x * d, p.z + r.z * d) - p.y - r.y * d > .55 || T.hit?.d.rock) m = Math.min(m, Math.abs(d)); return m; };
 export function safeSpot(T, x, z, assist, secs = 2) {
-  ghost ||= new Rider(T); ghost.ter = T; ghost.assist = assist || ASSIST.standard; let best = null, bt = -9, ok = 0; const in1 = Math.sign((T.pathX[clamp(z + HALF_Z | 0, 0, 2047)] || 0) - x) || 1; // back toward the middle of the run first
+  ghost ||= new Rider(T); ghost.ter = T; ghost.assist = assist || ASSIST.standard; let best = null, bt = -9, ok = 0; const in1 = Math.sign((T.pathX[clamp(z + (T.iz ?? HALF_Z) | 0, 0, 2047)] || 0) - x) || 1; // back toward the middle of the run first
   for (const [a, b] of ROUND) {
     const q = T.clearSpot(x + a * in1, z + b, .5, true); if (best && Math.hypot(best.x - q.x, best.z - q.z) < 1) continue; ghost.reset(q.x, q.z, wayOff(T, q.x, q.z)); rollIn(ghost); const go = ghost.v.length() > 1; let t = 0, room = ELBOW, k = 0; for (; t < secs && ghost.mode !== 'bail'; t += 1 / 120) { ghost.sub(NONE, 1 / 120); if (k++ % 12 === 0) { ghost.events.length = 0; room = Math.min(room, roomAt(T, ghost.p, ghost.r) + t * .4); } } // what is a little way off can still be steered round
     const shut = go && ghost.mode !== 'bail' && ghost.speed < .8; if (shut) t *= .9; /* rolled up against something and stood there */ const free = ghost.mode !== 'bail' && !shut; if (free) ok++; t -= .5 * (ELBOW - room); if (t > bt) { best = q; bt = t; } if (free && (room >= ELBOW - .1 || ok > 2)) break;

@@ -19,7 +19,7 @@ export function cliffUnder(T, a, b) {
   const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(l)); let best = 0, h = 0, was = T.ground(a.x, a.z); for (let i = 1; i <= n + 2; i++) { const k = i / n, y = T.ground(lerp(a.x, b.x, k), lerp(a.z, b.z, k)), s = (was - y) / Math.max(.5, l / n); was = y; if (s > (h ? 1.2 : CLIFF)) { h += s * l / n; best = Math.max(best, h); } else h = 0; } return best > 2 ? best : 0;
 }
 // taken off from something shovelled or shaped by hand? The judges came to see the mountain, such airs count for nothing
-export const built = (T, x, z) => { for (const o of T.near(x, z) || []) if (o.f?.dug && Math.hypot(o.x - x, o.z - z) < (o.R || 4) + 1.5) return true; const k = (clamp(z + 1024 | 0, 0, 2047)) * 1024 + clamp(x + 512 | 0, 0, 1023); return T.play[k] - T.base[k] > .35; };
+export const built = (T, x, z) => { for (const o of T.near(x, z) || []) if (o.f?.dug && Math.hypot(o.x - x, o.z - z) < (o.R || 4) + 1.5) return true; const k = (clamp(Math.floor(z + T.iz), 0, 2047)) * 1024 + clamp(Math.floor(x + T.ix), 0, 1023); return T.play[k] - T.base[k] > .35; };
 
 // ---- the line: written down while you ride, one point every three metres
 // a point is [x, y, z, speed, steepness, exposure, new metres down, flags]; flags: 1 in the air, 2 sliding sideways, 4 switch, 8 on rock, 16 tumbling after a fall

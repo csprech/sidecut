@@ -7,10 +7,10 @@ import { clamp, lerp, smooth, noise, rng } from '../util.js';
 // ridges with a gentle side toward the wind and a steep one away from it. wind: the angle it blows to, in x and z
 export function findCornices(T, { wind = .6435, most = 26 } = {}) {
   if (T?.cornices?.length) return T.cornices; if (!T?.play) return [];
-  const ST = 4, W = Math.floor((PW - 48) / ST), H = Math.floor((PH - 48) / ST), P = T.play, S = T.surf, water = T.water ?? -1e9, sp = T.spec?.spawn || { x: 0, z: 990 }, line = (T.spec?.trees?.line ?? 1800) - 260, wood = (T.spec?.trees?.density ?? 0) > .3;
-  const at = (x, z) => P[clamp(Math.floor(z + PH / 2), 0, PH - 1) * PW + clamp(Math.floor(x + PW / 2), 0, PW - 1)], D = [-1, -.5, 0, .5, 1].map(a => [Math.cos(wind + a), Math.sin(wind + a), 1 - .25 * Math.abs(a)]), how = new Float32Array(W * H), dir = new Uint8Array(W * H), X = i => -PW / 2 + 24 + i * ST, Z = j => -PH / 2 + 24 + j * ST;
+  const { ix: IX, iz: IZ } = T, ST = 4, W = Math.floor((PW - 48) / ST), H = Math.floor((PH - 48) / ST), P = T.play, S = T.surf, water = T.water ?? -1e9, sp = T.spec?.spawn || { x: 0, z: 990 }, line = (T.spec?.trees?.line ?? 1800) - 260, wood = (T.spec?.trees?.density ?? 0) > .3;
+  const at = (x, z) => P[clamp(Math.floor(z + IZ), 0, PH - 1) * PW + clamp(Math.floor(x + IX), 0, PW - 1)], D = [-1, -.5, 0, .5, 1].map(a => [Math.cos(wind + a), Math.sin(wind + a), 1 - .25 * Math.abs(a)]), how = new Float32Array(W * H), dir = new Uint8Array(W * H), X = i => -IX + 24 + i * ST, Z = j => -IZ + 24 + j * ST;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = X(i), z = Z(j), k = Math.floor(z + PH / 2) * PW + Math.floor(x + PW / 2), h = P[k]; if (S[k * 4] > 16 || h < water + 15 || wood && h < line) continue; let b = 0;
+    const x = X(i), z = Z(j), k = Math.floor(z + IZ) * PW + Math.floor(x + IX), h = P[k]; if (S[k * 4] > 16 || h < water + 15 || wood && h < line) continue; let b = 0;
     for (let q = 0; q < 5; q++) { const [dx, dz, lee] = D[q], f = (h - at(x + dx * 6, z + dz * 6)) / 6; if (f < .5) continue; const g = (h - at(x + dx * 14, z + dz * 14)) / 14, u = (at(x - dx * 6, z - dz * 6) - h) / 6; if (g < .62 || u > .12 || at(x - dx * 22, z - dz * 22) > h + 1.5) continue; const s = (Math.min(f, 1.5) + .7 * Math.min(g, 1.6) - Math.max(u, -.4) * 1.3) * lee; if (s > b) { b = s; dir[j * W + i] = q; } }
     if (b && T.lines?.length && T.lineEdge(x, z) < 20 || Math.hypot(x - sp.x, z - sp.z) < 26) b = 0; how[j * W + i] = b;
   }

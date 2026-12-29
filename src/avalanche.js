@@ -73,12 +73,12 @@ export class Slides {
   // a new tile: the bed, how steep it is and how it bends, all from the nine survey points round each cell (the ground is a cubic B-spline over them)
   open(bx, bz) {
     if (bx < 1 || bz < 1 || bx > BX - 2 || bz > BZ - 2) return -1; const key = bz * BX + bx, was = this.map[key]; if (was >= 0) return was; if (!this.h) this.alloc(); if (this.used >= MAXT) return -1;
-    const s = this.used++, o = s * N2, T = this.T, P = T.play, x0 = bx * TS, z0 = bz * TS, near = T.near(x0 + 8 - PW / 2, z0 + 8 - PH / 2), { b, gx, gz, ny, kxx, kxz, kzz, er, h, u, w, h2, u2, w2, dz, dp, still } = this; this.map[key] = s; this.bx[s] = bx; this.bz[s] = bz; this.on[s] = 0; this.rest[s] = 0; this.edge[s] = 0; this.vm[s] = this.hm[s] = 0; this.dirty[s] = 0; this.slabT[s] = 0; this.mark.fill(0, o, o + N2);
+    const s = this.used++, o = s * N2, T = this.T, P = T.play, x0 = bx * TS, z0 = bz * TS, near = T.near(x0 + 8 - T.ix, z0 + 8 - T.iz), { b, gx, gz, ny, kxx, kxz, kzz, er, h, u, w, h2, u2, w2, dz, dp, still } = this; this.map[key] = s; this.bx[s] = bx; this.bz[s] = bz; this.on[s] = 0; this.rest[s] = 0; this.edge[s] = 0; this.vm[s] = this.hm[s] = 0; this.dirty[s] = 0; this.slabT[s] = 0; this.mark.fill(0, o, o + N2);
     let save = this.undo.get(key); const old = !!save; if (!old) this.undo.set(key, save = { play: new Float32Array(N2), pw: new Uint8Array(N2), ic: new Uint8Array(N2), dz: new Float32Array(N2) }); const bumpy = near && near.some(f => f.off);
     for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) {
       const c = (z0 + j) * PW + x0 + i, k = o + j * TS + i, a = P[c - PW - 1], d = P[c - PW], e = P[c - PW + 1], f = P[c - 1], g = P[c], m = P[c + 1], n = P[c + PW - 1], q = P[c + PW], r = P[c + PW + 1]; if (!old) { save.play[j * TS + i] = g; save.pw[j * TS + i] = T.surf[c * 4 + 1]; save.ic[j * TS + i] = T.surf[c * 4 + 2]; } h[k] = u[k] = w[k] = h2[k] = u2[k] = w2[k] = dp[k] = still[k] = 0; dz[k] = save.dz[j * TS + i];
       let y = (a + e + n + r + 4 * (d + f + m + q) + 16 * g) / 36, sx = (e - a + 4 * (m - f) + r - n) / 12, sz = (n - a + 4 * (q - d) + r - e) / 12, xx = (a + e - 2 * d + 4 * (f + m - 2 * g) + n + r - 2 * q) / 6, zz = (a + n - 2 * f + 4 * (d + q - 2 * g) + e + r - 2 * m) / 6, xz = (r - n - e + a) / 4;
-      if (bumpy) { const x = x0 + i + .5 - PW / 2, z = z0 + j + .5 - PH / 2, H = (p, t) => this.bare(p, t), hx = H(x + 1, z), lx = H(x - 1, z), hz = H(x, z + 1), lz = H(x, z - 1); y = H(x, z); sx = (hx - lx) / 2; sz = (hz - lz) / 2; xx = clamp(hx + lx - 2 * y, -1, 1); zz = clamp(hz + lz - 2 * y, -1, 1); }
+      if (bumpy) { const x = x0 + i + .5 - T.ix, z = z0 + j + .5 - T.iz, H = (p, t) => this.bare(p, t), hx = H(x + 1, z), lx = H(x - 1, z), hz = H(x, z + 1), lz = H(x, z - 1); y = H(x, z); sx = (hx - lx) / 2; sz = (hz - lz) / 2; xx = clamp(hx + lx - 2 * y, -1, 1); zz = clamp(hz + lz - 2 * y, -1, 1); }
       b[k] = y; gx[k] = sx; gz[k] = sz; ny[k] = 1 / (1 + sx * sx + sz * sz); kxx[k] = xx; kxz[k] = xz; kzz[k] = zz; er[k] = this.loose(c, Math.hypot(sx, sz)) * clamp(1 - Math.abs(dz[k]) * 6);
     }
     const M = this.map, l = M[key - 1], c = M[key + 1], d = M[key - BX], e = M[key + BX]; this.xl[s] = l; this.xh[s] = c; this.zl[s] = d; this.zh[s] = e; if (l >= 0) this.xh[l] = s; if (c >= 0) this.xl[c] = s; if (d >= 0) this.zh[d] = s; if (e >= 0) this.zl[e] = s; return s;
@@ -86,7 +86,7 @@ export class Slides {
   wake(bx, bz) { const s = this.open(bx, bz); if (s < 0) return s; this.rest[s] = 0; if (!this.on[s]) { this.on[s] = 1; this.live[this.n++] = s; } return s; }
   // put moving snow down at a point, m3, with a speed. take: out of the loose snow lying there
   add(x, z, vol, vx, vz, take) {
-    const fx = x + PW / 2 - .5, fz = z + PH / 2 - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let got = 0;
+    const fx = x + this.T.ix - .5, fz = z + this.T.iz - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let got = 0;
     for (let q = 0; q < 4; q++) {
       const i = i0 + (q & 1), j = j0 + (q >> 1), f = (q & 1 ? ax : 1 - ax) * (q >> 1 ? az : 1 - az), s = this.wake(i >> 4, j >> 4); if (s < 0 || f <= 0) continue; const k = s * N2 + (j & 15) * TS + (i & 15); let m = vol * f; if (take) { m = Math.min(m, this.er[k]); this.er[k] -= m; this.lower(k, s, m * BULK); }
       this.h[k] += m; this.u[k] += m * vx; this.w[k] += m * vz; this.still[k] = 0; got += m;
@@ -98,7 +98,7 @@ export class Slides {
   // Can the snow of this survey cell be part of a slab: soft snow the wind has packed, off the runs, between 27 and 53 degrees, not on rock, not held by a tree, and not gone already
   binds(i, j) {
     if (i < 40 || j < 40 || i > PW - 40 || j > PH - 40) return false; const c = j * PW + i, T = this.T, S = T.surf, P = T.play; if (this.broken.has(c) || S[c * 4] > 70 || T.rock && (T.rock[c] > 90 || T.rock[c + 1] > 140 || T.rock[c - 1] > 140 || T.rock[c + PW] > 140 || T.rock[c - PW] > 140) || S[c * 4 + 1] / 255 + this.fresh * .45 < .18) return false;
-    const gx = (P[c + 2] - P[c - 2]) * .25, gz = (P[c + 2 * PW] - P[c - 2 * PW]) * .25, sl = Math.hypot(gx, gz); if (sl < .51 || sl > 1.33) return false; const x = i + .5 - PW / 2, z = j + .5 - PH / 2, near = T.near(x, z); if (near && near.some(f => f.off && Math.hypot(f.x - x, f.z - z) < f.R + 1)) return false; let tree = false; T.treesNear?.(x, z, t => { if (Math.hypot(t.x - x, t.z - z) < 1.6) tree = true; }); return !tree;
+    const gx = (P[c + 2] - P[c - 2]) * .25, gz = (P[c + 2 * PW] - P[c - 2 * PW]) * .25, sl = Math.hypot(gx, gz); if (sl < .51 || sl > 1.33) return false; const x = i + .5 - T.ix, z = j + .5 - T.iz, near = T.near(x, z); if (near && near.some(f => f.off && Math.hypot(f.x - x, f.z - z) < f.R + 1)) return false; let tree = false; T.treesNear?.(x, z, t => { if (Math.hypot(t.x - x, t.z - z) < 1.6) tree = true; }); return !tree;
   }
   // How near the snow is to breaking at a place, by what somebody who knows would look at: 35 to 45 degrees, the side the wind has loaded, a roll that bulges out (there the slab is stretched), thin snow by the rocks (there a board reaches down to the weak layer).
   // And whether there is a weak layer at all, which nobody can see: it lies in pockets some tens of metres wide. No dice in it
@@ -111,7 +111,7 @@ export class Slides {
   }
   // Lets a slab go at a place. o: half, up, down: how far it reaches, m
   triggerSlab(x, z, o = {}) {
-    const i = Math.floor(x + PW / 2), j = Math.floor(z + PH / 2), h = this.slabAt(i, j), thick = o.thick ?? h?.thick; if (!thick) return false;
+    const i = Math.floor(x + this.T.ix), j = Math.floor(z + this.T.iz), h = this.slabAt(i, j), thick = o.thick ?? h?.thick; if (!thick) return false;
     if (!this.plates.cut(x, z, thick, (a, b) => this.binds(a, b), o)) return false; this.slabAtT = this.now; this.sudden = true; this.events.push({ type: 'slab', x, z, crown: thick, by: o.by || '' }); return true;
   }
   // Snow under tension cracks under the board before it goes: thin lines that shoot a metre or two across the slope
@@ -120,7 +120,7 @@ export class Slides {
   }
   // What the board pushes out of the way. On a gentle slope it stays where it lands. Where the snow lies steeper than it can stand, that is how a sluff begins
   board(R, dt) {
-    const sp = R.speed, sk = R.sink, land = R.landT < this.was && R.landT < .1; this.was = R.landT; if (this.mode === 'real' && sp > 2 && this.now - this.slabAtT > 20 && !this.plates.busy) this.feels(R, land ? clamp(R.landImpact, 0, 1.4) : 0); if (sp < 1.5 || !(sk > .02) && !land || R.n.y > .866) return; const p = R.p, i = Math.floor(p.x + PW / 2), j = Math.floor(p.z + PH / 2), sf = R.sf; if (i < 20 || j < 20 || i > PW - 20 || j > PH - 20 || sf.wall || sf.rock || sf.groom > .5 || sf.powder < .15) return;
+    const sp = R.speed, sk = R.sink, land = R.landT < this.was && R.landT < .1; this.was = R.landT; if (this.mode === 'real' && sp > 2 && this.now - this.slabAtT > 20 && !this.plates.busy) this.feels(R, land ? clamp(R.landImpact, 0, 1.4) : 0); if (sp < 1.5 || !(sk > .02) && !land || R.n.y > .866) return; const p = R.p, i = Math.floor(p.x + this.T.ix), j = Math.floor(p.z + this.T.iz), sf = R.sf; if (i < 20 || j < 20 || i > PW - 20 || j > PH - 20 || sf.wall || sf.rock || sf.groom > .5 || sf.powder < .15) return;
     if (R.n.y > .845) return;
     if (land && R.landImpact > .1) this.add(p.x + R.v.x / sp * .8, p.z + R.v.z / sp * .8, 2.4 * clamp(R.landImpact) * sf.powder / BULK, R.v.x * .5, R.v.z * .5, true); // a landing knocks a whole crater loose
     // a board going across its own length moves a furrow as long as itself, one running straight only as wide as it is
@@ -130,7 +130,7 @@ export class Slides {
   }
   // What the board does to the layer under the slab. Riding quietly presses little of it through. A hard slash or a landing reaches it: first it only cracks and sounds hollow, which is the warning, and whoever goes on like that sets it off. Only a really hard landing breaks it at once
   feels(R, land) {
-    const p = R.p, i = Math.floor(p.x + PW / 2), j = Math.floor(p.z + PH / 2), slash = clamp((R.carveG - .35) * .75 + Math.abs(R.slip) * .07, 0, 1); if (land < .15 && (slash < .15 || this.now - this.felt < .08)) return; this.felt = this.now;
+    const p = R.p, i = Math.floor(p.x + this.T.ix), j = Math.floor(p.z + this.T.iz), slash = clamp((R.carveG - .35) * .75 + Math.abs(R.slip) * .07, 0, 1); if (land < .15 && (slash < .15 || this.now - this.felt < .08)) return; this.felt = this.now;
     const flat = R.n.y > .891; if (flat) { // up to 27 degrees nothing can slide, but the same layer can settle with a thump
       if (this.now - this.whumpfT < 25 || land < .3 && slash < .5 || R.sf.groom > .3 || R.sf.powder < .3 || R.sf.rock) return; if (noise(i * .017 + 3.1, j * .017 + 7.7) * .75 + noise(i * .05 + 11.4, j * .05 + 2.3) * .25 < .58) return; this.whumpfT = this.now; this.events.push({ type: 'whumpf', x: p.x, z: p.z, crown: .4 }); return; }
     const h = this.slabAt(i, j); if (!h) return; const push = Math.max(land * 1.15, slash * .72) * h.weak; if (push > (this.told && this.now - this.told > 1.2 ? .32 : .66)) { if (this.triggerSlab(p.x, p.z, { by: land * 1.15 > slash * .72 ? 'landing' : 'slash' })) return; }
@@ -138,7 +138,7 @@ export class Slides {
   }
   // the loose layer lets go within r metres of a point. k: how much of it
   shake(x, z, r, k, vx, vz) {
-    const X = x + PW / 2 - .5, Z = z + PH / 2 - .5; let got = 0; for (let j = Math.ceil(Z - r); j <= Z + r; j++) for (let i = Math.ceil(X - r); i <= X + r; i++) {
+    const X = x + this.T.ix - .5, Z = z + this.T.iz - .5; let got = 0; for (let j = Math.ceil(Z - r); j <= Z + r; j++) for (let i = Math.ceil(X - r); i <= X + r; i++) {
       const d = Math.hypot(i - X, j - Z) / r; if (d >= 1) continue; const s = this.wake(i >> 4, j >> 4); if (s < 0) continue; const q = s * N2 + (j & 15) * TS + (i & 15), m = this.er[q] * Math.min(1, k * (1 - d * d) * 2); if (m <= 0) continue; this.er[q] -= m; this.lower(q, s, m * BULK); this.h[q] += m; this.u[q] += m * vx; this.w[q] += m * vz; this.still[q] = 0; got += m;
     } return got;
   }
@@ -153,7 +153,7 @@ export class Slides {
   rub(dt) {
     const { live, h, u, w, b, gx, gz, ny, kxx, kxz, kzz, er, dz, dp, still, mark, scars } = this, jig = (a, b) => hash(a * 13 + 5, b * 7 + 3) - .5; let top = 0, vol = 0, area = 0;
     for (let q = 0; q < this.n; q++) {
-      const s = live[q], o = s * N2, x0 = this.bx[s] * TS - PW / 2, z0 = this.bz[s] * TS - PH / 2; let vm = 0, hm = 0, edge = 0, moved = false;
+      const s = live[q], o = s * N2, x0 = this.bx[s] * TS - this.T.ix, z0 = this.bz[s] * TS - this.T.iz; let vm = 0, hm = 0, edge = 0, moved = false;
       for (let k = o, e = o + N2; k < e; k++) {
         let H = h[k]; if (H <= EPS) { if (H > 0) { h[k] = u[k] = w[k] = 0; } continue; }
         const N = ny[k], c = Math.sqrt(N), X = gx[k], Z = gz[k], hn = H * c; let U = u[k] / H, W = w[k] / H; const bend = kxx[k] * U * U + 2 * kxz[k] * U * W + kzz[k] * W * W, pull = Math.max(-G, bend) * N * dt; U -= pull * X; W -= pull * Z; // thrown outward over a bulge, pressed into a hollow
@@ -180,12 +180,12 @@ export class Slides {
   }
   // the moving layer at a point: how thick (straight down) and how fast. The answer is shared, copy what you keep
   at(x, z, o = this.got) {
-     o.h = o.u = o.w = 0; if (!this.n) return o; const fx = x + PW / 2 - .5, fz = z + PH / 2 - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let hu = 0, hw = 0, H = 0, X = 0, Z = 0, y = 0, on = 0;
+     o.h = o.u = o.w = 0; if (!this.n) return o; const fx = x + this.T.ix - .5, fz = z + this.T.iz - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let hu = 0, hw = 0, H = 0, X = 0, Z = 0, y = 0, on = 0;
     for (let q = 0; q < 4; q++) { const i = i0 + (q & 1), j = j0 + (q >> 1); if (i < 0 || j < 0 || i >= PW || j >= PH) continue; const s = this.map[(j >> 4) * BX + (i >> 4)]; if (s < 0 || !this.on[s]) continue; const f = (q & 1 ? ax : 1 - ax) * (q >> 1 ? az : 1 - az), k = s * N2 + (j & 15) * TS + (i & 15); H += f * this.h[k]; hu += f * this.u[k]; hw += f * this.w[k]; X += f * this.gx[k]; Z += f * this.gz[k]; y += f * this.b[k]; on += f; }
     if (H > EPS) { o.h = H; o.u = hu / H; o.w = hw / H; o.gx = X / on; o.gz = Z / on; o.y = y / on; } return o;
   }
   // how much of the pile at a point has come down since somebody was caught in it, m
-  piled(x, z) { if (!this.used) return 0; const fx = x + PW / 2 - .5, fz = z + PH / 2 - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let d = 0; for (let q = 0; q < 4; q++) { const i = i0 + (q & 1), j = j0 + (q >> 1); if (i < 0 || j < 0 || i >= PW || j >= PH) continue; const s = this.map[(j >> 4) * BX + (i >> 4)]; if (s >= 0) d += (q & 1 ? ax : 1 - ax) * (q >> 1 ? az : 1 - az) * this.dp[s * N2 + (j & 15) * TS + (i & 15)]; } return d; }
+  piled(x, z) { if (!this.used) return 0; const fx = x + this.T.ix - .5, fz = z + this.T.iz - .5, i0 = Math.floor(fx), j0 = Math.floor(fz), ax = fx - i0, az = fz - j0; let d = 0; for (let q = 0; q < 4; q++) { const i = i0 + (q & 1), j = j0 + (q >> 1); if (i < 0 || j < 0 || i >= PW || j >= PH) continue; const s = this.map[(j >> 4) * BX + (i >> 4)]; if (s >= 0) d += (q & 1 ? ax : 1 - ax) * (q >> 1 ? az : 1 - az) * this.dp[s * N2 + (j & 15) * TS + (i & 15)]; } return d; }
   // what there is to stand on at a place where the ground is h: the plates of a slab, and thick moving snow, which carries a board on its top
   deck(x, z, h) { const P = this.plates; if (P.n) h = P.height(x, z, h); if (this.n) { const o = this.at(x, z, this.d_); if (o.h > .05) h = Math.max(h, o.y + o.h * .92 * smooth(.05, .22, o.h)); } return h; }
   // which snow it is, on a plate: the same as before it broke
@@ -199,7 +199,7 @@ export class Slides {
     if (pl) { // on a plate
       f.slab = 1; f.in_ = 1.6; f.v0 = Math.max(f.v0 || 0, vp); this.why = 'The slab took your feet away'; const dx = S.p.x - pl.x, dz = S.p.z - pl.z; C.set(pl.vx + pl.wy * dz, pl.vy, pl.vz - pl.wy * dx); this.on_ = true; f.d = damp(f.d, .06, 10, dt); f.v = vp; f.x = pl.vx; f.z = pl.vz; S.v.sub(C); const rel = Math.hypot(S.v.x, S.v.z), rock = Math.hypot(pl.lvx, pl.lvz) + Math.hypot(pl.lx, pl.lz) * 1.5; f.a = clamp(rock * .5);
       sn.deep *= .3; sn.hold *= 1 - .35 * smooth(.5, 4, vp); S.sketch = Math.max(S.sketch, clamp(.05 * smooth(.4, 3, vp) + rock * .16, 0, .3)); f.swept = Math.max(0, f.swept + (smooth(2.5, 9, vp) * (rel > 4 ? .12 : .34) + smooth(2.2, 1.1, pl.size) * smooth(2, 7, vp) * (rel > 6 ? .16 : .4) + rock * .22 - .12) / most * dt); return f.swept > 1; }
-    const s = this.slot(Math.floor(S.p.x + PW / 2) >> 4, Math.floor(S.p.z + PH / 2) >> 4), slab = s >= 0 && this.slabT[s]; if (slab) { f.slab = 1; if (o.h > .12) { f.in_ = 1.6; f.v0 = Math.max(f.v0 || 0, Math.hypot(o.u, o.w)); } } else f.slab = 0; this.why = slab ? 'Caught in the avalanche' : 'Swept away by the sluff';
+    const s = this.slot(Math.floor(S.p.x + this.T.ix) >> 4, Math.floor(S.p.z + this.T.iz) >> 4), slab = s >= 0 && this.slabT[s]; if (slab) { f.slab = 1; if (o.h > .12) { f.in_ = 1.6; f.v0 = Math.max(f.v0 || 0, Math.hypot(o.u, o.w)); } } else f.slab = 0; this.why = slab ? 'Caught in the avalanche' : 'Swept away by the sluff';
     _w.set(o.u, -(n.x * o.u + n.z * o.w) / Math.max(.2, n.y), o.w); f.v = _w.length(); f.x = o.u; f.z = o.w; f.d = damp(f.d, d, 25, dt); const deep = smooth(.10, .30, d); if (deep > 0) { C.copy(_w).multiplyScalar(deep * .8); this.on_ = true; S.v.sub(C); _w.sub(C); } _w.sub(S.v); _w.addScaledVector(n, -_w.dot(n)); const rel = _w.length(), al = rel > .01 ? Math.abs(_w.dot(S.r)) / rel : 0, ln = rel > .01 ? Math.abs(_w.dot(S.f)) / rel : 0;
     const area = (1.5 * al + .28 * ln) * Math.min(d, .12) * (1 - .6 * deep), a = Math.min((.5 * RHO * 1.2 * rel * rel + 3 * RHO * G * Math.min(d, .2)) * area / MASS, rel / dt * .8, 90); // m/s2. In a thick stream the board lies on top and only its edge is caught
     if (rel > .01) { _w.multiplyScalar(a * dt / rel); S.v.add(_w); S.lfv -= _w.dot(S.f) / .9; S.lrv -= _w.dot(S.r) / .9; } f.a = a / G;

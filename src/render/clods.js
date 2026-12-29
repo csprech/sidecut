@@ -58,7 +58,7 @@ export class Clods {
   // new clods come up where the layer is thick and fast, near enough to be seen
   spawn(S, dt, c) {
     for (let q = 0; q < S.n; q++) {
-      const s = S.live[q], v = S.vm[s], hm = S.hm[s]; if (v < 1.6 || hm < .05) continue; const x0 = S.bx[s] * TS - PW / 2, z0 = S.bz[s] * TS - PH / 2, d = Math.hypot(x0 + 8 - c.x, z0 + 8 - c.z); if (d > 110) continue; let m = dt * Math.min(v, 9) * Math.min(hm, .5) * 34 * Math.min(1, 45 / (d + 8)); m = Math.floor(m) + (Rn() < m % 1 ? 1 : 0);
+      const s = S.live[q], v = S.vm[s], hm = S.hm[s]; if (v < 1.6 || hm < .05) continue; const x0 = S.bx[s] * TS - S.T.ix, z0 = S.bz[s] * TS - S.T.iz, d = Math.hypot(x0 + 8 - c.x, z0 + 8 - c.z); if (d > 110) continue; let m = dt * Math.min(v, 9) * Math.min(hm, .5) * 34 * Math.min(1, 45 / (d + 8)); m = Math.floor(m) + (Rn() < m % 1 ? 1 : 0);
       for (let k = 0; k < Math.min(m, 6); k++) { const i = Rn() * N2 | 0, e = s * N2 + i, h = S.h[e]; if (h < .035) continue; const u = S.u[e] / h, w = S.w[e] / h; if (u * u + w * w < 1.5) continue; const one = Rn() < .22, r = Math.min(one ? .018 + .055 * Rn() ** 3 : .035 + .055 * Rn() ** 2, h * .7); this.add(x0 + (i & 15) + Rn(), S.b[e] + h * (.5 + .5 * Rn()), z0 + (i >> 4) + Rn(), u, u * S.gx[e] + w * S.gz[e] + Rn() * .6, w, r, one ? 0 : 1, .8 + Rn() * .5, .6 + Rn() * .5, .8 + Rn() * .5); }
     }
   }

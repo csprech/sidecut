@@ -21,9 +21,9 @@ export function ns(u, v) { const g = field || noiseField(); u = u * N - .5; v = 
 export function cover(T, r) {
   const [i0, j0, i1, j1] = r || [0, 0, PW - 1, PH - 1], h = T.play, S = T.surf, R = T.rock ||= new Uint8Array(PW * PH), D = T.snow ||= new Uint8Array(PW * PH), own = T.spec?.base.type === 'real' && T.own?.snow, B = T.base, most = lerp(1, 2.8, clamp(T.spec?.powder ?? .6)); noiseField();
   for (let j = Math.max(0, j0); j <= j1 && j < PH; j++) {
-    const z = j + .5 - PH / 2, o = j * PW, u = j ? o - PW : o, d = j < PH - 1 ? o + PW : o, U = j > 7 ? o - 8 * PW : o, W = j < PH - 8 ? o + 8 * PW : o, px = T.pathX[j], ez = PH / 2 - Math.abs(z);
+    const z = j + .5 - T.iz, o = j * PW, u = j ? o - PW : o, d = j < PH - 1 ? o + PW : o, U = j > 7 ? o - 8 * PW : o, W = j < PH - 8 ? o + 8 * PW : o, px = T.spec?.part ? 1e6 : T.pathX[j], ez = PH / 2 - Math.abs(z - T.oz);
     for (let i = Math.max(0, i0); i <= i1 && i < PW; i++) {
-      const k = o + i, a = i ? i - 1 : i, b = i < PW - 1 ? i + 1 : i, x = i + .5 - PW / 2, e = Math.min(ez, PW / 2 - Math.abs(x)), g = S[k * 4] / 255; let q = 0, r = 0, t = 0;
+      const k = o + i, a = i ? i - 1 : i, b = i < PW - 1 ? i + 1 : i, x = i + .5 - T.ix, e = Math.min(ez, PW / 2 - Math.abs(x - T.ox)), g = S[k * 4] / 255; let q = 0, r = 0, t = 0;
       if (own) { q = Math.max(0, own[k] * .02 + h[k] - B[k]); r = 1 - smooth(.04, .3, q); t = smooth(6, 40, e); }
       if (t < 1) { // too steep to hold snow
         const gx = (h[u + b] - h[u + a] + 4 * (h[o + b] - h[o + a]) + h[d + b] - h[d + a]) / 12, gz = (h[d + a] - h[u + a] + 4 * (h[d + i] - h[u + i]) + h[d + b] - h[u + b]) / 12, st = Math.sqrt(gx * gx + gz * gz) + (ns(x * .0031, z * .0031) - .5) * .5 - .5 * smooth(75, 22, Math.abs(x - px)), n2 = ns(x * .021 + .3, z * .021 + .3) - .5;
@@ -37,8 +37,8 @@ export function cover(T, r) {
 }
 // how bare the rock is at one spot, 0 to 1: the same lines as in the ground shader, so the edge the eye sees is the edge the board meets
 export function bareAt(T, x, z) {
-  const R = T.rock, u = x + PW / 2 - .5, v = z + PH / 2 - .5, X = Math.floor(u), Y = Math.floor(v); if (!R || X < -1 || Y < -1 || X >= PW || Y >= PH) return 0; const a = Math.max(0, Y) * PW, b = Math.min(PH - 1, Y + 1) * PW, c = Math.max(0, X), d = Math.min(PW - 1, X + 1), p = R[a + c], q = R[a + d], r = R[b + c], s = R[b + d]; if (p + q + r + s < 40 && wideAt(T.rockW, x, z) < .03) return 0; const m = p + (q - p) * (u - X), rock = (m + (r + (s - r) * (u - X) - m) * (v - Y)) / 255, w = wideAt(T.rockW, x, z); return bareIn(T.stone, rock, w, x, T.ground(x, z), z, ns);
+  const R = T.rock, u = x + T.ix - .5, v = z + T.iz - .5, X = Math.floor(u), Y = Math.floor(v); if (!R || X < -1 || Y < -1 || X >= PW || Y >= PH) return 0; const a = Math.max(0, Y) * PW, b = Math.min(PH - 1, Y + 1) * PW, c = Math.max(0, X), d = Math.min(PW - 1, X + 1), p = R[a + c], q = R[a + d], r = R[b + c], s = R[b + d]; if (p + q + r + s < 40 && wideAt(T, T.rockW, x, z) < .03) return 0; const m = p + (q - p) * (u - X), rock = (m + (r + (s - r) * (u - X) - m) * (v - Y)) / 255, w = wideAt(T, T.rockW, x, z); return bareIn(T.stone, rock, w, x, T.ground(x, z), z, ns);
 }
-function wideAt(M, x, z) { const u = clamp((x + PW / 2) / 8 - .5, 0, 126.999), v = clamp((z + PH / 2) / 8 - .5, 0, 254.999), X = Math.floor(u), Y = Math.floor(v), k = Y * 128 + X, m = M[k] + (M[k + 1] - M[k]) * (u - X); return m + (M[k + 128] + (M[k + 129] - M[k + 128]) * (u - X) - m) * (v - Y); }
+function wideAt(T, M, x, z) { const u = clamp((x + T.ix) / 8 - .5, 0, 126.999), v = clamp((z + T.iz) / 8 - .5, 0, 254.999), X = Math.floor(u), Y = Math.floor(v), k = Y * 128 + X, m = M[k] + (M[k + 1] - M[k]) * (u - X); return m + (M[k + 128] + (M[k + 129] - M[k + 128]) * (u - X) - m) * (v - Y); }
 // metres of snow straight down
-export function deepAt(T, x, z) { const D = T.snow, u = clamp(x + PW / 2 - .5, 0, PW - 1.001), v = clamp(z + PH / 2 - .5, 0, PH - 1.001), X = Math.floor(u), Y = Math.floor(v), k = Y * PW + X; if (!D) return 1.5; const m = D[k] + (D[k + 1] - D[k]) * (u - X); return (m + (D[k + PW] + (D[k + PW + 1] - D[k + PW]) * (u - X) - m) * (v - Y)) * .02; }
+export function deepAt(T, x, z) { const D = T.snow, u = clamp(x + T.ix - .5, 0, PW - 1.001), v = clamp(z + T.iz - .5, 0, PH - 1.001), X = Math.floor(u), Y = Math.floor(v), k = Y * PW + X; if (!D) return 1.5; const m = D[k] + (D[k + 1] - D[k]) * (u - X); return (m + (D[k + PW] + (D[k + PW + 1] - D[k + PW]) * (u - X) - m) * (v - Y)) * .02; }

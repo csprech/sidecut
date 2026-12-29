@@ -1,10 +1,11 @@
 // Light that has already bounced. Field: for every 2 m of the mountain, how bright the world is from each side, traced a few rays at a time
 // through the shape of the land, the jumps and the forest, and read back as the light that falls on the snow for the next bounce.
 import * as THREE from 'three';
-import { G, use, fsq, pass, rt, CLOUDSHADE } from './shaders.js';
+import { G, AT, use, fsq, pass, rt, CLOUDSHADE } from './shaders.js';
 
 const RAYS = 6; export const FW = 512, FH = 1024; // cells across and down, 2 m each
-const HF = `uniform bool uCity; uniform highp sampler2D uComp, uMidH; uniform sampler2D uTree; float H(vec2 p){ vec2 a = abs(p); if (a.x < 510. && a.y < 1022.) return textureLod(uComp, vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.), 0.).r; return textureLod(uMidH, p/8192. + .5, 0.).r; }
+const HF = AT + `// here everything is measured from the middle of the field
+uniform bool uCity; uniform highp sampler2D uComp, uMidH; uniform sampler2D uTree; float H(vec2 p){ vec2 a = abs(p); if (a.x < 510. && a.y < 1022.) return textureLod(uComp, vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.), 0.).r; return textureLod(uMidH, p/8192. + .5, 0.).r; }
   vec4 T(vec2 p){ vec2 a = abs(p); return a.x < 510. && a.y < 1022. ? textureLod(uTree, vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.), 0.) : vec4(0.); } // forest height, foliage density, building height and shop emission
   vec3 NN(vec2 p, float e){ return normalize(vec3(H(p - vec2(e, 0.)) - H(p + vec2(e, 0.)), 2.*e, H(p - vec2(0., e)) - H(p + vec2(0., e)))); }\n`;
 
@@ -25,7 +26,7 @@ export class Field {
       ${CLOUDSHADE}
       float hs(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); } vec3 sky(vec3 d){ return textureLod(uSky, vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5), 3.).rgb; }
       vec3 gath(vec2 u, vec3 n){ u = clamp(u, vec2(.001), vec2(.999))*.5; vec4 k = vec4(1., 2.*n); return max(vec3(dot(textureLod(uGI, u, 0.), k), dot(textureLod(uGI, u + vec2(.5, 0.), 0.), k), dot(textureLod(uGI, u + vec2(0., .5), 0.), k)), 0.); }
-      void main(){ vec2 p = (vUv - .5)*vec2(1024., 2048.); vec3 n = NN(p, 2.), o = vec3(p.x, H(p), p.y) + n*.35; float cs = cloudShade(o); vec2 j0 = vec2(hs(vec3(gl_FragCoord.xy, 3.)), hs(vec3(gl_FragCoord.yx + 17., 9.))); oR = oG = oB = vec4(0.);
+      void main(){ vec2 p = (vUv - .5)*vec2(1024., 2048.); vec3 n = NN(p, 2.), o = vec3(p.x, H(p), p.y) + n*.35; float cs = cloudShade(o + vec3(uAt.x, 0., uAt.y)); vec2 j0 = vec2(hs(vec3(gl_FragCoord.xy, 3.)), hs(vec3(gl_FragCoord.yx + 17., 9.))); oR = oG = oB = vec4(0.);
       for (int k = 0; k < uRays; k++){ vec2 u = fract(j0 + (uFrame*float(uRays) + float(k))*vec2(.7548776662, .5698402910)); float y = 1. - 2.*u.x, s = sqrt(1. - y*y), a = 6.2831853*u.y, t = 1.2; vec3 d = vec3(s*cos(a), y, s*sin(a)), L; int hit = 0; vec2 q; float windowLight = 0.;
         for (int i = 0; i < 20; i++){ vec3 w = o + d*t; q = w.xz; float h = H(q); if (w.y < h){ hit = 1; break; } vec4 occ = T(q);
           if (occ.b > .015 && w.y < h + occ.b*127.5) {
@@ -47,17 +48,17 @@ export class Field {
     this.quad = this.sum.textures.map((t, i) => [t, i & 1, i >> 1, 'v']).concat([[this.sv.texture, 1, 1, 'vec4(v.rg, v.a, texelFetch(uComp, p, 0).r - uFog.z)']]).map(([t, x, y, f]) => { const m = fsq(soft(f), { uComp: hu.uComp, uFog: G.uFog, t: { value: t }, uQ: { value: new THREE.Vector4(x * FW, y * FH, 0, 0) } }); m.at = [x * FW, y * FH]; return m; });
   }
   // the forest as a low hill: how high, and how closed
-  plant(trees, blocks) { const A = this.tree.fill(0); for (const t of trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, (t.x + 512 - R) / 2 | 0), x1 = Math.min(FW - 1, (t.x + 512 + R) / 2 | 0), z0 = Math.max(0, (t.z + 1024 - R) / 2 | 0), z1 = Math.min(FH - 1, (t.z + 1024 + R) / 2 | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i * 2 + 1 - 512 - t.x, j * 2 + 1 - 1024 - t.z) / (R + .8), k = (j * FW + i) * 4; if (d < 1) { A[k] = Math.max(A[k], t.s * (1 - d * .8) / 40 * 255); A[k + 1] = Math.min(235, A[k + 1] + (1 - d) * 230); } } }
+  plant(T, blocks) { const A = this.tree.fill(0), X0 = T.ix, Z0 = T.iz; for (const t of T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, (t.x + X0 - R) / 2 | 0), x1 = Math.min(FW - 1, (t.x + X0 + R) / 2 | 0), z0 = Math.max(0, (t.z + Z0 - R) / 2 | 0), z1 = Math.min(FH - 1, (t.z + Z0 + R) / 2 | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i * 2 + 1 - X0 - t.x, j * 2 + 1 - Z0 - t.z) / (R + .8), k = (j * FW + i) * 4; if (d < 1) { A[k] = Math.max(A[k], t.s * (1 - d * .8) / 40 * 255); A[k + 1] = Math.min(235, A[k + 1] + (1 - d) * 230); } } }
     this.svPass.uniforms.uCity.value = !!blocks;
     // Keep snow elevation intact. Only visibility and bounce rays intersect the city volume.
     for (const b of blocks || []) {
       const yaw = b.yaw || 0, s = Math.sin(yaw), c = Math.cos(yaw), hw = b.w / 2, hd = b.d / 2;
       const rx = Math.abs(c) * hw + Math.abs(s) * hd, rz = Math.abs(s) * hw + Math.abs(c) * hd;
-      const x0 = Math.max(0, Math.floor((b.x + 512 - rx) / 2)), x1 = Math.min(FW, Math.ceil((b.x + 512 + rx) / 2));
-      const z0 = Math.max(0, Math.floor((b.z + 1024 - rz) / 2)), z1 = Math.min(FH, Math.ceil((b.z + 1024 + rz) / 2));
+      const x0 = Math.max(0, Math.floor((b.x + X0 - rx) / 2)), x1 = Math.min(FW, Math.ceil((b.x + X0 + rx) / 2));
+      const z0 = Math.max(0, Math.floor((b.z + Z0 - rz) / 2)), z1 = Math.min(FH, Math.ceil((b.z + Z0 + rz) / 2));
       for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
         if (yaw) {
-          const dx = i * 2 + 1 - 512 - b.x, dz = j * 2 + 1 - 1024 - b.z;
+          const dx = i * 2 + 1 - X0 - b.x, dz = j * 2 + 1 - Z0 - b.z;
           if (Math.abs(dx * c + dz * s) > hw || Math.abs(-dx * s + dz * c) > hd) continue;
         }
         const k = 4 * (j * FW + i);
@@ -68,6 +69,11 @@ export class Field {
     this.treeTex.needsUpdate = true;
   }
   relight(mid) { this.compTex.needsUpdate = true; const a = this.svPass.uniforms.uArea.value; a.set(1024, 2048, .35, 2.2); pass(this.r, this.svPass, this.sv); if (mid) { a.set(8192, 8192, 4, 10); pass(this.r, this.svPass, mid); } this.frame = mid ? 0 : Math.min(this.frame, 4); this.strip = 0; }
+  // the field has moved by so many cells: the light that was gathered goes with it, so nothing flickers while the new rounds come in
+  move(dx, dz) {
+    const S = this.sum, r = this.r, n = S.textures.length, u = this.mMove ||= fsq(`${S.textures.map((_, i) => `layout(location = ${i}) out highp vec4 o${i}; uniform highp sampler2D t${i};`).join(' ')} uniform vec2 d; void main(){ ivec2 p = clamp(ivec2(gl_FragCoord.xy + d), ivec2(0), ivec2(${FW - 1}, ${FH - 1})); ${S.textures.map((_, i) => `o${i} = texelFetch(t${i}, p, 0);`).join(' ')} }`, { d: { value: new THREE.Vector2() }, ...Object.fromEntries(S.textures.map((_, i) => ['t' + i, { value: null }])) }, {}, { glslVersion: THREE.GLSL3 });
+    const to = S.clone(); to.scissorTest = false; const set = (T, x, y) => { T.textures.forEach((t, i) => { u.uniforms['t' + i].value = t; }); u.uniforms.d.value.set(x, y); }, ac = r.autoClear; r.autoClear = false; S.scissorTest = false; set(S, dx, dz); pass(r, u, to); set(to, 0, 0); pass(r, u, S); r.autoClear = ac; to.dispose(); this.frame = 6;
+  }
   // part `i` of `n` of one more round of rays
   trace(i, n) {
     const r = this.r, u = this.giPass, ac = r.autoClear, y = Math.round(i * FH / n), h = Math.round((i + 1) * FH / n) - y, f = this.frame; u.uniforms.uFrame.value = f % 4096; u.blendAlpha = 1 / (f < 16 ? Math.min(f, 5) + 1 : f - 12); r.autoClear = false; const S = this.sum, A = this.atlas;

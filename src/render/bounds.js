@@ -28,7 +28,7 @@ export class Bounds {
   }
   sign(g, x, z, y) { const a = Math.atan2(-x, z), c = Math.cos(a), s = Math.sin(a), at = (u, h, v) => V(x + c * u - s * v, y + h, z + s * u + c * v); g.pen(K.pole, (p, q) => this.T.height(p, q)); g.tube([at(0, -.4, 0), at(0, 2.15, 0)], .022, DARK, [.5, 0], 6); g.pen(); /* read from the slopes; its back is plain */ const n = SIGN.bound, h = .62, w = .68; g.sign(at(-w / 2, 1.5, .03), at(w / 2, 1.5, .03), at(w / 2, 1.5 + h, .03), at(-w / 2, 1.5 + h, .03), n, .75); g.sign(at(w / 2, 1.5, .02), at(-w / 2, 1.5, .02), at(-w / 2, 1.5 + h, .02), at(w / 2, 1.5 + h, .02), SIGN.dark, .75); }
   update(eye) {
-    if (!this.T || !this.parts.length) return; const out = this.T.beyond(eye.x, eye.z), on = out > 20; let made = false;
+    if (!this.T || !this.parts.length) return; if (this.T.region) { for (const q of this.parts) if (q.m) q.m.visible = false; return; } /* the whole mountain is open (roam.js) */ const out = this.T.beyond(eye.x, eye.z), on = out > 20; let made = false;
     for (const q of this.parts) { const d = on ? Math.hypot(q.x - eye.x, q.z - eye.z) : 1e9; if (!q.m) { if (made || d > 240) continue; made = true; const g = this.build(q).build(); q.m = new THREE.Mesh(g, this.mat); q.m.matrixAutoUpdate = q.m.matrixWorldAutoUpdate = false; q.m.userData.still = true; this.e.scene.add(q.m); q.c = this.e.caster(q.m, this.dep, 2); } q.m.visible = d < 300 && !!q.m.geometry.attributes.position.count; }
   }
 }

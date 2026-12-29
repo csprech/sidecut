@@ -9,7 +9,7 @@ const SIZE = 8, STEEP = .85, MAX = 1600, MARGIN = 26;
 const SHAPE = /* glsl */`uniform highp sampler2D uPlayH; uniform sampler2D uPlayN, uNoise; uniform vec3 uCam; uniform vec4 uRockP, uRockS; uniform float uReach; attribute vec4 iA; varying vec3 vR, vB, vN, vF; varying vec4 vK; varying float vHit;
 ${BS}${BLOCKS}
 float sat1(float x){ return clamp(x, 0., 1.); }
-vec2 cU(vec2 p){ return (p + vec2(512., 1024.))/vec2(1024., 2048.); }
+vec2 cU(vec2 p){ return (p - uAt + vec2(512., 1024.))/vec2(1024., 2048.); }
 mat3 bkRot(float mass){ float a = .54*mass, b = -.34*mass, ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
   return mat3(ca, sa*cb, sa*sb, -sa, ca*cb, ca*sb, 0., -sb, cb); }
 float rise(vec3 qw, vec3 S, vec2 m, float mass, vec3 n1){ vec3 qw2 = qw + vec3(qw.y*.32, -qw.z*.26, qw.x*.22)*mass + (n1 - .5)*S*BK2*.45*mass; return max(bkRise(qw, S), 0.)*m.x + max(bkRise(qw2, S*BK2), 0.)*m.y; }
@@ -18,8 +18,8 @@ void main(){ vec2 g = position.xy*${SIZE}.; float e = position.z*${SIZE}., R = a
   // corners of the skin snap to bed edges only on stratified rock (not massive granite, which would turn into masonry courses)
   vec2 p = o + k*t; vec3 B = vec3(p.x, y, p.y), S = bkSize(); vec4 N1 = textureLod(uNoise, B.xz*.031 + B.y*.017, 0.), N2 = textureLod(uNoise, B.xz*.0071 + B.y*.009 + .41, 0.), N3 = textureLod(uNoise, B.xz*.083 - B.y*.047 + .19, 0.); float w1 = N1.r, w3 = N3.r; vec3 q = bkAt(B, w1, w3); vec3 b2 = S*BK2; float s2 = b2.y, fine = smoothstep(1.4, 2.6, min(s2, min(b2.x, b2.z)*1.15)/e), snap = smoothstep(.25, .65, uRockP.x);
   if (snap > .01){ float up = (floor(q.y/S.y + .5) - q.y/S.y)*S.y - .04; if (abs(up) > e*.55) up = s2 > e*1.8 ? (floor(q.y/s2 + .5) - q.y/s2)*s2 - .04 : 9.; if (abs(up) < e*.55){ up *= snap; y += up; q += vec3(.18, 1., -.12)*up; } }
-  for (int i = 0; i < 2; i++){ float h = bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.)) - y, m = dot(textureLod(uPlayN, cU(p), 0.).rg, k); p -= k*clamp(h/max(m, .6), -1., 1.); }
-  B = vec3(p.x, bs(uPlayH, p + vec2(512., 1024.), vec2(1024., 2048.)), p.y); vec2 c = cU(p), w = vec2(9./1024., 9./2048.); vec4 n0 = textureLod(uPlayN, c, 0.), n1 = textureLod(uPlayN, c, 1.6), n3 = textureLod(uPlayN, c, 3.); float slope = length(n1.rg), d = distance(B, uCam), edge = min(508. - abs(p.x), 1020. - abs(p.y));
+  for (int i = 0; i < 2; i++){ float h = bs(uPlayH, p - uAt + vec2(512., 1024.), vec2(1024., 2048.)) - y, m = dot(textureLod(uPlayN, cU(p), 0.).rg, k); p -= k*clamp(h/max(m, .6), -1., 1.); }
+  B = vec3(p.x, bs(uPlayH, p - uAt + vec2(512., 1024.), vec2(1024., 2048.)), p.y); vec2 c = cU(p), w = vec2(9./1024., 9./2048.); vec4 n0 = textureLod(uPlayN, c, 0.), n1 = textureLod(uPlayN, c, 1.6), n3 = textureLod(uPlayN, c, 3.); float slope = length(n1.rg), d = distance(B, uCam), edge = min(508. - abs(p.x - uAt.x), 1020. - abs(p.y - uAt.y));
   vN = normalize(vec3(-n1.r, 1., -n1.g)); float bw = bkBare(n0.b, n3.b, q, textureLod(uNoise, B.xz*.021 + .3, 0.).r, w3, 0.), rk = smoothstep(.40, .60, bw)*smoothstep(2., 12., edge), hi = smoothstep(.8, 1.7, slope)*smoothstep(uReach, uReach*.6, d);
   // Match rockLit angular domain warp for massive crystalline rock so 3D displaced slabs align with visual fractures
   float mass = sat1(1. - uRockP.x*1.05)*step(0., uRockP.y); mat3 Rq = bkRot(mass);
@@ -45,14 +45,14 @@ const grid = n => { const P = [], X = [], w = n + 1; for (let j = 0; j <= n; j++
 
 // the squares that hold steep rock: { a: 4 numbers for the shader (across, up, how far in, how far to look; the sign tells which side is uphill, and 100 is added when it is looked for along z), c: middle and size for culling }
 export function cragTiles(T) {
-  const H = T.play, R = T.rock, W = T.water ?? -1e9, L = new Map(); if (!H || !R) return { n: 0, a: new Float32Array(0), c: new Float32Array(0) };
+  const H = T.play, R = T.rock, W = T.water ?? -1e9, L = new Map(), X0 = T.ox || 0, Z0 = T.oz || 0; if (!H || !R) return { n: 0, a: new Float32Array(0), c: new Float32Array(0) };
   for (let j = MARGIN; j < PH - MARGIN; j++) for (let i = MARGIN, k = j * PW + i; i < PW - MARGIN; i++, k++) {
     if (R[k] < 60) continue; const gx = (H[k + 1] - H[k - 1]) / 2, gz = (H[k + PW] - H[k - PW]) / 2, s = Math.hypot(gx, gz); if (s < STEEP || H[k] < W + .5) continue;
     const ax = Math.abs(gx) >= Math.abs(gz) ? 0 : 1, up = (ax ? gz : gx) > 0 ? 1 : 0, x = i + .5 - PW / 2, z = j + .5 - PH / 2, u = Math.floor((ax ? x : z) / SIZE), w = ax ? z : x, y0 = Math.floor((H[k] - s * .5 - .3) / SIZE), y1 = Math.floor((H[k] + s * .5 + .3) / SIZE);
     for (let y = y0; y <= y1; y++) { const key = ((y + 512) * 512 + u + 256) * 4 + ax * 2 + up; let q = L.get(key); if (!q) L.set(key, q = []); let e = null; for (const o of q) if (w > o[0] - 5 && w < o[1] + 5) { e = o; break; } if (e) { if (w < e[0]) e[0] = w; if (w > e[1]) e[1] = w; e[2]++; } else q.push([w, w, 1]); }
   }
   const a = [], c = []; for (const [key, q] of L) { const up = key & 1 ? 1 : -1, ax = key >> 1 & 1, m = Math.floor(key / 4), u = (m % 512 - 256) * SIZE, y = (Math.floor(m / 512) - 512) * SIZE; q.sort((p, r) => p[0] - r[0]); for (let i = 1; i < q.length;) if (q[i][0] < q[i - 1][1] + 5) { q[i - 1][1] = Math.max(q[i - 1][1], q[i][1]); q[i - 1][2] += q[i][2]; q.splice(i, 1); } else i++;
-    for (const [w0, w1, n] of q) { if (n < 2) continue; const w = (w0 + w1) / 2, r = Math.min(14, (w1 - w0) / 2 + 2.5), h = SIZE / 2; a.push(u, y, w, up * (r + ax * 100)); c.push(ax ? u + h : w, y + h, ax ? w : u + h, Math.hypot(h, h, r)); } }
+    for (const [w0, w1, n] of q) { if (n < 2) continue; const w = (w0 + w1) / 2, r = Math.min(14, (w1 - w0) / 2 + 2.5), h = SIZE / 2; const U = u + (ax ? X0 : Z0), V = w + (ax ? Z0 : X0); a.push(U, y, V, up * (r + ax * 100)); c.push(ax ? U + h : V, y + h, ax ? V : U + h, Math.hypot(h, h, r)); } }
   return { n: a.length / 4, a: new Float32Array(a), c: new Float32Array(c) };
 }
 

@@ -65,7 +65,7 @@ class Waves {
   step(t) { const u = this.mat.uniforms, r = this.r, ac = r.autoClear; r.autoClear = false; this.w.forEach((W, c) => { if (this.fast && c === 1) return; u.uK.value = 2 * Math.PI / TILE[c]; W.forEach((w, i) => u.w.value[i].set(w.m, w.n, w.a * 2.155, (w.p - w.w * t) % 6.283185307)); this.rt.texture.mipmapsAutoUpdate = c === 2; pass(r, this.mat, this.rt, c); }); r.autoClear = ac; }
 }
 
-const FLOOR = /* glsl */`float floorAt(vec2 p){ vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
+const FLOOR = /* glsl */`float floorAt(vec2 p){ p -= uAt; vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
 `;
 // swell that feels the ground: lines of waves that turn toward the shore, stand up and break there. From the distance to the shore: x how far behind the front (0 to 1), y height, z how strong this wave is here, w its number
 const SURF = /* glsl */`float soft(vec2 u){ vec2 n = vec2(textureSize(uNoise, 1)); u = u*n + .5; vec2 i = floor(u), f = u - i; f = f*f*f*(f*(f*6. - 15.) + 10.); return textureLod(uNoise, (i + f - .5)/n, 1.).r; } // without the straight pieces between the dots of the picture
@@ -87,9 +87,9 @@ ${FLOOR}${SURF}void main(){ float r = mix(position.y, uFar, position.z); vec2 e 
 const FRAG = SPACE + /* glsl */`
 varying vec3 vP; uniform sampler2D uFoam, uPool; uniform highp sampler2D uTank; uniform vec4 uSurf, uTankO, uWater; uniform float uLevel, uTop, uCap, uDrop; uniform vec4 uTile[3], uSea; uniform vec3 uDeep, uFade, uBed; uniform vec2 uDown; uniform highp sampler2DArray uWave; uniform highp sampler2D uPlayH, uMidH, uFarH; uniform sampler2D uFarN; uniform float uTreeLine, uForest;
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
-${FLOOR}${SURF}float rise(vec2 p){ return (max(abs(p.x), abs(p.y)) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r) - uLevel; }
+${FLOOR}${SURF}float rise(vec2 p){ p -= uAt; return (max(abs(p.x), abs(p.y)) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r) - uLevel; }
 // the land as it looks from the water: snow, rock where it is steep, woods below the tree line
-vec3 land(vec3 X){ bool in8 = max(abs(X.x), abs(X.z)) < 3990.; vec4 g = in8 ? textureLod(uMidN, X.xz/8192. + .5, 1.) : vec4(textureLod(uFarN, X.xz/65536. + .5, 0.).rg*1.4, 1., .9); vec3 N = normalize(vec3(-g.x, 1., -g.y)); float n = textureLod(uNoise, X.xz*.0031 + X.y*.0007, 0.).r - .5, rk = smoothstep(.72, .98, length(g.xy) + n*.7), wood = uForest*smoothstep(uTreeLine + 60., uTreeLine - 160., X.y)*smoothstep(-.12, .08, n)*(1. - rk);
+vec3 land(vec3 X){ vec2 xz = X.xz - uAt; bool in8 = max(abs(xz.x), abs(xz.y)) < 3990.; vec4 g = in8 ? textureLod(uMidN, xz/8192. + .5, 1.) : vec4(textureLod(uFarN, xz/65536. + .5, 0.).rg*1.4, 1., .9); vec3 N = normalize(vec3(-g.x, 1., -g.y)); float n = textureLod(uNoise, X.xz*.0031 + X.y*.0007, 0.).r - .5, rk = smoothstep(.72, .98, length(g.xy) + n*.7), wood = uForest*smoothstep(uTreeLine + 60., uTreeLine - 160., X.y)*smoothstep(-.12, .08, n)*(1. - rk);
   vec3 alb = mix(mix(vec3(.87, .895, .925), vec3(.15, .14, .135), rk), vec3(.055, .062, .06), wood*.85); if (uSun.y < .3) gRed = exp(uLow*clamp(X.y - uFog.z, -2500., 2500.)); return alb*(uSunCol*gRed*max(dot(N, uSun), 0.)/PI*g.b*cloudShade(X) + uUp*mix(.62, 1., g.a)); }
 #ifdef MEMORY
 uniform sampler2D uHist, uAux; uniform mat4 uWas; uniform float uKeep;
@@ -118,7 +118,7 @@ float erfcc(float x){ return 2.*exp(-x*x)/(2.319*x + sqrt(4. + 1.52*x*x)); }
 float hidden(float c, float s2){ float v = c/sqrt(max(1. - c*c, 1e-5)*2.*s2); return v > 3. ? 0. : max(0., (exp(-v*v) - v*1.7724539*erfcc(v))/(2.*v*1.7724539)); } // waves standing in front of each other
 void main(){ vec3 P = vP, r = P - uCam; float d = length(r); r /= d; if (d > ${(REACH * .95).toFixed(1)}){ d = min((uCam.y - uLevel)/max(-r.y, 1e-5), 130000.); P = uCam + r*d; } vec3 V = -r;
   #ifdef LAKE
-  if (max(abs(P.x), abs(P.z)) < 4000. ? textureLod(uPool, P.xz/8192. + .5, 0.).r < .4 : textureLod(uPool, P.xz/65536. + .5, 0.).g < .4) discard;
+  { vec2 q = P.xz - uAt; if (max(abs(q.x), abs(q.y)) < 4000. ? textureLod(uPool, q/8192. + .5, 0.).r < .4 : textureLod(uPool, q/65536. + .5, 0.).g < .4) discard; }
   #endif
   float dep = uLevel - floorAt(P.xz), off = shoreAt(dep); // depth, and from the even slope of the floor the metres to the shore (up to 124)
   // gusts: dark paws that run with the wind, and lanes along it. Close to land the water is calmer

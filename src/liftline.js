@@ -10,5 +10,5 @@ export function theLift(T, spec) {
 const known = new WeakMap();
 export function liftsOf(spec) {
   if (!spec.lifts) return []; let L = known.get(spec.lifts); if (L) return L;
-  known.set(spec.lifts, L = spec.lifts.map(({ top: [ax, az], foot: [bx, bz], z, step = 95, H = 11, ...q }) => { const o = finish({ look: 'mono', house: 0, chairs: true, side: 1, ...q, ax, az, bx, bz }), n = z ? 0 : Math.max(2, Math.round((o.len - 70) / step)), t = z ? z.map(v => (v - az) / (bz - az)) : Array.from({ length: n + 1 }, (_, i) => (38 + (o.len - 76) * i / n) / o.len); o.at = t.map((v, i) => ({ x: ax + (bx - ax) * v, z: az + (bz - az) * v, H: i && i < t.length - 1 ? H : Math.min(H, 8) })); return o; })); return L;
+  known.set(spec.lifts, L = spec.lifts.map(({ top: [ax, az], foot: [bx, bz], z, t: along, step = 95, H = 11, ...q }) => { const o = finish({ look: 'mono', house: 0, chairs: true, side: 1, ...q, ax, az, bx, bz }), n = z || along ? 0 : Math.max(2, Math.round((o.len - 70) / step)), t = along?.length > 1 ? along : z ? z.map(v => (v - az) / (bz - az)) : Array.from({ length: n + 1 }, (_, i) => (38 + (o.len - 76) * i / n) / o.len); o.at = t.map((v, i) => ({ x: ax + (bx - ax) * v, z: az + (bz - az) * v, H: i && i < t.length - 1 ? H : Math.min(H, 8) })); return o; })); return L;
 }

@@ -6,6 +6,7 @@ const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0)
 
 const MAX_SPOTS = 10; // six plaza lights and up to four drop-in decks
 export const G = {
+  uAt: { value: V2() }, // where the middle of the field lies on the mountain (T.ox, T.oz). Every place in every shader is in metres from the middle of the place, and pictures of the field are looked up less this
   uStreet: { value: V3() }, // avenue half-width, night, Orbit lights
   uSpotP: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
   uSpotC: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
@@ -19,20 +20,21 @@ export const G = {
   uValleyY: { value: 0 }, uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) }, uRockA: { value: V3(.225, .208, .190) }, uRockB: { value: V3(.125, .120, .117) }, uRockP: { value: new THREE.Vector4(.32, .22, 1.7, .55) }, uRockS: { value: new THREE.Vector4(.45, .74, 0, 0) }, uRockW: { value: new THREE.Vector4(.8, .6, 2000, .35) },
 };
 // set a different uJit every frame (0-1) when something later in the frame averages frames; 0 keeps the grain still
-export const use = (...k) => Object.fromEntries(k.map(n => [n, G[n]]));
+export const use = (...k) => Object.fromEntries(['uAt', ...k].map(n => [n, G[n]]));
+export const AT = '\n#ifndef HAS_AT\n#define HAS_AT\nuniform highp vec2 uAt;\n#endif\n';
 
-export const BS = /* glsl */`
+export const BS = AT + /* glsl */`
 float bs(highp sampler2D t, vec2 p, vec2 sz){ p -= .5; vec2 i = floor(p), f = p - i, f2 = f*f, f3 = f2*f;
   vec2 w0 = (1. - 3.*f + 3.*f2 - f3)/6., w1 = (4. - 6.*f2 + 3.*f3)/6., w3 = f3/6., w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3;
   vec2 a = (i - .5 + w1/g0)/sz, b = (i + 1.5 + w3/g1)/sz;
   return g0.y*(g0.x*textureLod(t, a, 0.).r + g1.x*textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y*(g0.x*textureLod(t, vec2(a.x, b.y), 0.).r + g1.x*textureLod(t, b, 0.).r); }
 `;
 export const HEIGHT = BS + /* glsl */`uniform highp sampler2D uMidH, uFarH;
-float midH(vec2 p){ return bs(uMidH, p/8. + 512., vec2(1024.)); }
-float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
+float midH(vec2 p){ return bs(uMidH, (p - uAt)/8. + 512., vec2(1024.)); }
+float farH(vec2 p){ return bs(uFarH, (p - uAt)/128. + 256., vec2(512.)); }
 `;
 
-export const COMMON = /* glsl */`
+export const COMMON = AT + /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
 #define MAX_SPOTS ${MAX_SPOTS}
@@ -124,18 +126,18 @@ float cascade(vec3 P, vec3 N, out float inside){ inside = 0.;
   return 1.;
   #endif
   }
-bool inPlay(vec2 p){ return abs(p.x) < 508. && abs(p.y) < 1020.; }
-vec2 playUV(vec2 p){ return vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.); }
+bool inPlay(vec2 p){ p -= uAt; return abs(p.x) < 508. && abs(p.y) < 1020.; }
+vec2 playUV(vec2 p){ p -= uAt; return vec2((p.x + 512.)/1024., (p.y + 1024.)/2048.); }
 ${CLOUDSHADE}
 uniform vec3 uLow; vec3 gRed = vec3(1.); // a low sun is redder down in the valley and whiter on the high peaks
 vec4 gF = vec4(1., 1., 1., 0.); float gSun = 1., gCl = 1.; // gF: the fourth part of the light field, here. gSun and gCl are set by sunVis: how much sun arrives before the marks in the snow shade each other, and how much of it the clouds let through
 // the light field (gi.js), four pictures in one: what comes from each side in red, green and blue (average, then x y z), and the sun, the open sky and the height of the snow
 vec4 fieldQ(vec2 u, vec2 k){ return textureLod(uGI, (u + k)*.5, 0.); }
 vec3 fieldE(vec2 u, vec3 n){ vec4 k = vec4(1., 2.*n); vec3 a = vec3(fieldQ(u, vec2(0.)).x, fieldQ(u, vec2(1., 0.)).x, fieldQ(u, vec2(0., 1.)).x); return max(vec3(dot(fieldQ(u, vec2(0.)), k), dot(fieldQ(u, vec2(1., 0.)), k), dot(fieldQ(u, vec2(0., 1.)), k)), a*.06); }
-float inW(vec2 p){ return smoothstep(4., 48., min(512. - abs(p.x), 1024. - abs(p.y))); } // fades from the field to the coarser figures for the land outside it
-vec4 giOut(vec3 P){ float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(uUp*(v + (1. - v)*.62) + uSunCol*max(uSun.y, 0.)*(1. - v)*.12, v); }
+float inW(vec2 p){ p -= uAt; return smoothstep(4., 48., min(512. - abs(p.x), 1024. - abs(p.y))); } // fades from the field to the coarser figures for the land outside it
+vec4 giOut(vec3 P){ vec2 p = P.xz - uAt; float v = textureLod(uMidN, p/8192. + .5, 0.).a; if (max(abs(p.x), abs(p.y)) > 4000.) v = .9; return vec4(uUp*(v + (1. - v)*.62) + uSunCol*max(uSun.y, 0.)*(1. - v)*.12, v); }
 float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far = 1.;
-  float w = inW(P.xz); if (w > 0.){ gF = fieldQ(playUV(P.xz), vec2(1.)); far = mix(min(gF.r, gF.g), gF.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, P.xz/8192. + .5, 0.).b, far, w);
+  float w = inW(P.xz); if (w > 0.){ gF = fieldQ(playUV(P.xz), vec2(1.)); far = mix(min(gF.r, gF.g), gF.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, (P.xz - uAt)/8192. + .5, 0.).b, far, w);
   if (uSun.y < .3) gRed = exp(uLow*clamp(P.y - uFog.z, -2500., 2500.)); gCl = cloudShade(P);
   gCl *= 1. - .88*uFog.w*smoothstep(-45., 130., uValleyY - P.y);
   return gSun = mix(1., c, ins)*far*gCl; }
@@ -369,13 +371,13 @@ const SPIN = { value: new THREE.Vector2() }; export const spin = (f, k = 1) => {
   }\n`;
 export function material({ vert, frag, uniforms = {}, defines = {}, light = true, ...o }) {
   if (o.alphaToCoverage) { if (!/\bcover\(/.test(frag)) frag = frag.replace(/void main\(\)\s*\{/, 'void inner(){') + '\nvoid main(){ inner(); gl_FragColor.a = cover(gl_FragColor.a); if (gl_FragColor.a < .1) discard; }'; frag = THIN + frag; uniforms = { ...uniforms, uSpin: SPIN }; }
-  const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: FRAG_HEAD + (light ? FINE + COMMON + LIGHT + SNOW : '') + frag, uniforms: { ...(light ? lightUniforms() : {}), ...uniforms }, defines: { ...defines, ...DEF }, ...o });
+  const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: FRAG_HEAD + (light ? FINE + COMMON + LIGHT + SNOW : '') + frag, uniforms: { uAt: G.uAt, ...(light ? lightUniforms() : {}), ...uniforms }, defines: { ...defines, ...DEF }, ...o });
   m.userData.own = defines; all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m;
 }
 // fullscreen pass helper
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mesh = new THREE.Mesh(tri); mesh.frustumCulled = false; const sc = new THREE.Scene(); sc.add(mesh); sc.matrixWorldAutoUpdate = false;
-const made = new Set(); export function fsq(frag, uniforms, defines = {}, extra = {}) { const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy*.5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG_HEAD + 'varying vec2 vUv;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, ...extra }); made.add(m); m.addEventListener('dispose', () => made.delete(m)); return m; }
+const made = new Set(); export function fsq(frag, uniforms, defines = {}, extra = {}) { const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy*.5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG_HEAD + 'varying vec2 vUv;\n' + frag, uniforms: { uAt: G.uAt, ...uniforms }, defines, depthTest: false, depthWrite: false, ...extra }); made.add(m); m.addEventListener('dispose', () => made.delete(m)); return m; }
 // hands the graphics driver every shader at once. It then works on them side by side while the land is still being read, instead of one after the other when the first picture is due
 export function warm(r, scenes, passes) { if (passes) { const s = new THREE.Scene(); for (const m of made) s.add(new THREE.Mesh(tri, m)); r.compile(s, cam); } for (const [s, c] of scenes) r.compile(s, c); }
 export function pass(r, m, target, layer = 0) { mesh.material = m; r.setRenderTarget(target, layer); r.render(sc, cam); }

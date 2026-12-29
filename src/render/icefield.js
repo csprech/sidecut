@@ -32,7 +32,7 @@ vec3 glacier(vec3 c, float rk, float ab, vec3 P, vec3 Nm, vec3 V, float d, float
 
 // ---- Frozen Lake Shader (reuses Water's radial mesh, clipped by uPool)
 const REACH = 30000, ROUND = 7.43e6;
-const FLOOR = /* glsl */`float floorAt(vec2 p){ vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
+const FLOOR = /* glsl */`float floorAt(vec2 p){ p -= uAt; vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
 `;
 const FROZEN_V = /* glsl */`
 uniform float uLevel, uFar; varying vec3 vP;
@@ -47,8 +47,8 @@ varying vec3 vP; uniform sampler2D uPool, uFarN; uniform highp sampler2D uPlayH,
 uniform float uLevel, uTop, uSeed, uTreeLine, uForest;
 float ns(vec2 p){ return texture2D(uNoise, p).r; }
 ${FLOOR}
-float rise(vec2 p){ return (max(abs(p.x), abs(p.y)) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r) - uLevel; }
-vec3 land(vec3 X){ bool in8 = max(abs(X.x), abs(X.z)) < 3990.; vec4 g = in8 ? textureLod(uMidN, X.xz/8192. + .5, 1.) : vec4(textureLod(uFarN, X.xz/65536. + .5, 0.).rg*1.4, 1., .9); vec3 N = normalize(vec3(-g.x, 1., -g.y)); float n = textureLod(uNoise, X.xz*.0031 + X.y*.0007, 0.).r - .5, rk = smoothstep(.72, .98, length(g.xy) + n*.7), wood = uForest*smoothstep(uTreeLine + 60., uTreeLine - 160., X.y)*smoothstep(-.12, .08, n)*(1. - rk);
+float rise(vec2 p){ p -= uAt; return (max(abs(p.x), abs(p.y)) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r) - uLevel; }
+vec3 land(vec3 X){ vec2 xz = X.xz - uAt; bool in8 = max(abs(xz.x), abs(xz.y)) < 3990.; vec4 g = in8 ? textureLod(uMidN, xz/8192. + .5, 1.) : vec4(textureLod(uFarN, xz/65536. + .5, 0.).rg*1.4, 1., .9); vec3 N = normalize(vec3(-g.x, 1., -g.y)); float n = textureLod(uNoise, X.xz*.0031 + X.y*.0007, 0.).r - .5, rk = smoothstep(.72, .98, length(g.xy) + n*.7), wood = uForest*smoothstep(uTreeLine + 60., uTreeLine - 160., X.y)*smoothstep(-.12, .08, n)*(1. - rk);
   vec3 alb = mix(mix(vec3(.87, .895, .925), vec3(.15, .14, .135), rk), vec3(.055, .062, .06), wood*.85); if (uSun.y < .3) gRed = exp(uLow*clamp(X.y - uFog.z, -2500., 2500.)); return alb*(uSunCol*gRed*max(dot(N, uSun), 0.)/PI*g.b*cloudShade(X) + uUp*mix(.62, 1., g.a)); }
 #if STEPS > 0
 vec4 mirror(vec3 P, vec3 R, float sg, float t){ float l = max(length(R.xz), .02), tr = R.y/l, best = -1e3, tb = t, was = 0., th = -1.; vec2 D = R.xz/l; if (tr > 2.5) return vec4(0.); t *= mix(1., GROW, ign());
@@ -66,7 +66,7 @@ void main(){
   if (d > ${(REACH * .95).toFixed(1)}){ d = min((uCam.y - uLevel)/max(-r.y, 1e-5), 130000.); P = uCam + r*d; }
   vec3 V = -r;
   #ifdef LAKE
-  if (max(abs(P.x), abs(P.z)) < 4000. ? textureLod(uPool, P.xz/8192. + .5, 0.).r < .4 : textureLod(uPool, P.xz/65536. + .5, 0.).g < .4) discard;
+  { vec2 q = P.xz - uAt; if (max(abs(q.x), abs(q.y)) < 4000. ? textureLod(uPool, q/8192. + .5, 0.).r < .4 : textureLod(uPool, q/65536. + .5, 0.).g < .4) discard; }
   #endif
   float dep = max(0., uLevel - floorAt(P.xz)), px = d*.0011/max(V.y, .06), near = smoothstep(70., 12., d);
   // drifts lie along the wind and are frozen on. The numbers are those of frozenSnow() in src/ice.js; close by the edge is eaten out finer
