@@ -722,6 +722,68 @@ const BUILDERS = {
   'quebec-bridge': buildQuebecBridge,
 };
 
+// Lay hand-shovelled packed-snow landing pads and run-in snow carpets across every urban spot's features
+// so riders take off from and land on bright packed snow above the concrete/brick/granite plazas.
+function dressSnowLandings(s) {
+  const src = s.features.slice();
+  const fountains = (s.landmarks || []).filter(L => L.kind === 'loveFountain' || L.kind === 'vaillancourt');
+  const worldOf = (f, u, v) => {
+    const c = Math.cos(f.r || 0), sn = Math.sin(f.r || 0);
+    return [f.x + u * c + v * sn, f.z + u * sn - v * c];
+  };
+  const nearFountain = (x, z, r) => fountains.some(L => Math.hypot(x - L.x, z - L.z) < (L.kind === 'loveFountain' ? 7.2 : 6.2) + r);
+  const addPad = (x, z, r, w, len, h = .18) => {
+    const c = Math.cos(r || 0), sn = Math.sin(r || 0);
+    // Trim start forward if it would overlap a fountain basin (e.g. LOVE Park fountain gap launches over (0,0))
+    let vStart = 0;
+    while (vStart < len - 5 && nearFountain(x + (vStart + 2.5) * sn, z - (vStart + 2.5) * c, w * .28)) vStart += 2.5;
+    const rem = len - vStart;
+    if (rem < 5) return;
+    const px = x + vStart * sn, pz = z - vStart * c;
+    // Also trim end if the far end reaches into a fountain
+    let keep = rem;
+    while (keep > 5 && nearFountain(px + (keep - 2) * sn, pz - (keep - 2) * c, w * .28)) keep -= 2.5;
+    if (keep < 5) return;
+    s.features.push({ t: 'snowpad', x: +px.toFixed(2), z: +pz.toFixed(2), r: r || 0, p: { w: +w.toFixed(1), len: +keep.toFixed(1), h } });
+  };
+
+  for (const f of src) {
+    const p = f.p || {}, r = f.r || 0;
+    if (f.t === 'dropin') {
+      const v0 = (p.deck || 3.5) + (p.len || 16) - 1.8;
+      const [x, z] = worldOf(f, 0, v0);
+      addPad(x, z, r, Math.max(5.2, (p.w || 4.6) + 1.4), 10.5, .15);
+    } else if (f.t === 'curve') {
+      const n = 20, a = (p.bend || 45) * Math.PI / 180;
+      let u = 0, v = 0;
+      for (let i = 1; i <= n; i++) {
+        const t = ((i - .5) / n) ** 1.5 * a;
+        u += Math.sin(t) * (p.len || 12) / n;
+        v += Math.cos(t) * (p.len || 12) / n;
+      }
+      const er = r + a;
+      const [x, z] = worldOf(f, u, v);
+      addPad(x + .4 * Math.sin(er), z - .4 * Math.cos(er), er, 7.6, 14, .18);
+    } else if (f.t === 'lip' || f.t === 'kicker' || f.t === 'stepup' || f.t === 'hip') {
+      const th = (p.ang || 32) * Math.PI / 180;
+      const lipL = (p.h || 1.4) / Math.max(.08, 1 - Math.cos(th)) * Math.sin(th);
+      const startV = f.t === 'lip' ? lipL + 3.0 : lipL + (p.gap || p.len || 8) + 2.0;
+      const [x, z] = worldOf(f, 0, startV);
+      addPad(x, z, r, Math.max(9.5, (p.w || 4) + 5.5), 18, .20);
+    } else if (f.t === 'wallride') {
+      const [x, z] = worldOf(f, -3.5, -4);
+      addPad(x, z, r, 6.4, (p.len || 10) + 9, .16);
+    } else if (f.t === 'rail' || f.t === 'box' || f.t === 'kink' || f.t === 'rainbow' || f.t === 'cannon' || f.t === 'roof' || f.t === 'table') {
+      const len = p.len || 6;
+      const bigStair = !!(p.eltoro || p.hollywood16 || p.multiStair || p.battleship);
+      const w = bigStair ? 13.5 : Math.max(6.8, (p.w || .8) + 5.8);
+      const padLen = bigStair ? 19 : 14.5;
+      const [x, z] = worldOf(f, 0, len + .4);
+      addPad(x, z, r, w, padLen, bigStair ? .20 : .18);
+    }
+  }
+}
+
 export function parkSpec(p, night = !!p.night) {
   const loc = key(p, night);
   const s = {
@@ -734,5 +796,6 @@ export function parkSpec(p, night = !!p.night) {
     plates: [], fences: [], cars: [], sidewalk: [], spots: []
   };
   BUILDERS[p.id](s, p);
+  dressSnowLandings(s);
   return s;
 }
