@@ -48,7 +48,9 @@ export class Field {
     this.quad = this.sum.textures.map((t, i) => [t, i & 1, i >> 1, 'v']).concat([[this.sv.texture, 1, 1, 'vec4(v.rg, v.a, texelFetch(uComp, p, 0).r - uFog.z)']]).map(([t, x, y, f]) => { const m = fsq(soft(f), { uComp: hu.uComp, uFog: G.uFog, t: { value: t }, uQ: { value: new THREE.Vector4(x * FW, y * FH, 0, 0) } }); m.at = [x * FW, y * FH]; return m; });
   }
   // the forest as a low hill: how high, and how closed
-  plant(T, blocks) { const A = this.tree.fill(0), X0 = T.ix, Z0 = T.iz; for (const t of T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, (t.x + X0 - R) / 2 | 0), x1 = Math.min(FW - 1, (t.x + X0 + R) / 2 | 0), z0 = Math.max(0, (t.z + Z0 - R) / 2 | 0), z1 = Math.min(FH - 1, (t.z + Z0 + R) / 2 | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i * 2 + 1 - X0 - t.x, j * 2 + 1 - Z0 - t.z) / (R + .8), k = (j * FW + i) * 4; if (d < 1) { A[k] = Math.max(A[k], t.s * (1 - d * .8) / 40 * 255); A[k + 1] = Math.min(235, A[k + 1] + (1 - d) * 230); } } }
+  // what the trees hide of the sky, on a grid of 2 m
+  crowns(T, A = new Uint8Array(this.tree.length)) { const X0 = T.ix, Z0 = T.iz; for (const t of T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, (t.x + X0 - R) / 2 | 0), x1 = Math.min(FW - 1, (t.x + X0 + R) / 2 | 0), z0 = Math.max(0, (t.z + Z0 - R) / 2 | 0), z1 = Math.min(FH - 1, (t.z + Z0 + R) / 2 | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i * 2 + 1 - X0 - t.x, j * 2 + 1 - Z0 - t.z) / (R + .8), k = (j * FW + i) * 4; if (d < 1) { A[k] = Math.max(A[k], t.s * (1 - d * .8) / 40 * 255); A[k + 1] = Math.min(235, A[k + 1] + (1 - d) * 230); } } } return A; }
+  plant(T, blocks, made) { const A = this.tree, X0 = T.ix, Z0 = T.iz; if (made) A.set(made); else this.crowns(T, A.fill(0));
     this.svPass.uniforms.uCity.value = !!blocks;
     // Keep snow elevation intact. Only visibility and bounce rays intersect the city volume.
     for (const b of blocks || []) {

@@ -16,6 +16,8 @@ export function noise(x,y){ // gradient noise, about -1..1
 export function fbm(x,y,o=5,g=.5){let s=0,a=1,n=0;for(let i=0;i<o;i++){s+=noise(x,y)*a;n+=a;a*=g;const t=x*1.6+y*1.2;y=-x*1.2+y*1.6;x=t+13.7}return s/n}
 export function ridged(x,y,o=5,g=.5){let s=0,a=1,n=0,p=1;for(let i=0;i<o;i++){let v=1-Math.abs(noise(x,y));v*=v;s+=v*a*p;p=v;n+=a;a*=g;const t=x*1.6+y*1.2;y=-x*1.2+y*1.6;x=t+7.3}return s/n}
 // Quadratic-smooth cubic B-spline sampling on a texel-centred grid. Must match bspline() in the shaders.
+// Work in pieces: a generator that gives way when its share of a frame is used up. `all` runs it through at once
+export const all = it => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 export function bspline(a,w,h,px,py,out){
  px-=.5;py-=.5;const ix=Math.floor(px),iy=Math.floor(py),x=px-ix,y=py-iy;
  const x2=x*x,x3=x2*x,y2=y*y,y3=y2*y;

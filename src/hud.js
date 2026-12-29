@@ -2,6 +2,7 @@
 import { h, rich, svg } from './ui.js'; import { GRABS, GRABS2, lookOf } from './physics.js'; import { clamp } from './util.js'; import { CATALOG } from './features.js'; import { TOOLS } from './foot.js'; import { draw } from './tape.js';
 const DIRS = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'];
 const stick = () => { const g = svg('<svg viewBox="-42 -42 84 84" aria-hidden="true"><circle r="34" class="pad" stroke="currentColor"/><path d="M-34 0h7M27 0h7M0 -34v7M0 27v7" stroke="currentColor"/><path d="M0 0" stroke="currentColor"/><circle r="8" fill="currentColor"/><circle r="5" fill="none" stroke="#ff5b1f" stroke-width="3.5" visibility="hidden"/></svg>'), l = h('div'); return { el: h('.stk', {}, g, l), dot: g.children[3], ln: g.children[2], mk: g.children[4], l }; };
+const T0 = g => g.land.on && !g.land.inside0(g.here); // away from the lines of the place
 export class Hud {
   constructor(app) {
     this.app = app; const E = this.E = { L: stick(), R: stick() }, root = document.getElementById('ui'), rp = () => app.game.rp; this.t = 0; this.mt = 0;
@@ -48,7 +49,7 @@ export class Hud {
   update(dt, I) {
     const g = this.app.game, R = g.rider, E = this.E, o = this.app.opt.hud; this.fresh = false; if (this.t > 0 && (this.t -= dt) <= 0) E.trick.classList.add('off'); if (this.mt > 0 && (this.mt -= dt) <= 0) E.msg.classList.add('off'); this.foot(g); this.tone(dt);
     const H = g.here, v = Math.round(H.speed * 3.6); if (v !== this.lv) { this.lv = v; E.sv.textContent = v; }
-    if (o.map && E.dot) { const f = this.R.k(H.x, H.z); E.dot.style.left = f * 100 + '%'; E.dot.style.top = this.y(g.T.ground(...this.R.along(f))) + 'px'; }
+    const out = !!T0(g); if (E.fall.hidden !== (!o.map || out)) E.fall.hidden = !o.map || out; /* the profile is that of the first field */ if (o.map && E.dot && !out) { const f = this.R.k(H.x, H.z); E.dot.style.left = f * 100 + '%'; E.dot.style.top = this.y(g.T.ground(...this.R.along(f))) + 'px'; }
     if (o.sticks) {
       const put = (s, x, y, t) => { const a = (x * 26).toFixed(1), b = (-y * 26).toFixed(1); s.dot.setAttribute('transform', `translate(${a} ${b})`); s.ln.setAttribute('d', `M0 0L${a} ${b}`); if (s.t !== t) { s.t = t; s.l.textContent = t; } }, air = R.mode === 'air'; const over = Math.abs(I.lx) > .42; let r = air ? (R.tail > 0 ? 'Throw' : 'Shifty') : Math.abs(R.bend) > .4 ? (Math.abs(R.twist) > .4 ? 'Wound off axis' : R.bend > 0 ? 'Wound forward' : 'Wound back') : R.mode === 'rail' && R.lug > .3 ? 'Turning the board' : Math.abs(R.twist) > .5 ? 'Wound up' : 'Shoulders';
       if (air && (I.grab || I.alt)) { const m = Math.hypot(I.rx, I.ry), d = m > .35 ? DIRS[(Math.round(Math.atan2(I.ry, I.rx * (R.setup.goofy ? -1 : 1)) / (Math.PI / 4)) + 8) % 8] : 'r'; r = R.grab ? R.grab[0] + (lookOf(R) && '\n' + lookOf(R)) : (I.alt ? GRABS2 : GRABS)[d][0]; }

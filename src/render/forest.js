@@ -7,7 +7,7 @@ import { drawBoughs, TILES, ROWS as BROWS } from './boughs.js';
 import { COLS, LINES, MAXV, LEAF, BAND, LIGHT_V } from './treeLight.js';
 import { FarWoods } from './farWoods.js';
 import { shapeOf, WOODS, ROWS, PATCHES, POINT } from './treeShapes.js';
-import { clamp, noise } from '../util.js';
+import { all, clamp, noise } from '../util.js';
 import { around, runs, viewOf } from './runs.js';
 
 // near trees read their points from a texture, so that one draw call can mix all kinds of tree
@@ -76,17 +76,23 @@ export class Forest {
   }
   settle(raw, to) { const m = this.sm ||= new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { a: { value: null }, b: { value: null } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; uniform sampler2D a, b; void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec2 u = gl_FragCoord.xy/vec2(textureSize(a, 0)); vec4 c = texelFetch(a, p, 0), n = texelFetch(b, p, 0); float al = n.a; for (int i = 1; i < 7 && n.a < .02; i++){ c = textureLod(a, u, float(i)); n = textureLod(b, u, float(i)); } float k = max(n.a, .004); o0 = vec4(c.rgb/k, al); o1 = vec4(n.a < .004 ? vec3(.5, .8, .5) : n.rgb/k, 1.); }` }); m.uniforms.a.value = raw.textures[0]; m.uniforms.b.value = raw.textures[1]; pass(this.e.r, m, to); }
   pick(t) { const n = noise(t.x * .011 + 5, t.z * .011), h = (Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453 % 1 + 1) % 1; let sum = 0; const w = this.kinds.map(([, p, g]) => { const q = p * clamp(1 + g * n * 2.6, .04, 3); sum += q; return q; }); let a = h * sum; for (let i = 0; i < w.length; i++) if ((a -= w[i]) <= 0) return i; return 0; }
-  load(T) {
-    const B = T.spec?.base || {}; this.wood(B.type === 'real' ? B.loc : 'other'); const trees = T.trees, n = trees.length, cr = new Map(), key = (x, z) => ((x + 32768) >> 3) * 8192 + ((z + 32768) >> 3); for (const t of trees) { const k = key(t.x, t.z); cr.set(k, (cr.get(k) || 0) + 1); }
+  load(T, made) {
+    const B = T.spec?.base || {}; this.wood(B.type === 'real' ? B.loc : 'other'); made ||= all(this.make(T)); this.trees = T.trees; this.cells = made.cells;
+    for (const q of this.tiles) { this.e.scene.remove(q.m); this.e.uncast(q.c); q.m.geometry.dispose(); q.c.m.geometry.dispose(); } this.tiles = made.tiles; for (const q of this.tiles) { this.e.scene.add(q.m); q.c = this.e.caster({ geometry: q.own, matrixWorld: q.m.matrixWorld, visible: true }, this.farDep, 3, 1); q.c.m.frustumCulled = true; }
+    this.back.load(T, made.back); this.last.set(1e9, 0, 0);
+  }
+  // the same trees sorted for drawing, a few thousand at a time. Only for the wood that stands now
+  *make(T) {
+    const trees = T.trees, n = trees.length, cr = new Map(), key = (x, z) => ((x + 32768) >> 3) * 8192 + ((z + 32768) >> 3); for (const t of trees) { const k = key(t.x, t.z); cr.set(k, (cr.get(k) || 0) + 1); }
     const crowd = t => { let s = 0; for (let i = -8; i <= 8; i += 8) for (let j = -8; j <= 8; j += 8) s += cr.get(key(t.x + i, t.z + j)) || 0; return clamp((s - 3) / 15); };
     // near lists come from cells of 32 m; the cards lie sorted in tiles of 660 by 1000 m that are left out when they are not in view
-    this.cells = new Map(); const tile = new Map(); this.trees = trees;
-    for (const t of trees) { t.v = t.f ? Math.min(t.k, this.kinds.length - 1) : this.pick(t); t.c = crowd(t); let k = (Math.floor(t.x / 32) + 512) * 1024 + Math.floor(t.z / 32) + 512, c = this.cells.get(k); if (!c) this.cells.set(k, c = { t: [], x: Math.floor(t.x / 32) * 32 + 16, z: Math.floor(t.z / 32) * 32 + 16 }); c.t.push(t); k = Math.floor((t.x - T.ox + 4950) / 660) * 100 + Math.floor((t.z - T.oz + 4000) / 1000); if (!(c = tile.get(k))) tile.set(k, c = []); c.push(t); }
-    for (const q of this.tiles) { this.e.scene.remove(q.m); this.e.uncast(q.c); q.m.geometry.dispose(); q.c.m.geometry.dispose(); } this.tiles = []; const data = new Float32Array(Math.max(1, n) * 8), buf = new THREE.InstancedInterleavedBuffer(data, 8); let o = 0;
+    const cells = new Map(), tile = new Map(), tiles = []; let no = 0; yield;
+    for (const t of trees) { if (++no % 4000 === 0) yield; t.v = t.f ? Math.min(t.k, this.kinds.length - 1) : this.pick(t); t.c = crowd(t); let k = (Math.floor(t.x / 32) + 512) * 1024 + Math.floor(t.z / 32) + 512, c = cells.get(k); if (!c) cells.set(k, c = { t: [], x: Math.floor(t.x / 32) * 32 + 16, z: Math.floor(t.z / 32) * 32 + 16 }); c.t.push(t); k = Math.floor((t.x - T.ox + 4950) / 660) * 100 + Math.floor((t.z - T.oz + 4000) / 1000); if (!(c = tile.get(k))) tile.set(k, c = []); c.push(t); }
+    yield; const data = new Float32Array(Math.max(1, n) * 8), buf = new THREE.InstancedInterleavedBuffer(data, 8); let o = 0;
     const quad = new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3), ix = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
-    const v = new THREE.Vector3(); for (const { L, b } of [...tile.values()].map(L => { const b = new THREE.Box3(); for (const t of L) { b.expandByPoint(v.set(t.x, t.y, t.z)); b.expandByPoint(v.set(t.x, t.y + t.s, t.z)); } return { L, b, a: around(b) }; }).sort((p, q) => p.a - q.a)) { const at = o; for (const t of L) this.put(data, o++ * 8, t);
-      const ball = b.getBoundingSphere(new THREE.Sphere()); ball.radius += 6; const [g, own] = [0, 1].map(() => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', quad); g.setIndex(ix); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, at * 8)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, at * 8 + 4)); g.instanceCount = L.length; g.boundingSphere = ball; return g; }), m = new THREE.Mesh(g, this.farMat); m.frustumCulled = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; m.renderOrder = -6; this.e.scene.add(m); const c = this.e.caster({ geometry: own, matrixWorld: m.matrixWorld, visible: true }, this.farDep, 3, 1); c.m.frustumCulled = true; this.tiles.push({ m, c, g, b, at, n: L.length, box: b.clone().expandByScalar(6) }); }
-    this.back.load(T); this.last.set(1e9, 0, 0);
+    const v = new THREE.Vector3(); for (const { L, b } of [...tile.values()].map(L => { const b = new THREE.Box3(); for (const t of L) { b.expandByPoint(v.set(t.x, t.y, t.z)); b.expandByPoint(v.set(t.x, t.y + t.s, t.z)); } return { L, b, a: around(b) }; }).sort((p, q) => p.a - q.a)) { yield; const at = o; for (const t of L) this.put(data, o++ * 8, t);
+      const ball = b.getBoundingSphere(new THREE.Sphere()); ball.radius += 6; const [g, own] = [0, 1].map(() => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', quad); g.setIndex(ix); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, at * 8)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, at * 8 + 4)); g.instanceCount = L.length; g.boundingSphere = ball; return g; }), m = new THREE.Mesh(g, this.farMat); m.frustumCulled = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; m.renderOrder = -6; tiles.push({ m, c: null, own, g, b, at, n: L.length, box: b.clone().expandByScalar(6) }); }
+    return { cells, tiles, back: yield* this.back.make(T) };
   }
   put(a, i, t) { a[i] = t.x; a[i + 1] = t.y; a[i + 2] = t.z; a[i + 3] = t.s; a[i + 4] = t.r % 6.2831853; a[i + 5] = t.v; a[i + 6] = (t.r * 7.3) % 1; a[i + 7] = t.c; }
   get shown() { return this.tiles.reduce((s, t) => s + t.n, 0); }

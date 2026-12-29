@@ -66,7 +66,7 @@ export class Crags {
     engine.early.push(() => this.pick()); this.fr = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.ball = new THREE.Sphere();
   }
   setQuality(k) { this.reach = 130 * k; this.close = 11 * k; this.fine = 30 * k; this.mid = 66 * k; this.uReach.value = Math.max(1, this.reach); }
-  load(T) { this.tiles = this.reach ? cragTiles(T) : { n: 0 }; }
+  load(T, tiles) { this.tiles = this.reach && tiles || this.reach ? cragTiles(T) : { n: 0 }; }
   // which squares are near enough and in the picture
   pick() {
     const { n, a, c } = this.tiles, [N, A, B, C] = this.sets, cam = this.e.cam, X = cam.position, far = this.reach, near = this.fine, close = this.close, mid = this.mid; for (const s of this.sets) s.see.n = s.cast.n = 0;

@@ -6,7 +6,7 @@
 // Sliding a pattern by an offset instead of drawing it anew is the idea of the paged wind field on blueprintbin.com.
 import * as THREE from 'three';
 import { G, AT } from './render/shaders.js';
-import { clamp, lerp, smooth, noise, rng } from './util.js';
+import { all, clamp, lerp, smooth, noise, rng } from './util.js';
 import { WIND_FIT } from './windData.js';
 
 export const MW = 192, MH = 320, CELL = 8, TILE = 640, TN = 128; // the map: 8 m cells round the field. The gusts: 128 x 128 over 640 m
@@ -38,23 +38,27 @@ export class Wind {
   // the same gusts at the same time after every start, so that the same try stays the same
   restart() { this.off = [.13, .41, .27, .66]; }
   // what the land does to a wind from the usual side
-  load(T) {
-    const ox = this.ox = T.ox || 0, oz = this.oz = T.oz || 0; G.uAt.value.set(ox, oz);
+  load(T, made = all(this.make(T))) {
+    this.ox = T.ox || 0; this.oz = T.oz || 0; G.uAt.value.set(this.ox, this.oz); const { S, W, M } = made; this.m = M; const d = this.tex?.image.data || new Uint8Array(MW * MH * 4); for (let i = 0; i < d.length; i += 4) { d[i] = clamp((M[i] + .2) / 2.4) * 255 + .5; d[i + 1] = clamp(M[i + 1] + .5) * 255 + .5; d[i + 2] = clamp(M[i + 2]) * 255 + .5; d[i + 3] = clamp(M[i + 3]) * 255 + .5; }
+    if (!this.tex) { const t = this.tex = new THREE.DataTexture(d, MW, MH, THREE.RGBAFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; } this.tex.needsUpdate = true; G.uWindM.value = this.tex; this.S = S; this.sw = W; return this;
+  }
+  // the sums for it, a few rows at a time
+  *make(T) {
+    const ox = T.ox || 0, oz = T.oz || 0;
     const W = MW + 2 * PAD, H = MH + 2 * PAD, S = new Float32Array(W * H), C = new Float32Array(W * H), n = Math.round(Math.sqrt(T.mid.length)), o = n / 2 - W / 2, p = n / 2 - H / 2; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) S[j * W + i] = T.mid[(j + p) * n + i + o];
     if (T.play) for (let b = 0; b < 256; b++) for (let a = 0; a < 128; a++) { let s = 0; for (let y = 1; y < 8; y += 2) for (let x = 1; x < 8; x += 2) s += T.play[(b * 8 + y) * 1024 + a * 8 + x]; S[(b + H / 2 - 128) * W + a + W / 2 - 64] = s / 16; }
     for (const t of T.trees || []) { const i = Math.floor((t.x - ox) / CELL + W / 2), j = Math.floor((t.z - oz) / CELL + H / 2); if (i > 0 && j > 0 && i < W - 1 && j < H - 1) for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) C[(j + v) * W + i + u] += t.s / 72; } for (let i = 0; i < C.length; i++) C[i] = 1 - Math.exp(-C[i]);
     const J = [], K = [], tap = (x, z) => { x /= CELL; z /= CELL; const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j; J.push(j * W + i); K.push((1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v); }, near = [48, 128, 320], far = [16, 32, 56, 88, 128, 184, 256, 352, 512]; // the four neighbours and their weights at a fixed distance from any cell
     for (const l of near) { tap(-l * DX, -l * DZ); tap(l * DX, l * DZ); tap(-l * DZ, l * DX); tap(l * DZ, -l * DX); } for (const l of far) tap(-l * DX, -l * DZ); const Q = Int32Array.from(J), B = Float64Array.from(K), get = (A, k, q) => { k += Q[q]; q *= 4; return A[k] * B[q] + A[k + 1] * B[q + 1] + A[k + W] * B[q + 2] + A[k + W + 1] * B[q + 3]; }, raw = new Float32Array(MW * MH * 4), die = far.map(l => Math.exp(-l / 45));
-    for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
+    yield; for (let j = 0; j < MH; j++) { if (j && j % 16 === 0) yield; for (let i = 0; i < MW; i++) {
       const k = (j + PAD) * W + i + PAD, h = S[k]; let hill = 0, dip = 0, gap = 0, al = 0, ac = 0, t = 0, wood = C[k];
       for (let n = 0; n < 3; n++) { const l = near[n], ha = get(S, k, n * 4), hb = get(S, k, n * 4 + 1), hc = get(S, k, n * 4 + 2), hd = get(S, k, n * 4 + 3), r = (h - (ha + hb) / 2) / l, w = Math.min(hc, hd) - h; if (r > hill) hill = r; if (-r > dip) dip = -r; if (w > 0) gap = Math.max(gap, Math.min(.35, w / l) * smooth(-.12, .02, r)); if (!n) { al = (hb - ha) / 96; ac = (hc - hd) / 96; } }
       for (let n = 0; n < 9; n++) { const v = (get(S, k, 12 + n) - h - 1) / far[n]; if (v > t) t = v; if (n < 4) { const c = get(C, k, 12 + n) * die[n]; if (c > wood) wood = c; } }
       const lee = smooth(.14, .46, t), femHill = 4 * clamp(WIND_FIT.ridgeSlope / .95, .85, 1.15), femNotch = 1.3 * clamp(.85 + .5 * WIND_FIT.notchGain, .9, 1.15), femDefl = .35 * clamp(WIND_FIT.deflectGain / .24, .85, 1.15), gain = 1 + 1.1 * Math.tanh(femHill * hill / 1.1) - .55 * Math.tanh(3 * dip / .55) + .25 * clamp(al, -.6, .6) + femNotch * gap, r = gain * (1 - .92 * lee) - .16 * smooth(.6, 1, lee), g = Math.hypot(al, ac), f = smooth(0, 100, Math.min(i, j, MW - 1 - i, MH - 1 - j) * CELL), q = (j * MW + i) * 4;
       raw[q] = lerp(1, clamp(r, -.2, 2.2), f); raw[q + 1] = -femDefl * Math.min(1, g * 1.6) * 2 * al * ac / (g * g + 1e-4) * f * (1 - lee); raw[q + 2] = lerp(.24, Math.min(.95, (.24 * lerp(1, Math.max(0, r), .5) + .08 * lee) * (1 + .7 * wood)), f); raw[q + 3] = wood * f;
-    }
-    const M = this.m, R = MW * 4; M.set(raw); for (let j = 1; j < MH - 1; j++) for (let q = j * R + 4, e = q + R - 8; q < e; q++) M[q] = (raw[q] * 4 + (raw[q - 4] + raw[q + 4] + raw[q - R] + raw[q + R]) * 2 + raw[q - R - 4] + raw[q - R + 4] + raw[q + R - 4] + raw[q + R + 4]) / 16;
-    const d = this.tex?.image.data || new Uint8Array(MW * MH * 4); for (let i = 0; i < d.length; i += 4) { d[i] = clamp((M[i] + .2) / 2.4) * 255 + .5; d[i + 1] = clamp(M[i + 1] + .5) * 255 + .5; d[i + 2] = clamp(M[i + 2]) * 255 + .5; d[i + 3] = clamp(M[i + 3]) * 255 + .5; }
-    if (!this.tex) { const t = this.tex = new THREE.DataTexture(d, MW, MH, THREE.RGBAFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; } this.tex.needsUpdate = true; G.uWindM.value = this.tex; this.S = S; this.sw = W; return this;
+    } }
+    const M = new Float32Array(raw.length), R = MW * 4; M.set(raw); for (let j = 1; j < MH - 1; j++) for (let q = j * R + 4, e = q + R - 8; q < e; q++) M[q] = (raw[q] * 4 + (raw[q - 4] + raw[q + 4] + raw[q - R] + raw[q + R]) * 2 + raw[q - R - 4] + raw[q - R + 4] + raw[q + R - 4] + raw[q + R + 4]) / 16;
+    return { S, W, M };
   }
   // wx, wz: the wind of the weather. Everything here lives in the frame of the usual wind
   step(dt, wx, wz) { const O = this.off, a = (wx * DX + wz * DZ) * RUN * dt / TILE, b = (wz * DX - wx * DZ) * RUN * dt / TILE; O[0] = frac(O[0] + a); O[1] = frac(O[1] + b); O[2] = frac(O[2] + a * FINE * .8); O[3] = frac(O[3] + b * FINE * .8); this.wx = wx; this.wz = wz; }
