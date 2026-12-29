@@ -17,9 +17,9 @@ function detail(part, type, build) {
   const local = binding ? 'uv' : boot ? 'L' : 'base';
   const P = [...part.shape('base')], L = [...part.shape(local)], Q = [...part.quads];
   const M = [...part.mat], A = [...part.ao.subarray(0, part.n)], I = [...part.wi], W = [...part.ww];
-  function add(g, mat) {
+  function add(g, mat, mirror = boot || type === 'frame') {
     const p = g.attributes.position, ix = g.index?.array;
-    for (const s of binding ? [1] : [1, -1]) {
+    for (const s of mirror ? [1, -1] : [1]) {
       const start = M.length, side = s > 0 ? 'L' : 'R';
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -78,16 +78,49 @@ function boots(add) {
   }
 }
 
-function frame(add) {
+function frame(add, shield, lip) {
+  // The packed lens is a single sheet. Carry its edge back into the frame
+  // so there's no daylight under the shield at the temples or nose bridge.
+  // parts.py lays out nine samples per lens spoke and five per lip section.
+  const n = shield.length / 27, rim = i => new T.Vector3().fromArray(shield, ((i + n) % n * 9 + 8) * 3);
+  const points = [], faces = [];
+  for (let i = 0; i < n; i++) {
+    const edge = rim(i), seat = new T.Vector3().fromArray(lip, (i * 5 + 3) * 3);
+    const back = seat.clone().sub(edge), out = back.clone().cross(rim(i + 1).sub(rim(i - 1))).normalize();
+    const bevel = edge.clone().addScaledVector(back, .28).addScaledVector(out, .00085);
+    points.push(...edge, ...bevel, ...seat);
+    for (let j = 0; j < 2; j++) {
+      const a = 3 * i + j, b = 3 * ((i + 1) % n) + j;
+      faces.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const gasket = new T.BufferGeometry().setIndex(faces);
+  gasket.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+  add(gasket, 3, false);
+
   // Sculpted temples, vented bridge to the woven strap and flush lens lock.
   const panel = new T.Shape();
   panel.moveTo(-.023, -.019); panel.lineTo(.011, -.024);
   panel.quadraticCurveTo(.024, -.024, .023, -.013);
   panel.lineTo(.019, .018); panel.lineTo(-.020, .021); panel.closePath();
   const wing = new T.ExtrudeGeometry(panel, { depth: .004, bevelSize: .0015, bevelThickness: .0015, bevelSegments: 2, curveSegments: 4 });
-  add(wing.rotateY(1.24).translate(.101, 1.694, .087), 2);
+  const mount = g => g.rotateY(1.24).translate(.101, 1.694, .087);
+  add(mount(wing), 2);
   add(turn([[.009, -.003], [.009, .001], [.008, .003], [.006, .003], [.005, .002], [0, .002]], [.95, 0, .32], [.108, 1.695, .089]), 3);
-  for (let i = 0; i < 4; i++) add(new T.BoxGeometry(.002, .002, .011).rotateY(-.33).translate(.114, 1.684 + .006 * i, .074), 1);
+  // Sink each rib into the face of the panel beneath the bevel.
+  for (let i = 0; i < 4; i++) add(mount(new T.BoxGeometry(.011, .002, .002).translate(.015, -.010 + .006 * i, .006)), 1);
+}
+
+function keeper(add) {
+  // The over-helmet band's centre clip spans the webbing. Turn both ends
+  // back to the shell, with a fixed hinge above and a press stud below.
+  for (const s of [1, -1]) {
+    const y = 1.706 + s * .025;
+    add(new T.BoxGeometry(.016, .008, .014).rotateX(.34 * s).translate(0, y, -.118), 1);
+  }
+  add(turn([[.0075, -.006], [.0075, 0], [.006, .002], [.004, .002], [.003, .001], [0, .001]],
+    [0, 0, -1], [0, 1.685, -.1265], 16), 1);
+  add(new T.CylinderGeometry(.0033, .0033, .021, 10).rotateZ(Math.PI / 2).translate(0, 1.730, -.124), 1);
 }
 
 // Punch the front and rear faces of the moulded straps in matching pairs.
@@ -140,15 +173,18 @@ function fitGoggleStraps(parts) {
     outer[i] *= 1 - .042 * temple;
     outer[i + 2] += .008 * temple;
   }
-  // Leave the webbing anchored to the temples, then draw it in under the
-  // ear pads and rear shell. The beanie and hood keep the original shape.
-  const tucked = parts.strapcap.tucked = parts.strapcap.shape('base').slice();
+  // The beanie and hood also need to meet the inside of the wing, but
+  // their webbing should still clear the knit behind the temple.
+  const cap = parts.strapcap.shape('base'), tucked = parts.strapcap.tucked = cap.slice();
   for (let i = 0; i < tucked.length; i += 3) {
     const z = tucked[i + 2], temple = smooth(.034, .061, z);
+    cap[i] *= 1 - .042 * temple;
+    cap[i + 2] += .008 * temple;
     const scale = 1 - .17 * smooth(.081, .012, z) - .034 * temple;
     tucked[i] *= scale;
     tucked[i + 2] = .021 + (z - .021) * scale + .010 * temple;
   }
+  parts.strapcap.nor = null; // each fit has a different bend at the wing
   // The packed helmet includes the shadow of the outside strap. Restore
   // light on the exposed shell without brightening vents or the lining.
   const shell = parts.helmet, pos = shell.shape('base'), N = shell.nor;
@@ -161,15 +197,46 @@ function fitGoggleStraps(parts) {
   }
 }
 
+// Both hood shapes were draped on the chest. When pulled up, the rim must
+// follow the head as it turns while the seam at the collar stays put.
+export function raiseHood(hood, drape) {
+  const base = hood.shape('up'), { P, D } = drape;
+  const piece = drape.piece = Object.create(hood);
+  piece.wi = hood.wi.slice(); piece.ww = hood.ww.slice();
+  piece.ao = hood.ao.slice(0, 2 * hood.n);
+  for (let i = 0; i < P.length/3; i++) {
+    const j = i*3, y = base[j+1], head = smooth(1.51, 1.655, y);
+    const w = Math.round(255*head);
+    piece.wi[4*i] = BI.spine2; piece.wi[4*i+1] = BI.head;
+    piece.ww[4*i] = 255-w; piece.ww[4*i+1] = w;
+    // Fade out the jacket's size and arm corrections above the neck.
+    for (let c = j; c < j+3; c++) {
+      P[c] += head * (base[c] - P[c]);
+      for (const d of D) d[c] *= 1-head;
+    }
+    // The elastic and adjuster hold the hood off the ear. Ease out the
+    // baked crease and its shadow where they now support the fabric.
+    const z = base[j+2], temple = smooth(1.59, 1.67, y) * smooth(1.81, 1.74, y) * smooth(-.067, 0, z);
+    const gap = .126 - Math.abs(P[j]);
+    P[j] += Math.sign(P[j]) * temple * .5 * (gap + Math.hypot(gap, .008));
+    const a = i + hood.n;
+    piece.ao[a] += temple * Math.max(0, 224 - piece.ao[a]);
+  }
+  return drape;
+}
+
 export function finishGear(parts) {
   // Let the double-curved shield sit proud of the rubber sealing lip. The
   // original optical normals stay smooth across the fan at the centre.
-  const lens = parts.lens.shape('base');
+  const lens = parts.lens.shape('base'), normal = parts.lens.nor;
   for (let i = 0; i < lens.length; i += 3) {
     lens[i] *= 1.045; lens[i + 1] += .06 * (lens[i + 1] - 1.692); lens[i + 2] += .0045;
+    const x = normal[i] / 1.045, y = normal[i + 1] / 1.06, z = normal[i + 2], scale = 32767 / Math.hypot(x, y, z);
+    normal[i] = Math.round(x * scale); normal[i + 1] = Math.round(y * scale); normal[i + 2] = Math.round(z * scale);
   }
-  detail(parts.frame, 'frame', frame);
+  detail(parts.frame, 'frame', add => frame(add, lens, parts.frame.shape('base')));
   fitGoggleStraps(parts);
+  detail(parts.strap, 'strap', keeper);
   detail(parts.boots, 'boots', boots);
   ventStraps(parts.binding);
   detail(parts.binding, 'binding', binding);

@@ -9,6 +9,55 @@ const OUT = GAP * 1.06 + .054, LIFT = Math.hypot(OUT, GAP * .1 + OUT * .5 + .001
 const pulled = c => { let w = 0; for (const k of live(c)) { const o = k % AROUND < AROUND - 1 ? k + 1 : k - AROUND + 1, r = (k < 96 ? .19 : .11) * 2 * Math.sin(Math.PI / AROUND); w = Math.max(w, Math.hypot(c.x[k * 3] - c.x[o * 3], c.x[k * 3 + 1] - c.x[o * 3 + 1], c.x[k * 3 + 2] - c.x[o * 3 + 2]) / r); } return w; }; // how far two neighbours have come apart, in distances between them
 const inside = c => live(c).every(k => { let d = 0; for (let i = 0; i < 3; i++) d += c.x[k * 3 + i] * c.nw[k * 3 + i]; return d > -c.gap[k] - 1e-5 && Number.isFinite(d); }), mm = x => (x * 1000).toFixed(1) + ' mm';
 { const c = make(); run(c, 120, () => [0, 1, 0]); ok(size(c) < 1e-3, 'cloth hangs still on a rider who stands still', mm(size(c))); }
+{ const c = make(); mix[0] = [0, 0, 1, .65]; run(c, 60, () => [0, 0, 0]); mix[0] = [1, 0, 0, 0];
+  ok(size(c) < .0001, 'overlapping drape weights do not multiply gravity');
+}
+const stepAt = (c, dt, x, y, z, wind) => { for (const m of M) m.makeTranslation(x, y, z); c.step(dt, M, mix, wind); };
+const difference = (a, b) => a.x.reduce((worst, x, i) => Math.max(worst, Math.abs(x - b.x[i])), 0);
+{ // The same relative wind on a moving rider and on a stationary rider far away.
+  const a = make(), b = make(); let worst = 0;
+  for (let i = 0; i < 240; i++) {
+    const t = i / 120, gust = Math.sin(t * 4) * 3;
+    stepAt(a, 1 / 120, 16 * t, 0, -4 * t, [gust, 0, 0]);
+    stepAt(b, 1 / 120, -4123.45, 2610.7, 8203.61, [gust - 16, 0, 4]);
+    worst = Math.max(worst, difference(a, b));
+  }
+  ok(worst < .0001, 'flutter follows relative airflow anywhere on the mountain', mm(worst));
+}
+{ const c = make(); let t = 0, err = 0;
+  for (let i = 0; i < 60; i++) {
+    const dt = i % 2 ? 1 / 30 : 1 / 120, speed = 5 * (t + .5 * dt); t += dt;
+    stepAt(c, dt, 2.5 * t * t, 0, 0, [speed, 0, 0]);
+    if (i > 3) err = Math.max(err, Math.abs(c.f[0] + 5));
+  }
+  ok(err < .001, 'a steady acceleration feels steady across uneven frame times', err.toFixed(5) + ' m/s²');
+}
+{ const a = make(), b = make();
+  for (let i = 0; i < 40; i++) { stepAt(a, DT, 0, 0, 0, [45, 0, 0]); stepAt(b, DT, 0, 0, 0, [90, 0, 0]); }
+  ok(difference(a, b) < .0001, 'storm pressure stays capped on both sides of the garment');
+  a.dress([tube('torso', 'spine1', 0, .78, 1.42, .19)], [flat, flat, flat, flat], true);
+  ok(!a.x.some(Boolean) && !a.v.some(Boolean) && !a.data.some(Boolean), 'changing garments or detail clears the old folds and velocities');
+}
+{ const c = make(true); run(c, 60, t => [40 * t, 0, 0], null, 1 / 15);
+  ok(size(c) > .01 && size(c) < LIFT, 'a fast descent at 15 fps keeps the wind in the clothes');
+  c.hull.fill(.10); run(c, 30, t => [40 * t, 0, 0]);
+  const first = ROWS * AROUND * 4;
+  ok(Array.from({ length: AROUND / 2 }, (_, i) => c.data[first + (2 * i + 1) * 4]).some(h => h > .11), 'on Low the thigh hull also swells between simulated columns');
+}
+{ const a = make(), b = make(), d = make(); b.fabric(2, 0); d.fabric(0, 3);
+  const movement = (c, start, end) => { let sum = 0; for (let i = start * AROUND * 3; i < end * AROUND * 3; i++) sum += c.x[i] ** 2; return sum; };
+  const jacket = c => movement(c, ...AREAS.torso), pants = c => movement(c, AREAS.legL[0], AREAS.hood[0]);
+  for (const c of [a, b, d]) run(c, 5, t => [7 * t, 0, 0]);
+  ok(jacket(b) < .8 * jacket(a) && pants(b) === pants(a), 'fleece responds more slowly than ripstop, independently of the trousers');
+  ok(pants(d) < .8 * pants(a) && jacket(d) === jacket(a), 'denim resists a gust without changing the jacket');
+}
+{ // In the last drape the arms and legs have different rest directions.
+  const c = new Cloth(), up = flat.slice(), straight = flat.slice();
+  up.splice(BI.upL * 12 + 4, 3, 1, 0, 0); straight.splice(BI.calfL * 12 + 4, 3, 0, 0, 1);
+  c.dress([tube('armL', 'upL', .4, 1.12, 1.4, .07), tube('legL', 'calfL', .105, .14, .90, .11), tube('torso', 'spine1', 0, .78, 1.42, .19)], [flat, flat, flat, flat, up, straight]);
+  const down = (area, axis) => live(c).filter(k => k >= AREAS[area][0] * AROUND && k < (AREAS[area][0] + AREAS[area][1]) * AROUND).some(k => c.down[k * 12 + 9 + axis] === -1);
+  ok(down('armL', 0) && down('legL', 2) && down('torso', 1), 'raised sleeves and straight trousers use their own draped gravity');
+}
 { const c = make(); let a = 0, b = 0; run(c, 60, () => [0, 1, 0]); run(c, 48, t => [0, 60 - 4.905 * t * t, 0], (c, t) => { if (t > .4) a = Math.max(a, up(c)); }); const v = 9.81 * .8, y = 60 - 4.905 * .64; run(c, 20, t => [0, y - v * t + (t < .1 ? v * t * t * 5 : v * t - v * .05), 0], c => { b = Math.min(b, up(c)); }); ok(a > .004, 'cloth floats up in free fall', mm(a)); ok(b < -.003 && b < a - .01, 'and drops when the rider lands', mm(b)); }
 { const c = make(), S = {}; for (const v of [0, 4, 60 / 3.6]) { let lo = 9, hi = -9; const k = (AREAS.legL[0] + 5) * AROUND + 12, k2 = (AREAS.torso[0] + 4) * AROUND + 8; run(c, 240, t => [v * t, 1, 0], (c, t) => { if (t > 1) { const q = c.x[k * 3] + c.x[k2 * 3 + 2]; lo = Math.min(lo, q); hi = Math.max(hi, q); } }); S[v] = hi - lo; c.rest(); } const f = S[60 / 3.6]; ok(f > .004 && S[4] < f * .5 && S[0] < 1e-4, 'cloth flutters at 60 km/h and hardly at walking speed', mm(f) + ', ' + mm(S[4])); }
 const thrown = t => [Math.sin(t * 31) * .5 + t * 9, Math.sin(t * 23) * .6, Math.cos(t * 37) * .5];

@@ -47,9 +47,9 @@ export const FABRIC = `float hh(vec2 p, float n){ p = mod(p, n); return fract(si
 
 // Two shaders come out of this one: SEWN for everything made of cloth, and one for the rest, so that neither has to carry the other.
 // The mesh brings the real folds, for the pose the rider is in. The shader adds what is smaller than those: crumpled shell, weave, seams and the puckers beside them, zips, pockets, wear, stuck snow.
-export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, cl; attribute vec3 L0; uniform mat4 uB[30], uThigh[2]; uniform float uSnow[30]; uniform vec3 uArm; uniform vec4 uLeg; uniform float uTime, uFlap, uHem; uniform bool uCuff; uniform sampler2D uCloth; varying vec3 vP, vN, vL; varying vec4 vQ, vM; varying mat3 vT;
+export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, cl; attribute vec3 L0; uniform mat4 uB[30], uThigh[2]; uniform float uSnow[30]; uniform vec3 uArm, uPack; uniform mat3 uPull[2]; uniform vec4 uLeg; uniform float uTime, uFlap, uHem; uniform bool uCuff; uniform sampler2D uCloth; varying vec3 vP, vN, vL; varying vec4 vQ, vM; varying mat3 vT;
   vec4 net(vec4 c, float m){ return mix(textureLod(uCloth, c.xy, 0.), textureLod(uCloth, c.zw, 0.), m); }
-  void main(){ int k = int(ms.x + .5); bool dressed = k < 2 || k == 10 || k == 13; float y = position.y, left = smoothstep(-.03, .03, position.x), t, e;
+  void main(){ int k = int(ms.x + .5); bool dressed = k < 2 || (k == 10 && ms.y < 42.5) || k == 13; float y = position.y, left = smoothstep(-.03, .03, position.x), t, e;
     if (k == 1){ t = mix(uLeg.y, uLeg.x, left); e = mix(uLeg.w, uLeg.z, left); } else { t = mix(uArm.x, mix(uLeg.y, uLeg.x, left), smoothstep(1.08, .92, y)); e = min(1., mix(uArm.z, uArm.y, left))*(1. - .35*t); } if (!dressed) t = e = 0.; t = min(t, 1.04); // folds for the pose: riding, halfway down, all the way down, arms up or legs straight
     float w2 = max(0., 2.*t - 1.), w1 = min(2.*t, max(0., 2. - 2.*t)), w0 = max(0., 1. - w1 - w2 - e); vec3 q = (d1.xyz*w1 + d2.xyz*w2 + d3.xyz*e)*.33, n = normalize(normal*w0 + n1.xyz*w1 + n2.xyz*w2 + n3.xyz*e); float ao = (ms.z/255.*w0 + d1.w*w1 + d2.w*w2 + d3.w*e)/(w0 + w1 + w2 + e), al = (abs(position.x) - .21)*.703 + (1.428 - y)*.711, back = 0.;
     if (k == 1){ q -= n*smoothstep(uHem + .03, uHem + .14, y)*.022; back = .035*smoothstep(.18, .44, y); } // held in where the jacket hangs over it
@@ -57,10 +57,25 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     // In the boot close-up draw the hems up to expose the upper cable reels.
     if (uCuff && k == 1) q.y += max(.0,.42-y)*.34;
     ivec4 b = ivec4(wi + .5); mat4 M = uB[b.x]*ww.x + uB[b.y]*ww.y + uB[b.z]*ww.z + uB[b.w]*ww.w; vec3 ax = normalize(M[0].xyz), az = normalize(cross(ax, M[1].xyz)); mat3 R = mat3(ax, cross(az, ax), az); vec4 w = M*vec4(position, 1.); w.xyz += R*q; n = R*n;
+    if (k == 10) {
+      w.xyz += uPack*(ms.w/255.);
+      if (ms.y > 43.5) {
+        mat3 turn = uPull[int(cl.w + .5)];
+        w.xyz += R*(turn*cl.xyz - cl.xyz);
+        n = R*turn*transpose(R)*n;
+      }
+    }
     float g = dressed ? n1.w*.15*(k == 1 ? 1. - .6*t : 1.) : 0.; if (g > .0015){ // where loose cloth is just now, and which way that turns it
       vec4 o = net(cl, n2.w); float r = min(g/(o.w + .004), 1.25); vec3 O = o.xyz*r; float dn = dot(O, n); if (dn < -.85*g) O -= n*(dn + .85*g); w.xyz += O;
 #ifndef CAST
-      vec4 du = vec4(1./16., 0., 1./16., 0.), dv = vec4(0., 1./52., 0., 1./52.); vec3 gu = (net(cl + du, n2.w) - net(cl - du, n2.w)).xyz*r, gv = (net(cl + dv, n2.w) - net(cl - dv, n2.w)).xyz*r;
+      // Don't sample another limb or the thigh hull across the end of a
+      // pattern piece. Rows run upwards on the hood and down elsewhere.
+      vec2 first = k == 1 ? vec2(22.5,30.5) : k == 13 ? vec2(38.5) : vec2(.5, cl.w < 14./52. ? 6.5 : 14.5);
+      vec2 last = first + (k == 1 ? vec2(7.) : k == 13 ? vec2(3.) : vec2(5.,7.));
+      vec4 du = vec4(1./16., 0., 1./16., 0.), hi = cl, lo = cl;
+      hi.yw = min(cl.yw + 1./52., last/52.); lo.yw = max(cl.yw - 1./52., first/52.);
+      vec3 gu = (net(cl + du, n2.w) - net(cl - du, n2.w)).xyz*r;
+      vec3 gv = (net(hi, n2.w) - net(lo, n2.w)).xyz*(k == 13 ? -r : r);
       float s = k == 1 ? 0. : n2.w; vec2 l = k == 1 ? vec2(.10, .229) : mix(vec2(.157, .288), vec2(.067, .171), s); vec3 tv = normalize(mix(-R[1], R*vec3(.703*sign(position.x), -.711, 0.), s)), tu = cross(n, tv); float a = uFlap*min(g, .05)*.05, f = uTime*43. + y*88. + position.x*41. + cl.x*9.; // gu: round the limb, gv: along it
       n = normalize(n - tu*dot(gu, n)/l.x - tv*(dot(gv, n)/l.y + a*88.*cos(f))); w.xyz += n*a*sin(f);
 #endif
@@ -72,18 +87,53 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     vP = w.xyz; vN = n; vT = R; vL = L0; vQ = vec4(ms.x, ao, y, g); vM = vec4(ms.y, uSnow[b.x]*ww.x + uSnow[b.y]*ww.y + uSnow[b.z]*ww.z + uSnow[b.w]*ww.w, t, e); vec4 v = viewMatrix*w; if (k == 0) back = .07*smoothstep(1.15, 1., y)*smoothstep(.1, -.2, -dot(mat3(viewMatrix)*n, normalize(v.xyz))); /* where we look into a jacket from below, the legs are in front of it */ v.xyz *= 1. + back/length(v.xyz); /* what lies underneath never wins */ gl_Position = projectionMatrix*v; }`,
   frag: `varying vec3 vP, vN, vL; varying vec4 vQ, vM; varying mat3 vT; uniform vec3 uC[11], uC2, uHood, uTrim; uniform vec4 uWear, uFab, uLeg; uniform float uFill, uHem, uCold; uniform sampler2D uWord, uFace, uWeave; uniform highp sampler2D uMidH;
   float px, H; // the size of a pixel on the cloth, and the height of everything that is only drawn, both in metres
-  float seen(float w){ return smoothstep(w*.55, w*.22, px); } // whether something this wide can still be made out: threads never at 4 m
+  float seen(float w){ return 1. - smoothstep(w*.22, w*.50, px); } // fade periodic detail before a repeat spans less than two pixels
   vec2 arm(vec3 L){ float a = abs(L.x) - .21, b = 1.428 - L.y; return vec2(a*.703 + b*.711, a*.711 - b*.703); } // along the sleeve, and across it
   float onArm(vec3 L){ return smoothstep(-.155, -.105, arm(L).y)*smoothstep(.18, .245, abs(L.x)); }
   float word(vec2 uv){ return uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1. ? 0. : texture2D(uWord, uv).r; }
-  float line(float d, float w){ float a = max(w, px*.7); return smoothstep(a, a*.45, abs(d))*min(1., w/(px*.7)); } // a line of half width w that fades instead of flickering
+  float line(float d, float w){ float a = max(px*.65, w*.24); return (1. - smoothstep(abs(w - a), w + a, abs(d)))*min(1., w/a); } // approximate coverage of a narrow strip, including when it straddles a pixel
   vec3 bump(vec3 N, float h){ vec3 a = dFdx(vP), b = dFdy(vP), r = cross(b, N), s = cross(N, a); float d = dot(a, r); vec3 g = (dFdx(h)*r + dFdy(h)*s)*sign(d)/max(abs(d), 1e-14); return normalize(N - g*min(1., .5/max(length(g), 1e-6))); } // Mikkelsen 2010, never steeper than a real crease
-  void sew(float d, float s, inout vec3 alb){ float a = abs(d); H -= .0011*exp(-d*d/5.e-6); H += .0008*sin(s*520. + sin(s*90.)*2.)*exp(-a*120.); alb *= 1. - .40*line(d, .0012); alb = mix(alb, alb*1.5 + .015, line(a - .0045, .0006)*step(.35, fract(s/.0036))*.7*seen(.0036)); } // a seam: a groove, cloth puckered beside it, a row of stitches on either side
-  void zip(float d, float s, float cut, inout vec3 alb, inout float rough){ float m = line(d, .0042)*cut; H += .0009*smoothstep(.006, .003, abs(d))*cut - .0005*smoothstep(.0014, .0006, abs(d))*cut; H += .0003*sin(s*2900.)*smoothstep(.0016, .0010, abs(d))*cut*seen(.0022); alb = mix(alb, vec3(.012), m*.9); rough = mix(rough, .38, m); }
-  void panel(float d, float s, float up, inout vec3 alb){ H += up*smoothstep(.0012, -.0012, d); alb *= 1. - .35*line(d, .0011); alb = mix(alb, alb*1.5 + .015, line(d + .0050, .0006)*step(.35, fract(s/.0036))*.7*seen(.0036)); } // a piece sewn on top: d < 0 inside
+  // Unresolved stitches read as a continuous line of thread. Keep the height of
+  // each stitch out of the normal map once it is smaller than a pixel.
+  void stitch(float d, float s, inout vec3 alb){
+    float t = line(d, .00048)*mix(.68, 1. - smoothstep(.24, .44, abs(fract(s/.0036) - .5)), seen(.0036));
+    H += .00021*t*seen(.0036);
+    alb += (alb*.34 + .012)*t;
+  }
+  void sew(float d, float s, inout vec3 alb){
+    float a = abs(d);
+    H -= .0011*exp(-d*d/5.e-6)*seen(.009);
+    H += .0008*sin(s*520. + sin(s*90.)*2.)*exp(-a*120.)*seen(.012);
+    alb *= 1. - .40*line(d, .0012);
+    stitch(a - .0045, s, alb);
+  }
+  void zip(float d, float s, float cut, inout vec3 alb, inout float rough){
+    // A matte woven tape, with two staggered rows of glossier teeth.
+    float tape = line(d, .006)*cut, teeth = line(d, .0024)*cut;
+    float tooth = sin(s*2450.)*clamp(d*1800., -1., 1.)*seen(.00256);
+    H += (.00065*tape + (.00065 + .00032*tooth)*teeth)*seen(.014);
+    alb = mix(alb, alb*.33 + .009, tape);
+    alb = mix(alb, vec3(.030 + .016*tooth), teeth);
+    rough = mix(rough, .36, teeth);
+  }
+  void panel(float d, float s, float up, inout vec3 alb){ float w = max(.0012, px*.7); H += up*(1. - smoothstep(-w, w, d)); alb *= 1. - .35*line(d, .0011); stitch(d + .0050, s, alb); } // a piece sewn on top: d < 0 inside
   float lace(vec2 c, float w){ vec2 f = abs(fract(c/w) - .5); return max(smoothstep(.40, .47, f.x), smoothstep(.40, .47, f.y)); }
-  vec3 pattern(vec3 alb, vec3 L, vec3 n0, float pat, bool top){ if (pat < .5) return alb; float m = top ? onArm(L) : 0.; vec2 a = arm(L), u = mix(vec2(abs(n0.x) > .75 ? L.z : L.x, L.y), vec2(abs(n0.z) > .7 ? a.y : L.z, a.x), step(.5, m));
-    if (pat < 1.5){ vec2 f = abs(fract(u*8.) - .5); float bx = smoothstep(.27, .24, f.x), by = smoothstep(.27, .24, f.y); vec3 c = mix(alb, uC2, .42*bx + .42*by); vec2 l = abs(fract(u*8. + .5) - .5); return mix(c, vec3(.62, .57, .47), .55*max(smoothstep(.035, .02, l.x), smoothstep(.035, .02, l.y))); }
+  vec3 pattern(vec3 alb, vec3 L, vec3 n0, float pat, bool top){
+    if (pat < .5) return alb;
+    float m = top ? onArm(L) : 0.; vec2 a = arm(L);
+    if (pat < 1.5){
+      // Nine repeats round the torso, four round a sleeve. Keep the checks
+      // attached to the pattern pieces as the fold normals turn under them.
+      vec2 u = m > .5 ? vec2(atan(a.y, L.z + .012)*(2./PI), a.x*8.)
+                       : vec2(atan(L.x, L.z)*(4.5/PI), L.y*8.);
+      vec2 f = abs(fract(u) - .5);
+      float aa = max(.012, px*5.), resolve = seen(.125);
+      vec2 bands = mix(vec2(.5), 1. - smoothstep(.25 - aa, .25 + aa, f), resolve);
+      vec3 col = mix(alb, uC2, .42*(bands.x + bands.y));
+      vec2 pin = abs(fract(u + .5) - .5);
+      float stripe = max(line(pin.x*.125, .0034), line(pin.y*.125, .0034));
+      return mix(col, vec3(.62, .57, .47), .55*mix(.106, stripe, resolve));
+    }
     if (pat < 2.5){ vec3 q = vec3(L.xy*.55, L.z*.55); float a1 = textureLod(uNoise, q.xy*.9 + q.z*.37, 3.).r + textureLod(uNoise, q.zy*1.1 + q.x*.3, 3.).r - 1., a2 = textureLod(uNoise, q.xy*1.12 + q.z*.46 + 1.3, 3.).r + textureLod(uNoise, q.zy*1.37 + q.x*.37 + 5.3, 3.).r - 1.; vec3 c = mix(alb, uC2, smoothstep(.03, .045, a1)); c = mix(c, uC2*.35, smoothstep(.10, .115, a2)); return mix(c, alb*1.55, smoothstep(-.12, -.135, a2)); }
     if (top) return mix(alb, uC2, max(smoothstep(.004, -.004, 1.315 + abs(L.x)*.16 - L.y)*(1. - m), m*step(a.x, .15))); return mix(alb, uC2, smoothstep(.70, .74, n0.x*sign(L.x))); }
 #ifdef GEAR
@@ -101,11 +151,20 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     if (k == 11) alb = texture2D(uFace, L.xy).rgb;
 #endif
    
-    float dist = distance(uCam, vP), rough = .9, f0 = .03, wrap = .10, ao = vQ.y, ax = abs(L.x), sx = sign(L.x), ink = 0., sheen = 0., fuzz = 0., coat = 0., crumple = 0.; px = max(length(dFdx(vP)), length(dFdy(vP))); H = 0.; vec3 inkC = dot(alb, vec3(.33)) > .22 ? vec3(.02) : vec3(.80); int fab = k == 0 ? int(uFab.x + .5) : k == 1 ? int(uFab.y + .5) : k == 6 ? 2 : k == 10 ? 4 : -1; // 0 ripstop, 1 smooth shell, 2 fleece, 3 denim, 4 pack cloth
+    float rough = .9, f0 = .03, wrap = .10, ao = vQ.y, ax = abs(L.x), sx = sign(L.x), ink = 0., sheen = 0., fuzz = 0., coat = 0., crumple = 0.; px = max(length(dFdx(vP)), length(dFdy(vP))); H = 0.; vec3 inkC = dot(alb, vec3(.33)) > .22 ? vec3(.02) : vec3(.80); int fab = k == 0 ? int(uFab.x + .5) : k == 1 ? int(uFab.y + .5) : k == 6 ? 2 : k == 10 && m == 40 ? 4 : -1; // 0 ripstop, 1 smooth shell, 2 fleece, 3 denim, 4 pack cloth
     vec2 a = arm(L), c = abs(n0.x) > .7 ? L.zy : abs(n0.y) > .75 ? L.xz : L.xy; float sl = k == 0 && !hood ? onArm(L) : 0.; vec3 tv = vT[1]; if (k == 0){ if (sl > .5){ c = vec2(atan(a.y, L.z + .012)*.085, a.x); tv = -(vT*vec3(.703*sx, -.711, 0.)); } else c = vec2(atan(L.x, L.z)*.19, L.y); } else if (k == 1) c = vec2(atan(L.x - sx*.105, L.z)*.105, L.y);
 #ifdef SEWN
     if (k == 0){ if (!hood) alb = pattern(alb, L, n0, uWear.y, true); float fr = step(.03, L.z), body = 1. - sl; bool sweat = uWear.x > 1.5, half_ = uWear.x > .5 && !sweat;
-      if (hood){ sew(L.x, L.y + L.z, alb); if (L.y < 1.56) sew(L.y - 1.512, L.x, alb); }
+      if (hood){
+        sew(L.x, L.y + L.z, alb);
+        if (L.y < 1.56) sew(L.y - 1.512, L.x, alb);
+        // Turned edge of the face opening, in the flat pattern.
+        float rim = .075 - L.z - .10*(L.y - 1.70);
+        if (rim < .035) {
+          panel(rim - .016, L.y + L.x, .0014, alb);
+          alb *= .84 + .16*smoothstep(.002, .018, rim);
+        }
+      }
       else if (sl > .5){ sew(a.x - .025, c.x, alb); sew(a.x - .305, c.x, alb); if (a.y < 0.) sew(L.z + .012, a.x, alb); if (sweat){ if (a.x > .53){ H += .0011*sin(c.x*1500.)*seen(.004); alb *= .93; } sew(a.x - .53, c.x, alb); } else { sew(a.x - .553, c.x, alb); float tab = max(abs(a.x - .572) - .013, abs(L.z - .045) - .040); panel(tab, a.x + L.z, .0016, alb); } }
       else { float yoke = L.y - 1.315 - ax*.16; if (uWear.y > 2.5 || !sweat) sew(yoke, L.x, alb); if (ax > .09) sew(L.z, L.y, alb);
         if (sweat){ float bx = max(ax - .160 + max(0., L.y - .97)*.55, abs(L.y - .96) - .085); if (fr > .5) panel(bx, L.x + L.y, .0016, alb); float dr = smoothstep(.0055, .0035, abs(ax - .036 - (1.50 - L.y)*.04))*fr*step(1.33, L.y)*step(L.y, 1.51); alb = mix(alb, uC[9], dr); H += dr*.003; if (L.y < .845){ H += .0012*sin(c.x*1300.)*seen(.005); alb *= .93; } sew(L.y - .845, c.x, alb); }
@@ -117,9 +176,14 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
     if (k == 1){ alb = pattern(alb, L, n0, uWear.z, false); float zc = mix(.012, -.012, smoothstep(.45, .85, L.y)), side = L.z - zc, o = n0.x*sx; if (o > .1){ sew(side, L.y, alb); float cg = max(abs(L.y - .640) - .090, abs(side + .018) - .076); if (o > .25){ panel(cg, L.y + L.z, .0022, alb); if (cg < .012) panel(max(abs(L.y - .708) - .024, abs(side + .018) - .080), L.z, .0018, alb); } if (abs(L.y - .83) < .10) zip(side - .030, L.y, smoothstep(.096, .092, abs(L.y - .83)), alb, rough); } else sew(L.z + .004, L.y, alb);
       if (L.z > .01){ sew(L.y - .565 + ax*.18, L.x, alb); sew(L.y - .425 - ax*.10, L.x, alb); } sew(L.y - .112, c.x, alb); if (o < -.05){ float gd = max(L.y - .235, -side - .075); panel(gd, L.y + L.z, .0007, alb); if (gd < 0.) alb *= .62; } } // knee darts, hem, a tough patch inside the ankle
     if (fab >= 0){ vec4 w1 = texture2D(uWeave, c*1.9), w2 = texture2D(uWeave, c*5.7 + .37); float bent = k == 1 ? smoothstep(.17, .0, abs(L.y - .50))*vM.z : sl*smoothstep(.12, .0, abs(a.x - .30))*.6; crumple = (fab == 0 ? .34 : fab == 1 ? .19 : fab == 3 ? .24 : fab == 4 ? .16 : .12)*(1. + 1.4*bent)*(k == 1 ? .66 : 1.); if (back) crumple *= .5; // small creases, more of them where a joint is bent
-      vec2 g = ((w1.rg*2. - 1.)*1.0 + (w2.rg*2. - 1.)*.55)*crumple*.62; vec3 u = normalize(cross(tv, Ng)), v = cross(Ng, u); N = normalize(N - u*g.x - v*g.y); ao *= mix(1., .72 + .40*w1.b, crumple*.4); float blot = w1.a - .5, fine_ = texture2D(uWeave, c*23.).b - .4;
-      if (fab == 0){ float l = lace(c, .0062)*seen(.0062); H += l*.00010; alb *= 1. + l*.07; rough = min(rough, .72); f0 = .038; sheen = .016; }
-      else if (fab == 1){ alb *= 1. + fine_*.04*seen(.02); rough = min(rough, .60); f0 = .042; sheen = .012; }
+      vec2 g = ((w1.rg*2. - 1.)*1.0 + (w2.rg*2. - 1.)*.55)*crumple*.62; vec3 u = cross(tv, Ng); u *= inversesqrt(max(.01, dot(u, u))); vec3 v = cross(Ng, u); N = normalize(N - u*g.x - v*g.y); ao *= mix(1., .72 + .40*w1.b, crumple*.4); float blot = w1.a - .5, fine_ = texture2D(uWeave, c*23.).b - .4;
+      if (fab == 0){
+        float l = lace(c, .0062)*seen(.0062);
+        H += l*.00010;
+        alb *= 1. + l*.07;
+        rough = min(rough, .72 + .10*blot - .06*l); f0 = .038; sheen = .016;
+      }
+      else if (fab == 1){ alb *= 1. + fine_*.04*seen(.02); rough = min(rough, .60 + .10*blot); f0 = .042; sheen = .012; }
       else if (fab == 2){ float z = texture2D(uNoise, c*31.).r, z2 = texture2D(uNoise, c*97. + .3).r; alb *= .90 + .34*(z - .5)*1.4 + .30*(z2 - .5)*seen(.01); H += (z2*.0006*seen(.008) + z*.0009*seen(.02)); H += .0002*sin(c.x*2600.)*seen(.0026); rough = .98; f0 = .022; sheen = .34; fuzz = 1.; wrap = .26; }
       else if (fab == 3){ float tw = sin((c.x + c.y)*4400.), sb = texture2D(uNoise, vec2(c.x*41., c.y*2.3)).r - .5, sw = texture2D(uNoise, vec2(c.x*2.1, c.y*37.)).r - .5; H += tw*.00009*seen(.0016); float worn = k == 1 ? smoothstep(-.02, .09, L.z)*(smoothstep(.20, .04, abs(L.y - .52))*.8 + smoothstep(.24, .06, abs(L.y - .74))*.6) + smoothstep(.0, -.10, L.z)*smoothstep(.16, .04, abs(L.y - .84))*.7 : 0.; alb = mix(alb, vec3(dot(alb, vec3(.33)))*1.6 + .055, sat(worn*(.30 + blot*.9 + w1.b*.35))*.55); alb *= 1. + sb*.42 + sw*.20 + tw*.10*seen(.0016) + blot*.12; rough = .90; f0 = .028; sheen = .06; } // denim: slubs along the warp, pale where knees and seat rub
       else { vec2 q = fract(c/.0022 + vec2(0., step(.5, fract(c.x/.0044))*.5)) - .5; H += .0002*(.25 - dot(q, q))*4.*seen(.0022); alb *= 1. + blot*.14 + fine_*.18*seen(.02); rough = .72; f0 = .035; sheen = .03; }
@@ -158,10 +222,57 @@ export const BODY = { vert: `attribute vec4 d1, d2, d3, n1, n2, n3, wi, ww, ms, 
 #ifdef GEAR
     if (k == 7){ if (m == 3) { alb = mix(uC[5], vec3(.012), .9); rough=.24; coat=.5; }
       else if (m == 2) { alb = mix(uC[7], vec3(.032),.82); rough=.32; }
-      else if (m == 1){ alb = vec3(.035); rough = 1.; f0 = .02; sheen = .10; } else { rough = .40; f0 = .04; coat = .20; } } if (k == 8){ if (m == 1){ alb = vec3(.03); rough = .4; } else { rough = .82; H += .00028*sin((L.x + L.z)*3000.)*seen(.002) + .0002*sin(L.y*2400.)*seen(.0026); float y = L.y - 1.703 - .5*(.004 - .0), e = abs(L.y - 1.704); alb = mix(alb, alb*.35, line(e - .0135, .0011)); if (L.z < -.02) ink = word(vec2(.5 - L.x/.12, .5 + (L.y - 1.706)/.0155)); } }
+      else if (m == 1){ alb = vec3(.035); rough = 1.; f0 = .02; sheen = .10; } else { rough = .40; f0 = .04; coat = .20; } }
+    if (k == 8){
+      if (m == 1){ alb = vec3(.03); rough = .4; }
+      else {
+        // The strap rises ten millimetres towards the back (parts.py).
+        // Measure across it from its own centreline, including at the temples.
+        vec2 radial = normalize(vec2(L.x, L.z - .021));
+        float y = L.y - 1.696 - .010*(1. - smoothstep(-.8, .3, radial.y));
+        float s = .12*atan(radial.x, -radial.y), edge = abs(y);
+        float rib = sin(s*2450.)*seen(.00256), yarn = sin(y*3100.)*seen(.002);
+        rough = .84; sheen = .075;
+        alb *= 1. + .055*rib + .040*yarn - .32*smoothstep(.014, .018, edge);
+        H += .00013*rib + .00009*yarn + .00045*line(edge - .016, .0016);
+        stitch(edge - .014, s, alb);
+        if (L.z < -.02) ink = word(vec2(.5 - L.x/.12, .5 + y/.0155));
+      }
+    }
 #endif
 #ifdef SEWN
-    if (k == 10){ if (m == 41){ rough = .70; H += .0003*sin((L.y + L.x)*2600.)*seen(.0024); alb = vec3(.022); } else if (m == 42){ alb = vec3(.028); rough = .42; } else if (L.z < -.12){ float bk = -L.z; zip(L.y - 1.413 - (L.z + .125)*.1, L.x + L.z, smoothstep(.128, .118, ax), alb, rough); float pk = max(ax - .082, abs(L.y - 1.200) - .090); if (bk > .24){ zip(max(ax - .078, L.y - 1.284), L.x + L.y, smoothstep(.0, .004, L.y - 1.120), alb, rough); ink = word(vec2(.5 - L.x/.105, .5 + (L.y - 1.225)/.0175)); } float cs = max(abs(ax - .104) - .0095, 1.10 - L.y); if (bk > .16 && cs < 0.){ alb = vec3(.020); H += .0014 + .0003*sin(L.y*2600.)*seen(.0024); rough = .7; } } else if (L.z > 0.) sew(ax - .098, L.y, alb); }
+    if (k == 10){
+      if (m == 41){
+        float rib = sin((L.y + L.x)*2600.)*seen(.0024);
+        rough = .76; sheen = .05; H += .00015*rib; alb = vec3(.022 + .003*rib);
+      } else if (m == 42){ alb = vec3(.028); rough = .42; }
+      else if (m == 43){ alb = vec3(.042); rough = .31; f0 = .18; } // gunmetal slider
+      else if (m == 44){ alb = uC[9]; rough = .79; sheen = .10; }
+      else if (m == 45){ alb = vec3(.014); rough = .60; }
+      else if (L.z < -.12){
+        // Follow the groove in the lid and the curved corners of the outer pocket.
+        float bk = -L.z, lid = L.y - 1.413 + (L.z + .125)*.1;
+        zip(lid, L.x + L.z, 1. - smoothstep(.118, .128, ax), alb, rough);
+        if (bk > .24){
+          vec2 q = vec2(ax - .059, L.y - 1.265);
+          float p = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .019;
+          zip(p, L.x + L.y, smoothstep(1.118, 1.124, L.y), alb, rough);
+          stitch(max(p + .010, 1.121 - L.y), L.x + L.y, alb);
+          ink = word(vec2(.5 - L.x/.105, .5 + (L.y - 1.225)/.0175));
+        }
+        // Reinforced base and two lengths of webbing sewn to the sides of the pocket.
+        float base = L.y - 1.106 - .012*smoothstep(.055, .105, ax);
+        panel(base, L.x + L.z, .0012, alb);
+        alb *= .64 + .36*smoothstep(-.002, .002, base);
+        float cs = max(abs(ax - .104) - .0095, abs(L.y - 1.237) - .126);
+        if (bk > .16 && cs < .006){
+          float band = 1. - smoothstep(-.001, .001, cs);
+          alb = mix(alb, vec3(.020), band);
+          H += band*(.0014 + .00018*sin(L.y*2600.)*seen(.0024));
+          stitch(cs + .003, L.y, alb);
+        }
+      } else if (L.z > 0.) sew(ax - .098, L.y, alb);
+    }
 #endif
 #ifdef GEAR
     if (k == 11){ vec3 b = alb; float n = texture2D(uNoise, L.xy*29.).r; rough = .43 + .16*(n - .5); f0 = .028; H += texture2D(uNoise, L.xy*61.).r*.00022*seen(.004); alb *= vec3(1.03, .97, .94); vec2 ck = abs(L.xy - vec2(.5, .5)); alb *= mix(vec3(1.), vec3(1.12, .80, .78), uCold*.55*smoothstep(.15, .0, abs(ck.x - .13))*smoothstep(.13, .0, abs(L.y - .53))); alb *= mix(vec3(1.), vec3(1.14, .80, .78), uCold*.7*smoothstep(.055, .0, length((L.xy - vec2(.5, .545))*vec2(1., .8)))); }
