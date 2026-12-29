@@ -12,10 +12,12 @@ Pause a replay and hold the view still, and the game takes a photograph: in abou
 
 Menus are set in one typeface, all capitals, on a twelve-column grid: black on white for pages, white on black over the mountain. Orange is only ever you: your place on the run and your weight on the board. The rules are at the top of `src/style.css`.
 
-The snow is generated, not photographed. Seven height tiles are made when the game loads: grain, chunks, old tracks, skied-out piste, wind-carved snow, powder and sun crust. Where each one lies follows the mountain. The run has 2.5 cm corduroy in 5.4 m passes, worn away where people ride and down to ice where the base shows. Ridges and windward slopes are blown hard, sunny slopes have a crust, and hollows stay soft. Light goes through thin edges and gets lost in thick banks, and crystals flash when they happen to mirror the sun.
+The snow is generated, not photographed. The game makes eight height tiles at load time for grain, chunks, old tracks, skied-out piste, wind-carved snow, powder, sun crust and loose snow that has slid downhill. Where each one lies follows the mountain. The run has 2.5 cm corduroy in 5.4 m passes, worn away where people ride and down to ice where the base shows. Ridges and windward slopes are blown hard, sunny slopes have a crust, and hollows stay soft. Small ripples fade into sheltered pockets between broader swells of powder. Deep tracks catch blue light reflected from their walls. Light goes through thin edges and gets lost in thick banks, and crystals flash when they happen to mirror the sun.
 
 Every mark is kept for the whole session. Three maps show the marks around the rider: 20 m wide at 1 cm per pixel (2 cm on Low and Medium), 82 m and 328 m. Ride away and back, and your line is still there. After a restart the old lines are softer, and falling snow fills them in. A flat board presses a shallow lane, an edge cuts a clean groove, a skid scrapes a combed lane and piles snow on its outside, and a landing leaves a crater. Falls, boots and the snowmobile leave marks too.
 
 Spray leaves the board the way the board pushes it, and flies by its own weight: pieces keep going and roll, fine snow stops and drifts. There is little of it on groomed runs. On steep powder, small slides of loose snow run beside you. Wind carries snow along the ground and off the ridges.
+
+At Whistler and Verbier you can see cloud fill the valleys below the ridges. Its upper surface drifts with the wind and catches light on the folds facing the sun. At Whistler the lower part of the run takes you into the mist. Nearby trees stay visible as the ridges behind them disappear.
 
 The bounced light is a real-time approximation. It is not ray tracing.

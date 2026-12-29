@@ -89,13 +89,32 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   #else
   o.hard = max(o.hard, k.ice);
   #endif
-  if (wP > .02 && d < 85.){ float pf = wP*smoothstep(85., 16., d); vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder); o.s += (l.xy*RW)*pf*.9; lm += l.z*pf*.14; }
-  // loose snow that ran down the slope. The same runnels again four times larger, mirrored, for what you see from further off
-  wU = 0.; if (k.sluff > .02){ float a = k.sluff*left, n = smoothstep(40., 14., d); vec4 l; if (n > .02){ wU = a*n; l = tile(p, gX, gY, T_sluff, L_sluff); o.s += l.xy*wU; lt += l.z*wU; deb = max(deb, l.w*wU); }
+  if (wP > .02 && d < 85.){
+    float pf = wP*(1. - smoothstep(16., 85., d));
+    vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder);
     #if SNOW_MARCH > 0
-    if (d > 5.){ const vec2 F = vec2(-.23, .23); l = tile(p*F + .37, gX*F, gY*F, T_sluff, L_sluff); a *= smoothstep(5., 24., d); o.s += vec2(-l.x, l.y)*a*.85; lm += l.z*a*.6; deb = max(deb, l.w*a*.55); }
+    // Keep just the swells of a second, broader layer. Its lee pockets
+    // shelter the small ripples, breaking up their repeat across a field.
+    mat2 R = mat2(.94, .342, -.342, .94)*RW;
+    float lod = log2(max(fp*.27, .26)*float(textureSize(uSnowT, 0).x)/T_powder.w);
+    vec4 bank = textureLod(uSnowT, vec3((R*p*.27 + .63)/T_powder.w, L_powder), lod);
+    o.s += ((bank.xy*2. - 1.)*R)*(T_powder.x*pf*1.15);
+    lm += (bank.z - T_powder.z)*T_powder.y*pf*1.35;
+    pf *= .35 + .54*bank.w + .56*smoothstep(.39, .62, bank.z);
     #else
-    if (n < .98){ const vec2 F = vec2(-.23, .23); l = tile(p*F + .37, gX*F, gY*F, T_sluff, L_sluff); o.s += vec2(-l.x, l.y)*a*(1. - n)*.85; lm += l.z*a*(1. - n)*.6; }
+    // Without the shelter mask the same ripple train would stand out at every repeat.
+    pf *= .72;
+    #endif
+    o.s += (l.xy*RW)*pf; lm += l.z*pf*.76;
+  }
+  // loose snow that ran down the slope, modulated by low-frequency organic patches so big faces don't tile uniform streaks
+  wU = 0.; if (k.sluff > .02){ float uMask = smoothstep(.24, .76, textureLod(uNoise, p*.014 + .23, 0.).r*.65 + textureLod(uNoise, p*.037 + .71, 0.).r*.35), a = k.sluff*left*(.18 + .82*uMask), n = smoothstep(42., 14., d); vec4 l;
+    if (n > .02){ wU = a*n; l = tile(p, gX, gY, T_sluff, L_sluff); o.s += l.xy*wU; lt += l.z*wU; deb = max(deb, l.w*wU); }
+    float fMask = .25 + .75*smoothstep(.26, .76, textureLod(uNoise, p*.0075 + .57, 0.).r);
+    #if SNOW_MARCH > 0
+    if (d > 5.){ const vec2 F = vec2(-.19, .19); l = tile(p*F + .37, gX*F, gY*F, T_sluff, L_sluff); float af = a*fMask*smoothstep(5., 30., d); o.s += vec2(-l.x, l.y)*af*.50; lm += l.z*af*.42; deb = max(deb, l.w*af*.45); }
+    #else
+    if (n < .98){ const vec2 F = vec2(-.19, .19); l = tile(p*F + .37, gX*F, gY*F, T_sluff, L_sluff); float af = a*fMask*(1. - n); o.s += vec2(-l.x, l.y)*af*.50; lm += l.z*af*.42; }
     #endif
   }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
@@ -117,8 +136,8 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   // a short walk toward the sun. What counts is how much snow the light has to come through: a thin lip glows, a thick bank throws a shadow
   float hl = length(L.xy); if (d < 34. && hl > .02 && wM + wT + wS + wW + wC + wR + wV + wU > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, thick = 0., j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t0 = 0., t = .005 + d*.0011;
     for (int i = 0; i < SNOW_MARCH; i++){ float r = mix(t0, t, .35 + .65*j); vec2 e = dv*r; float h = hAt(w + M*e, p + e, q + e, ru + e.x, max(fp*.8, r*.10)); thick += (t - t0)*sat((h - h0 - r*tn)/(.0015 + .10*r)); t0 = t; t *= SNOW_STEP; }
-    // new snow is mostly air and lets light through three times as far
-    float T = 1./(1. + max(0., thick - .001)/mix(.0075, .024, k.pow*(1. - .7*T0.a))); T = mix(1., T, smoothstep(34., 16., d)); o.sh = T + (1. - T)*mix(vec3(.24, .245, .25), vec3(.15, .18, .215), sat(T0.r*9.)); }
+    // new snow is mostly air and lets light through three times as far; light passing through thin lips and ridges shifts toward ice-blue
+    float T = 1./(1. + max(0., thick - .001)/mix(.0075, .024, k.pow*(1. - .7*T0.a))); T = mix(1., T, smoothstep(34., 16., d)); o.sh = T + (1. - T)*mix(vec3(.21, .245, .285), vec3(.13, .185, .245), sat(T0.r*9.)); }
   #endif
   return o; }
 `;
@@ -131,10 +150,14 @@ uvec3 pcg3(uvec3 v){ v = v*1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.
 vec3 rnd3(ivec2 c, int s){ return vec3(pcg3(uvec3(c.x, c.y, s)))/4294967295.; }
 #ifdef GLINTS
 // Crystal faces as points that stay where they are on the snow. Cells grow with distance, each cell stands for all the faces in it, and a face shines only while the half-way
-// direction h (in the frame of the surface) is inside its own small cone. Drawn about one and a half pixels wide so that smoothing over time keeps them. In the spirit of Zirr and Kaplanyan 2016 and Deliot and Belcour 2023
-float glints(vec2 p, vec3 h, float many){ float det = gX.x*gY.y - gX.y*gY.x, a = max(dot(gX, gX), dot(gY, gY)), c = max(2.4*sqrt(a), .004), lv = log2(c/.004), f0 = floor(lv), fr = lv - f0, sum = 0.; vec2 hs = h.xy/max(h.z, .15); float D = exp(-dot(hs, hs)*1.6); if (D < .01 || abs(det) < 1e-12) return 0.;
-  for (int i = 0; i < 2; i++){ float s = .004*exp2(f0 + float(i)); vec2 cp = p/s; ivec2 id = ivec2(floor(cp)); vec3 r = rnd3(id, int(f0) + i); vec2 off = (vec2(id) + .22 + .56*r.xy)*s - p, px = vec2(gY.y*off.x - gY.x*off.y, gX.x*off.y - gX.y*off.x)/det; float disc = exp(-dot(px, px)*2.2); if (disc < .02) continue;
-    vec2 an = hs/.085 + r.yz*17.; ivec2 ai = ivec2(floor(an)); vec2 af = an - vec2(ai); vec3 u = rnd3(id*7 + ai, 91 + i); float lobe = 16.*af.x*(1. - af.x)*af.y*(1. - af.y), n = many*s*s*D; sum += step(u.x, .06*(1. - exp(-n/.06)))*lobe*disc*(.10 + 2.4*pow(u.y, 7.))*(i == 0 ? 1. - fr : fr)*min(1., .012/s); }
+// direction h (in the frame of the surface) is inside its own small cone. Tight specular microfacet cone, sparse high-contrast flashes, and subtle prismatic dispersion on the brightest nearby facets. In the spirit of Zirr and Kaplanyan 2016 and Deliot and Belcour 2023
+vec3 glints(vec2 p, vec3 h, float many){ float det = gX.x*gY.y - gX.y*gY.x, a = max(dot(gX, gX), dot(gY, gY)), c = max(2.8*sqrt(a), .004), lv = log2(c/.004), f0 = floor(lv), fr = lv - f0; vec3 sum = vec3(0.); vec2 hs = h.xy/max(h.z, .15); float D = exp(-dot(hs, hs)*5.0); if (D < .008 || abs(det) < 1e-12) return sum;
+  float cap = .034*(.18 + .82*D);
+  for (int i = 0; i < 2; i++){ float s = .004*exp2(f0 + float(i)); vec2 cp = p/s; ivec2 id = ivec2(floor(cp)); vec3 r = rnd3(id, int(f0) + i); vec2 off = (vec2(id) + .22 + .56*r.xy)*s - p, px = vec2(gY.y*off.x - gY.x*off.y, gX.x*off.y - gX.y*off.x)/det; float disc = exp(-dot(px, px)*2.6); if (disc < .02) continue;
+    vec2 an = hs/.072 + r.yz*17.; ivec2 ai = ivec2(floor(an)); vec2 af = an - vec2(ai); vec3 u = rnd3(id*7 + ai, 91 + i); float lobe = 16.*af.x*(1. - af.x)*af.y*(1. - af.y), n = many*s*s*D;
+    float flash = step(u.x, cap*(1. - exp(-n/max(cap, 1e-4))))*lobe*disc*(.015 + 3.4*pow(u.y, 10.))*(i == 0 ? 1. - fr : fr)*min(1., .009/s);
+    vec3 prism = u.z < .333 ? vec3(1.24, 1.06, .64) : u.z < .667 ? vec3(.66, 1.08, 1.28) : vec3(1.10, .86, 1.08);
+    sum += flash*mix(vec3(1.), prism, smoothstep(.62, .96, u.y)*smoothstep(.048, .008, s)); }
   return sum; }
 #endif
 // sun: how much of it reaches this hillside. N: the shape of the surface, G: with its grains, Nm: the hill. ice: 0 snow, 1 clear blue ice
@@ -146,10 +169,16 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   float detail = (1.-smoothstep(6.,32.,d))*(.45+.55*uCloud);
   alb *= 1. + detail * (relief*vec3(.24,.18,.12) - (1.-s.ao)*vec3(.14,.08,.03));
   float th = degrees(acos(clamp(dot(uSun, -V), -1., 1.))), ph = 11.1*exp(-.087*th) + 1.1*exp(-.014*th), R0 = min((1.247 + 1.186*(mu + nv) + 5.157*mu*nv + ph)/(4.*(mu + nv)), 2.2), K = (3./7.)*(1. + 2.*mu)*(3./7.)*(1. + 2.*nv); vec3 R = R0*pow(alb, vec3(K/R0*1.7));
-  vec3 H = normalize(V + uSun); float vh = sat(dot(V, H)), fr = .02 + .98*pow(1. - vh, 5.), nh = sat(dot(normalize(mix(N, G, .5)), H)), hd = sat(s.hard + ice), gl = 0.;
-  vec3 sunC = uSunCol*gRed, c = sunC*sv*(R/PI*m0*(1. + (s.grain - .5)*.42*smoothstep(16., 3., d)) + fr*(D_ggx(nh, mix(.42, .16, hd))*mix(.10, .16, hd))*sat(nl*4.));
+  vec3 H = normalize(V + uSun); float vh = sat(dot(V, H)), fr = .02 + .98*pow(1. - vh, 5.), nh = sat(dot(normalize(mix(N, G, .5)), H)), hd = sat(s.hard + ice);
+  vec3 sunC = uSunCol*gRed, c = sunC*sv*(R/PI*m0*vec3(1.006, 1., .988)*(1. + (s.grain - .5)*.42*smoothstep(16., 3., d)) + fr*(D_ggx(nh, mix(.42, .16, hd))*mix(.10, .16, hd))*sat(nl*4.));
+  // Forward-scattering backlit grazing sheen when looking toward the sun across sunlit snow ridges and slopes
+  float fwd = sat(dot(-V, uSun));
+  if (fwd > .25 && sv.g > .02){
+    float rim = pow(sat(1. - nv), 3.2), litEdge = smoothstep(-.16, .28, dot(Nm, uSun))*smoothstep(-.12, .25, nl), softPow = mix(.45, 1., s.fluff*(1. - .65*hd));
+    c += sunC*sv*vec3(1.03, .99, .92)*(pow(fwd, 4.5)*.22 + pow(fwd, 10.)*.26)*rim*litEdge*softPow*(1. - .55*uCloud);
+  }
   #ifdef GLINTS
-  if (d < 70. && uGlint > 0. && nl > 0. && sv.g > .05){ gl = glints(gp, gh, mix(560., 100., hd)*(.35 + .65*s.fluff)); c += sunC*sv*gl*26.*fr/.02*uGlint*smoothstep(70., 30., d)*sat(nl*4.); }
+  if (d < 60. && uGlint > 0. && nl > 0. && sv.g > .08){ vec3 gl = glints(gp, gh, mix(420., 80., hd)*(.35 + .65*s.fluff)); c += sunC*sv*gl*28.*min(fr/.02, 12.)*uGlint*smoothstep(60., 22., d)*sat(nl*4.); }
   #endif
   // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
   c += sunC*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
@@ -187,5 +216,13 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
     c += vec3(1.,.56,.26)*exp(-dot(lane,lane)*.07)*mix(.46,.105,uStreet.y)*alb*s.ao;
   }
   if (uStreet.z > .5) amb += ringLight(P);
-  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.24 + .22*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao*(uSpotN > .5 ? .22 : 1.); return c; }
+  // A deep cut or wind scoop still gets diffuse light from surrounding snow, losing red as the ice path length grows.
+  // Separate sunlit snow (clean white) from shadowed alpine snow (luminous cool sky-blue) without crushing darks.
+  float clear = (1. - .55*uCloud)*(uSpotN > .5 ? 0. : 1.);
+  float trench = smoothstep(.012, .15, s.dep), hollow = sat(1. - s.ao);
+  vec3 fill = mix(vec3(1.), vec3(.78, .93, 1.11), max(trench, hollow*.65*clear))*s.ao;
+  fill += vec3(.11, .25, .42)*trench*hollow + vec3(.03, .08, .15)*hollow*hollow*clear;
+  if (uSpotN <= .5 && uStreet.x <= 0.) fill *= mix(vec3(1.), vec3(.94, .985, 1.055), (1. - .65*uCloud)*(1. - sat(sv.g*max(nl, 0.)*2.5)));
+  c += amb*alb*fill*(1. + (s.grain - .5)*(.24 + .22*uCloud)*smoothstep(16., 3., d));
+  vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao*(uSpotN > .5 ? .22 : 1.); return c; }
 `;

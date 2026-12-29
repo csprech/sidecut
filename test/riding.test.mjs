@@ -18,6 +18,48 @@ test('every kind of snow rides its own way: how hard an edge holds, how far a st
 test('a turn loads the legs, going over to the other edge takes the load off', () => {
   let mx = 0, mn = 9; go(hill(13), 13, (I, R, t) => { I.lx = t < .5 ? 0 : t < 1.7 ? .75 : t < 1.85 ? 0 : -.75; if (t > .9 && t < 1.7) mx = Math.max(mx, R.load); if (t > 1.7 && t < 2.3) mn = Math.min(mn, R.load); }, 2.3); assert.ok(mx > 1.5 && mx < 2.4, 'in the turn ' + mx); assert.ok(mn < .5, 'between ' + mn);
 });
+test('a small shift onto the leading foot tightens a carve without lifting the tail, including switch', () => {
+  for (const sw of [1, -1]) for (const lx of [.55, -.55]) {
+    const turns = [-.35, 0, .35].map(ly => {
+      const R = go(hill(13), 12, (I, R, t) => {
+        if (t > .3) I.lx = lx;
+        if (t > .6) I.ly = ly;
+      }, 1.8, 'standard', { sw, h: sw < 0 ? Math.PI : 0 });
+      assert.equal(R.mode, 'ground');
+      assert.equal(R.press, 0);
+      assert.ok(Math.abs(R.pit) < .01 && Math.abs(R.slip) < .5);
+      if (ly) {
+        assert.ok(R.fore * sw * Math.sign(ly) > .04);
+        assert.ok(Math.min(R.bn, R.bt) > 0 && (R.bn - R.bt) * sw * Math.sign(ly) > .004,
+          'both tips should still bend, more at the loaded end');
+      }
+      return Math.abs(dir(R.v)) * 180 / Math.PI;
+    });
+    const [back, neutral, front] = turns;
+    assert.ok(front > neutral + 3 && neutral > back + 3, 'turn in degrees ' + turns);
+  }
+});
+test('carve pressure builds and releases gradually and clears on takeoff', () => {
+  const R = go(hill(13), 12, I => { I.lx = .55; }, 1);
+  const I = { ...I0(), lx: .55, ly: .35 };
+  R.sub(I);
+  assert.ok(R.trim > 0 && R.trim < .005);
+  for (let i = 0; i < 100; i++) R.sub(I);
+  assert.ok(R.trim > .06);
+  I.ly = 0;
+  R.sub(I);
+  assert.ok(R.trim > .05);
+  for (let i = 0; i < 120; i++) R.sub(I);
+  assert.ok(Math.abs(R.trim) < .002);
+  I.ly = -.35;
+  for (let i = 0; i < 100; i++) R.sub(I);
+  assert.ok(R.trim < -.06);
+  R.v.y += 6;
+  R.takeoff(I);
+  R.sub(I);
+  assert.equal(R.mode, 'air');
+  assert.equal(R.trim, 0);
+});
 test('a touch of the brake costs speed, not the line: let go and the board swings back under you, steer with the nose and it carves out of the slide', () => {
   const check = (v, lt, secs, o = {}) => { let slip = 0; const R = go(hill(o.deg || 9), v, (I, R, t) => { I.lt = t > .3 && t < .3 + secs ? lt : 0; if (o.lx && t > .3 + secs) I.lx = o.lx; if (t > .8 + secs) slip = Math.max(slip, Math.abs(Math.atan2(R.v.dot(R.r), Math.abs(R.v.dot(R.f))))); }, secs + 1.6, 'standard', o); return { way: wrap(dir(R.v) - (o.h || 0)) * 57.3, slip: slip * 57.3, v: R.speed }; };
   for (const v of [8, 11, 15, 20]) for (const lt of [.3, .5, .75, 1]) for (const s of [.4, .8]) for (const goofy of [false, true]) { const q = check(v, lt, s, { goofy }); assert.ok(Math.abs(q.way) < 11 && q.slip < 9, `${v} m/s, trigger ${lt} for ${s} s: ${q.way.toFixed(0)} degrees off the line, board ${q.slip.toFixed(0)} across`); }

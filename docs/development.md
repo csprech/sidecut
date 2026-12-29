@@ -32,6 +32,14 @@ Tests, films, reference pictures and how the rider was made. Run the commands in
 
 `node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/snow.mjs out.png all` shows every kind of snow alone from 1, 5, 20 and 100 m. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 
+### Comparing mountain scenes
+
+Use the same camera, time of day and weather for each comparison. These photographs guided the shapes and lighting in the game.
+
+- At Whistler, look across the valley from the chairlift, then ride down past the trees. Look for an uneven cloud top between the ridges like the [view from Verbier](https://a.storyblok.com/f/298856/1920x1080/ed0faef8c9/snowy-mountain-bluebird.jpg) and the way distant trees lose contrast in [Gary Lawrence’s Whistler photograph](https://www.espaces.ca/var/upload/redactor/1646856766Ski%20Whistler%20nuage%20c%20Gary%20Lawrence.jpg).
+- Run `node tools/snow.mjs shots/surface.png wild,powder,storm high 1,5,20 512 330`. Compare the curved lips and sheltered troughs to [wind-shaped snow](https://avalanchetrail.bz.it/src/aufstieg/gefahren/ganglen.jpg). At 5 and 20 m, check the sunlit crest of the powder field for a regular grid of dark dots from contact shadows.
+- At Mammoth, check the hut entrance from downhill and look for gaps under the steps. Compare the [Brian Head patrol hut](https://www.dcski.com/articles/1749) and the [padding on a lift tower at Orcières](https://shop.tyyny.fr/matelas-de-protection/57-matelas-pour-pylone-en-u.html).
+
 ## Rebuilding the rider
 
 The game loads `assets/rider/rider.png`, a data file stored as a picture: bones, body, boots, and the clothes draped in several sizes and poses. The scripts in `tools/human` make it in Blender 5.3: `body.py` reduces the body model to the bones the game moves, `cut.py` holds the cutting patterns, `gear.py` makes boots and bindings, `drape.sh` runs `drape.py` for every size and pose (with a GPU Vertex Block Descent alternative in `drape_warp.py`), `parts.py` makes helmet, goggles, gloves and pack, `pack.py` writes one file and `topng.py` turns it into the picture. `look.py` renders a check. You only need them to change the cut of the clothes. How cloth moves in the game is in `src/render/cloth.js`, how it looks in `src/render/clothes.js`, stuck snow in `src/render/stuck.js`, the board and bindings in `src/render/boardMesh.js`. Offline NVIDIA Warp/Newton physics calibrations (powder MPM, terrain wind FEM, weak-layer slab MPM + `wp.Tape`, 3D board elasticity FEM, and CUDA DEM kernels) are documented in [Powder & offline physics](powder.md).

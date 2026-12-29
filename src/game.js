@@ -31,6 +31,7 @@ export class Game {
   }
   light(keep) {
     const s = this.spec, E = s.base.urban ? { ...s.env, night: s.env.hour >= 18 || s.env.hour <= 6 } : s.env, alt = this.alt = this.T.ground(0, 700); if (!keep) this.wx.begin(E, this.wxMode()); this.geoE = { lat: this.geo?.lat ?? 46, bearing: this.geo?.bearing ?? 150, ...E }; this.sky.update({ ...this.geoE, ...this.wx.now }, alt);
+    G.uValleyY.value = E.valleyAlt ?? alt - 340;
     G.uStreet.value.set(s.street || 0, E.night ? 1 : 0, s.park === 'orbit' && E.night ? 1 : 0);
     const L = E.night && s.lights?.length ? s.lights : [];
     G.uSpotN.value = Math.min(G.uSpotP.value.length, L.length);

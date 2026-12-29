@@ -99,7 +99,7 @@ export class Rider {
       // sideA: the same, m/s2, as the legs feel it. nl: how much of the weight presses the board into the snow, g. know: the edge hold the rider reckons with. chat: how hard the edge is skipping, 0-1. sink: how deep the board runs in loose snow, m. thru: broken through a crust, 0-1
       sideA: 0, nl: 1, know: 0, wash: 0, rtS: 0, chat: 0, chatP: 0, sink: 0, thru: 0,
       // lean: how far the body is tipped over into the turn, radians, + toward the rider's right, and how fast that changes
-      lean: 0, leanV: 0, fore: 0,
+      lean: 0, leanV: 0, fore: 0, trim: 0,
       // On steel. ly, lyv: how far the weight is to the right of it, m. bv: how fast the board slides across it. lx, lxv: how far the weight is ahead of the feet. psh, pfx: where the legs push from, sideways and along. swung: how much of a swing is used up. clear: how long the legs may be to get over an edge
       // nod: how fast the body tips over the nose with the ground, rad/s. foot: how much the feet had left to push against when they left an edge, 0-1
       // dive: how deep in loose snow the board is after a hard landing, m, and how fast it still goes down. deepest: the bottom of that hole. wad: how hard the snow in there holds the board back, m/s2. knock: what of the landing the legs could not take, m/s. Fl: how hard the legs push, m/s2
@@ -146,6 +146,7 @@ export class Rider {
     this.railCd -= dt; this.sketch = Math.max(0, this.sketch - dt); this.landT += dt;
     this.legs(I, dt); this.hit = 0;
     if (this.mode === 'ground') { this.ground(I, dt); this.slides?.carried?.(this, dt); } else if (this.mode === 'air') this.air(I, dt); else if (this.mode === 'rail') this.onRail(I, dt); this.flexing(dt); if (this.ter.crevasses?.length && this.mode !== 'bail') plummet(this, dt);
+    if (this.mode !== 'ground') this.fore = this.trim = 0;
     this.speed = this.v.length(); if (this.mode !== 'bail') this.collide();
     if (!isFinite(this.p.x + this.p.y + this.v.x + this.L.x + this.q.x)) this.reset(0, 1000);
   }
@@ -324,9 +325,19 @@ export class Rider {
   flexing(dt) {
     const S = this, fl = clamp(S.setup.flex), EI = fl < .5 ? lerp(BOARD_FEM.eiMid[0], BOARD_FEM.eiMid[1], fl * 2) : lerp(BOARD_FEM.eiMid[1], BOARD_FEM.eiMid[2], (fl - .5) * 2), eiTip = fl < .5 ? lerp(BOARD_FEM.eiTip[0], BOARD_FEM.eiTip[1], fl * 2) : lerp(BOARD_FEM.eiTip[1], BOARD_FEM.eiTip[2], (fl - .5) * 2), f0 = fl < .5 ? lerp(BOARD_FEM.f0[0], BOARD_FEM.f0[1], fl * 2) : lerp(BOARD_FEM.f0[1], BOARD_FEM.f0[2], (fl - .5) * 2), N = MASS * G * clamp(S.load, 0, 6), z = S.sup, a = Math.abs(z), sg = Math.sign(z) || 1, w = 2 * Math.PI * (f0 * .74); let m = 0, e = 0;
     if (S.mode === 'rail') { const s2 = Math.sin(S.ryw) ** 2; if (a < FEET) m = -.5 * N * (FEET * FEET - z * z) / (2 * FEET) / EI * s2; else { m = .26 * N * (a - FEET) / EI; e = .52 * N * (a - FEET) / eiTip; } if (S.arch && a < FEET) { const k = clamp(S.arch, -1, 1) * Math.min(1, .25 * N * FEET / EI / Math.abs(S.arch)); m -= k; e -= k * .5; } } // the board follows a crest or a hollow as far as the weight can bend it
-    else if (S.mode === 'ground') { m = e = clamp((S.gl - S.n.y) * G / Math.max(16, S.speed * S.speed), -.05, .22) + Math.abs(S.kappa) * Math.abs(Math.sin(S.edge)) * .9; if (a > FEET * .6) { const o = Math.max(0, a - FEET * .6); m += .20 * N * o / EI; e += .40 * N * o / eiTip; } }
+    else if (S.mode === 'ground') {
+      m = e = clamp((S.gl - S.n.y) * G / Math.max(16, S.speed * S.speed), -.05, .22) + Math.abs(S.kappa) * Math.abs(Math.sin(S.edge)) * .9;
+      if (a > FEET * .6) { const o = a - FEET * .6; m += .20 * N * o / EI; e += .40 * N * o / eiTip; }
+    }
     if (S.popT > 0 && S.mode !== 'air') { const k = -S.nol * S.sw * .55; if (k > 0) S.btV += k * 95 * dt * 4; else S.bnV -= k * 95 * dt * 4; m += .12; } // loading the tail before it snaps
-    const tn = e * (sg > 0 || a < .05 ? 1 : 0), tt = e * (sg < 0 || a < .05 ? 1 : 0), loose = S.mode === 'air' ? .055 : .16, jolt = clamp(S.hit - G * dt, 0, 4);
+    // With both feet down the ends bend in proportion to their binding loads.
+    // Beyond the binding the press already accounts for all the weight.
+    let tn = sg > 0 || a < .05 ? e : 0, tt = sg < 0 || a < .05 ? e : 0;
+    if (S.mode === 'ground' && a < FEET) {
+      const bias = z / FEET, bend = e / (1 + smooth(.6, 1, Math.abs(bias)));
+      tn = bend * (1 + bias); tt = bend * (1 - bias);
+    }
+    const loose = S.mode === 'air' ? .055 : .16, jolt = clamp(S.hit - G * dt, 0, 4);
     S.bmV += ((m - S.bm) * w * w - 2 * loose * 1.4 * w * S.bmV) * dt - jolt * 1.2; S.bnV += ((tn - S.bn) * w * w - 2 * loose * w * S.bnV) * dt - jolt * 4.5; S.btV += ((tt - S.bt) * w * w - 2 * loose * w * S.btV) * dt - jolt * 4.5;
     S.bm = clamp(S.bm + S.bmV * dt, -2, 1.3); S.bn = clamp(S.bn + S.bnV * dt, -1.6, 2.2); S.bt = clamp(S.bt + S.btV * dt, -1.6, 2.2);
   }
@@ -339,7 +350,17 @@ export class Rider {
     const sp = v.length(); let vf = v.dot(f), vl = v.dot(r);
     if (Math.abs(vf) > (I.lt > .3 ? .8 : .35) * sp && sp > .6) S.sw = vf >= 0 ? 1 : -1; /* braking, the board swings a little past square and back: that is not riding switch */
     const slide = I.lt;
-    S.shyX = I.lx; if (I.ly < .3) S.push = false; else if (sp < 1.4 || sp < 3.4 && !S.end) S.push = true; /* pushing off is not a nose press, however long the stick stays up */ const pr = S.pressing(slide > .3 || sp < 1.2 || S.push ? { ly: 0 } : I, dt), high = lerp(10, 15, su.flex) * DEG * (1 + S.over * .7); if (S.overdone()) return; S.fore = damp(S.fore, S.sw * clamp(S.leanV * Math.sign(S.lean) * .04, -.09, .09) * smooth(4, 9, sp) * (1 - slide), 9, dt); S.sup = S.press * PRESS + S.fore; /* going into a turn the weight is on the front foot, it moves back along the edge as the turn goes round and leaves off the tail */ S.co.multiplyScalar(Math.exp(-7 * dt)); S.sway(dt);
+    S.shyX = I.lx; if (I.ly < .3) S.push = false; else if (sp < 1.4 || sp < 3.4 && !S.end) S.push = true; /* pushing off is not a nose press, however long the stick stays up */ const pr = S.pressing(slide > .3 || sp < 1.2 || S.push ? { ly: 0 } : I, dt), high = lerp(10, 15, su.flex) * DEG * (1 + S.over * .7); if (S.overdone()) return;
+    // The rider naturally goes forward on entry and comes off the tail.
+    // Before a press, the stick can shift another 7 cm between the bindings.
+    // Keep that shift in board metres so the knees and board see the same load.
+    const riding = smooth(4, 9, sp) * (1 - slide), y = Math.abs(I.ly);
+    const shift = S.push ? 0 : .07 * S.sw * Math.sign(I.ly) * smooth(.06, .38, y) * smooth(.6, .4, y) * riding * smooth(.04, .3, Math.abs(I.lx));
+    const natural = S.sw * clamp(S.leanV * Math.sign(S.lean) * .04, -.09, .09) * riding;
+    S.trim = damp(S.trim, shift, 9, dt);
+    S.fore = damp(S.fore, natural + shift, 9, dt);
+    S.sup = S.press * PRESS + S.fore;
+    S.co.multiplyScalar(Math.exp(-7 * dt)); S.sway(dt);
     S.tilt(dt, S.popT > 0 ? -S.nol * S.sw * .30 : -S.press * high);
     // sideways hold of the snow under us, m/s^2
     // A crust carries a light, flat board. Lean on it or stand up hard and it breaks: the board drops through and has to be dragged along under it
@@ -350,6 +371,10 @@ export class Rider {
     // Up to three quarters of the stick is a carve: the harder the lean the tighter the line, as far as the edge holds. Beyond that the back foot pushes the tail out and the turn becomes a slash: much sharper, and it costs speed
     const lean = I.lx * S.sw, am = Math.abs(lean), lx = Math.sign(lean) * Math.min(1, Math.pow(am / .8, 1.2)), slash = S.slash = damp(S.slash, slide > .05 || pr > .3 ? 0 : smooth(.80, 1, am) * smooth(2, 5, sp), 9, dt);
     const kmax = Math.min(1 / lerp(2.3, su.sidecut * .68, smooth(3.5, 9, sp)), Math.max(3, S.know * A.edgeMax * (1 - S.wash * (1 - slash)) * (1 + .3 * sn.chatter * smooth(.72, 1, am)) * Nh - G * r.y * Math.sign(lx) * (r.y * lx > 0 ? .9 : .6) - 1.1) / Math.max(1, sp * sp)); /* turning up the hill the edge also has to hold you against gravity, turning down it gravity helps. A good rider keeps a little in hand */ S.kappa = lx * kmax * (1 - slide) * (1 - pr * .9) * (1 - .55 * S.sore);
+    // Extra pressure on the leading half bends it further into the turn.
+    // Scale by the difference in binding loads and leave the grip limit intact.
+    const bias = S.trim * S.sw / FEET, biteAtTip = smooth(sn.from, sn.to, S.edge * Math.sign(lx)) * clamp(Nf) * (1 - slash);
+    S.kappa = clamp(S.kappa * (1 + .6 * bias * biteAtTip), -kmax, kmax);
     // Came down leaning over to one side: the feet can push back by half the width of a board and no more. The rest is caught by steering the board under the falling body, on the edge it came down on, and it takes the rider off his line
     const fell = S.landT < 1.6 ? Math.sign(S.lr) * Math.max(0, Math.abs(S.lr) - .13) : 0; if (fell) S.kappa += Math.sign(fell) * Math.min(1.15 * G * Math.tan(Math.abs(fell)), hold * .85) / Math.max(12, sp * sp);
     // A turn needs the body inside it. Seventy-six kilos do not tip over at once, and no faster than they would lift off the board; until they are over, the board can only turn as hard as the lean holds

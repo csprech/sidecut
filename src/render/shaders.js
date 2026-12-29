@@ -16,7 +16,7 @@ export const G = {
   uSurf: { value: null }, uGI: { value: null }, uPath: { value: null },
   uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 }, uBlk: { value: null }, uShK: { value: V4() }, uShG: { value: V4() }, uJit: { value: 0 }, uIce: { value: 0 }, uUp: { value: V3() }, uLow: { value: V3() },
   uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
-  uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) }, uRockA: { value: V3(.225, .208, .190) }, uRockB: { value: V3(.125, .120, .117) }, uRockP: { value: new THREE.Vector4(.32, .22, 1.7, .55) }, uRockS: { value: new THREE.Vector4(.45, .74, 0, 0) }, uRockW: { value: new THREE.Vector4(.8, .6, 2000, .35) },
+  uValleyY: { value: 0 }, uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) }, uRockA: { value: V3(.225, .208, .190) }, uRockB: { value: V3(.125, .120, .117) }, uRockP: { value: new THREE.Vector4(.32, .22, 1.7, .55) }, uRockS: { value: new THREE.Vector4(.45, .74, 0, 0) }, uRockW: { value: new THREE.Vector4(.8, .6, 2000, .35) },
 };
 // set a different uJit every frame (0-1) when something later in the frame averages frames; 0 keeps the grain still
 export const use = (...k) => Object.fromEntries(k.map(n => [n, G[n]]));
@@ -36,7 +36,7 @@ export const COMMON = /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
 #define MAX_SPOTS ${MAX_SPOTS}
-uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[MAX_SPOTS], uSpotC[MAX_SPOTS]; uniform float uTime, uCloud, uSpotN; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[MAX_SPOTS], uSpotC[MAX_SPOTS]; uniform float uTime, uCloud, uSpotN, uValleyY; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
 // Only the nearest arch reaches the snow here. Its two feet are brightest.
 vec3 ringLight(vec3 P){
   float i = clamp(floor((940.-P.z)/82.+.5),0.,23.);
@@ -58,11 +58,40 @@ vec3 hash3(vec3 p){ p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 
 // aerial perspective: uFog = (density, height falloff, reference height, valley fog amount)
 // what a thick bank of fog looks like from inside: all the light that falls into it, stirred together, and a glow round the sun
 vec3 fogLight(vec3 r){ vec3 a = skyLod(normalize(vec3(r.x, max(r.y, 0.)*.6 + .06, r.z)), 5.)*uFogTint; float mu = max(dot(r, uSun), 0.), k = smoothstep(.0002, .0022, uFog.x); if (uCloud > .62) a = mix(a, uUp*vec3(.86, .9, .95), .8*smoothstep(.62, .82, uCloud)); a += uSunCol*.012*pow(mu, 8.)*(1. + uFog.x*4000.); if (k <= 0.) return a; vec3 e = vec3(.97, 1., 1.035)*mix(uSunCol, vec3(dot(uSunCol, vec3(.27, .67, .06))), .7)*(max(uSun.y, .05)/PI*(1. + .35*uWx.w) + .035*(1. + uWx.w)*pow(mu, 5.)) + vec3(.975, 1., 1.03)*uUp*.90; return mix(a, e, k); }
-vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); if (d < 150. && uFog.x < 8e-5) return c; vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
+// A temperature inversion traps cloud below the ridges. Sample its top along the sightline
+// so a whole valley shares one surface, even where the terrain behind it drops away.
+vec3 valleyCloud(vec3 c, vec3 r, float d, vec3 haze){
+  float amount = uFog.w*(1. - smoothstep(.00015, .0015, uFog.x));
+  float eye = uCam.y - uValleyY, endH = eye + r.y*d;
+  if (amount < .001 || d < 75. || min(eye, endH) > 190.) return c;
+  float top = smoothstep(25., 165., eye);
+  float t = min(d, max(eye, 0.)/max(.004, -r.y));
+  vec2 p = (uCam.xz + r.xz*t - uWindO*.55)*.000084 + uCloudO.z;
+  float roll = textureLod(uNoise, p, 3.).r - .5;
+  vec2 q = mat2(3.2, 2.4, -2.4, 3.2)*p + roll*.08;
+  float lod = 2. + smoothstep(4500., 19000., t)*2.5;
+  float fold = textureLod(uNoise, q, lod).r - .5;
+  // Feather the shore and thin the bank where a rider is looking up out of it.
+  float height = top*(roll*210. + fold*54.);
+  float depth = height - min(eye, endH);
+  float path = d*clamp((depth + 65.)/(abs(eye - endH) + 130.), 0., 1.);
+  float shore = smoothstep(-65., 95., depth);
+  float a = smoothstep(180., 1450., d)*shore*(1. - exp(-path*.003));
+  // Under the inversion the nearer trees stay distinct while more distant ones disappear.
+  float mist = smoothstep(75., 240., d)*shore*(1. - exp(-min(path, 2500.)*amount*.005));
+  a = mix(mist, a*min(1., amount*(1.29 + roll + fold*.55)), top);
+  if (a < .001) return c;
+  float sunward = textureLod(uNoise, q + mat2(.017, .01275, -.01275, .017)*uSun.xz, lod).r - .5;
+  float light = clamp(.67 + (fold - sunward)*.76 + roll*.5, .24, 1.06);
+  vec3 bank = uUp*(.89 + .22*roll) + uSunCol*(max(uSun.y, 0.)/PI)*light;
+  vec3 diffuse = uUp*.85 + uSunCol*(max(uSun.y, 0.)*.45/PI);
+  bank = mix(diffuse, mix(haze, bank, exp(-t*.000042)), top);
+  return mix(c, bank, a);
+}
+vec3 applyFog(vec3 c, vec3 P){ vec3 v = P - uCam; float d = length(v); if (d < 150. && uFog.x < 8e-5 && (uFog.w < .001 || d < 75.)) return c; vec3 r = v/max(d, 1e-3); float k = uFog.y, h0 = uCam.y - uFog.z;
   float od = uFog.x*exp(-max(h0, -900.)*k)*(abs(r.y*k*d) < 1e-3 ? d : (1. - exp(-r.y*k*d))/(r.y*k)); if (uWx.z > .01){ vec2 m = mix(P.xz, uCam.xz, .35) - uWindO; od *= max(.3, 1. + uWx.z*exp(-d*.0011)*((textureLod(uNoise, m*.00061 + P.y*.0011, 0.).r - .5)*5.2 + (textureLod(uNoise, m*.0023 - P.y*.003, 0.).r - .5)*2.2)); } od = clamp(od, 0., 60.);
-  float valley = uFog.w*smoothstep(-60., -420., P.y - uFog.z)*smoothstep(300., 3500., d);
   vec3 T = exp(-od*mix(vec3(.88, 1., 1.14), vec3(.95), smoothstep(.0001, .0016, uFog.x)) - d*exp((uCam.y + P.y)*-6.25e-5)*vec3(8.0e-6, 13.6e-6, 28.5e-6)); vec3 ins = fogLight(r)*mix(pow(1. - exp(-vec3(.715, 1.67, 4.08)*exp(uCam.y*-1.25e-4)), vec3(-.55)*smoothstep(.80, .40, uCloud)), vec3(1.), smoothstep(.0001, .0008, uFog.x)); // haze and fog, then the air itself, for the broad red and blue of a screen (620, 550, 460 nm). The low sky fogLight looks at is still thin in red: made as deep as it would be from here to the edge of the world, it is the colour of air in sunlight, near white and not blue. Under a closed deck of clouds the light is white already
-  c = c*T + ins*(1. - T); return valley > .001 ? mix(c, mix(skyLod(vec3(r.x, .12, r.z), 5.)*.95 + uSunCol*.02*max(uSun.y, 0.), ins, smoothstep(.0002, .0022, uFog.x)), valley) : c; }
+  return valleyCloud(c*T + ins*(1. - T), r, d, ins); }
 `;
 
 // the shadow of the very clouds you see: look up along the sun to where the cloud layer is
@@ -107,7 +136,9 @@ float inW(vec2 p){ return smoothstep(4., 48., min(512. - abs(p.x), 1024. - abs(p
 vec4 giOut(vec3 P){ float v = textureLod(uMidN, P.xz/8192. + .5, 0.).a; if (max(abs(P.x), abs(P.z)) > 4000.) v = .9; return vec4(uUp*(v + (1. - v)*.62) + uSunCol*max(uSun.y, 0.)*(1. - v)*.12, v); }
 float sunVis(vec3 P, vec3 N){ float ins, c = cascade(P, N, ins), far = 1.;
   float w = inW(P.xz); if (w > 0.){ gF = fieldQ(playUV(P.xz), vec2(1.)); far = mix(min(gF.r, gF.g), gF.g, ins); } if (w < 1.) far = mix(textureLod(uMidN, P.xz/8192. + .5, 0.).b, far, w);
-  if (uSun.y < .3) gRed = exp(uLow*clamp(P.y - uFog.z, -2500., 2500.)); gCl = cloudShade(P); return gSun = mix(1., c, ins)*far*gCl; }
+  if (uSun.y < .3) gRed = exp(uLow*clamp(P.y - uFog.z, -2500., 2500.)); gCl = cloudShade(P);
+  gCl *= 1. - .88*uFog.w*smoothstep(-45., 130., uValleyY - P.y);
+  return gSun = mix(1., c, ins)*far*gCl; }
 float turn(vec3 Nm){ return smoothstep(-.07, .05, dot(Nm, uSun)); } // land that turns away from the sun is in its own shade, whatever the small marks on it do
 vec4 giAt(vec3 P){ if (inPlay(P.xz)){ vec2 u = playUV(P.xz); return vec4(fieldE(u, vec3(0., 1., 0.)), fieldQ(u, vec2(1.)).b); } return giOut(P); }
 // everything but the sun itself, on snow that lies along Nm and whose grain points to N
@@ -217,50 +248,104 @@ void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if 
   if (w.y > 0.){ u = P.xz*s + .37; n = textureGrad(uRockN, u, X.xz, Y.xz).rgb*2. - 1.; g += k*w.y*vec3(n.x, 0., n.y); t += w.y*dot(textureGrad(uRock, u, X.xz, Y.xz).rgb, vec3(.33)); }
   if (w.z > 0.){ u = P.xy*s + .71; n = textureGrad(uRockN, u, X.xy, Y.xy).rgb*2. - 1.; g += k*w.z*vec3(n.x, n.y, 0.); t += w.z*dot(textureGrad(uRock, u, X.xy, Y.xy).rgb, vec3(.33)); }
   l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
+// Angular domain warp rotation for visual fractures (NOT bkBare): turns horizontal brick courses on massive crystalline rock into jagged slabs & dihedrals while preserving sedimentary beds
+mat3 bkRot(float mass){ float a = .54*mass, b = -.34*mass, ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
+  return mat3(ca, sa*cb, sa*sb, -sa, ca*cb, ca*sb, 0., -sb, cb); }
 vec3 rkO = vec3(0.); // what rockLit found last, without the snow that lies on it
 vec4 rkB = vec4(0.); vec3 rkF = vec3(0.); float rkK = 1.; // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1; the way the small triangle itself faces; how little it was pulled out of shape. On the side of a block the spot on the wall hardly moves while the rock goes on for metres: there nothing may be drawn by that spot
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, float gully){
   float jK = clamp(1.55/max(uRockP.z, .60), .70, 1.65);
-  vec3 w = pow(abs(rkB.w > .5 ? rkF : Nm), vec3(5.)); w = max(w/(w.x + w.y + w.z) - .05, 0.); w /= w.x + w.y + w.z; rkX = dFdx(P); rkY = dFdy(P); vec3 g = vec3(0.); float l = 1.;
+  vec3 wn = rkB.w > .5 ? normalize(mix(Nm, rkF, .55)) : Nm;
+  vec3 w = pow(abs(wn), vec3(4.)); w = max(w/(w.x + w.y + w.z) - .02, 0.); w /= w.x + w.y + w.z; rkX = dFdx(P); rkY = dFdy(P); vec3 g = vec3(0.); float l = 1.;
   #ifdef MIP
   rkX *= exp2(MIP); rkY *= exp2(MIP);
   #endif
-  rockTri(P, w, 2.1*jK, .58*smoothstep(18., 3., d), g, l); rockTri(P, w, .62*jK, .58*smoothstep(60., 9., d), g, l); rockTri(P, w, .085, .7*smoothstep(1500., 250., d), g, l); rockTri(P, w, .0135, .6*smoothstep(9000., 1500., d), g, l); rockTri(P, w, .0026, .8*smoothstep(150., 900., d), g, l);
-  vec3 B = rkB.w > .5 && rkK > .02 ? rkB.xyz : P; float n = texture2D(uNoise, B.xz*.031 + B.y*.017).r, n2 = texture2D(uNoise, B.xz*.0071 + B.y*.009 + .41).r, n3 = texture2D(uNoise, B.xz*.083 - B.y*.047 + .19).r, st = smoothstep(.94, .60, Nm.y), ex = length(dFdx(P)), ey = length(dFdy(P)), px = .4*(max(ex, ey) + sqrt(ex*ey));
-  Crag c = Crag(0., 1., 0., 0., 0., vec3(0.)); vec3 q = bkAt(B, n, n3), S = bkSize(); bkDraw(q, S, px, rkB.w, c); bkDraw(q, S*BK2, px, rkB.w, c); c.g *= rkK; c.cav = mix(1., c.cav, rkK); c.led *= rkK; c.edge *= rkK; vec2 bed = bkHash(vec3(floor(q.y/S.y), floor(q.y/S.y/BK2.y), 3.)).xy - .5;
+  rockTri(P, w, 2.2*jK, .62*smoothstep(24., 3., d), g, l); rockTri(P, w, .55*jK, .64*smoothstep(115., 12., d), g, l); rockTri(P, w, .13, .76*smoothstep(1400., 220., d), g, l); rockTri(P, w, .024, .65*smoothstep(7500., 1100., d), g, l); rockTri(P, w, .0035, .78*smoothstep(180., 950., d), g, l);
+  // Sample multi-channel noise in unstretched world P so steep extruded crag sides never smear; blend B smoothly for bkAt alignment
+  float bBlend = rkB.w > .5 ? smoothstep(.18, .65, rkK) : 0.;
+  vec3 B = rkB.w > .5 ? mix(P, rkB.xyz, bBlend) : P;
+  vec4 N1 = texture2D(uNoise, P.xz*.031 + P.y*.017), N2 = texture2D(uNoise, P.xz*.0071 + P.y*.009 + .41), N3 = texture2D(uNoise, P.xz*.083 - P.y*.047 + .19);
+  float n = N1.r, n2 = N2.r, n3 = N3.r, st = smoothstep(.94, .58, Nm.y), ex = length(dFdx(P)), ey = length(dFdy(P)), px = .4*(max(ex, ey) + sqrt(ex*ey));
+  float nb1 = rkB.w > .5 ? mix(n, texture2D(uNoise, rkB.xz*.031 + rkB.y*.017).r, bBlend) : n;
+  float nb3 = rkB.w > .5 ? mix(n3, texture2D(uNoise, rkB.xz*.083 - rkB.y*.047 + .19).r, bBlend) : n3;
+  Crag c = Crag(0., 1., 0., 0., 0., vec3(0.)); vec3 q = bkAt(B, nb1, nb3), S = bkSize();
+  // Massive crystalline rocks (low beds, non-columnar): oblique rotation + ridged angular domain warp breaks horizontal brick courses
+  float mass = sat(1. - uRockP.x*1.05)*step(0., uRockP.y);
+  mat3 Rq = bkRot(mass);
+  vec3 wAng = (abs(N2.rgb - .5) - .25)*2.2 + (N1.gbr - .5)*1.4 + (N3.brg - .5)*.55;
+  vec3 qw = Rq*q + wAng*S*vec3(.34, .48, .34)*mass;
+  vec3 qw2 = qw + vec3(qw.y*.32, -qw.z*.26, qw.x*.22)*mass + (N1.rgb - .5)*S*BK2*.45*mass;
+  bkDraw(qw, S, px, rkB.w, c); bkDraw(qw2, S*BK2, px, rkB.w, c);
+  c.g = (c.g*Rq)*rkK; c.cav = mix(1., c.cav, rkK); c.led *= rkK; c.edge *= rkK;
+  vec2 bed = bkHash(vec3(floor(q.y/S.y), floor(q.y/S.y/BK2.y), 3.)).xy - .5;
   #ifdef GLINTS
-  if (d < 26.){ Crag e = Crag(0., 1., 0., 0., 0., vec3(0.)); float k = smoothstep(26., 10., d); bkDraw(rkB.w > .5 ? bkAt(P, n, n3) : q, S*BK2*.24, px, 0., e); c.g += e.g*.7*k; c.cav *= mix(1., e.cav, .55*k); c.tone += e.tone*.5*k; }
+  if (d < 28.){ Crag e = Crag(0., 1., 0., 0., 0., vec3(0.)); float k = smoothstep(28., 10., d); vec3 qp = Rq*bkAt(P, n, n3) + wAng*S*BK2*.32*mass; bkDraw(qp, S*BK2*.24, px, 0., e); c.g += (e.g*Rq)*.75*k; c.cav *= mix(1., e.cav, .58*k); c.tone += e.tone*.5*k; }
   #endif
-  vec2 ja = bkA(), jb = ja*.56 + vec2(-ja.y, ja.x)*.83; vec3 bg = (vec3(ja.x, .18, ja.y)*c.g.x + vec3(uRockS.z, 1., uRockS.w)*c.g.y + vec3(jb.x, -.12, jb.y)*c.g.z)*mix(.35, 1., st); float cav = sat(.40 + l*.52)*c.cav, led = c.led*st*smoothstep(.40, .56, n3*.6 + n*.4 + c.tone*.12 + .04), bTone = clamp(.5 + c.tone*.42 + (bed.x*.62 + bed.y*.40)*uRockP.x + bed.y*.22*uRockP.w, 0., 1.);
-  // meltwater streaks, thin ice, and rime
+  vec2 ja = bkA(), jb = ja*.56 + vec2(-ja.y, ja.x)*.83;
+  // Secondary steep diagonal alpine fissures & chiseled cleavage micro-facets (2 m to 420 m)
+  vec4 fn1 = texture2D(uNoise, vec2(dot(P.xz, ja)*.135 + P.y*.062, P.y*.044 - dot(P.xz, jb)*.052));
+  vec4 fn2 = texture2D(uNoise, vec2(dot(P.xz, jb)*.25 - P.y*.125, P.y*.092 + dot(P.xz, ja)*.078));
+  float fFade = st*smoothstep(420., 36., d), fMid = smoothstep(220., 20., d);
+  float r1 = fn1.r*2. - 1. + (fn2.g - .5)*.38, r2 = fn2.r*2. - 1. + (fn1.b - .5)*.32;
+  float fis1 = 1. - smoothstep(0., .062 + px*.035, abs(r1)), fis2 = 1. - smoothstep(0., .080 + px*.065, abs(r2));
+  float fis = sat(fis1*.85 + fis2*.55*fMid)*fFade;
+  float cleaveK = (.20 + .34*uRockP.w)*fFade;
+  vec3 cleaveG = (vec3(ja.x, .38, ja.y)*(smoothstep(-.14, .14, r1)*2. - 1.) + vec3(jb.x, -.42, jb.y)*(smoothstep(-.16, .16, r2)*2. - 1.)*.65*fMid)*cleaveK;
+  vec3 bg = (vec3(ja.x, .18, ja.y)*c.g.x + vec3(uRockS.z, 1., uRockS.w)*c.g.y + vec3(jb.x, -.12, jb.y)*c.g.z)*mix(.35, 1., st) + cleaveG;
+  float cav = sat(.38 + l*.54)*c.cav*(1. - fis*.58);
+  float led = c.led*st*smoothstep(.42, .56, n3*.55 + n*.35 + c.tone*.12 + .06)*(1. - mass*.45);
+  float bTone = clamp(.5 + c.tone*.44 + (bed.x*.58 + bed.y*.38)*uRockP.x + bed.y*.22*uRockP.w + (fn1.a - .5)*.22*mass, 0., 1.);
+  // Meltwater drainage streaks (gully-focused & meandering to avoid vertical barcodes), verglas ice, and windward rime
   float streak = 0., gIce = 0., rime = 0.;
   #ifdef GLINTS
   float nr = smoothstep(260., 34., d)*st;
   if (nr > .01){
-    float s1 = texture2D(uNoise, vec2(P.x*.076 + P.z*.068, P.y*.012)).r, s2 = texture2D(uNoise, vec2(P.x*.21 - P.z*.18 + s1*.34, P.y*.028)).r, shade = mix(1.22, .48, sat(dot(Nm, uSun)));
-    streak = smoothstep(.60, .84, s1*.54 + s2*.54 + gully*.24)*uRockS.x*nr*shade*smoothstep(.90, .52, Nm.y);
-    gIce = sat(gully*smoothstep(.80, .45, Nm.y)*smoothstep(.54, .68, s1*.55 + s2*.45)*shade*1.2 + smoothstep(.55, .95, streak)*.45);
+    float hDrift = (n2 - .5)*.65 + (n - .5)*.22;
+    float s1 = texture2D(uNoise, vec2(dot(P.xz, ja)*.055 + dot(P.xz, jb)*.048 + hDrift, P.y*.019)).r;
+    float s2 = texture2D(uNoise, vec2(dot(P.xz, jb)*.14 - dot(P.xz, ja)*.11 + s1*.38, P.y*.038)).r;
+    float shade = mix(1.15, .45, sat(dot(Nm, uSun)));
+    float drain = sat(gully*1.15 + smoothstep(.66, .90, s1*.54 + s2*.46)*.42);
+    streak = smoothstep(.32, .78, drain)*uRockS.x*nr*shade*smoothstep(.90, .52, Nm.y);
+    gIce = sat(gully*smoothstep(.82, .45, Nm.y)*smoothstep(.50, .68, s1*.55 + s2*.45)*shade*1.35 + smoothstep(.58, .94, streak)*.48);
     float rn = texture2D(uNoise, vec2(dot(P.xz, uRockW.xy)*.26, P.y*.11 + dot(P.xz, vec2(-uRockW.y, uRockW.x))*.09)).r; // feathers of ice on edges that meet the wind
-    rime = smoothstep(.18, .72, dot(Nm.xz, -uRockW.xy))*smoothstep(.84, .42, Nm.y)*uRockW.w*(1. - .75*sat(dot(Nm, uSun)*2.)*sv)*smoothstep(.55, .95, rn*.75 + c.edge*.42 + (l - .5)*.22)*smoothstep(180., 24., d);
+    rime = smoothstep(.16, .70, dot(Nm.xz, -uRockW.xy))*smoothstep(.86, .40, Nm.y)*uRockW.w*(1. - .70*sat(dot(Nm, uSun)*2.)*sv)*smoothstep(.48, .88, rn*.70 + c.edge*.48 + (l - .5)*.24)*smoothstep(200., 24., d);
   }
   #endif
-  vec3 Ns = normalize(Nm + g*.30 - bg), N = normalize(Nm + g*1.0 - bg);
-  vec3 alb = mix(uRockB, uRockA, sat(l*.40 + (bTone - .5)*.80 + (n2 - .5)*.35))*mix(vec3(.94, .965, 1.02), vec3(1.07, 1.0, .925), smoothstep(.30, .72, n*.6 + n2*.2 + bTone*.2))*uRockTint;
+  vec3 Ns = normalize(Nm + g*.32 - bg), N = normalize(Nm + g*1.08 - bg);
+  // Geological mineral & weathering color variation: cool weathered stone vs warm iron-oxide ochre/rust streaks along fractures & bands
+  float mineral = smoothstep(.28, .74, n2*.48 + n*.32 + bTone*.20);
+  float rust = smoothstep(.54, .84, N1.b*.50 + fn1.g*.50)*smoothstep(.15, .75, (1. - c.cav*.55) + fis*.45)*(1. - gIce);
+  vec3 alb = mix(uRockB, uRockA, sat(l*.38 + (bTone - .5)*.80 + (n2 - .5)*.36))*mix(vec3(.88, .93, 1.03), vec3(1.09, 1.0, .90), mineral)*uRockTint;
+  alb = mix(alb, alb*vec3(1.22, .94, .72), rust*mix(.28, .12, uRockP.w));
+  alb *= mix(.60, 1.0, smoothstep(.16, .64, cav));
+  alb *= 1. + .16*c.edge*smoothstep(220., 24., d);
   float warm = smoothstep(uRockW.z + 280., uRockW.z - 120., P.y)*sat(dot(Nm, uSun))*smoothstep(.58, .78, n3*.6 + n*.4)*(1. - streak); // a little lichen on dry sunny rock, not high up
-  alb = mix(alb, alb*vec3(1.08, 1.06, .78), warm*.30);
-  float rough = clamp(uRockS.y - uRockP.w*.08*sat(l - .6), .42, .92); vec3 f0 = vec3(.036);
-  if (streak > .01 || gIce > .01){ float wet = max(streak, gIce); alb = mix(alb*mix(1., .54, wet), vec3(.50, .64, .74), gIce*.46); rough = mix(rough, .10, wet); f0 = mix(f0, vec3(.052, .068, .086), wet); }
-  // snow lies on ledges and on what is flat enough, first in the dents of the stone, never in cracks and on wet streaks
-  float sn = smoothstep(.0, .12, Ns.y - (cover > -.15 ? .74 : .78) + (n - .5)*.30 + (n3 - .5)*.24 + cover - streak*.32 + clamp(.8 - l, -.8, .5)*.30)*smoothstep(.25, .6, c.cav + Ns.y - .5); sn = max(max(sn, led*step(-1., cover)), rime*.42);
-  vec3 o = lit(P, N, V, alb, rough, f0, cav, sv*mix(.40, 1., cav), amb*.92, .02); rkO = o;
-  if (sn > .003) o = mix(o, snowLit(P, normalize(mix(N, normalize(Ns + vec3(0., .55*led, 0.)), .75)), Nm, V, d, sv, amb, mix(1., .88, rime)*mix(1., c.cav, .5), .65, mix(vec3(1.), vec3(.93, .97, 1.), rime*.5)), sn); return o; }
+  alb = mix(alb, alb*vec3(1.08, 1.06, .78), warm*.28);
+  // Grazing crystalline mica / frost micro-roughness on dry stone, distinct wet stone vs glossy verglas ice
+  float rough = clamp(uRockS.y - uRockP.w*.10*sat(l - .55) - (fn2.a - .5)*.08, .38, .92); vec3 f0 = vec3(.036 + .009*uRockP.w);
+  if (streak > .01 || gIce > .01){
+    alb *= mix(1., .60, streak); alb = mix(alb, vec3(.44, .60, .74), gIce*.48);
+    rough = mix(rough, .28, streak*.85); rough = mix(rough, .085, gIce);
+    f0 = mix(f0, vec3(.048, .058, .070), streak*.65); f0 = mix(f0, vec3(.062, .080, .102), gIce);
+  }
+  // Crisp snow plastering into ledges, micro-shelves & rough pockets with contact AO beside dark stone
+  float snW = mix(.034, .088, smoothstep(14., 240., d));
+  float snRaw = Ns.y - (cover > -.15 ? .73 : .77) + (n - .5)*.26 + (n3 - .5)*.22 + (fn2.a - .5)*.12 + cover - streak*.16 - gIce*.24 + clamp(.84 - l, -.65, .48)*.30;
+  float sn = smoothstep(0., snW, snRaw)*smoothstep(.20, .48, c.cav + Ns.y - .46);
+  sn = max(max(sn, smoothstep(.18, .54, led)*step(-1., cover)), smoothstep(.15, .65, rime)*.72);
+  float rimAO = 1. - .22*smoothstep(0., .32, sn)*smoothstep(1., .38, sn);
+  vec3 o = lit(P, N, V, alb, rough, f0, cav*rimAO, sv*mix(.32, 1., cav), amb*.92, .015);
+  float mica = pow(1. - max(dot(N, V), .02), 4.)*(.04 + .05*uRockP.w)*(1. - gIce)*smoothstep(180., 18., d);
+  o += (amb*.75 + uSunCol*gRed*sv*sat(dot(N, uSun))*.06)*mica*cav;
+  rkO = o;
+  if (sn > .003) o = mix(o, snowLit(P, normalize(mix(N, normalize(Ns + vec3(0., .58*led, 0.)), .78)), Nm, V, d, sv, amb, mix(1., .88, rime)*mix(1., c.cav, .38)*rimAO, .68, mix(vec3(1.), vec3(.91, .96, 1.02), rime*.55)), sn); return o; }
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){ return rockLit(P, Nm, V, d, sv, amb, cover, 0.); }
 `;
 
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
 // frames that are added up may each be sharper than one frame could be: textures are read a little finer
 const FINE = '#ifdef MIP\nvec4 fine(sampler2D s, vec2 u){ return texture(s, u, MIP); }\nvec4 fine(sampler2D s, vec2 u, float b){ return texture(s, u, b + (MIP)); }\n#undef texture2D\n#define texture2D fine\n#endif\n';
-export const lightUniforms = () => use('uStreet', 'uSpotP', 'uSpotC', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
+export const lightUniforms = () => use('uStreet', 'uSpotP', 'uSpotC', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uValleyY', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
 
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0, SAMPLES: 4 }; const all = new Set();
 export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }

@@ -1,4 +1,4 @@
-// The generated snow surfaces: seven seamless height tiles, drawn once by the graphics card into the layers of one texture. Nothing here is a photograph.
+// The generated snow surfaces: seamless height tiles, drawn once by the graphics card into the layers of one texture. Nothing here is a photograph.
 // Each texel holds the slope (rg), the height (b) and one extra value (a) that means something else in every layer.
 import * as THREE from 'three';
 import { G, fsq, rt } from './shaders.js';
@@ -10,9 +10,9 @@ export const TILES = {
   tracks: { size: 16, pack: [1.2, .09, .55] }, // what other people's skis and boards cut. a: loose snow beside it
   skied: { size: 16, pack: [.8, .16, .4] }, // turns skidded through until the hard base shows: scrapes and the piles beside them. a: 0 scraped bare, .5 untouched, 1 piled
   wind: { size: 8, pack: [1.5, .30, .30] }, // snow carved by the wind, which blows along x: ledges and pointed ridges. a: how hard it is packed
-  powder: { size: 3.4, pack: [.45, .055, .5] }, // new snow that has settled: soft swells, and patches of faint ripples
+  powder: { size: 3.4, pack: [.55, .062, .5] }, // new snow that has settled: velvety soft swells, and patches of crisp wind ripples
   crust: { size: 4, pack: [1.0, .08, .5] }, // melted by the sun and frozen again: shallow cups with a glazed skin. a: glaze
-  sluff: { size: 12, pack: [1.2, .20, .5] }, // loose snow that ran down a steep face. Down the slope is -y. a: loose snow beside and below it
+  sluff: { size: 12, pack: [.85, .18, .5] }, // loose snow that ran down a steep face. Down the slope is -y. a: loose snow beside and below it
 };
 export const NAMES = Object.keys(TILES), LAYER = Object.fromEntries(NAMES.map((k, i) => [k, i + '.']));
 
@@ -53,19 +53,44 @@ const HEIGHTS = {
       float t = an/half_, env = smoothstep(1., .35, abs(t))*(.6 + .4*fract(a.x*31.)), w = wd*env*(1. + .35*n), s = l - R; float in_ = smoothstep(.022, -.030, abs(s) - w + n2*.012)*smoothstep(.03, .30, env); float comb = gn(vec2(fract(l*.23), p.y + a.x), ivec2(64, 3), 90)*.0032 + gn(vec2(fract(l*.23), p.y), ivec2(190, 7), 91)*.0018; h = mix(h, h - .020*env + comb, in_*.94); al = mix(al, .02, in_*env);
       float q = s - w; float bank = env*smoothstep(-.02, .045, q + n2*.012)*exp(-max(q, 0.)/(.07 + .11*b.y)); h += .042*bank*(.6 + .9*n + .55*n2); al = mix(al, 1., clamp(bank*1.1, 0., 1.)); }
     return vec4(h, clamp(al, 0., 1.), 0., 1.);`,
-  // the wind cuts layers back to hard ledges and leaves points that face into it. Size after Kochanski et al. 2019 (The Cryosphere 13), scaled down to what a board rides over
-  wind: `vec2 w = vec2(gn(p, 5, 120), gn(p, 6, 121))*.012 + vec2(gn(p, 19, 122), gn(p, 23, 123))*.0045, q = p + w; float on = smoothstep(-.35, .30, gn(p, 2, 130) + .5*gn(p, 5, 131)), big = points(q, ivec2(4, 11), 2.3, .37, .15, 124), mid = points(q + .37, ivec2(8, 25), 1.05, .16, .070, 125), low = points(q + .71, ivec2(19, 60), .42, .064, .028, 126);
-    float base = gn(p, 2, 127)*.030 + gn(p, ivec2(3, 7), 128)*.022, h = base + max(big, mid*.9)*on + low*(.35 + .65*on)*.8; float t = (h + gn(p, 9, 132)*.010 + gn(p, 21, 135)*.005)/.017, f = fract(t), led = (floor(t) + smoothstep(.0, .30, f))*.017; h = mix(h, led, .30*on*smoothstep(-.1, .35, gn(p, 6, 134)));
-    float e = gn(q, ivec2(8, 84), 129)*.0040 + gn(q, ivec2(24, 210), 133)*.0016; return vec4(h + e, clamp(.35 + (h - base)*9. + .4*on, 0., 1.), 0., 1.);`,
-  powder: `float a = gn(p, 7, 140)*.0045 + gn(p, 17, 141)*.0024 + gn(p, 41, 142)*.0012 + gn(p, 97, 164)*.00065 + gn(p, 211, 165)*.00032, on = smoothstep(-.15, .50, gn(p, 3, 143) + .3*gn(p, 8, 144)); vec2 q = p + vec2(gn(p, 6, 145), gn(p, 6, 146))*.020 + vec2(gn(p, 17, 147), 0.)*.004; float r = gn(q, ivec2(36, 7), 148)*.7 + gn(q, ivec2(47, 10), 149)*.45; r = r > 0. ? r*1.25 : r*.75; return vec4(a + r*.0028*on, on, 0., 1.);`,
-  // runnels start at a point where something came loose, get wider on the way down, throw up a low bank on each side and end in a heap of what they carried. Between them little balls have rolled and left their trails
-  sluff: `vec2 P0 = p*TS; float n = gn(p, 40, 53), n2 = gn(p, 120, 54), n3 = gn(p, 260, 55), w6 = 6.2831853, al = 0.; float h = gn(p, 5, 170)*.014 + gn(p, 13, 171)*.006 + (gn(p, ivec2(170, 13), 172)*.0026 + gn(p, ivec2(380, 31), 173)*.0011)*smoothstep(-.25, .35, gn(p, 3, 174)) + n2*.0016 + n3*.0008;
-    for (int i = 0; i < 34; i++){ vec2 a = rnd(ivec2(i, 1), 997, 176), b = rnd(ivec2(i, 2), 997, 177), c = rnd(ivec2(i, 3), 997, 178); float len = TS*(.22 + .62*b.x), y = a.y*TS - P0.y; y -= TS*floor(y/TS); if (y > len + .7) continue; float t = min(y/len, 1.);
-      float xc = a.x*TS + .13*sin(w6*(2.*p.y + c.x)) + .045*sin(w6*(5.*p.y + c.y)) + .014*sin(w6*(13.*p.y + b.x)), s = P0.x - xc; s -= TS*floor(s/TS + .5); if (abs(s) > 1.1) continue; float w = (.022 + .13*b.y*b.y)*(.28 + .72*sqrt(t)), on = smoothstep(0., .07, t)*smoothstep(1.02, .90, y/len), dp = (.010 + .050*b.y*b.y)*on, u = abs(s) + n*.014 + n2*.007 + n3*.003;
-      float in_ = smoothstep(w + .007, w*.80 - .003, u)*on, comb = gn(p, ivec2(300, 9), 179)*.0034 + gn(p, ivec2(620, 21), 180)*.0014; h = mix(h, h*.45 - dp*(1. - .22*min(s*s/(w*w), 1.)) + comb, in_); al *= 1. - in_*.85;
-      float o = u - w, bank = on*smoothstep(-.004, .016, o)*exp(-max(o, 0.)/(.022 + .30*w)); h += (.005 + .34*dp)*bank*(.55 + 1.1*n + .7*n2); al = max(al, .62*bank); vec2 e = vec2(s/(w*1.7 + .06), (y - len)/(w*3.4 + .16)); float r = exp(-dot(e, e)*1.4)*(.5 + .5*step(.25, c.y)); h += r*(.012 + .42*(.010 + .050*b.y*b.y))*(1. + .9*n + .6*n2); al = max(al, smoothstep(.12, .62, r)*.95); }
-    for (int i = 0; i < 26; i++){ vec2 a = rnd(ivec2(i, 4), 997, 181), b = rnd(ivec2(i, 5), 997, 182); float len = .7 + 4.2*b.x*b.x, y = a.y*TS - P0.y; y -= TS*floor(y/TS); if (y > len + .2) continue; float s = P0.x - a.x*TS - .03*sin(y*3.1 + b.y*6.) - .012*sin(y*8.3); s -= TS*floor(s/TS + .5); if (abs(s) > .16) continue; float R = .012 + .040*b.y*b.y, t = min(y/len, 1.), st = .10 + R*2.2, f = abs(fract(y/st) - .5)*2.;
-      h -= R*.34*t*smoothstep(R*1.1, R*.35, abs(s) + n2*.004)*smoothstep(.95, .35, f)*step(y, len); float q = R*R - s*s - (y - len)*(y - len); if (q > 0.) h = max(h, h*.4 + sqrt(q)*1.25); }
+  // the wind cuts layers back to hard ledges and leaves points that face into it, with feathered sastrugi ripples across exposed flanks. Size after Kochanski et al. 2019 (The Cryosphere 13), scaled down to what a board rides over
+  wind: `vec2 w = vec2(gn(p, 5, 120), gn(p, 6, 121))*.014 + vec2(gn(p, 19, 122), gn(p, 23, 123))*.0045, q = p + w; float on = smoothstep(-.35, .30, gn(p, 2, 130) + .5*gn(p, 5, 131)), big = points(q, ivec2(4, 11), 2.3, .37, .145, 124), mid = points(q + .37, ivec2(8, 25), 1.05, .16, .068, 125), low = points(q + .71, ivec2(19, 60), .42, .064, .026, 126);
+    float base = gn(p, 2, 127)*.032 + gn(p, ivec2(3, 7), 128)*.022, h = base + max(big, mid*.9)*on + low*(.35 + .65*on)*.78; float t = (h + gn(p, 9, 132)*.010 + gn(p, 21, 135)*.005)/.017, f = fract(t), led = (floor(t) + smoothstep(.0, .32, f))*.017; h = mix(h, led, .28*on*smoothstep(-.1, .35, gn(p, 6, 134)));
+    // Scour cuts through thin layers. Each lower lip follows the same
+    // contour a little further inside the hollow.
+    float scoop = gn(q, ivec2(4, 13), 136) + gn(q, ivec2(8, 27), 137)*.23;
+    float cut = smoothstep(.08, .19, scoop)*.014 + smoothstep(.21, .35, scoop)*.021 + smoothstep(.42, .51, scoop)*.009;
+    cut *= on*(1. - smoothstep(.0, .045, h - base));
+    // Feathered patches of crisp asymmetric wind-carved sastrugi ripples transitioning out of velvety snow.
+    float rx = q.x + gn(q, ivec2(4, 9), 138)*.034 + gn(q, ivec2(11, 21), 139)*.010, rph = 6.2831853*(rx*22. + gn(q, ivec2(3, 6), 140)*.52);
+    float ripMask = smoothstep(-.05, .52, gn(q, ivec2(3, 5), 141) + .35*gn(q, ivec2(7, 13), 142))*(.28 + .72*on);
+    float rip = (sin(rph) - .28*sin(2.*rph) + .08*sin(3.*rph))*.0036*ripMask;
+    float e = gn(q, ivec2(8, 84), 129)*.0024 + gn(q, ivec2(24, 210), 133)*.0010;
+    return vec4(h + rip + e - cut, clamp(.34 + (h - base)*9. + .38*on + cut*5. + ripMask*.12, 0., 1.), 0., 1.);`,
+  // Fine snow gathers in velvety swells that transition into short feathered trains of crisp asymmetric wind ripples.
+  powder: `float swell = gn(p, ivec2(3, 2), 139)*.015 + gn(p, ivec2(6, 5), 140)*.0065;
+    float fine = gn(p, 17, 141)*.0015 + gn(p, 41, 142)*.00075 + gn(p, 97, 164)*.00038 + gn(p, 211, 165)*.00018;
+    float on = smoothstep(-.06, .54, gn(p, 3, 143) + .35*gn(p, 8, 144));
+    float x = p.x + gn(p, 3, 145)*.045 + gn(p, 7, 146)*.015 + gn(p, 17, 147)*.0028;
+    float phase = 6.2831853*(x*19. + gn(p, ivec2(4, 2), 148)*.44);
+    float feather = .65 + .35*gn(p, ivec2(5, 13), 149);
+    float crest = sin(phase) - .30*sin(2.*phase) + .08*sin(3.*phase);
+    return vec4(swell + fine + crest*.0028*on*feather, on, 0., 1.);`,
+  // Soft braided sluff channels: widen organically downslope with gentle powdery levees and fan-out debris lobes, avoiding scratchy razor lines.
+  sluff: `vec2 P0 = p*TS; float n = gn(p, 28, 53), n2 = gn(p, 84, 54), n3 = gn(p, 180, 55), w6 = 6.2831853, al = 0.;
+    float h = gn(p, 4, 170)*.015 + gn(p, 11, 171)*.0065 + gn(p, ivec2(52, 7), 172)*.0014*smoothstep(-.15, .45, gn(p, 3, 174)) + n2*.0010 + n3*.0004;
+    for (int i = 0; i < 18; i++){ vec2 a = rnd(ivec2(i, 1), 997, 176), b = rnd(ivec2(i, 2), 997, 177), c = rnd(ivec2(i, 3), 997, 178);
+      float len = TS*(.24 + .52*b.x), y = a.y*TS - P0.y; y -= TS*floor(y/TS); if (y > len + 1.5) continue; float t = min(y/len, 1.);
+      float xc = a.x*TS + .26*sin(w6*(p.y + c.x)) + .09*sin(w6*(3.*p.y + c.y)) + .024*sin(w6*(7.*p.y + b.x)), s = P0.x - xc; s -= TS*floor(s/TS + .5); if (abs(s) > 1.8) continue;
+      float w = (.09 + .32*b.y*b.y)*(.22 + .78*pow(max(t, 1e-5), .62)), on = smoothstep(0., .10, t)*smoothstep(1.04, .86, y/len), dp = (.008 + .028*b.y*b.y)*on, u = abs(s) + n*.024 + n2*.010;
+      float in_ = smoothstep(w*1.38 + .035, w*.35, u)*on, comb = gn(p, ivec2(88, 6), 179)*.0014;
+      h = mix(h, h*.65 - dp*(1. - .35*min(s*s/(w*w*1.4), 1.)) + comb, in_*.82); al *= 1. - in_*.72;
+      float o = u - w*.95, bank = on*smoothstep(-.025, .09 + .24*w, o)*exp(-max(o, 0.)/(.095 + .65*w));
+      h += (.0035 + .26*dp)*bank*(.65 + .60*n + .35*n2); al = max(al, .56*bank);
+      vec2 e = vec2(s/(w*2.6 + .16), (y - len)/(w*4.2 + .34)); float r = exp(-dot(e, e)*1.1)*(.45 + .55*step(.20, c.y));
+      h += r*(.010 + .34*(.008 + .028*b.y*b.y))*(.85 + .65*n + .40*n2); al = max(al, smoothstep(.10, .60, r)*.90); }
+    for (int i = 0; i < 10; i++){ vec2 a = rnd(ivec2(i, 4), 997, 181), b = rnd(ivec2(i, 5), 997, 182); float len = .9 + 3.6*b.x*b.x, y = a.y*TS - P0.y; y -= TS*floor(y/TS); if (y > len + .25) continue; float s = P0.x - a.x*TS - .04*sin(y*2.6 + b.y*6.) - .014*sin(y*6.4); s -= TS*floor(s/TS + .5); if (abs(s) > .20) continue; float R = .018 + .044*b.y*b.y, t = min(y/len, 1.), st = .14 + R*2.4, f = abs(fract(y/st) - .5)*2.;
+      h -= R*.18*t*smoothstep(R*1.45, R*.35, abs(s) + n2*.006)*smoothstep(.96, .30, f)*step(y, len); float q = R*R - s*s - (y - len)*(y - len); if (q > 0.) h = max(h, h*.55 + sqrt(q)*.95); }
     return vec4(h, clamp(al, 0., 1.), 0., 1.);`,
   crust: `vec2 q = p + vec2(gn(p, 13, 150), gn(p, 13, 151))*.026 + vec2(gn(p, 37, 158), gn(p, 37, 159))*.005; float per = 21., sum = 0.; vec2 u = q*per; ivec2 i = ivec2(floor(u)); vec2 f = u - vec2(i); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ ivec2 c = i + ivec2(x, y); vec2 r = rnd(c, 21, 152); float z = rnd(c, 21, 160).x; vec2 d = f - vec2(x, y) - .08 - .84*r; sum += exp(-9.*(dot(d, d)*(.7 + .6*z) + .10*z)); }
     float cup = clamp(-log(max(sum, 1e-6))/9., -.05, .6), on = smoothstep(-.25, .45, gn(p, 3, 153) + .35*gn(p, 7, 161)), fine = gn(p, 60, 154)*.0010 + gn(p, 130, 155)*.0006, swell = gn(p, 4, 156)*.012 + gn(p, 10, 162)*.005; return vec4(swell + (cup - .12)*.060*on*(.6 + .6*gn(p, 9, 163)) + fine, clamp(.80 - cup*1.5 + .3*gn(p, 8, 157), 0., 1.), 0., 1.);`,

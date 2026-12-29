@@ -21,8 +21,13 @@ float shell(float y, float h){ float b = RE*y; return -b + sqrt(b*b + 2.*RE*h + 
 float th;
 float cover(vec2 x){ vec2 p = (x - uCloudO.xy)*.000052 + uCloudO.z; float c = coverAt(p) + n2(p*2.3, 4.)*.1, far = length(x), t = th; if (uDeck.z > .01) t += uDeck.z*.62*smoothstep(9e3, 42e3, far)*(.55 + .45*cos(atan(x.y, x.x) - uDeck.w)); return clamp((c - t)/.17, 0., 1.); }
 // how dense the cloud is at x (h metres above you). px: how wide one point of the picture is out there, in metres; under zero the frayed edges are left out
-float body(vec3 x, float h, float px){ float k = cover(x.xz); if (k <= 0.) return 0.; vec3 q = vec3(x.xz - uCloudO.xy - uEvo, h).xzy; float D = uDeck.z, roll = D > .01 ? (n2(q.xz*.00011 + 5.) - .5)*D : 0.; float y = (h - uDeck.x - roll*520.)/uDeck.y, top = mix(mix(.13, 1., k*sqrt(k)), .85, D); y /= top; if (y <= 0. || y >= 1.) return 0.;
-  float s = mix(sqrt(k), k, y)*smoothstep(0., .05, y)*(1. - smoothstep(mix(.35, .75, D), 1., y)); vec4 v = textureLod(uVol, q/vec3(3900., 3300., 3900.), 0.); float n = mix(v.r, .5 + .5*v.r, D*.8), d = clamp((n - (1. - s))/max(s, .02), 0., 1.)*mix(sqrt(k), 1., D); if (d <= 0.) return 0.;
+float body(vec3 x, float h, float px){ float k = cover(x.xz); if (k <= 0.) return 0.; vec3 q = vec3(x.xz - uCloudO.xy - uEvo, h).xzy; float D = uDeck.z, roll = D > .01 ? (n2(q.xz*.00011 + 5.) - .5)*D : 0.; float y = (h - uDeck.x - roll*520.)/uDeck.y, top = mix(mix(.13, 1., k*sqrt(k)), .85, D); y /= top; if (y <= -.14 || y >= 1.) return 0.;
+  // Broken cloud has a common condensation level, with ragged scud below the dense cores.
+  // Use the same billows on the view and light rays so their undersides shade each other.
+  vec4 v = textureLod(uVol, q/vec3(3900., 3300., 3900.), 0.);
+  y += (1. - D)*(1. - smoothstep(.0, .38, y))*((v.r - .6)*.24 + (v.g - .45)*.10);
+  if (y <= 0.) return 0.;
+  float s = mix(sqrt(k), k, y)*smoothstep(0., mix(.13, .05, D), y)*(1. - smoothstep(mix(.35, .75, D), 1., y)); float n = mix(v.r, .5 + .5*v.r, D*.8), d = clamp((n - (1. - s))/max(s, .02), 0., 1.)*mix(sqrt(k), 1., D); if (d <= 0.) return 0.;
   if (px >= 0.){ float a = smoothstep(9., 34., px), b = smoothstep(45., 160., px), e = (b < 1. ? mix(textureLod(uVol, q/1270. + vec3(0., uEvo.x*.0004, 0.), 0.).g, .42, b) : .42)*.62 + (a < 1. ? mix(textureLod(uVol, q/390., 0.).g, .42, a) : .42)*.38; /* lumps smaller than a point of the picture would only comb it into stripes */ e = mix(e, 1. - e, clamp(y*4. - .1, 0., 1.)); e *= mix(.95, .6, D); d = clamp((d - e*(1. - d*.45))/(1. - e*.55), 0., 1.); } return d; }
 float hg(float mu, float g){ return (1. - g*g)/(4.*PI*pow(1. + g*g - 2.*g*mu, 1.5)); }
 vec4 heaps(vec3 d, vec3 sky, vec3 zen, float j){

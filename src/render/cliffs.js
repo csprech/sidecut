@@ -13,11 +13,17 @@ const CLIFF_MAT = {
 void main(){ vP = position; vN = normal; vKind = aKind; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
   frag: /* glsl */`varying vec3 vP, vN; varying float vKind;
 ${ROCKS}
-void main(){ vec3 V = normalize(uCam - vP), N = normalize(vN); if (N.y < -.15) N = normalize(vec3(N.x, -.15, N.z));
+void main(){ vec3 V = normalize(uCam - vP), Ns = normalize(vN);
+  // Blend chiseled cleavage facets into boulder normals so talus reads as fractured alpine stone rather than smooth blobs
+  vec3 Gf = cross(dFdx(vP), dFdy(vP)); float ga = length(Gf);
+  if (ga > 1e-12){ Gf /= ga; if (dot(Gf, V) < 0.) Gf = -Gf; } else Gf = Ns;
+  vec3 N = normalize(mix(Ns, Gf, vKind > .5 ? .38 : .25));
+  if (N.y < -.15) N = normalize(vec3(N.x, -.15, N.z));
   float d = distance(uCam, vP), sv = sunVis(vP, N);
-  // blend heightfield GI with local ambient so cliff outcrops match the surrounding rock wall tone seamlessly
-  vec3 amb = mix(ambient(vP, N, sv), snowAmb(vP, N, N), .58);
-  float cov = vKind > .5 ? -.10 : .04; // outcrops catch snow on flat upper strata shelves; talus stays dark and lightly dusted
+  // Crisp snow-apron seating: steep boulder flanks get dark contact contrast while flat upper shelves catch bright sky & snow caps
+  float baseAO = mix(.78, 1.04, smoothstep(.05, .78, N.y));
+  vec3 amb = mix(ambient(vP, N, sv), snowAmb(vP, Ns, N), .58)*baseAO;
+  float cov = vKind > .5 ? -.06 : .04; // outcrops & flat talus tops hold crisp snow caps; steep fractured sides stay dark exposed stone
   vec3 c = rockLit(vP, N, V, d, sv, amb, cov, 0.);
   gl_FragColor = vec4(applyFog(c, vP), 1.); }`,
 };
@@ -30,13 +36,30 @@ const CORNICE_MAT = {
 ${SNOWMAP}${SNOWLOOK}
 void main(){ vec3 P = vP, V = normalize(uCam - P), Nm = normalize(gl_FrontFacing ? vN : -vN); float d = distance(uCam, P), px = fwidth(vInfo.z) + 1e-4, up = smoothstep(.12, .5, Nm.y), side = 1. - up; const vec3 ALONG = vec3(-.6, 0., .8);
   vec2 q = vec2(dot(P, ALONG), P.y); vec2 tx = dFdx(P.xz), ty = dFdy(P.xz), sx = dFdx(q), sy = dFdy(q); vec3 A, B; if (up > .5){ q = P.xz; gX = tx; gY = ty; A = normalize(vec3(Nm.y, -Nm.x, 0.)); B = normalize(vec3(0., -Nm.z, Nm.y)); } else { gX = sx; gY = sy; A = normalize(ALONG - Nm*dot(ALONG, Nm)); B = normalize(vec3(0., 1., 0.) - Nm*Nm.y + 1e-4); }
-  mat2 W = up > .5 ? WIND : mat2(1.); vec2 r = W*q; vec4 w = tile(r, W*gX, W*gY, T_wind, L_wind), g = tile(q, gX, gY, T_grain, L_grain), c4 = tile(RA*q, RA*gX, RA*gY, T_crumb, L_crumb); float n1 = texture2D(uNoise, P.xz*.041 + P.y*.023).r - .5, h = vInfo.z + n1*.10, al = q.x*.013;
-  float layer = ((texture2D(uNoise, vec2(h*.31, al)).r - .5)*.45*smoothstep(.5, .1, px*3.) + .4*(texture2D(uNoise, vec2(h*1.3 + .37, al*3.)).r - .5)*smoothstep(.5, .1, px*12.))*side, near = smoothstep(220., 40., d), old = 1. - .8*uWx.x;
-  Snow k; k.s = (w.xy*W*mix(.22, .85, up)*old + (c4.xy*RA)*side*.10)*near; k.g = g.xy*.8*smoothstep(16., 8., d); k.pack = k.dep = 0.; k.fluff = k.dim = k.glaze = 1.; k.sh = vec3(1.); k.hard = .35*w.w*old; k.grain = mix(.5, g.w, smoothstep(16., 8., d)); k.ao = vInfo.x*(1. + layer*.5)*mix(1., 1. + clamp(w.z, -.05, .04)*4., up);
-  vec3 N = normalize(Nm - A*k.s.x - B*(k.s.y - layer*.7)), G = normalize(N - A*k.g.x - B*k.g.y), H = normalize(V + uSun); float sv = sunVis(P, Nm)*turn(Nm);
-  vec3 c = snowShade(P, N, G, Nm, V, d, sv, snowAmb(P, Nm, N)*mix(.85, 1., vInfo.x), k, mix(vec3(.80, .90, 1.), mix(vec3(1.), vec3(.955, .975, .99), k.hard), smoothstep(.35, .92, vInfo.x)), 0., q, vec3(vec2(dot(H, A), dot(H, B))/max(dot(H, Nm), .05) - vec2(dot(N, A), dot(N, B))/max(dot(N, Nm), .2), 1.));
-  // the thin lip lets the light of a sun behind it through
-  c += uSunCol*gRed*vec3(.55, .74, .88)*pow(sat(dot(-V, uSun)), 3.)*vInfo.y*(.35 + .65*sv)*sat(uSun.y*3. + .2)*.30; gl_FragColor = vec4(applyFog(c, P), 1.); }`,
+  mat2 W = up > .5 ? WIND : mat2(1.); vec2 r = W*q; vec4 w = tile(r, W*gX, W*gY, T_wind, L_wind), g = tile(q, gX, gY, T_grain, L_grain), c4 = tile(RA*q, RA*gX, RA*gY, T_crumb, L_crumb);
+  float n1 = texture2D(uNoise, P.xz*.041 + P.y*.023).r - .5, h = vInfo.z + n1*.12, al = q.x*.013;
+  // Wind-sculpted storm-slab strata: protruding wind-packed crusts and recessed eroded bands inside the hollow
+  float st1 = texture2D(uNoise, vec2(h*.38, al)).r - .5, st2 = texture2D(uNoise, vec2(h*1.45 + .37, al*2.8)).r - .5;
+  float f1 = smoothstep(.55, .10, px*3.5), f2 = smoothstep(.55, .10, px*12.);
+  float stepBand = sin(h*7.2 + st1*4.5)*.38*f1 + sin(h*18.5 + st2*3.2)*.22*f2;
+  float shelfN = (cos(h*7.2 + st1*4.5)*.52*f1 + cos(h*18.5 + st2*3.2)*.34*f2)*side;
+  float layer = (st1*.55*f1 + st2*.48*f2 + stepBand*.42)*side, near = smoothstep(220., 40., d), old = 1. - .8*uWx.x;
+  float hollow = 1. - smoothstep(.34, .90, vInfo.x);
+  Snow k; k.s = (w.xy*W*mix(.24, .88, up)*old + (c4.xy*RA)*side*.12)*near; k.g = g.xy*.8*smoothstep(16., 8., d); k.pack = k.dep = 0.; k.fluff = k.dim = k.glaze = 1.; k.sh = vec3(1.);
+  k.hard = sat(.38*w.w*old + side*sat(stepBand + .25)*.35 + vInfo.y*.22); k.grain = mix(.5, g.w, smoothstep(16., 8., d));
+  k.ao = clamp(vInfo.x*(1. + layer*.68 - smoothstep(-.1, .5, -stepBand)*.18*side)*mix(1., 1. + clamp(w.z, -.05, .04)*4., up), .18, 1.15);
+  vec3 N = normalize(Nm - A*k.s.x - B*(k.s.y - layer*.95 - shelfN*.55)), G = normalize(N - A*k.g.x - B*k.g.y), H = normalize(V + uSun); float sv = sunVis(P, Nm)*turn(Nm);
+  // Deep luminous icy blue-cyan under-lip hollow contrasting with crisp sunlit snow crest
+  vec3 hollowAmb = snowAmb(P, Nm, N)*mix(vec3(1.), vec3(.58, .79, 1.04), hollow*.88);
+  vec3 snowTint = mix(mix(vec3(1.), vec3(.95, .975, .995), k.hard), vec3(.62, .83, .99), hollow*(.82 + .18*sat(-stepBand)));
+  vec3 c = snowShade(P, N, G, Nm, V, d, sv, hollowAmb, k, snowTint, 0., q, vec3(vec2(dot(H, A), dot(H, B))/max(dot(H, Nm), .05) - vec2(dot(N, A), dot(N, B))/max(dot(N, Nm), .2), 1.));
+  // Backlit translucent thin-lip glow: razor-thin crest glows warm ivory-white grading through luminous icy cyan as snow thickens
+  float back = sat(dot(-V, uSun)), thin = vInfo.y, lip = thin*thin;
+  float rim = pow(1. - sat(dot(N, V)), 2.6)*sat(.35 - dot(Nm, uSun)*.65);
+  vec3 transCol = mix(vec3(.46, .76, .96), vec3(1.0, .96, .89), smoothstep(.45, .98, thin));
+  float sss = (pow(back, 2.5)*.40 + pow(back, 7.)*.72 + rim*.26)*thin*(.40 + .60*sv)*sat(uSun.y*3. + .2);
+  c += uSunCol*gRed*transCol*sss*mix(.42, .64, lip);
+  gl_FragColor = vec4(applyFog(c, P), 1.); }`,
 };
 
 // Sculpt one heightfield-conformed fractured rock outcrop or talus boulder directly onto ter.ground(wx, wz).

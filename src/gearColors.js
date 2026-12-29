@@ -33,8 +33,8 @@ export function colorLink(ui) {
   const colors = h('span');
   const button = h('button.colorLink', { 'aria-label': 'Gear colors', onclick: () => ui.open('colors') }, 'Gear colors', colors, '\u2197');
   button.sync = () => {
-    const { c, head } = wearing(ui.app.opt.setup);
-    colors.replaceChildren(...[0, 1, 3, head === 1 ? DYE.beanie : 4, 5, 7, 8].map(i => h('i', { style: { background: c[i] } })));
+    const { c, head, body } = wearing(ui.app.opt.setup);
+    colors.replaceChildren(...[0, 1, 3, head === 1 ? DYE.beanie : 4, ...(body === 1 ? [DYE.hair] : []), 5, 7, 8].map(i => h('i', { style: { background: c[i] } })));
   };
   button.sync();
   return button;
@@ -47,6 +47,7 @@ export function gearEditor(ui) {
     ['jacket', 'Jacket'], ['pants', 'Pants'],
     ['gloves', w.hands ? 'Gloves' : 'Mitts', 'Gloves'], ['neck', 'Neck warmer', 'Neck'],
     w.head === 0 && ['helmet', 'Helmet', 'Goggles'], w.head === 1 && ['beanie', 'Beanie', 'Goggles'],
+    w.body === 1 && ['hair', 'Hair', 'Goggles'],
     ['lens', 'Goggle lens', 'Goggles'], ['frame', 'Goggle frame', 'Goggles'], ['strap', 'Goggle strap', 'Goggles'],
     ['boots', 'Boots', 'Boots'], ['trim', 'Boot trim', 'Boots'], ['bindings', 'Bindings', 'Bindings'],
     w.pack && ['pack', 'Backpack', 'Backpack'], (!w.pack || w.head === 2) && ['hood', 'Hood', 'Backpack'],

@@ -3,11 +3,31 @@ import * as THREE from 'three';
 import { Geo, K, SIGN, propMaterial, plainDepth } from './build.js';
 import { GALV, STEELY } from './site.js';
 import { cabin } from './resort.js';
-import { barn } from './house.js';
+import { barn, skin } from './house.js';
 import { theLift, liftsOf } from '../liftline.js';
 import { sitter, plank } from './people.js'; import { POSE } from './crowd.js';
 import { lerp, clamp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GAUGE = 2.9, STEEL = [.62, .64, .67], INK = [.02, .026, .034], GREY = [.50, .52, .53], GREY0 = GREY;
+
+// A vinyl wrap over the tower footing. Round the corners and draw in
+// the cover under its two belts. The opening at the back faces downhill.
+function towerPad(F) {
+  const g = F.g, vinyl = [.76, .095, .012], buckle = [.15, .17, .17];
+  const profile = [[-1.7, .59], [.52, .62], [.69, .59], [.84, .62], [1.51, .62], [1.67, .59], [1.8, .62], [2, .61], [2.06, .565], [2.07, .35]];
+  const point = (i, radius, y) => {
+    const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a);
+    const round = k => Math.sign(k) * Math.pow(Math.abs(k), .48);
+    return [round(c) * radius, y, round(s) * radius];
+  };
+  skin(F, (i, j) => point(i, profile[j][1], profile[j][0]), 16, profile.length - 1, K.plain, vinyl, [.62, 0]);
+  g.pen();
+  for (const y of [.69, 1.67]) {
+    skin(F, (i, j) => point(i, .602, y + (j - .5) * .053), 16, 1, K.plain, INK);
+    F.box(.14, y, .614, .106, .08, .036, buckle, STEELY);
+  }
+  F.box(0, 1.37, .611, .065, 1.33, .03, [.49, .055, .006], [.8, 0]);
+  F.sign([-.41, 1.21, -.632], [.41, 1.21, -.632], [.41, 1.34, -.632], [-.41, 1.34, -.632], SIGN.white, .7);
+}
 
 // A four-seat chair, hung from its grip on the cable at the origin and facing -z. `who`: where people sit across it. far: the same in a few hundred triangles
 const COATS = [[.26, .045, .035], [.030, .065, .115], [.30, .20, .055], [.045, .075, .050], [.20, .19, .175]];
@@ -50,10 +70,10 @@ export class Lift {
     const F = S.at(x, z, this.q.yaw, S.T.ground(x, z)), g = F.g, GREY = this.q.col || GREY0, mono = this.q.look !== 'portal'; g.pen(K.frame); if (mono) { g.tube([F.p(0, -1, 0), F.p(0, H * .5, 0), F.p(0, H + .1, 0)], t => .40 - t * .14, GREY, STEELY, 18); g.tube([F.p(0, H * .5 - .05, 0), F.p(0, H * .5 + .05, 0)], .40, GREY, STEELY, 18); g.tube([F.p(0, -.3, 0), F.p(0, .22, 0)], .85, [.38, .37, .35], [.9, 0], 16); }
     else { for (const k of [-1, 1]) { F.bar([k * 3.4, F.snow(k * 3.4, 0) - .6, 0], [k * .45, H + .1, 0], .27, GREY, STEELY, 14); const q = F.p(k * 3.4, 0, 0); S.heap(q.x, q.z, 1.5, .4); } F.bar([0, F.snow(0, -3.8) - .6, -3.8], [0, H - .3, 0], .22, GREY, STEELY, 12); for (const t of [.34, .68]) F.bar([-lerp(3.4, .45, t), H * t, 0], [lerp(3.4, .45, t), H * t, 0], .10, GREY, STEELY, 8); } // two legs astride the line and a third against the push of the snow
     F.box(0, H + .18, 0, 6.3, .40, .30, GREY, STEELY); for (const k of [-1, 1]) { F.bar([k * .15, H - .9, 0], [k * 1.6, H + .02, 0], .05, GREY); F.bar([k * 3.05, H + .3, 0], [k * 3.05, H + 1.25, 0], .035, GREY); F.bar([k * 3.05, H + 1.25, 0], [0, H + .38, 0], .025, GREY); } F.bar([-3.05, H + 1.25, 0], [3.05, H + 1.25, 0], .045, GREY, STEELY, 8);
-    for (const k of [-1, 1]) { const u = k * GAUGE; F.box(u, H + .40, 0, .14, .10, 3.3, GREY, STEELY); for (const v of [-.86, .86]) { F.box(u, H + .33, v, .09, .10, 1.45, STEEL, STEELY); for (const e of [-.36, .36]) { F.box(u, H + .27, v + e, .06, .08, .62, STEEL, STEELY); for (const w of [-.19, .19]) { const c = F.p(u, H + .27, v + e + w), s = V(.05, 0, 0); g.pen(K.plain); g.tube([c.clone().sub(s), c.clone().add(s)], .165, [.03, .03, .032], [.6, .1], 12); g.tube([c.clone().addScaledVector(s, -1.2), c.clone().addScaledVector(s, 1.2)], .09, STEEL, [.4, .7], 8); g.pen(K.frame); } } }
+    for (const k of [-1, 1]) { const u = k * GAUGE; F.box(u, H + .40, 0, .14, .10, 3.3, GREY, STEELY); for (const v of [-.86, .86]) { F.box(u, H + .33, v, .09, .10, 1.45, STEEL, STEELY); for (const e of [-.36, .36]) { F.box(u, H + .27, v + e, .06, .08, .62, STEEL, STEELY); for (const w of [-.19, .19]) { const c = F.p(u, H + .27, v + e + w), s = V(1, 0, 0).transformDirection(F.m).multiplyScalar(.05); g.pen(K.plain); g.tube([c.clone().sub(s), c.clone().add(s)], .165, [.03, .03, .032], [.6, .1], 12); g.tube([c.clone().addScaledVector(s, -1.2), c.clone().addScaledVector(s, 1.2)], .09, STEEL, [.4, .7], 8); g.pen(K.frame); } } }
       g.pen(K.grate); F.box(u + k * .52, H + .16, 0, .56, .03, 3.6, [.42, .43, .45], [.5, .6]); g.pen(K.frame); for (const y of [.62, 1.1]) F.bar([u + k * .79, H + y, -1.8], [u + k * .79, H + y, 1.8], .015, GREY, STEELY, 5); for (const v of [-1.8, -.6, .6, 1.8]) F.bar([u + k * .79, H + .16, v], [u + k * .79, H + 1.1, v], .015, GREY, STEELY, 5); }
     if (!mono) { g.pen(); return F.p(0, H + .45, 0); } const lv = y => lerp(-.52, -.40, (y - 2) / H); for (const q of [-.2, .2]) F.bar([q, 2.2, lv(2.2)], [q, H + .4, lv(H + .4)], .017, GREY, STEELY, 5); for (let y = 2.3; y < H + .3; y += .3) F.bar([-.2, y, lv(y)], [.2, y, lv(y)], .012, GREY, STEELY, 4); for (let y = 2.6; y < H; y += 2.1) F.bar([0, y, -.25], [0, y, lv(y)], .02, GREY, STEELY, 4);
-    g.pen(); const s = .66, y0 = -1.7, y1 = 2.0, e = s + .006, t = s * 2 / 6.4; F.box(0, (y0 + y1) / 2, 0, s * 2, y1 - y0, s * 2, INK, [.85, 0]); for (const [a, b] of [[[-s, -e], [s, -e]], [[s, e], [-s, e]], [[-e, s], [-e, -s]], [[e, -s], [e, s]]]) F.sign([a[0], 1.3, a[1]], [b[0], 1.3, b[1]], [b[0], 1.3 + t, b[1]], [a[0], 1.3 + t, a[1]], SIGN.white, .8); S.heap(x, z, 1.7, .32); return F.p(0, H + .45, 0);
+    towerPad(F); S.heap(x, z, 1.7, .32); return F.p(0, H + .45, 0);
   }
   // a station: the wheel under a long hood on two columns, a hut for whoever runs it, and a place to get on or off. v points away from the line
   station(S, T, x, z, top) {
@@ -61,7 +81,14 @@ export class Lift {
     const ring = (r, y, n = 40) => Array.from({ length: n + 1 }, (_, i) => F.p(Math.cos(i / n * 6.2832) * r, y, Math.sin(i / n * 6.2832) * r)); g.tube(ring(GAUGE - .03, H), .085, STEEL, [.4, .7], 8, false); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; F.bar([Math.cos(a) * .3, H + .06, Math.sin(a) * .3], [Math.cos(a) * (GAUGE - .05), H, Math.sin(a) * (GAUGE - .05)], .05, STEEL, STEELY, 6); } F.bar([0, H - .4, 0], [0, H + .7, 0], .3, GREY, STEELY, 14); F.box(0, H + .62, .2, 1.1, .30, 9, GREY, STEELY); for (const v of [-3.4, 1, 4.2]) F.box(0, H + .62, v, 5.2, .22, .22, GREY, STEELY);
     // the hood: a rounded box over the wheel with a winter's snow on top
     const n = 7, W = 3.65, D = [-4.3, 5.0], hh = 1.24, y0 = H + .25, vm = (D[0] + D[1]) / 2, vl = (D[1] - D[0]) / 2, prof = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI / 2; return [Math.max(0, Math.cos(a)) ** .6, Math.sin(a) ** .8]; }), sec = Array.from({ length: 25 }, (_, i) => { const a = i / 24 * 6.2832, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** .45, Math.sign(s) * Math.abs(s) ** .45]; }), low = (i, y) => F.p(sec[i][0] * W, y0 + y, vm + sec[i][1] * vl), pt = (i, j) => { const [e, y] = prof[j], q = j === n; return F.p(sec[i][0] * W * (.72 + .28 * e) * (q ? .72 : 1), y0 + .5 + y * hh, vm + sec[i][1] * vl * (.80 + .20 * e) * (q ? .8 : 1)); };
-    g.pen(); for (let i = 0; i < 24; i++) { g.quad(low(i, 0), low(i + 1, 0), low(i + 1, .5), low(i, .5), shell, [.62, .1]); for (let j = 0; j < n; j++) g.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), j < 3 ? shell : roof, [.62, .08]); } S.cap(F, 0, y0 + .5 + hh - .06, vm, W * 1.5, vl * 1.68, .42);
+    g.pen(); for (let i = 0; i < 24; i++) { g.quad(low(i, 0), low(i + 1, 0), low(i + 1, .5), low(i, .5), shell, [.62, .1]); for (let j = 0; j < n; j++) g.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), j < 3 ? shell : roof, [.62, .08]); }
+    // Close the underside above the bullwheel and the top underneath the snow.
+    for (let i = 0; i < 24; i++) {
+      const base = F.p(0, y0, vm), top = F.p(0, y0 + .5 + hh, vm);
+      g.quad(base, low(i, 0), low(i + 1, 0), base, shell, [.68, .15], V(0, -1, 0));
+      g.quad(top, pt(i, n), pt(i + 1, n), top, roof, [.7, 0], V(0, 1, 0));
+    }
+    S.cap(F, 0, y0 + .5 + hh - .06, vm, W * 1.5, vl * 1.68, .42);
     for (const k of [-1, 1]) F.sign([k * (W + .012), y0 + .06, vm - k * 2.6], [k * (W + .012), y0 + .06, vm + k * 2.6], [k * (W + .012), y0 + .87, vm + k * 2.6], [k * (W + .012), y0 + .87, vm - k * 2.6], SIGN.black, .5); for (const [k, v] of [[-1, D[0] - .012], [1, D[1] + .012]]) F.sign([k * 1.9, y0 + .1, v], [-k * 1.9, y0 + .1, v], [-k * 1.9, y0 + .69, v], [k * 1.9, y0 + .69, v], SIGN.black, .5);
     { const u = top ? run * 6.4 : -run * 6.4, q = F.p(top ? 6.6 : -6.6, 0, top ? 1.6 : -1); cabin(S, S.at(q.x, q.z, F.yaw), 2.4, 2.6, 2.35); } } // the lift operator's hut, on the side where the empty chairs go
     if (!this.q.chairs) return F.p(0, H, 0);

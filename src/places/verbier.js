@@ -16,7 +16,7 @@ export default place => ({
   card: [399, -391, 196.5, 3, 5], stand: { x: 402, z: -353 },
   spec: {
     dress: 'bec', groom: { width: 0, smooth: 40, x0: 0 }, rough: 1, powder: .85, ice: .05, trees: { density: 0, line: 2000 }, spawn: { x: 50, z: 922 },
-    env: { hour: 10.5, cloud: .12, haze: .6, wind: 2, snow: 0, seed: .31, dec: 0 },
+    env: { hour: 10.5, cloud: .12, haze: .6, wind: 2, snow: 0, valley: .76, valleyAlt: 2320, seed: .31, dec: 0 },
     layout: T => { pads(T, [[50, 922, 2.4], [136, 937, 2], [118, 921, 2.2], [-37, 889, 2.2], [-130, 824, 2.2]]); fill(T); return []; },
   },
 });

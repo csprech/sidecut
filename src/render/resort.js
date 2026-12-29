@@ -1,9 +1,10 @@
 // An ordinary day at a resort: the patrol's hut, a map, ropes and poles along the run, snow guns, a groomer, and people standing about.
 import * as THREE from 'three';
 import { K, SIGN } from './build.js';
+import { gabled, CEDAR, TRIM, chimney } from './house.js';
 import { POSE } from './crowd.js';
 import { GALV, DARK, WOOD, STEELY } from './site.js';
-import { clamp, lerp } from '../util.js';
+import { clamp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4(), { pockets, easy, crossed, clap, phone, photo, sit, board } = POSE;
 
 // a solid with the same outline all the way across: outline in (v, y), convex, from u0 to u1
@@ -13,23 +14,96 @@ function prism(F, P, u0, u1, col, rm = [.5, .1]) {
 // a small cabin with windows all round and a roof that sticks out
 export function cabin(S, F, w, d, h) {
   const g = F.g, y = Math.max(...[[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([a, b]) => F.snow(a * w / 2, b * d / 2))) + .12, wall = [.10, .105, .115], rm = [.6, .1]; g.pen(); F.box(0, y - .8, 0, w + .2, 1.6, d + .2, [.34, .33, .31], [.9, 0]); F.box(0, y + .5, 0, w, 1.0, d, wall, rm); F.box(0, y + h - .15, 0, w, .3, d, wall, rm); g.pen(K.glass); F.box(0, y + h / 2 + .35, 0, w - .06, h - 1.2, d - .06, DARK, [.05, 0]); g.pen(); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * (w / 2 - .05), y + h / 2, b * (d / 2 - .05), .1, h, .1, wall, rm);
+  // Sliding sash, sill and roof fascia around the operator's booth.
+  for (const k of [-1, 1]) {
+    F.box(0, y + h / 2 + .35, k * d / 2, .052, h - 1.2, .075, GALV, STEELY);
+    F.box(k * w / 2, y + h / 2 + .35, 0, .075, h - 1.2, .052, GALV, STEELY);
+    F.box(0, y + .97, k * d / 2, w + .12, .066, .2, GALV, STEELY);
+    F.box(k * w / 2, y + .97, 0, .2, .066, d - .2, GALV, STEELY);
+  }
+  F.box(0, y + h - .15, 0, w + .12, .11, d + .12, [.56, .065, .012], rm);
   F.box(0, y + h + .05, 0, w + .5, .12, d + .5, wall, rm); S.cap(F, 0, y + h + .1, 0, w + .5, d + .5, .26); const q = F.p(0, 0, 0); S.heap(q.x, q.z, w * .95, .3);
 }
-// snow on one side of a pitched roof, thicker towards the eaves
-function slab(F, y, run, drop, w, s, t) {
-  const g = F.g, n = 10, m = 7, P = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = Math.sin((i / n * 2 - 1) * 1.45) / Math.sin(1.45), b = Math.sin(j / m * 1.5) / Math.sin(1.5), e = Math.min(1, (1 - Math.abs(a)) * 7), f = Math.min(1, (1 - b) * 6), k = Math.sqrt(1 - (1 - e) ** 2) * Math.sqrt(1 - (1 - f) ** 2); P.push(F.p(a * w / 2 * (1 + .02 * k), y - drop * b + t * k * (.72 + .35 * b + .10 * Math.sin(a * 6 + b * 2)), s * run * b)); }
-  g.pen(K.snow); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, N = V(0, 0, 0).crossVectors(P[a + 1].clone().sub(P[a]), P[a + n + 1].clone().sub(P[a])); if (N.y < 0) N.negate(); g.quad(P[a], P[a + 1], P[a + n + 2], P[a + n + 1], [.9, .9, .9], [.9, 0], N.normalize()); } g.pen();
+// The front of the hut faces uphill. Put the entrance at the higher end of
+// the wall and carry the threshold out to steps cut into that day's snow.
+function entrance(S, F, u, y) {
+  const g = F.g, rm = [.8, 0], red = [.48, .025, .018];
+  g.pen(K.timber);
+  F.box(u, y + 1.03, -.03, 1, 2.06, .06, red, rm);
+  for (const k of [-1, 1]) F.box(u + k * .55, y + 1.02, -.06, .11, 2.1, .12, TRIM, rm);
+  F.box(u, y + 2.1, -.065, 1.24, .12, .13, TRIM, rm);
+  g.pen();
+  F.box(u, y + 1.49, -.065, .46, .15, .012, TRIM, rm);
+  F.box(u, y + 1.49, -.066, .15, .46, .012, TRIM, rm);
+  F.box(u - .39, y + .96, -.11, .16, .04, .09, GALV, STEELY);
+  const edge = -1.05, foot = edge - .27 * clamp(Math.ceil((y - F.snow(u, edge)) / .19), 1, 8);
+  g.pen(K.timber);
+  for (let i = 0; i < 6; i++) F.box(u, y - .05, edge + (i + .5) * .175, 1.52, .1, .168, WOOD, rm);
+  for (const k of [-1, 1]) {
+    const x = u + k * .66, base = Math.min(y - .15, F.snow(x, edge) - .35);
+    F.box(x, (base + y) / 2, edge + .08, .13, y - base, .13, CEDAR, rm);
+    F.box(x, y - .16, edge / 2, .14, .17, -edge, CEDAR, rm);
+  }
+  const drop = y - F.snow(u, foot);
+  if (drop > .32) {
+    S.stairs(F, u, foot, edge, y);
+    for (const k of [-.42, .42]) F.bar([u + k, y, edge], [u + k, y + 1, edge], .02);
+  } else if (drop > .08) {
+    F.box(u, y - .23, edge - .14, 1.26, .21, .31, WOOD, rm);
+  }
+  g.pen();
 }
-// the ski patrol's hut: boards, a pitched roof with the winter on it, a rescue sled and skis against the wall. The door is on the side towards -v
-export function patrol(S, F) {
-  const g = F.g, w = 6.4, d = 4.4, h = 2.5, rise = 1.7, cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => F.snow(a * w / 2, b * d / 2)), y = Math.max(...cs) + .1, lo = Math.min(...cs) - .4, dark = [.155, .105, .068], rm = [.85, 0], n = 12; g.pen(); F.box(0, (y + lo) / 2, 0, w + .1, y - lo, d + .1, [.33, .32, .30], [.9, 0]);
-  g.pen(K.timber); for (let i = 0; i < n; i++) { const a = y + h * i / n, b = y + h * (i + 1) / n - .012; for (const s of [-1, 1]) { F.box(0, (a + b) / 2, s * d / 2, w, b - a, .07, dark, rm); F.box(s * w / 2, (a + b) / 2, 0, .07, b - a, d, dark, rm); } } for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const a = i / 7, b = (i + 1) / 7 - .01, e = q => d / 2 * (1 - q); g.quad(F.p(s * w / 2, y + h + rise * a, -e(a)), F.p(s * w / 2, y + h + rise * a, e(a)), F.p(s * w / 2, y + h + rise * b, e(b)), F.p(s * w / 2, y + h + rise * b, -e(b)), dark, rm); }
-  const ov = .55, sl = Math.atan2(rise, d / 2), run = d / 2 + ov; for (const s of [-1, 1]) { F.box(0, y + h + rise - run / 2 * Math.tan(sl) + .05, s * run / 2, w + 1.1, .11, run / Math.cos(sl), [.12, .085, .06], rm, 0, -s * sl); slab(F, y + h + rise + .11, run, run * Math.tan(sl), w + 1.1, s, .50); g.pen(K.timber); }
-  const f = -d / 2 - .045; g.pen(); F.box(-1.4, y + 1.05, f, .95, 2.05, .06, [.36, .035, .03], [.6, 0]); for (const u of [.5, 2.1]) { g.pen(K.glass); F.box(u, y + 1.45, f, 1.05, .95, .03, DARK, [.05, 0]); g.pen(); for (const [a, b, c, e] of [[0, .5, 1.2, .07], [0, -.5, 1.2, .07], [-.55, 0, .07, 1.05], [.55, 0, .07, 1.05], [0, 0, .04, 1]]) F.box(u + a, y + 1.45 + b, f - .02, c, e, .05, [.60, .59, .56], [.7, 0]); }
-  F.box(1.3, y + 2.26, f, 1.40, .46, .04, [.5, .5, .5], [.7, 0]); F.sign([.62, y + 2.05, f - .03], [1.98, y + 2.05, f - .03], [1.98, y + 2.475, f - .03], [.62, y + 2.475, f - .03], SIGN.patrol, .7); for (const k of [-1, 1]) { const u = k * (w / 2 + .06), b = y + h + .16; F.sign([u, b, -k * .95], [u, b, k * .95], [u, b + .59, k * .95], [u, b + .59, -k * .95], SIGN.patrol, .7); } g.pen(K.frame); F.bar([1.9, y + h + rise * .3, .7], [1.9, y + h + rise + .9, .7], .10, [.30, .30, .31], STEELY, 10); g.pen();
-  for (let i = 0; i < 7; i++) { const u = -w / 2 - .5 - i * .22, v = -.6 + (i % 3) * .06, a = F.snow(u, v), col = [[.50, .045, .03], [.03, .10, .26], [.6, .6, .58], [.05, .05, .055]][i % 4]; g.quad(F.p(u - .045, a - .1, v), F.p(u + .045, a - .1, v), F.p(u + .045, a + 1.62, v + .28), F.p(u - .045, a + 1.62, v + .28), col, [.35, 0]); } { const r = u => F.snow(u, -.4); g.pen(K.timber); F.bar([-w / 2, r(-w / 2 - .4) + 1.02, -.38], [-w / 2 - 2.2, r(-w / 2 - 2.2) + 1.02, -.38], .035, WOOD, [.8, 0]); F.bar([-w / 2 - 2.2, r(-w / 2 - 2.2) - .3, -.38], [-w / 2 - 2.2, r(-w / 2 - 2.2) + 1.06, -.38], .035, WOOD, [.8, 0]); g.pen(); }
-  { const q = F.p(w / 2 + 1.5, 0, -1.2), t = S.at(q.x, q.z, F.yaw + .5), o = [.72, .12, .02]; t.g.pen(); prism(t, [[-1.0, .05], [1.0, .05], [1.25, .34], [-1.05, .34]], -.28, .28, o, [.35, 0]); for (const k of [-1, 1]) t.bar([k * .24, .28, 1.2], [k * .2, .62, 2.3], .017, GALV); t.bar([-.2, .62, 2.3], [.2, .62, 2.3], .017, GALV); t.box(0, .38, -.1, .46, .10, 1.7, [.04, .05, .06], [.9, 0]); }
-  const p = F.p(0, 0, 0); S.heap(p.x, p.z, 4.3, .42); for (const [u, v, a, pose] of [[-1.2, -d / 2 - 1.2, .4, crossed], [2.6, -d / 2 - 1.6, -.5, easy]]) { const q = F.p(u, 0, v); S.stand(q.x, q.z, F.yaw + a + Math.PI, pose, .1); }
+
+// Two rescue toboggans stowed nose up. The runners and the retaining strap
+// follow the same lean as the hulls, whose tails rest in the snow.
+function toboggans(F, u) {
+  const red = [.56, .028, .018], rm = [.38, .04], g = F.g;
+  g.pen();
+  for (const k of [-1, 1]) {
+    const x = u + k * .365, y = F.snow(x, -.55) - .10, h = 2.22 + k * .045;
+    const profile = [[-.42, y], [-.66, y + .18], [-.36, y + h - .32], [-.29, y + h - .14], [-.16, y + h], [-.04, y + h], [-.19, y + .2]];
+    prism(F, profile, x - .32, x + .32, red, rm);
+    for (const [a, b] of [[2, 3], [3, 4]]) {
+      const p = (dx, i) => F.p(x + dx, profile[i][1], profile[i][0] - .006);
+      g.quad(p(-.31, a), p(.31, a), p(.31, b), p(-.31, b), TRIM, rm);
+    }
+    for (const d of [-.2, .2]) F.box(x + d, y + .98, -.54, .047, 1.42, .035, GALV, STEELY, 0, -.17);
+    F.box(x, y + 1.2, -.523, .67, .065, .055, DARK, [.85, 0]);
+    F.box(x, y + 1.2, -.555, .09, .085, .02, GALV, STEELY);
+    for (const d of [-.32, .32]) F.bar([x + d, y + 1.2, -.52], [x + d, y + 1.2, 0], .023, DARK);
+  }
+}
+
+export function patrol(S, frame) {
+  const w = 6.4, d = 4.4, q = frame.p(0, 0, -d / 2), F = S.at(q.x, q.z, frame.yaw, q.y), g = F.g;
+  const corners = [-w / 2, w / 2].flatMap(x => [F.snow(x, 0), F.snow(x, d)]);
+  const side = corners[0] > corners[2] ? -1 : 1, door = 1.62 * side;
+  const y = Math.max(F.snow(door, -1.05) + .18, F.snow(door, 0) + .32), lo = Math.min(...corners, y) - .55;
+  const eave = y + 2.64, ridge = y + 4.22, win = [[2.2, y + 1, 1.5, .94, 3, 2]];
+  gabled(S, F, { w, l: d, y0: lo, base: y - lo + .5, eave, ridge, col: CEDAR, ice: 0, snow: .52,
+    front: [[w / 2 - side * .91, y + 1.05, 1.63, .94, 3, 2]], win: [win, win], back: win });
+  chimney(S, F, -side * 1.66, 2.8, .6, .55, eave, ridge + .58);
+  entrance(S, F, door, y);
+  toboggans(F, -side * 2.48);
+  g.pen(K.timber);
+  F.box(0, y + 2.9, -.065, 2.35, .78, .13, TRIM, [.75, 0]);
+  F.sign([-1.13, y + 2.55, -.14], [1.13, y + 2.55, -.14], [1.13, y + 3.25, -.14], [-1.13, y + 3.25, -.14], SIGN.patrol, .65);
+  // Ski rack beside the entrance, tips curving away from the crossbar.
+  const rack = i => side * (3.34 + i), from = F.snow(rack(0), -.55) + 1, to = F.snow(rack(1.89), -.55) + 1;
+  for (const [x, top] of [[rack(0), from], [rack(1.89), to]]) F.box(x, top - .56, -.55, .1, 1.34, .1, CEDAR);
+  F.bar([rack(0), from, -.55], [rack(1.89), to, -.55], .05, WOOD, [.8, 0]);
+  g.pen();
+  for (let i = 0; i < 8; i++) {
+    const x = rack(.24 + Math.floor(i / 2) * .4 + i % 2 * .12), base = F.snow(x, -.78), h = 1.69 + (i >> 1) * .069;
+    const col = [DARK, [.45, .04, .025], [.035, .105, .2], TRIM][i >> 1];
+    F.box(x, base + (h - .2) / 2, -.67, .098, h, .025, col, [.42, .04], 0, -.145);
+    F.box(x, base + h - .1, -.57, .097, .22, .024, col, [.42, .04], 0, .28);
+    for (const a of [.48, .8]) F.box(x, base + a, -.85 + a * .145, .085, .138, .11, DARK, [.5, .15]);
+  }
+  S.heap(frame.x, frame.z, 4.3, .42);
+  for (const [u, v, a, pose] of [[-.25, -1.6, .4, crossed], [3, -1.6, -.5, easy]]) {
+    const p = F.p(side * u, 0, v); S.stand(p.x, p.z, F.yaw + a + Math.PI, pose, .1);
+  }
 }
 // a panorama map on two posts under a little roof
 export function trailMap(S, F) { const g = F.g, y = Math.max(F.snow(-1.35, 0), F.snow(1.35, 0)); g.pen(K.timber); for (const u of [-1.35, 1.35]) { const a = F.snow(u, 0) - .3; F.box(u, (a + y + 3) / 2, 0, .14, y + 3 - a, .14, WOOD, [.85, 0]); const q = F.p(u, 0, 0); S.heap(q.x, q.z, .5, .16); } F.box(0, y + 3.04, 0, 3.3, .08, .8, WOOD, [.85, 0]); F.box(0, y + 1.95, .03, 2.62, 1.74, .05, WOOD, [.85, 0]); S.cap(F, 0, y + 3.07, 0, 3.3, .8, .22); g.pen(); F.sign([-1.23, y + 1.13, -.01], [1.23, y + 1.13, -.01], [1.23, y + 2.77, -.01], [-1.23, y + 2.77, -.01], SIGN.map, .5); for (const u of [-.8, .5]) { const q = F.p(u, 0, -1.7); S.stand(q.x, q.z, F.yaw + u * .2, u < 0 ? easy : pockets, .1); } }

@@ -8,6 +8,7 @@ export { BOARDS }; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 import { PackMotion, packHardware, anchorStraps, fitPack } from './pack.js';
 import { finishGear, raiseHood } from './gear.js';
+import { morphFemale, buildFemaleHair } from './female.js';
 let KIT = null; // the unpacked file, stored as a lossless picture: every part with its quads, weights and shapes
 const COARSE = { slim: 1, wide: 1, short: 1, long: 1 };
 class Piece { // garments: the first n0 points are a coarse net, the others lie between those (`up`: between which)
@@ -34,12 +35,19 @@ class Piece { // garments: the first n0 points are a coarse net, the others lie 
   }
 }
 export async function loadRider() {
-  if (KIT) return KIT; const [buf, face] = await Promise.all([png16('./assets/rider/rider.png').then(p => p.a.buffer), new THREE.TextureLoader().loadAsync('./assets/rider/head.webp')]); face.colorSpace = THREE.SRGBColorSpace; face.flipY = false; face.anisotropy = 8;
+  if (KIT) return KIT;
+  const [buf, face, faceF] = await Promise.all([
+    png16('./assets/rider/rider.png').then(p => p.a.buffer),
+    new THREE.TextureLoader().loadAsync('./assets/rider/head.webp'),
+    new THREE.TextureLoader().loadAsync('./assets/rider/head_f.webp').catch(() => null),
+  ]);
+  face.colorSpace = THREE.SRGBColorSpace; face.flipY = false; face.anisotropy = 8;
+  if (faceF) { faceF.colorSpace = THREE.SRGBColorSpace; faceF.flipY = false; faceF.anisotropy = 8; }
   const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), parts = {}; for (const [k, p] of Object.entries(h.parts)) parts[k] = new Piece(p, buf, 4 + n);
   for (const k of ['jacket', 'pants']) { const p = parts[k], Q = p.quads, s = new Float32Array(p.n), c = new Uint8Array(p.n); for (const i of Q) c[i] += 2; for (let b = 0; b < 4; b++) { const a = p.ao.subarray(b * p.n, (b + 1) * p.n); s.fill(0); for (let i = 0; i < Q.length; i++) s[Q[i]] += a[Q[i - i % 4 + (i + 1) % 4]] + a[Q[i - i % 4 + (i + 3) % 4]]; for (let i = 0; i < p.n; i++) if (c[i]) a[i] = Math.max(a[i], s[i] / c[i] * .85); } } // a fold that goes through itself had points without any light, which looked like holes
   if (h.bones.join() !== BONES.join()) throw Error('the rider file belongs to another skeleton');
   finishGear(parts); anchorStraps(parts.straps, parts.bag); parts.pulls = packHardware(parts.bag);
-  return KIT = { parts, face, poses: h.poses };
+  return KIT = { parts, face, faceF: faceF || face, poses: h.poses };
 }
 // Puts a garment into one of the poses it was draped in: where every point is, and the frame the cloth has there (the shader has the same sum)
 function posed(P, d, p, M, n) {
@@ -79,7 +87,7 @@ export class RiderMesh {
     this.e = engine; this.rig = new Rig(); this.t = -1; this.cloth = new Cloth(); this.pack = new PackMotion(); this.air = [0, 0, 0]; this.stuck = new Stuck(); this.lung = 0; this.puffed = 0; this.was = V(1e9); this.mix = Array.from({ length: 5 }, () => [1, 0, 0, 0]);
     const ct = this.ct = new THREE.DataTexture(new Uint16Array(AROUND * TALL * 4), AROUND, TALL, THREE.RGBAFormat, THREE.HalfFloatType); ct.wrapS = THREE.RepeatWrapping; ct.minFilter = ct.magFilter = THREE.LinearFilter; ct.needsUpdate = true;
     const f = like ? { texture: like.u.uWeave.value } : new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 }), fm = like ? null : fsq(FABRIC, {});
-    this.u = { uPack: { value: this.pack.offset }, uPull: { value: this.pack.pulls }, uCuff: { value: false }, uB: { value: this.rig.M }, uSnow: { value: this.stuck.a }, uLeg: { value: new THREE.Vector4() }, uArm: { value: V() }, uHem: { value: .8 }, uFace: { value: KIT.face }, uC: { value: Array.from({ length: 11 }, () => V()) }, uC2: { value: V() }, uHood: { value: V() }, uTrim: { value: V() }, uWear: { value: new THREE.Vector4() }, uFab: { value: new THREE.Vector4() }, uWord: { value: like ? like.u.uWord.value : wordmark() }, uCloth: { value: ct }, uThigh: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uWeave: { value: f.texture }, uFlap: { value: 0 }, uDust: { value: 0 }, uCold: { value: .5 }, uFill: { value: .3 }, uTime: G.uTime, uMidH: G.uMidH }; const mat = defines => material({ ...BODY, frag: veil(BODY.frag), defines, side: THREE.DoubleSide, uniforms: this.u }); this.mats = [[{ SEWN: 1 }, { GEAR: 1 }].map(mat), mat({ SEWN: 1, GEAR: 1 })]; // cloth and gear apart, which is quicker to draw; and in one go for Low, which is quicker to hand over
+    this.u = { uPack: { value: this.pack.offset }, uPull: { value: this.pack.pulls }, uCuff: { value: false }, uB: { value: this.rig.M }, uSnow: { value: this.stuck.a }, uLeg: { value: new THREE.Vector4() }, uArm: { value: V() }, uHem: { value: .8 }, uFace: { value: KIT.face }, uHair: { value: V() }, uC: { value: Array.from({ length: 11 }, () => V()) }, uC2: { value: V() }, uHood: { value: V() }, uTrim: { value: V() }, uWear: { value: new THREE.Vector4() }, uFab: { value: new THREE.Vector4() }, uWord: { value: like ? like.u.uWord.value : wordmark() }, uCloth: { value: ct }, uThigh: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uWeave: { value: f.texture }, uFlap: { value: 0 }, uDust: { value: 0 }, uCold: { value: .5 }, uFill: { value: .3 }, uTime: G.uTime, uMidH: G.uMidH }; const mat = defines => material({ ...BODY, frag: veil(BODY.frag), defines, side: THREE.DoubleSide, uniforms: this.u }); this.mats = [[{ SEWN: 1 }, { GEAR: 1 }].map(mat), mat({ SEWN: 1, GEAR: 1 })]; // cloth and gear apart, which is quicker to draw; and in one go for Low, which is quicker to hand over
     this.dep = new THREE.ShaderMaterial({ defines: { CAST: 1 }, vertexShader: BODY.vert, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: this.u, side: THREE.DoubleSide }); this.body = new THREE.Mesh(new THREE.BufferGeometry(), this.mats[0]); this.body.frustumCulled = false; engine.scene.add(this.body); this.bc = engine.caster(this.body, this.dep, 2);
     this.bu = { uArt: { value: null }, uCustom: { value: false }, uFill: this.u.uFill, uBend: { value: V() }, uA: { value: V() }, uBB: { value: V() }, uCC: { value: V() }, uBinding: { value: V() }, uKind: { value: 0 }, uCake: { value: .45 }, uWord: this.u.uWord }; this.bmat = material({ ...BOARD, frag: veil(BOARD.frag), uniforms: this.bu }); this.board = new THREE.Mesh(new THREE.BufferGeometry(), this.bmat); this.board.frustumCulled = false; this.board.matrixAutoUpdate = false; engine.scene.add(this.board);
     this.bdep = new THREE.ShaderMaterial({ vertexShader: BOARD.vert, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: this.bu, side: THREE.DoubleSide }); this.dc = engine.caster(this.board, this.bdep, 2); this.v = {}; for (const k of NAMES) this.v[k] = V(); this.worn = setup;
@@ -98,8 +106,10 @@ export class RiderMesh {
     u.uArt.value = tex;
   }
   style(s) {
-    this.worn = s; const w = wearing(s), fine = this.fine = this.e.q.cloth !== 0, cut = [w.jw, w.jl, w.pw, w.pl, w.top, w.head, w.strap, w.hands, w.pack, w.mask, fine].join(); if (cut !== this.cut) { this.cut = cut; this.sculpt(w, fine); this.mat = this.body.material = this.mats[fine ? 0 : 1]; }
+    this.worn = s; const w = wearing(s), fine = this.fine = this.e.q.cloth !== 0, cut = [w.body, w.hair, w.jw, w.jl, w.pw, w.pl, w.top, w.head, w.strap, w.hands, w.pack, w.mask, fine].join(); if (cut !== this.cut) { this.cut = cut; this.sculpt(w, fine); this.mat = this.body.material = this.mats[fine ? 0 : 1]; }
     const c = w.c;
+    this.u.uFace.value = w.body && KIT.faceF ? KIT.faceF : KIT.face;
+    this.u.uHair.value.copy(lin(c[DYE.hair]));
     this.u.uC.value.forEach((v, i) => v.copy(lin(c[i])));
     if (w.head === 1) this.u.uC.value[DYE.helmet].copy(lin(c[DYE.beanie]));
     this.u.uHood.value.copy(lin(c[DYE.hood]));
@@ -114,12 +124,32 @@ export class RiderMesh {
   }
   sculpt(w, fine) { for (const _ of this.sewing(w, fine)); }
   *sewing(w, fine) { // in small steps, because a friend who arrives while you ride is dressed between your pictures. Dress the rider: blend the draped sizes, let hood and pack sit on the jacket, and lay everything out as one mesh
-    const K = KIT.parts, memo = new Map(), look = (P, D, p, M, m, Q) => { const k = D || P; if (!memo.has(k)) memo.set(k, faced(P, D, p, M, m, Q)); return memo.get(k); }, cnt = p => fine ? p.n : p.n0, net = p => fine || !p.quads0 ? p.quads : p.quads0, jp = sized('jacket', w.jw, w.jl, fine), jd = ['half', 'crouch', 'arms'].map(k => K.jacket.shape(k)), jb = K.jacket.shape('base'), cap = w.head === 1, jl = K.jacket.shape('L'), hemOf = P => { let y = 0, c = 0; for (let i = 0; i < K.jacket.n0; i++) if (jl[i * 3 + 1] < .815 && Math.abs(jl[i * 3]) < .22) { y += P[i * 3 + 1]; c++; } return y / Math.max(1, c); }, hem = hemOf(jp), hem0 = hemOf(jb), JK = ['half', 'crouch', 'arms'], PK = ['half', 'crouch', 'stand'];
+    const K = KIT.parts, fem = w.body === 1, memo = new Map(), look = (P, D, p, M, m, Q) => { const k = D || P; if (!memo.has(k)) memo.set(k, faced(P, D, p, M, m, Q)); return memo.get(k); }, cnt = p => fine ? p.n : p.n0, net = p => fine || !p.quads0 ? p.quads : p.quads0, jd = ['half', 'crouch', 'arms'].map(k => K.jacket.shape(k)), jb = K.jacket.shape('base'), cap = w.head === 1, jl = K.jacket.shape('L'), JK = ['half', 'crouch', 'arms'], PK = ['half', 'crouch', 'stand'];
+    let jp = sized('jacket', w.jw, w.jl, fine);
+    if (fem) jp = morphFemale('jacket', jp, jl, w);
+    const hemOf = P => { let y = 0, c = 0; for (let i = 0; i < K.jacket.n0; i++) if (jl[i * 3 + 1] < .815 && Math.abs(jl[i * 3]) < .22) { y += P[i * 3 + 1]; c++; } return y / Math.max(1, c); }, hem = hemOf(jp), hem0 = hemOf(jb);
     let held = null; if (w.pack) { // straps hold the jacket down, and press its folds flat
       const p = K.jacket, a = new Float32Array(p.n0).fill(1), Q = net(p), R = []; for (const k of ['bag', 'straps']) for (const i of K[k].near) a[i] = 0; held = p.even(a, p.quads0, 1, 3); if (fine) held = p.spread(held, 1); for (let i = 0; i < Q.length; i += 4) if (Math.min(held[Q[i]], held[Q[i + 2]]) < .97) R.push(Q[i], Q[i + 1], Q[i + 2], Q[i + 3]);
       yield; const press = a => { const f = p.even(new Float32Array(a), R, 3, fine ? 14 : 5); for (let i = 0; i < f.length; i++) { const h = held[i / 3 | 0]; f[i] += (a[i] - f[i]) * smooth(.25, .95, h); } return f; }; jp.set(press(jp)); for (let i = 0; i < 3; i++) { yield; jd[i] = press(jd[i].subarray(0, jp.length)); }
     }
-    yield; const list = [['jacket', 0, { P: jp, D: jd, poses: JK }], ['pants', 1, { P: sized('pants', w.pw, w.pl, fine), D: PK.map(k => K.pants.shape(k)), poses: PK }], ['boots', 2], [w.hands ? 'gloves' : 'mitts', 3], ['head', 11], [w.mask ? 'gaiterdown' : 'gaiterup', 6, w.mask ? { P: loosened(K.gaiterdown.shape('base'), w.head === 2 ? -.014 : -.004) } : {}], ['frame', 7], ['lens', 5]];
+    yield;
+    const handKey = w.hands ? 'gloves' : 'mitts', gaiterKey = w.mask ? 'gaiterdown' : 'gaiterup';
+    let pp = sized('pants', w.pw, w.pl, fine), gaiterP = w.mask ? loosened(K.gaiterdown.shape('base'), w.head === 2 ? -.014 : -.004) : null;
+    if (fem) { pp = morphFemale('pants', pp, K.pants.shape('L'), w); gaiterP = morphFemale(gaiterKey, gaiterP || K[gaiterKey].shape('base'), null, w); }
+    const list = [
+      ['jacket', 0, { P: jp, D: jd, poses: JK }],
+      ['pants', 1, { P: pp, D: PK.map(k => K.pants.shape(k)), poses: PK }],
+      ['boots', 2, fem ? { P: morphFemale('boots', K.boots.shape('base'), K.boots.shape('L'), w) } : undefined],
+      [handKey, 3, fem ? { P: morphFemale(handKey, K[handKey].shape('base'), null, w) } : undefined],
+      ['head', 11, fem ? { P: morphFemale('head', K.head.shape('base'), null, w) } : undefined],
+      [gaiterKey, 6, gaiterP ? { P: gaiterP } : {}],
+      ['frame', 7],
+      ['lens', 5]
+    ];
+    if (fem) {
+      const hairPiece = buildFemaleHair(w.hair, w.head, !!w.pack);
+      if (hairPiece && hairPiece.n > 0) list.push(['hair', 12, { piece: hairPiece }]);
+    }
     if (w.head === 0) {
       if (w.strap === 1) list.push(['strap', 8], ['helmet', 4]);
       else list.push(['strapcap', 8, { P: K.strapcap.tucked }], ['helmet', 4, { ao: K.helmet.exposed }]);
@@ -138,10 +168,10 @@ export class RiderMesh {
       const bag = ride('bag', K.bag.shape('base'), 0), straps = ride('straps', K.straps.shape('base'), 1);
       list.push(['bag', 10, bag], ['straps', 10, straps], ['pulls', 10, fitPack(K, bag, straps)]);
     }
-    list.sort((a, b) => !SEWN.includes(a[1]) - !SEWN.includes(b[1])); let n = 0, q = 0, q0 = 0, sewn = 0; const low = p => p.quads0 || p.quads; for (const [k] of list) { n += cnt(K[k]); q += net(K[k]).length / 4; q0 += low(K[k]).length / 4; } const i16 = () => new Int16Array(n * 4), pos = new Float32Array(n * 3), L0 = new Float32Array(n * 3), normal = i16(), d = [i16(), i16(), i16()], nn = [i16(), i16(), i16()], cl = i16(), wi = new Uint8Array(n * 4), ww = new Uint8Array(n * 4), ms = new Uint8Array(n * 4), X = new Uint32Array(q * 6), X0 = fine ? new Uint32Array(q0 * 6) : X, S = 32767 / .33, dress = [], ARM = BONES.map(b => /^(up|fore|hand)/.test(b) ? 1 : 0); let o = 0; const lay = (Q, X, x) => { for (let i = 0; i < Q.length; i += 4) { const a = Q[i] + o, b = Q[i + 1] + o, c = Q[i + 2] + o, e = Q[i + 3] + o; X[x++] = a; X[x++] = b; X[x++] = c; if (c !== e) { X[x++] = a; X[x++] = c; X[x++] = e; } } return x; }; let x = 0, x0 = 0;
+    list.sort((a, b) => !SEWN.includes(a[1]) - !SEWN.includes(b[1])); let n = 0, q = 0, q0 = 0, sewn = 0; const low = p => p.quads0 || p.quads; for (const [k, , s] of list) { const p = s?.piece || K[k]; n += cnt(p); q += net(p).length / 4; q0 += low(p).length / 4; } const i16 = () => new Int16Array(n * 4), pos = new Float32Array(n * 3), L0 = new Float32Array(n * 3), normal = i16(), d = [i16(), i16(), i16()], nn = [i16(), i16(), i16()], cl = i16(), wi = new Uint8Array(n * 4), ww = new Uint8Array(n * 4), ms = new Uint8Array(n * 4), X = new Uint32Array(q * 6), X0 = fine ? new Uint32Array(q0 * 6) : X, S = 32767 / .33, dress = [], ARM = BONES.map(b => /^(up|fore|hand)/.test(b) ? 1 : 0); let o = 0; const lay = (Q, X, x) => { for (let i = 0; i < Q.length; i += 4) { const a = Q[i] + o, b = Q[i + 1] + o, c = Q[i + 2] + o, e = Q[i + 3] + o; X[x++] = a; X[x++] = b; X[x++] = c; if (c !== e) { X[x++] = a; X[x++] = c; X[x++] = e; } } return x; }; let x = 0, x0 = 0;
     for (const [k, id, s = {}] of list) {
       yield;
-      const p = s.piece || K[k], m = cnt(p), P = s.P || p.shape('base'), Q = net(p), L = p.keys.L !== undefined ? p.shape('L') : p.shape('base'), own = p.nor && !s.D, N = own ? p.nor : s.D ? look(P, null, p, KIT.poses.ride, m, Q) : normals(P, Q, id === 11), nk = own ? 1 : 32767, bare = id === 1 && hem > hem0 + .01, sky = (i, c) => { const a = (s.ao || p.ao)[c * p.n + i]; if (id === 0 && held) return a * (.62 + .38 * held[i]); // shade under the webbing and pack
+      const p = s.piece || K[k], m = cnt(p), P = s.P || p.shape('base'), Q = net(p), L = p.keys.L !== undefined ? p.shape('L') : p.shape('base'), own = p.nor && !s.D && !s.P, N = own ? p.nor : s.D ? look(P, null, p, KIT.poses.ride, m, Q) : normals(P, Q, id === 11), nk = own ? 1 : 32767, bare = id === 1 && hem > hem0 + .01, sky = (i, c) => { const a = (s.ao || p.ao)[c * p.n + i]; if (id === 0 && held) return a * (.62 + .38 * held[i]); // shade under the webbing and pack
         if (!bare) return a; const y = P[i * 3 + 1], x = P[i * 3], open = 222 - 130 * Math.max(0, -N[i * 3] * Math.sign(x)); return Math.max(a, lerp(a, open, smooth(hem + .01, hem - .05, y) * smooth(hem0 - .18, hem0 - .06, y))); } /* the shade was worked out under a jacket of the usual length */, draped = k === 'jacket' || k === 'pants'; pos.set(P.subarray(0, m * 3), o * 3); L0.set(L.subarray(0, m * 3), o * 3); wi.set(p.wi.subarray(0, m * 4), o * 4); ww.set(p.ww.subarray(0, m * 4), o * 4);
       for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) normal[a + c] = N[i * 3 + c] * nk; ms[a] = id; ms[a + 1] = p.mat ? p.mat[i] : 0; ms[a + 2] = sky(i, k === 'hood' && w.head === 2 ? 1 : 0); }
       if (s.D) for (const [j, D] of s.D.entries()) { yield; const M = look(P, D, p, KIT.poses[s.poses[j]], m, Q); for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) { d[j][a + c] = clamp(D[i * 3 + c], -.33, .33) * S; nn[j][a + c] = M[i * 3 + c] * 32767; } d[j][a + 3] = (draped ? sky(i, j + 1) : ms[a + 2]) / 255 * 32767; } }

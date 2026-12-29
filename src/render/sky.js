@@ -29,7 +29,8 @@ export class Sky {
         if (uIce > .01){ float a = acos(clamp(mu, -1., 1.))*57.29578; vec3 ring = smoothstep(vec3(21.3, 21.5, 21.7), vec3(22., 22.3, 22.6), vec3(a))*exp(-max(a - 22., 0.)*vec3(.55, .50, .46)); float side = exp(-pow((d.y - uSun.y)*32., 2.))*exp(-pow((a - 22.6)*.9, 2.)); c += uSunCol*uIce*k.a*(ring*.016 + side*vec3(.075, .058, .05))*exp(-max(d.y, 0.)*1.2); } // ice in the air
         if (uIce > .01 && uSun.y < .22){ float az = acos(clamp(dot(normalize(d.xz + 1e-5), normalize(uSun.xz + 1e-5)), -1., 1.))*57.29578*cos(asin(clamp(d.y, -1., 1.))), el = (asin(clamp(d.y, -1., 1.)) - asin(uSun.y))*57.29578, wd = .55 + .045*abs(el); c += uSunCol*uIce*k.a*exp(-az*az/(wd*wd) - abs(el)*(el > 0. ? .21 : .40))*smoothstep(.22, .06, uSun.y)*.10; } // a pillar over a low sun: plates of ice lying flat as they sink, each a small mirror (W. Tape, Atmospheric Halos)
         if (uNight > 0. && d.y > 0.){ float q = dot(d, vec3(.533, .372, -.760)), n = textureLod(uNoise, eq(d)*vec2(2., 1.) + .13, 1.).r, n2 = textureLod(uNoise, eq(d)*vec2(5., 2.5) + .57, 1.).r, band = exp(-q*q*(14. + 18.*n))*smoothstep(.0, .3, d.y); c += uNight*k.a*(stars(d, band)*.55 + vec3(.011, .012, .016)*band*(.35 + 1.3*n2)*smoothstep(.62, .40, n2*exp(-q*q*160.) + .2*n)); }
-        float valley = uFog.w*smoothstep(.05, -.02, d.y); c = mix(c, skyLod(vec3(d.x, .12, d.z), 5.), valley*.8); if (uFog.x > .0002) c = mix(fogLight(d), c, exp(-(uFog.x - .0002)*mix(120., 520., smoothstep(.4, .8, uCloud))/(max(d.y, 0.) + .05))); gl_FragColor = vec4(min(c, vec3(900.)), 1.); }`,
+        if (uFog.w > .001 && d.y < .4) c = mix(valleyCloud(c, d, 65000., fogLight(d)), c, smoothstep(.0, .4, d.y));
+        if (uFog.x > .0002) c = mix(fogLight(d), c, exp(-(uFog.x - .0002)*mix(120., 520., smoothstep(.4, .8, uCloud))/(max(d.y, 0.) + .05))); gl_FragColor = vec4(min(c, vec3(900.)), 1.); }`,
     })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50;
   }
   size(w) {
