@@ -6,6 +6,9 @@ const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0)
 
 export const G = {
   uStreet: { value: V3() }, // avenue half-width, night, Orbit lights
+  uSpotP: { value: Array.from({ length: 6 }, () => V4()) },
+  uSpotC: { value: Array.from({ length: 6 }, () => V4()) },
+  uSpotN: { value: 0 },
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
   uPlayH: { value: null }, uMidH: { value: null }, uSkirt: { value: null }, uFarH: { value: null }, uPlayN: { value: null }, uMidN: { value: null }, uFarN: { value: null },
@@ -31,7 +34,7 @@ float farH(vec2 p){ return bs(uFarH, p/128. + 256., vec2(512.)); }
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
-uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog; uniform float uTime, uCloud; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[6], uSpotC[6]; uniform float uTime, uCloud, uSpotN; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
 // Only the nearest arch reaches the snow here. Its two feet are brightest.
 vec3 ringLight(vec3 P){
   float i = clamp(floor((940.-P.z)/82.+.5),0.,23.);
@@ -121,7 +124,10 @@ vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(
   #ifndef GLINTS
   e = mix(plain, e, nr);
   #endif
-  if (uStreet.x > 0.) { // light from the two rows of lamps falling across the rider and props
+  if (uSpotN > .5) {
+    // Real street-snowboarding night: drop flat sky ambient into deep dark shadow so portable floodlights & warm poles drive the contrast.
+    e *= vec3(.20, .24, .34);
+  } else if (uStreet.x > 0.) { // light from the two rows of lamps falling across the rider and props
     float zone = mod(P.z + 12., 24.) - 12.;
     e += vec3(.065,.095,.16)*uStreet.y*(.55+.45*up);
     float intensity = mix(17., 7., uStreet.y);
@@ -147,8 +153,25 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float
   a = min(1., glossWidth(N, a));
   float dl = sat((nl + wrap)/(1. + wrap)); float k = a*.5 + .02; float l1 = sat(nl);
   vec3 F = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - vh, 5.); vec3 sp = F*D_ggx(nh, max(a, .02))*.25/max((l1*(1. - k) + k)*(nv*(1. - k) + k), .02);
-  vec3 c = uSunCol*gRed*sv*(alb/PI*dl + sp*l1); vec3 R = reflect(-V, N); vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - nv, 5.);
+  vec3 c = uSunCol*gRed*sv*(alb/PI*dl + sp*l1);
+  if (uSpotN > .5) {
+    for (int i = 0; i < 6; i++) {
+      if (float(i) >= uSpotN) break;
+      vec4 lp = uSpotP[i], lc = uSpotC[i];
+      vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
+      if (r2 > 1.6) continue;
+      L *= inversesqrt(max(d2, .01));
+      float att = (1. / (2.2 + d2 * .14)) * smoothstep(1.6, .08, r2);
+      float nl2 = dot(N, L), dl2 = sat((nl2 + wrap) / (1. + wrap)), l2 = sat(nl2);
+      vec3 H2 = normalize(V + L); float nh2 = sat(dot(N, H2)), vh2 = sat(dot(V, H2));
+      vec3 F2 = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - vh2, 5.);
+      vec3 sp2 = F2 * D_ggx(nh2, max(a, .025)) * .25 / max((l2 * (1. - k) + k) * (nv * (1. - k) + k), .02);
+      c += lc.rgb * att * (alb / PI * dl2 + sp2 * l2 * mix(.65, 1.35, lc.w));
+    }
+  }
+  vec3 R = reflect(-V, N); vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - nv, 5.);
   vec3 env = skyLod(R.y < 0. ? vec3(R.x, -R.y*.2, R.z) : R, 1. + rough*6.); if (R.y < 0.) env = mix(env, amb*1.1, sat(-R.y*3.));
+  if (uSpotN > .5) env *= .22;
   return c + ao*(alb*amb + env*Fe*sat(.35 + ao*.65)*mix(.5, 1., sat(amb.g*2.))); }
 `;
 
@@ -164,7 +187,19 @@ vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float
   if (d < 45. && sv > .1){ float gl = 0.; float lv = log2(max(d*.55, 1.)), fl = floor(lv); for (int i = 0; i < 2; i++){ float s = 210./exp2(fl + float(i)); vec3 q = P*s, id = floor(q); vec3 h = hash3(id), f = fract(q) - .5 - (h - .5)*.5; vec3 mn = normalize(N + (hash3(id + 71.) - .5)*1.7); float g = pow(sat(dot(mn, H)), 380.); gl += g*smoothstep(.36, .05, length(f))*step(.3, h.x)*(i == 0 ? 1. - fract(lv) : fract(lv)); }
     c += uSunCol*sv*gl*11.*sparkle*uGlint*smoothstep(45., 22., d)*sat(nl*3.); }
   #endif
-  c += amb*alb*ao; vec3 R = reflect(-V, N); c += skyLod(vec3(R.x, abs(R.y), R.z), 6.)*.05*pow(1. - sat(dot(N, V)), 4.)*ao; return c; }
+  if (uSpotN > .5) {
+    for (int i = 0; i < 6; i++) {
+      if (float(i) >= uSpotN) break;
+      vec4 lp = uSpotP[i], lc = uSpotC[i];
+      vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
+      if (r2 > 1.6) continue;
+      L *= inversesqrt(max(d2, .01));
+      float att = (1. / (2.2 + d2 * .14)) * smoothstep(1.6, .08, r2);
+      float nl2 = dot(N, L); vec3 H2 = normalize(V + L); float nh2 = sat(dot(N, H2)), fr2 = .02 + .98 * pow(1. - sat(dot(V, H2)), 5.);
+      c += lc.rgb * att * (alb / PI * sat((nl2 + .14) / 1.14) + fr2 * D_ggx(nh2, .30) * .28 * sat(nl2 * 4.)) * ao;
+    }
+  }
+  c += amb*alb*ao; vec3 R = reflect(-V, N); c += skyLod(vec3(R.x, abs(R.y), R.z), 6.)*.05*pow(1. - sat(dot(N, V)), 4.)*ao*(uSpotN > .5 ? .25 : 1.); return c; }
 `;
 
 // bare rock: typed per place (uRockA/B: the stone, uRockP: beds, 1/metres from bed to bed, joints, cleavage, uRockS: streaks, roughness, lean of the beds, uRockW: wind, tree line, rime). It is broken into blocks (blocks.js), snow lies on their ledges, water runs and freezes in gullies, rime grows on edges that meet the wind
@@ -220,7 +255,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
 // frames that are added up may each be sharper than one frame could be: textures are read a little finer
 const FINE = '#ifdef MIP\nvec4 fine(sampler2D s, vec2 u){ return texture(s, u, MIP); }\nvec4 fine(sampler2D s, vec2 u, float b){ return texture(s, u, b + (MIP)); }\n#undef texture2D\n#define texture2D fine\n#endif\n';
-export const lightUniforms = () => use('uStreet', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
+export const lightUniforms = () => use('uStreet', 'uSpotP', 'uSpotC', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
 
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0, SAMPLES: 4 }; const all = new Set();
 export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }

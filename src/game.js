@@ -32,6 +32,17 @@ export class Game {
   light(keep) {
     const s = this.spec, E = s.base.urban ? { ...s.env, night: s.env.hour >= 18 || s.env.hour <= 6 } : s.env, alt = this.alt = this.T.ground(0, 700); if (!keep) this.wx.begin(E, this.wxMode()); this.geoE = { lat: this.geo?.lat ?? 46, bearing: this.geo?.bearing ?? 150, ...E }; this.sky.update({ ...this.geoE, ...this.wx.now }, alt);
     G.uStreet.value.set(s.street || 0, E.night ? 1 : 0, s.park === 'orbit' && E.night ? 1 : 0);
+    const L = E.night && s.lights?.length ? s.lights : [];
+    G.uSpotN.value = Math.min(6, L.length);
+    for (let i = 0; i < 6; i++) {
+      const q = L[i];
+      if (q) {
+        const y = this.T.height(q.x, q.z) + (q.h ?? 3.5);
+        G.uSpotP.value[i].set(q.x, y, q.z, 1 / Math.max(25, (q.r || 22) ** 2));
+        G.uSpotC.value[i].set(q.col[0], q.col[1], q.col[2], q.kind === 'flood' ? 1 : 0);
+      } else { G.uSpotP.value[i].set(0, -1e4, 0, 1); G.uSpotC.value[i].set(0, 0, 0, 0); }
+    }
+    if (L.length) this.sky.direct.multiplyScalar(.16);
     G.uTreeLine.value = s.trees?.line ?? 2000; G.uForest.value = clamp((s.trees?.density ?? .4) * 1.25 + .05); this.load0 = s.trees?.load ?? clamp(.14 + (s.powder ?? .5) * .45 + (E.snow || 0) * .3); /* load: rime and storms can leave more on the trees than the snow on the ground tells */ G.uSnowLoad.value = this.load0; if (Math.abs((this.forest.baked ?? -1) - G.uSnowLoad.value) > .01) this.forest.bakeAtlas(); this.air(0); this.ground.live = false; this.ground.relight(); this.e.cut = true;
   }
   // lessons keep the weather the place was set up with, unless you choose one yourself
@@ -48,7 +59,7 @@ export class Game {
   // The picture is balanced as a camera does it: most of the light's colour goes, sunlit snow stays white and shade a little blue. Standing in the shade the balance follows the shade, at night most of the blue stays
   balance(dt) {
     if (!this.geoE) return; if ((this.shT = (this.shT || 0) - dt) <= 0) { this.shT = .3; const s = G.uSun.value, p = this.rider?.p, T = this.T; let k = 0; if (p && s.y < .8) for (let i = 1, d = 5; i < 15 && !k; i++, d *= 1.38) if (T.height(p.x + s.x * d, p.z + s.z * d) > p.y + .8 + s.y * d) k = 1; this.shK = k; if (dt > 8) this.shD = k; } this.shD = damp(this.shD ?? 0, this.shK, 1.1, Math.min(dt, .1));
-    { const E = this.wx.now, dark = this.sky.dark, c = G.uSunCol.value, H = G.uSH.value, h = (this.up ||= V()).copy(H[0]).add(H[1]).sub(H[6]).sub(H[8]).addScaledVector(c, G.uWx.value.w * G.uSun.value.y / 3.14), l = v => v.x * .3 + v.y * .59 + v.z * .11, a = Math.max(1e-4, l(c)), b = Math.max(1e-4, l(h)), hi = dark > 0 ? dark : smooth(.02, .17, G.uSun.value.y), o = Math.max(smooth(.45, .95, b / (b + a * G.uSun.value.y / 3.14)) * Math.max(hi * (1 - dark * .6), smooth(.5, .8, E.cloud)), smooth(.001, .004, E.fog)), os = Math.max(o, this.shD * .42 * (1 - dark)), k = lerp(lerp(.76 * lerp(.27, 1, dark > 0 ? hi : smooth(.005, .115, G.uSun.value.y)) * this.sky.red, .9, o), .30, dark), wet = smooth(.001, .004, E.fog) * Math.max(0, G.uSun.value.y) / 3.14, bw = b + a * wet /* fog mixes sun and sky before they arrive */, q = ['x', 'y', 'z'].map(n => lerp(a / Math.max(1e-4, c[n]), bw / Math.max(1e-4, h[n] + c[n] * wet), os) ** k), t = this.e.mFinal.uniforms.uTint.value.set(...q); t.multiplyScalar(1 / l(t)); this.e.evK = lerp(lerp(.16, .78, o), .42 + .42 * G.uStreet.value.z, dark); } // a camera balances most of the light's colour away: the snow stays white and the shade goes blue
+    { const E = this.wx.now, dark = this.sky.dark, c = G.uSunCol.value, H = G.uSH.value, h = (this.up ||= V()).copy(H[0]).add(H[1]).sub(H[6]).sub(H[8]).addScaledVector(c, G.uWx.value.w * G.uSun.value.y / 3.14), l = v => v.x * .3 + v.y * .59 + v.z * .11, a = Math.max(1e-4, l(c)), b = Math.max(1e-4, l(h)), hi = dark > 0 ? dark : smooth(.02, .17, G.uSun.value.y), o = Math.max(smooth(.45, .95, b / (b + a * G.uSun.value.y / 3.14)) * Math.max(hi * (1 - dark * .6), smooth(.5, .8, E.cloud)), smooth(.001, .004, E.fog)), os = Math.max(o, this.shD * .42 * (1 - dark)), k = lerp(lerp(.76 * lerp(.27, 1, dark > 0 ? hi : smooth(.005, .115, G.uSun.value.y)) * this.sky.red, .9, o), .30, dark), wet = smooth(.001, .004, E.fog) * Math.max(0, G.uSun.value.y) / 3.14, bw = b + a * wet /* fog mixes sun and sky before they arrive */, q = ['x', 'y', 'z'].map(n => lerp(a / Math.max(1e-4, c[n]), bw / Math.max(1e-4, h[n] + c[n] * wet), os) ** k), t = this.e.mFinal.uniforms.uTint.value.set(...q); t.multiplyScalar(1 / l(t)); if (G.uSpotN.value > .5) { t.set(1, 1, 1); this.e.evK = .22; } else this.e.evK = lerp(lerp(.16, .78, o), .42 + .42 * G.uStreet.value.z, dark); } // a camera balances most of the light's colour away: the snow stays white and the shade goes blue
   }
   weather(dt) {
     const X = this.wx; if (!X.moving) { if (this.ground.live) this.ground.live = false; return; } X.step(dt); this.sky.flow({ ...this.geoE, ...X.now }, this.alt, this.q.strips || 240); this.air(dt); this.ground.live = true; const E = X.now;

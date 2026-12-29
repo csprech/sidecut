@@ -102,13 +102,13 @@ export const CATALOG={
   off(p){const D=p.deck||3.5,L=p.len||16;return(u,v)=>v<-1.2||v>D+L?0:Math.max(0,this.h(p,v)-Math.max(0,Math.abs(u)-p.w/2)*3.2)},
   sections(p){const D=p.deck||3.5,L=p.len||16,vs=[-.05,...range(0,D,4),...range(D+L/22,D+L,22)];return[{v:-.2,pts:slab([0],v=>this.h(p,v),()=>p.w/2,3.2)[0].pts.map(q=>[q[0],-.18])},...slab(vs,v=>this.h(p,v),()=>p.w/2,3.2)]},
   bound:p=>(p.deck||3.5)+(p.len||16)+p.w+2},
- // Shovelled packed-snow street landing pad & approach carpet laid smoothly over urban concrete/brick/granite
- snowpad:{name:'Snow landing',cat:'Transition',snowpad:true,params:[N('w','Width',2,26,.5,7,'m'),N('len','Length',3,48,.5,14,'m'),N('h','Depth',.08,.45,.02,.18,'m')],
-  h(p,v){const e=Math.min(2.2,p.len*.26);return v<=0||v>=p.len?0:p.h*smooth(0,e,v)*smooth(0,e,p.len-v)},
-  off(p){const hw=p.w/2,se=Math.min(1.6,hw*.45);return(u,v)=>{const hv=this.h(p,v);return hv<=0?0:hv*smooth(0,se,hw-Math.abs(u))}},
-  sections(p){const hw=p.w/2,se=Math.min(1.6,hw*.45),n=Math.max(10,Math.ceil(p.len/1.3)),us=range(-hw-.12,hw+.12,16);
-   return range(0,p.len,n).map(v=>{const hv=this.h(p,v);return{v,pts:us.map(u=>{const f=smooth(0,se,hw-Math.abs(u)),o=hv*f;return[u,o>.003?o:-.06]})}})},
-  bound:p=>Math.max(p.len,p.w)+3},
+ // Shovelled packed-snow street landing pad & approach carpet with organic hand-shovelled edges laid smoothly over concrete/brick/granite
+ snowpad:{name:'Snow landing',cat:'Transition',snowpad:true,params:[N('w','Width',2,26,.5,7,'m'),N('len','Length',3,48,.5,14,'m'),N('h','Depth',.08,.45,.02,.22,'m')],
+  h(p,v){const e=Math.min(2.6,p.len*.28);return v<=0||v>=p.len?0:p.h*smooth(0,e,v)*smooth(0,e,p.len-v)},
+  off(p){const hw=p.w/2,se=Math.min(1.9,hw*.48);return(u,v)=>{const wav=.62*noise(v*.23+p.w*.7,u*.19+p.len*.3);const hv=this.h(p,v+wav*.65);return hv<=0?0:hv*smooth(0,se,hw+wav-Math.abs(u))}},
+  sections(p){const hw=p.w/2,se=Math.min(1.9,hw*.48),n=Math.max(12,Math.ceil(p.len/1.1)),us=range(-hw-.85,hw+.85,18),fn=this.off(p);
+   return range(-.6,p.len+.6,n).map(v=>({v,pts:us.map(u=>{const o=fn(u,v);return[u,o>.004?o:-.07]})}))},
+  bound:p=>Math.max(p.len,p.w)+4},
  // deep snow over a boulder: level on top, rolling over into a steep front, and round the foot a fan of what slid off it, so that it grows out of the slope. No two sag alike
  pillow:{name:'Snow pillow',cat:'Nature',soft:true,round:true,params:[N('h','Height',.5,4,.1,1.6,'m'),N('w','Width',2,12,.5,6,'m'),N('len','Length',2,12,.5,6,'m')],
   foot:p=>(1.2+1.2*p.h)/(p.w+p.len),edge:(p,c,d)=>1+.16*noise(p.h*7.31+p.w*3.17+c*.9,p.len*1.73-d*.9),

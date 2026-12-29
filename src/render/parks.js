@@ -1,6 +1,7 @@
 import { furniture, shops, sidewalk } from './street.js';
 import { K, SHOP, SIGN } from './build.js';
 import { DARK, WHITE } from './site.js';
+import { POSE } from './crowd.js';
 import { rng } from '../util.js';
 
 const steel = [.087, .113, .14], amber = [1, .48, .09], pink = [1, .024, .18], blue = [.015, .62, 1];
@@ -977,6 +978,49 @@ function streetLamp(S, x, z, h, r, theme, yaw = 0) {
   S.heap(x, z, 1.1, .54);
 }
 
+function workLights(S, list, night) {
+  if (!night || !list?.length) return;
+  for (const L of list) {
+    if (L.kind !== 'flood') continue;
+    const F = S.at(L.x, L.z, L.yaw || 0, S.T.ground(L.x, L.z)), { g, box, bar } = F;
+    const h = L.h ?? 3.4;
+    // Portable matte-black telescoping tripod work-light (classic street-snowboarding generator setup!)
+    g.pen(K.frame);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.0944 + .4;
+      bar([0, .95, 0], [Math.cos(a) * .72, -.08, Math.sin(a) * .72], .028, DARK);
+    }
+    bar([0, .35, 0], [0, h, 0], .032, DARK);
+    box(0, h, 0, .96, .08, .08, [.86, .58, .05]); // yellow cross-bar
+    // Twin halogen/LED floodlight housings angled toward the spot
+    for (const u of [-.34, .34]) {
+      box(u, h + .16, -.04, .34, .24, .18, [.14, .15, .17]);
+      g.pen(K.neon);
+      box(u, h + .16, .06, .30, .20, .04, [1.55, 1.62, 1.75]);
+      g.pen(K.frame);
+    }
+    // Compact red Honda-style portable generator beside the tripod
+    box(.95, .24, -.35, .52, .44, .34, [.68, .07, .06]);
+    box(.95, .48, -.35, .46, .06, .28, DARK);
+    S.heap(L.x, L.z, .85, .22);
+  }
+}
+
+function crewProps(S, s) {
+  // Subtle street-snowboarding crew touches: snow shovels stuck upright in the snowbank near drop-ins & a filmer/spotter off to the side
+  for (const c of s.crew || []) {
+    if (c.kind === 'shovel') {
+      const F = S.at(c.x, c.z, c.yaw || 0, S.T.ground(c.x, c.z)), { g, box, bar } = F;
+      g.pen(K.frame);
+      bar([0, .18, 0], [.08, 1.28, .05], .022, [.72, .74, .78]);
+      box(.08, 1.30, .05, .16, .05, .04, [.86, .16, .06]);
+      box(-.02, .16, -.02, .30, .34, .035, [.14, .16, .20]);
+    } else if (c.kind === 'filmer') {
+      S.stand(c.x, c.z, c.yaw || 0, POSE.photo, .95);
+    }
+  }
+}
+
 function city(S, s) {
   const raw = s.theme || s.park;
   const theme = raw === 'tokyo' ? 'tokyo-shibuya' : raw === 'brooklyn' ? 'manhattan-bridge' : raw;
@@ -1086,6 +1130,8 @@ function city(S, s) {
   urbanPlates(S, s.plates);
   urbanFences(S, s.fences);
   parkedCars(S, s.cars);
+  workLights(S, s.lights, s.env?.night);
+  crewProps(S, s);
   sidewalk(S, s); landmarks(S, s.landmarks);
   const w = s.street;
   if (brook) elevated(S, s.tracks);

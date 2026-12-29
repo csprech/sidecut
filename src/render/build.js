@@ -178,8 +178,10 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     vec3 shop = textureGrad(uStore, vT.yz, u1, u2).rgb;
     float pane = smoothstep(.02,.24,shop.r), fresnel = pow(1.-sat(dot(N,V)),4.);
     alb = shop*.55;
-    vec3 reflection = skyLod(reflect(-V,N),3.);
-    glow = shop*mix(.72,.94,uStreet.y)*vC + reflection*(.035+.23*fresnel)*pane;
+    vec3 reflection = skyLod(reflect(-V,N),3.)*(uSpotN > .5 ? .28 : 1.);
+    float bay = hash1(floor(vP.xz*.14 + 3.1));
+    float shopLit = uSpotN > .5 ? mix(.09, .42, step(.46, bay)) : mix(.72,.94,uStreet.y);
+    glow = shop*shopLit*vC + reflection*(.035+.23*fresnel)*pane;
     ro = mix(.48,.18,pane); me = 0.;
   }
   else if (k == 27) {
@@ -190,10 +192,11 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     float frame = smoothstep(.04,.25,wall.r);
     if (vR.x > .5 && vR.y < .5 && wall.r > wall.g*1.65)
       wall = mix(wall, vC*wall.r*3.,.91);
-    alb = wall*1.45;
-    float inside = smoothstep(.035,.27,wall.r-wall.b);
+    alb = wall*1.32;
+    float lum = dot(wall, vec3(.299, .587, .114));
+    float inside = smoothstep(.05,.24,wall.r-wall.b) * smoothstep(.24, .05, lum);
     float lamp = hash1(floor(vT.yz) + floor(vP.xz*.031)*9.);
-    glow = wall*inside*(.2+.5*lamp);
+    glow = wall*inside*step(.64, lamp)*mix(.08, .48, uStreet.y);
     ro = mix(.24,.79,frame); me = 0.;
   }
   else if (k == 29) {
@@ -202,36 +205,58 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     vec2 tex = vR*.5 + .006 + fract(tile)*.488;
     vec3 wall = textureGrad(uUrban, tex, u1/vec2(6.,6.), u2/vec2(6.,6.)).rgb;
     float lum = dot(wall, vec3(.299, .587, .114));
-    float darkGlass = 1. - smoothstep(.05, .17, lum);
-    float warmPane = smoothstep(.03, .14, wall.r - wall.b) * smoothstep(.42, .08, lum);
+    float chroma = max(wall.r, max(wall.g, wall.b)) - min(wall.r, min(wall.g, wall.b));
+    // Strictly isolate dark neutral glass panes so tan/ochre/brick exterior walls NEVER glow at night!
+    float darkGlass = (1. - smoothstep(.045, .135, lum)) * smoothstep(.11, .025, chroma);
     float lamp = hash1(floor(vT.yz) + floor(vP.xz*.037)*11.);
-    vec3 tint = mix(vec3(1.), vC*1.28, .42);
-    alb = wall * tint * 1.18;
+    vec3 tint = mix(vec3(1.), vC*1.22, .40);
+    alb = wall * tint * 1.08;
     // Crisp architectural relief from texture luminance gradient
     float gx = dFdx(lum), gy = dFdy(lum);
-    N = normalize(N - (T*gx + B*gy)*near*1.8*(1. - darkGlass*.8));
-    vec3 refl = skyLod(reflect(-V, N), 3.)*(.04 + .22*pow(1. - sat(dot(N, V)), 4.));
-    float nightGlow = mix(.14, .88, uStreet.y) * (.35 + .65*step(.44, lamp));
-    glow = darkGlass*refl + (vec3(1., .68, .34)*warmPane + vec3(.95, .74, .44)*darkGlass*step(.58, lamp)*.32)*nightGlow;
-    ro = mix(.82, .18, darkGlass); me = 0.;
+    N = normalize(N - (T*gx + B*gy)*near*2.0*(1. - darkGlass*.8));
+    vec3 refl = skyLod(reflect(-V, N), 3.)*(.04 + .22*pow(1. - sat(dot(N, V)), 4.))*(uSpotN > .5 ? .25 : 1.);
+    float winLit = step(.76, lamp) * (.45 + .55*fract(lamp * 7.3));
+    glow = darkGlass*(refl + vec3(1., .64, .28)*winLit*.30*uStreet.y);
+    ro = mix(.82, .16, darkGlass); me = 0.;
   }
   else if (k == 30) {
-    // Seamless architectural construction material atlas: (0,1) brick, (1,1) poured concrete, (0,0) dressed granite, (1,0) winter cobble/plaza pavers.
-    vec2 uv = fract(vT.yz * .28);
-    vec2 tex = vR*.5 + .008 + uv*.484;
-    vec3 matC = textureGrad(uUrbanM, tex, u1*.14, u2*.14).rgb;
-    float lum = dot(matC, vec3(.299, .587, .114));
-    float varN = nz(vP.xz*.11 + vP.y*.09);
-    alb = matC * vC * (.94 + .24*varN);
-    float gx = dFdx(lum), gy = dFdy(lum);
-    N = normalize(N - (T*gx + B*gy)*near*2.6);
-    float cobble = step(.5, vR.x) * step(vR.y, .5);
+    // Seamless architectural construction material atlas with dual-scale stochastic blend (zero obvious tile grid) + winter weathering & aggregate grain.
+    float conc = step(.5, vR.x) * step(.5, vR.y);
+    float brick = step(vR.x, .5) * step(.5, vR.y);
     float gran = step(vR.x, .5) * step(vR.y, .5);
-    ro = cobble > .5 ? mix(.62, .22, smoothstep(.26, .48, lum)) : gran > .5 ? mix(.58, .36, lum) : mix(.86, .62, lum);
+    float cobble = step(.5, vR.x) * step(vR.y, .5);
+    vec2 puv = vT.yz * (brick > .5 ? .24 : cobble > .5 ? .26 : .20);
+    vec2 uvA = fract(puv), uvB = fract(mat2(.8, -.6, .6, .8) * puv * .73 + vec2(.37, .61));
+    vec3 mA = textureGrad(uUrbanM, vR*.5 + .012 + uvA*.476, u1*.12, u2*.12).rgb;
+    vec3 mB = textureGrad(uUrbanM, vR*.5 + .012 + uvB*.476, u1*.10, u2*.10).rgb;
+    float mixW = brick > .5 ? .0 : smoothstep(.22, .78, nz(vP.xz*.065 + vP.y*.05));
+    vec3 matC = mix(mA, mB, mixW);
+    // On horizontal concrete slabs, soften vertical form tie-holes and add real architectural expansion joints + brushed aggregate grit.
+    float flatSurf = smoothstep(.65, .92, N.y);
+    if (conc > .5 && flatSurf > .01) {
+      vec3 avgC = vec3(dot(matC, vec3(.3, .59, .11)));
+      matC = mix(matC, max(matC, avgC * .78), flatSurf * .85);
+    }
+    float macro = nz(vP.xz*.045 + .2)*.65 + nz(vP.xz*.16 + vP.y*.12)*.35;
+    float grit = nz(vP.xz*3.6 + vP.y*3.2) - .5;
+    float damp = smoothstep(.42, .78, nz(vP.xz*.09 + 1.7)*.7 + nz(vP.xz*.31)*.3) * flatSurf;
+    alb = matC * vC * (.78 + .32*macro + .14*grit) * mix(1., .68, damp*.55);
+    // Crisp architectural expansion joints on flat concrete & granite plaza slabs
+    if ((conc > .5 || gran > .5) && flatSurf > .3) {
+      float pitch = gran > .5 ? 1.8 : 3.2;
+      vec2 j = abs(fract(vP.xz / pitch) - .5);
+      float seam = smoothstep(.016, .003, min(j.x, j.y)) * smoothstep(38., 6., d);
+      alb *= 1. - seam * .34;
+    }
+    float lum = dot(matC, vec3(.299, .587, .114));
+    float gx = dFdx(lum + grit*.12), gy = dFdy(lum + grit*.12);
+    N = normalize(N - (T*gx + B*gy)*near*3.1);
+    ro = cobble > .5 ? mix(.46, .14, smoothstep(.24, .48, lum)) : gran > .5 ? mix(.54, .26, lum) : mix(.84, .50, lum);
+    ro = mix(ro, .18, damp * .65);
     me = 0.;
-    // Keep exposed paving/brick/concrete readable with patchy winter frost & windblown snow rather than total whiteout
-    float frost = smoothstep(.78, .96, N.y) * smoothstep(.52, .86, nz(vP.xz*.19 + .4)*.65 + nz(vP.xz*.63)*.35 + (uSnowLoad - .55)*.35);
-    sn = frost * (cobble > .5 ? .34 : .48);
+    // Subtle windblown winter snow & slush dusting along edges without hiding the stone/concrete texture
+    float frost = flatSurf * smoothstep(.58, .90, nz(vP.xz*.19 + .4)*.62 + nz(vP.xz*.63)*.38 + (uSnowLoad - .60)*.30);
+    sn = frost * (cobble > .5 ? .26 : .34);
   }
   else if (k == 24 || k == 25){
     // Use the UV derivatives from before the material branches. At distance,

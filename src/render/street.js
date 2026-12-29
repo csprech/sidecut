@@ -37,25 +37,27 @@ export function furniture(S, list = S.T.features) {
       g.pen(K.rail);
       for (const k of [-1, 1]) box(k * w / 2, h0 - .036, len / 2, .022, .07, len, brass);
     } else if (hollywood16) {
-      // Iconic Hollywood High 16-Stair: 7.8 m wide brushed cream-concrete 16-step staircase centered between twin handrails.
+      // Iconic Hollywood High 16-Stair: exposed weathered cream-concrete steps with windblown snow tucked only into inner riser corners.
       const steps = 16, depth = len / steps;
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
-        g.pen(K.masonry); box(1.5, y - .55, v, 7.8, 1.1, depth, [.94, .91, .86], M_CONC);
-        g.pen(K.snow); box(1.5, y - .008, v, 7.72, .045, depth * .92, WHITE);
-        g.pen(K.frame); box(1.5, y - .038, v + depth * .5, 7.8, .042, .024, iron);
+        g.pen(K.masonry); box(1.5, y - .55, v, 7.8, 1.1, depth, [.84, .81, .76], M_CONC);
+        const drift = .20 + .12 * ((i * 7 + seed) % 3) / 2;
+        g.pen(K.snow); box(1.5, y + .005, v - depth * (.5 - drift * .5), 7.6, .038, depth * drift, WHITE);
+        g.pen(K.frame); box(1.5, y - .032, v + depth * .5, 7.8, .036, .024, iron);
       }
     } else if (eltoro) {
-      // Iconic El Toro 20-Stair: 8.4 m wide weathered poured-concrete 20-step staircase with snow treads & steel nosings.
+      // Iconic El Toro 20-Stair: exposed weathered poured-concrete 20-step staircase with patchy drifted snow tucked against step risers.
       const steps = 20, depth = len / steps;
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
-        g.pen(K.masonry); box(0, y - .55, v, 8.4, 1.1, depth, [.86, .84, .80], M_CONC);
-        g.pen(K.snow); box(0, y - .008, v, 8.32, .045, depth * .92, WHITE);
-        g.pen(K.frame); box(0, y - .038, v + depth * .5, 8.4, .042, .024, iron);
+        g.pen(K.masonry); box(0, y - .55, v, 8.4, 1.1, depth, [.74, .71, .67], M_CONC);
+        const drift = .18 + .14 * ((i * 5 + seed) % 4) / 3;
+        g.pen(K.snow); box(0, y + .005, v - depth * (.5 - drift * .5), 8.2, .038, depth * drift, WHITE);
+        g.pen(K.frame); box(0, y - .032, v + depth * .5, 8.4, .036, .024, iron);
       }
     } else if (multiStair && rail) {
-      // Famous Nordic 3-flight dressed granite hillside staircase with two flat mid-landings matching the double-kink rail!
+      // Famous Nordic 3-flight dressed granite hillside staircase with exposed dark granite treads & thin snow tucked against risers.
       const pts = rail.pts, nSteps = 22, depth = len / nSteps;
       const sampleH = v => {
         const s = v / len * rail.len;
@@ -65,19 +67,21 @@ export function furniture(S, list = S.T.features) {
       };
       for (let i = 0; i < nSteps; i++) {
         const v = (i + .5) * depth, y = sampleH(v);
-        g.pen(K.masonry); box(0, y - .6, v, 4.8, 1.2, depth, [.68, .70, .74], M_GRAN);
-        g.pen(K.snow); box(0, y - .008, v, 4.72, .045, depth * .9, WHITE);
-        g.pen(K.frame); box(0, y - .038, v + depth * .5, 4.8, .038, .022, iron);
+        g.pen(K.masonry); box(0, y - .6, v, 4.8, 1.2, depth, [.62, .64, .68], M_GRAN);
+        const drift = .22 + .12 * ((i * 3 + seed) % 3) / 2;
+        g.pen(K.snow); box(0, y + .005, v - depth * (.5 - drift * .5), 4.68, .038, depth * drift, WHITE);
+        g.pen(K.frame); box(0, y - .032, v + depth * .5, 4.8, .034, .022, iron);
       }
     } else if (stairs || subway) {
-      // A flight follows the same descent as the handrail. Exposed steps use real poured concrete / granite masonry.
+      // A flight follows the same descent as the handrail. Exposed steps use real weathered poured concrete / granite masonry.
       const dir = stairs || subway;
       const steps = Math.max(4, Math.round(-drop / .165)), depth = len / steps;
       for (let i = 0; i < steps; i++) {
         const v = (i + .5) * depth, y = top(v) - h1;
-        g.pen(K.masonry); box(dir * .98, y - .47, v, 1.96, .9, depth, [.82, .82, .80], subway ? M_CONC : M_GRAN);
-        g.pen(K.snow); box(dir * .98, y - .009, v, 1.92, .046, depth * .9, WHITE);
-        g.pen(K.frame); box(dir * .98, y - .042, v + depth * .5, 1.96, .042, .02, iron);
+        g.pen(K.masonry); box(dir * .98, y - .47, v, 1.96, .9, depth, [.74, .72, .69], subway ? M_CONC : M_GRAN);
+        const drift = .20 + .12 * ((i * 5 + seed) % 3) / 2;
+        g.pen(K.snow); box(dir * .98, y + .005, v - depth * (.5 - drift * .5), 1.88, .036, depth * drift, WHITE);
+        g.pen(K.frame); box(dir * .98, y - .034, v + depth * .5, 1.96, .036, .02, iron);
       }
       if (subway) {
         // Tokyo Metro entrance shelter: high glass-and-steel canopy over the

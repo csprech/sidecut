@@ -178,12 +178,13 @@ function buildElToro(s, p) {
     { x: -30, z: -52, yaw: Q90 }, { x: -22, z: -52, yaw: Q90 }, { x: -6, z: -52, yaw: Q90, van: true },
     { x: 10, z: -52, yaw: Q90 }, { x: 32, z: -52, yaw: Q90 }, { x: 42, z: -60, yaw: -Q90 },
   );
-  // 360° El Toro High School 1–2 story tan-brick/stucco wings enclosing the campus
-  const hSchool = () => 6.6 + rnd() * 2.4, hBack = () => 7.5 + rnd() * 3.5;
-  H.enclose(rnd, { x0: -44, x1: 44, z0: -68, z1: 66 }, hSchool, hBack, hBack, { w0: 15, d0: 20, streetGap: 18, open: { south: true } });
-  // Suburban houses / buildings across Toledo Way on the south side
-  H.wallRow(-60, -68, 60, -68, 16, 6, hBack, 1, { side: -1, jitter: 2, rnd });
-  H.perimeterDress(rnd, { x0: -43, x1: 43, z0: -46, z1: 64 }, 17, .74);
+  // Real El Toro High School layout: open SoCal suburban campus with just 2 low flanking classroom wings (NO fake 360° fortress wall!)
+  s.blocks.push(
+    { x: -50, z: 34, w: 15, d: 34, h: 7.4, row: 0, yaw: 0, face: 1 },
+    { x: 50, z: 34, w: 15, d: 34, h: 7.2, row: 0, yaw: 0, face: -1 },
+    { x: -48, z: -18, w: 14, d: 24, h: 6.4, row: 0, yaw: 0, face: 1 },
+  );
+  H.perimeterDress(rnd, { x0: -43, x1: 43, z0: -46, z1: 60 }, 22, .80);
 
   s.spots = [
     { name: 'El Toro Center Rail', ...topRamp(0) },
@@ -254,10 +255,13 @@ function buildBrooklynBanks(s, p) {
     { x: 8, z: -34, yaw: Q90, taxi: true }, { x: 28, z: -34, yaw: Q90, van: true },
     { x: -18, z: 50, yaw: -Q90, taxi: true }, { x: 18, z: 50, yaw: -Q90 },
   );
-  // 360° Lower Manhattan / Civic Center brick lofts & towers
-  const hLoft = () => 16 + rnd() * 14, hMid = () => 24 + rnd() * 24, hFar = () => 34 + rnd() * 40;
-  H.enclose(rnd, { x0: -52, x1: 54, z0: -48, z1: 64 }, hLoft, hMid, hFar, { w0: 18, d0: 16, streetGap: 16 });
-  H.perimeterDress(rnd, { x0: -49, x1: 50, z0: -32, z1: 48 }, 20, .48);
+  // Real Brooklyn Banks setting: dominated by the Brooklyn Bridge brick viaduct arches, with just 3 spaced Lower Manhattan buildings on the west (Pace Univ / Park Row)
+  s.blocks.push(
+    { x: -60, z: 28, w: 20, d: 26, h: 28, row: 0, yaw: 0, face: 1 },
+    { x: -62, z: -6, w: 20, d: 24, h: 22, row: 0, yaw: 0, face: 1 },
+    { x: 60, z: 34, w: 18, d: 22, h: 19, row: 0, yaw: 0, face: -1 },
+  );
+  H.perimeterDress(rnd, { x0: -49, x1: 50, z0: -32, z1: 48 }, 24, .55);
 
   s.spots = [
     { name: 'Brooklyn Banks 9-Stair', ...mainRamp(0) },
@@ -311,10 +315,14 @@ function buildLovePark(s, p) {
     { x: -22, z: -44, yaw: Q90 }, { x: 16, z: -44, yaw: Q90, van: true },
     { x: -48, z: 12, yaw: Math.PI }, { x: -48, z: -16, yaw: Math.PI, taxi: true },
   );
-  // 360° Center City Philadelphia skyline enclosing all 4 sides of JFK Plaza
-  const hCity = () => 22 + rnd() * 20, hMid = () => 30 + rnd() * 28, hFar = () => 38 + rnd() * 44;
-  H.enclose(rnd, { x0: -60, x1: 60, z0: -58, z1: 62 }, hCity, hMid, hFar, { w0: 18, d0: 18, streetGap: 18 });
-  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -38, z1: 38 }, 19, .58);
+  // Real LOVE Park setting: open JFK Plaza & Benjamin Franklin Parkway sightline, with City Hall on east and 4 spaced Center City office towers across the boulevards
+  s.blocks.push(
+    { x: 64, z: -32, w: 20, d: 24, h: 34, row: 0, yaw: 0, face: -1 },
+    { x: -64, z: -24, w: 20, d: 24, h: 28, row: 0, yaw: 0, face: 1 },
+    { x: 24, z: -66, w: 22, d: 20, h: 38, row: 0, yaw: Q90, face: 1 },
+    { x: -24, z: -66, w: 22, d: 20, h: 32, row: 0, yaw: Q90, face: 1 },
+  );
+  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -38, z1: 38 }, 22, .65);
 
   s.spots = [
     { name: 'LOVE Fountain Gap', ...mainRamp(0) },
@@ -363,17 +371,15 @@ function buildMacba(s, p) {
     { x: -56, z: 0, w: 14, d: 86, kind: 'pave', h: .02 },
     { x: 56, z: 0, w: 14, d: 86, kind: 'pave', h: .02 },
   );
-  // 360° El Raval historic Mediterranean stucco apartments enclosing the entire plaza tightly!
-  const hRaval = () => 13.5 + rnd() * 4.5, hBack = () => 15 + rnd() * 6;
-  H.enclose(rnd, { x0: -52, x1: 52, z0: -38, z1: 38 }, hRaval, hBack, hBack, { w0: 16, d0: 15, streetGap: 14, open: { north: true, south: true } });
-  // Fill North & South flanking corners beside MACBA & Convent + back Raval blocks
-  H.wallRow(-54, 42, -32, 42, 16, 2, hRaval, 0, { side: 1, rnd });
-  H.wallRow(32, 42, 54, 42, 16, 2, hRaval, 0, { side: 1, rnd });
-  H.wallRow(-54, -40, -26, -40, 16, 2, hRaval, 0, { side: -1, rnd });
-  H.wallRow(26, -40, 54, -40, 16, 2, hRaval, 0, { side: -1, rnd });
-  H.wallRow(-72, 62, 72, 62, 20, 6, hBack, 1, { side: 1, rnd });
-  H.wallRow(-72, -58, 72, -58, 20, 6, hBack, 1, { side: -1, rnd });
-  H.perimeterDress(rnd, { x0: -48, x1: 48, z0: -28, z1: 28 }, 20, .42);
+  // Real Plaça dels Àngels: MACBA museum on west, Convent dels Àngels on east, and El Raval apartment blocks framing the north/south with open street alleys
+  s.blocks.push(
+    { x: 26, z: 46, w: 16, d: 18, h: 15, row: 0, yaw: Q90, face: -1 },
+    { x: 2, z: 48, w: 16, d: 18, h: 14.5, row: 0, yaw: Q90, face: -1 },
+    { x: -24, z: 48, w: 16, d: 18, h: 14, row: 0, yaw: Q90, face: -1 },
+    { x: -58, z: -26, w: 16, d: 22, h: 15.5, row: 0, yaw: 0, face: 1 },
+    { x: 24, z: -46, w: 16, d: 20, h: 14.5, row: 0, yaw: Q90, face: 1 },
+  );
+  H.perimeterDress(rnd, { x0: -48, x1: 48, z0: -28, z1: 28 }, 22, .45);
 
   s.spots = [
     { name: 'MACBA Big Ledge (East)', ...westRamp(3.5) },
@@ -427,11 +433,12 @@ function buildHollywoodHigh(s, p) {
     { x: -28, z: -46, yaw: Q90 }, { x: -16, z: -46, yaw: Q90 }, { x: 2, z: -46, yaw: Q90, van: true },
     { x: 22, z: -46, yaw: Q90 }, { x: 34, z: -54, yaw: -Q90 },
   );
-  // 360° 1930s Art Deco Hollywood High wings & Sunset Blvd storefronts
-  const hSchool = () => 10.5 + rnd() * 3.0, hMid = () => 11 + rnd() * 5, hFar = () => 12 + rnd() * 8;
-  H.enclose(rnd, { x0: -44, x1: 44, z0: -62, z1: 62 }, hSchool, hMid, hFar, { w0: 16, d0: 20, streetGap: 18, open: { south: true } });
-  H.wallRow(-62, -62, 62, -62, 16, 6, hMid, 1, { side: -1, jitter: 2, rnd });
-  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -40, z1: 58 }, 16, .74);
+  // Real Hollywood High campus: iconic Art Deco limestone main school building on the west & a flanking wing on the east, with open campus quad, athletic field, and Hollywood sky
+  s.blocks.push(
+    { x: -50, z: 22, w: 16, d: 44, h: 12.2, row: 0, yaw: 0, face: 1 },
+    { x: 50, z: 32, w: 15, d: 30, h: 10.6, row: 0, yaw: 0, face: -1 },
+  );
+  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -40, z1: 56 }, 20, .78);
 
   s.spots = [
     { name: 'Hollywood 16 Rail', ...topRamp(-1.5) },
@@ -479,11 +486,12 @@ function buildCarlsbad(s, p) {
     { x: 24, z: -41, len: 34, yaw: Q90, kind: 'chainlink', h: 1.8 },
   );
   s.cars.push({ x: -26, z: -46, yaw: Q90 }, { x: -12, z: -46, yaw: Q90, van: true }, { x: 14, z: -46, yaw: Q90 }, { x: 28, z: -54, yaw: -Q90 });
-  // Low 1-story Carlsbad High tan-brick & Spanish clay-tile roof wings enclosing the courtyard!
-  const hLow = () => 5.6 + rnd() * 1.8, hBack = () => 6.5 + rnd() * 2.5;
-  H.enclose(rnd, { x0: -42, x1: 42, z0: -60, z1: 62 }, hLow, hBack, hBack, { w0: 15, d0: 20, streetGap: 18, open: { south: true } });
-  H.wallRow(-60, -60, 60, -60, 15, 6, hBack, 1, { side: -1, jitter: 2, rnd });
-  H.perimeterDress(rnd, { x0: -40, x1: 40, z0: -40, z1: 58 }, 15, .76);
+  // Real Carlsbad High School campus: open coastal suburban quad with just 2 low single-story terracotta-roofed classroom wings & wide open sky/hills
+  s.blocks.push(
+    { x: -48, z: 30, w: 15, d: 34, h: 6.0, row: 0, yaw: 0, face: 1 },
+    { x: 48, z: 30, w: 15, d: 30, h: 5.8, row: 0, yaw: 0, face: -1 },
+  );
+  H.perimeterDress(rnd, { x0: -40, x1: 40, z0: -40, z1: 56 }, 20, .82);
 
   s.spots = [
     { name: 'The Carlsbad Gap', ...gapRamp(0) },
@@ -533,10 +541,14 @@ function buildEmb(s, p) {
     { x: 46, z: -34, yaw: 0 }, { x: 46, z: -6, yaw: 0, taxi: true }, { x: 46, z: 22, yaw: 0, van: true },
     { x: -24, z: -44, yaw: Q90 }, { x: 14, z: -44, yaw: Q90, taxi: true },
   );
-  // 360° Embarcadero Center high-rises framing West, North, South — East bayfront stays open behind the Ferry Building toward SF Bay!
-  const hPlaza = () => 24 + rnd() * 24, hMid = () => 34 + rnd() * 34, hFar = () => 42 + rnd() * 48;
-  H.enclose(rnd, { x0: -54, x1: 68, z0: -58, z1: 58 }, hPlaza, hMid, hFar, { w0: 18, d0: 18, streetGap: 18, openAll: { east: true } });
-  H.perimeterDress(rnd, { x0: -41, x1: 40, z0: -35, z1: 38 }, 18, .66);
+  // Real EMB (Justin Herman Plaza): open bayfront behind Ferry Building to the east, with 4 distinct spaced Financial District towers ONLY across Market St to the west/south
+  s.blocks.push(
+    { x: -62, z: 24, w: 20, d: 24, h: 38, row: 0, yaw: 0, face: 1 },
+    { x: -62, z: -12, w: 20, d: 24, h: 46, row: 0, yaw: 0, face: 1 },
+    { x: -26, z: -64, w: 22, d: 20, h: 32, row: 0, yaw: Q90, face: 1 },
+    { x: 18, z: -64, w: 22, d: 20, h: 28, row: 0, yaw: Q90, face: 1 },
+  );
+  H.perimeterDress(rnd, { x0: -41, x1: 40, z0: -35, z1: 38 }, 22, .70);
 
   s.spots = [
     { name: 'EMB Stacked Blocks', ...mainRamp(-2.6) },
@@ -570,11 +582,8 @@ function buildOsloKink(s, p) {
   H.add('wallride', -30, -34, { h: 2.8, ang: 58, len: 11 }, Math.PI);
   H.bench(-12, 22, 0); H.bench(12, 22, 0);
 
-  // Warm crisscrossing overhead Scandinavian festoon string lights over both upper street & lower square!
-  s.garlands.push(
-    { x: 0, z: 32, w: 46, yaw: 0 }, { x: 0, z: 10, w: 46, yaw: 0 },
-    { x: 0, z: -12, w: 54, yaw: .22 }, { x: 0, z: -26, w: 54, yaw: -.22 },
-  );
+  // Festoon string light anchored cleanly between the two upper Nordic stone buildings (no floating wires over open air)
+  s.garlands.push({ x: 0, z: 35, w: 77, yaw: 0 });
   // Dark winter Scandinavian cobblestone street & harbor square paving
   s.plates.push(
     { x: 0, z: 38, w: 62, d: 38, kind: 'pave', h: .04 },
@@ -582,10 +591,12 @@ function buildOsloKink(s, p) {
     { x: 0, z: -46, w: 96, d: 14, kind: 'asphalt', h: .02 },
   );
   s.cars.push({ x: -24, z: -44, yaw: Q90 }, { x: 18, z: -44, yaw: -Q90, van: true });
-  // 360° Scandinavian neoclassical apartment blocks enclosing the hillside & harbor square
-  const hTown = () => 12 + rnd() * 5, hMid = () => 14 + rnd() * 6, hFar = () => 15 + rnd() * 7;
-  H.enclose(rnd, { x0: -38, x1: 38, z0: -54, z1: 58 }, hTown, hMid, hFar, { w0: 15, d0: 14, streetGap: 14, props: { sideGable: true } });
-  H.perimeterDress(rnd, { x0: -36, x1: 36, z0: -36, z1: 54 }, 18, .46);
+  // Real Oslo winter hillside stairs: open snow-covered embankments & winter trees flanking the kinked stairs, with just 2 spaced Nordic stone apartment buildings along the upper street
+  s.blocks.push(
+    { x: -46, z: 34, w: 15, d: 22, h: 13.5, row: 0, yaw: 0, face: 1, sideGable: true },
+    { x: 46, z: 36, w: 15, d: 20, h: 12.8, row: 0, yaw: 0, face: -1, sideGable: true },
+  );
+  H.perimeterDress(rnd, { x0: -36, x1: 36, z0: -36, z1: 54 }, 20, .72);
 
   s.spots = [
     { name: 'Oslo Double-Kink Rail', ...topRamp(0) },
@@ -635,10 +646,15 @@ function buildShibuyaBattleship(s, p) {
     { x: -24, z: -38, yaw: Q90, taxi: true }, { x: -12, z: -38, yaw: Q90, van: true },
     { x: 18, z: -38, yaw: -Q90 }, { x: 28, z: -38, yaw: -Q90, van: true },
   );
-  // 360° Dense neon Tokyo commercial skyline enclosing all 4 sides of the plaza!
-  const hMain = () => 18 + rnd() ** 1.4 * 26, hMid = () => 28 + rnd() * 34, hFar = () => 36 + rnd() * 48;
-  H.enclose(rnd, { x0: -44, x1: 44, z0: -46, z1: 60 }, hMain, hMid, hFar, { w0: 17, d0: 14, streetGap: 14 });
-  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -40, z1: 56 }, 18, .48);
+  // Real Shibuya deck & stair plaza: overhead skywalk, Shibuya 109 tower, and 5 varied-height spaced Tokyo buildings with open intersection street gaps
+  s.blocks.push(
+    { x: -50, z: 32, w: 17, d: 22, h: 32, row: 0, yaw: 0, face: 1 },
+    { x: 50, z: 34, w: 17, d: 22, h: 26, row: 0, yaw: 0, face: -1 },
+    { x: 50, z: -12, w: 17, d: 20, h: 36, row: 0, yaw: 0, face: -1 },
+    { x: -18, z: 66, w: 18, d: 20, h: 38, row: 0, yaw: Q90, face: -1 },
+    { x: 24, z: 66, w: 18, d: 20, h: 28, row: 0, yaw: Q90, face: -1 },
+  );
+  H.perimeterDress(rnd, { x0: -42, x1: 42, z0: -40, z1: 54 }, 22, .48);
 
   s.spots = [
     { name: 'Battleship Hubba', ...topRamp(1.2) },
@@ -678,10 +694,8 @@ function buildQuebecBridge(s, p) {
   H.stall(18, -6, 9, 0);
 
   // Warm Old Quebec festoon string lights crisscrossing the historic square
-  s.garlands.push(
-    { x: 0, z: 30, w: 42, yaw: 0 }, { x: 0, z: 6, w: 44, yaw: .18 },
-    { x: 0, z: -14, w: 48, yaw: -.2 }, { x: 0, z: -28, w: 48, yaw: .15 },
-  );
+  // Historic winter festoon string light anchored along the upper stone townhouse lane
+  s.garlands.push({ x: 0, z: 52, w: 42, yaw: 0 });
   // Historic Old Quebec winter cobblestone terraces & iron rampart fencing
   s.plates.push(
     { x: 0, z: 36, w: 56, d: 36, kind: 'pave', h: .04 },
@@ -691,10 +705,13 @@ function buildQuebecBridge(s, p) {
     { x: -14, z: 15, len: 14, yaw: Q90, kind: 'iron', h: 1.4 },
     { x: 14, z: 15, len: 14, yaw: Q90, kind: 'iron', h: 1.4 },
   );
-  // 360° 17th-century Old Quebec cut-stone townhouses with verdigris-copper pitched roofs
-  const hTown = () => 10.5 + rnd() * 4.5, hMid = () => 12 + rnd() * 5, hFar = () => 14 + rnd() * 6;
-  H.enclose(rnd, { x0: -36, x1: 36, z0: -44, z1: 56 }, hTown, hMid, hFar, { w0: 15, d0: 13, streetGap: 12 });
-  H.perimeterDress(rnd, { x0: -34, x1: 34, z0: -38, z1: 52 }, 17, .42);
+  // Real Old Quebec cliff rampart: Château Frontenac on the west cliff, 3 historic stone townhouses hugging the upper lane, and open St. Lawrence winter valley to the east/south
+  s.blocks.push(
+    { x: -44, z: 36, w: 14, d: 18, h: 11.5, row: 0, yaw: 0, face: 1 },
+    { x: -20, z: 60, w: 14, d: 16, h: 12.2, row: 0, yaw: Q90, face: -1 },
+    { x: 22, z: 60, w: 14, d: 16, h: 11.0, row: 0, yaw: Q90, face: -1 },
+  );
+  H.perimeterDress(rnd, { x0: -34, x1: 34, z0: -38, z1: 50 }, 22, .52);
 
   // Dedicated secondary drop-ins on the upper terrace for the Old-Town Stairset & Bistro Roof!
   const stRamp = H.dropIn(-12, 40, 0, { h: 3.4, len: 14, w: 4.2, deck: 3.5 });
@@ -784,18 +801,60 @@ function dressSnowLandings(s) {
   }
 }
 
+// Build realistic street-snowboarding night lighting (portable halogen tripod work-lights raking across the signature stairs/landing + warm amber perimeter streetlights) and crew props.
+function buildSpotLights(s, night) {
+  const sp0 = s.spots[0] || { x: 0, z: 32, h: 0 };
+  const fx = Math.sin(sp0.h || 0), fz = -Math.cos(sp0.h || 0);
+  const rx = -fz, rz = fx;
+  // Crew touches (snow shovel stuck in snowbank + filmer standing cleanly off to the side of the landing)
+  s.crew.push(
+    { kind: 'shovel', x: +(sp0.x + rx * 4.2 + fx * 15).toFixed(1), z: +(sp0.z + rz * 4.2 + fz * 15).toFixed(1), yaw: .4 },
+    { kind: 'filmer', x: +(rx * 11.5 - fx * 4).toFixed(1), z: +(rz * 11.5 - fz * 4).toFixed(1), yaw: Math.atan2(-rx, rz) },
+  );
+  if (!night) return;
+  // 3 blazing portable halogen/LED generator tripod work-lights raking across the main stairs/rail, landing snowpad, and run-in!
+  const cool = [18.5, 19.2, 21.0], neutral = [17.5, 17.0, 15.8], amber = [9.2, 4.6, 1.5];
+  const safeSpot = (x, z, dx, dz) => {
+    const blocked = (px, pz) => s.features.some(f => {
+      if (f.t === 'snowpad') return false;
+      const c = Math.cos(f.r || 0), sn = Math.sin(f.r || 0);
+      const u = (px - f.x) * c + (pz - f.z) * sn, v = (px - f.x) * sn - (pz - f.z) * c;
+      const hw = ((f.p?.w || 2) * .5) + 2.4, len = (f.p?.len || 10) + (f.p?.deck || 0) + 2.2;
+      return Math.abs(u) < hw && v > -2.4 && v < len;
+    });
+    for (let k = 0; k < 5; k++) {
+      const px = x + dx * k * 2.5, pz = z + dz * k * 2.5;
+      if (!blocked(px, pz)) return [+px.toFixed(1), +pz.toFixed(1)];
+    }
+    return [+x.toFixed(1), +z.toFixed(1)];
+  };
+  const [f1x, f1z] = safeSpot(rx * 10.5 + fx * 2, rz * 10.5 + fz * 2, rx, rz);
+  const [f2x, f2z] = safeSpot(-rx * 11.5 - fx * 9, -rz * 11.5 - fz * 9, -rx, -rz);
+  const [f3x, f3z] = safeSpot(sp0.x + rx * 9.0 + fx * 12, sp0.z + rz * 9.0 + fz * 12, rx, rz);
+  s.lights.push(
+    { kind: 'flood', x: f1x, z: f1z, h: 3.5, r: 25, col: cool,    yaw: Math.atan2(-rx, rz) },
+    { kind: 'flood', x: f2x, z: f2z, h: 3.6, r: 27, col: neutral, yaw: Math.atan2(rx, -rz) },
+    { kind: 'flood', x: f3x, z: f3z, h: 3.4, r: 23, col: cool,    yaw: Math.atan2(-rx, rz) },
+    // 3 distant warm sodium streetlights for urban background depth
+    { kind: 'pole', x: -30, z: 26,  h: 6.2, r: 30, col: amber },
+    { kind: 'pole', x: 30,  z: 24,  h: 6.2, r: 30, col: amber },
+    { kind: 'pole', x: 0,   z: -32, h: 6.2, r: 32, col: amber },
+  );
+}
+
 export function parkSpec(p, night = !!p.night) {
   const loc = key(p, night);
   const s = {
     v: 1, id: 'park-' + p.id, park: p.id, theme: p.theme, street: p.street, name: p.name,
     base: { type: 'gen', loc, seed: p.seed, spot: true, elev: p.elev ?? 30, horizon: p.horizon || 'flat-city', terraces: [], steep: 0, grade: 0, bumps: 0, bowl: 0 },
     rough: 0, powder: .22, ice: .03, groom: { width: 0, smooth: 2 }, trees: { density: 0 },
-    env: { hour: night ? 22 : 11, night, cloud: night ? .82 : .58, haze: night ? 2.6 : 1.8, snow: night ? .48 : .22, wind: 1.2, seed: p.seed / 100 },
+    env: { hour: night ? 22 : 15.2, night, cloud: night ? .12 : .34, haze: night ? .60 : 1.0, snow: night ? .08 : .06, wind: 1.0, seed: p.seed / 100 },
     spawn: { x: 0, z: 42, h: 0 }, menuSpot: { x: 8, z: -6, h: -.5 }, features: [],
     blocks: [], crossings: [], posts: [], tracks: [], skywalks: [], arches: [], garlands: [], landmarks: [],
-    plates: [], fences: [], cars: [], sidewalk: [], spots: []
+    plates: [], fences: [], cars: [], sidewalk: [], spots: [], lights: [], crew: []
   };
   BUILDERS[p.id](s, p);
   dressSnowLandings(s);
+  buildSpotLights(s, night);
   return s;
 }

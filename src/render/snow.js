@@ -154,7 +154,23 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
   c += sunC*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
   // skylight. Deep inside a hole the light has come a long way through ice and has lost its red
-  if (uStreet.x > 0.) {
+  if (uSpotN > .5) {
+    // Famous spots at night: deep dark winter ambient outside the beams, lit by crisp generator floodlights & warm amber perimeter lamps.
+    amb *= vec3(.16, .21, .34);
+    vec3 Nr = normalize(mix(N, G, .42));
+    for (int i = 0; i < 6; i++) {
+      if (float(i) >= uSpotN) break;
+      vec4 lp = uSpotP[i], lc = uSpotC[i];
+      vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
+      if (r2 > 1.65) continue;
+      L *= inversesqrt(max(d2, .01));
+      float att = (1. / (2.2 + d2 * .14)) * smoothstep(1.65, .08, r2);
+      float nl2 = dot(Nr, L), nm2 = smoothstep(-.14, .18, dot(Nm, L));
+      vec3 H2 = normalize(V + L); float nh2 = sat(dot(normalize(mix(N, G, .55)), H2)), fr2 = .02 + .98 * pow(1. - sat(dot(V, H2)), 5.);
+      float relief2 = 1. + (s.grain - .5) * .65 * smoothstep(22., 3., d);
+      c += lc.rgb * att * (alb / PI * sat((nl2 + .12) / 1.12) * nm2 * relief2 + fr2 * D_ggx(nh2, mix(.38, .15, hd)) * mix(.18, .28, hd) * sat(nl2 * 4.)) * s.ao;
+    }
+  } else if (uStreet.x > 0.) {
     vec2 lane = vec2(abs(P.x) - (uStreet.x - 3.), mod(P.z + 12., 24.) - 12.);
     // Foot traffic compacts the powder along both curbs. Pools of amber light break up the blue snow.
     float path = smoothstep(2.4,.2,abs(lane.x-1.)) * smoothstep(0.,.56,textureLod(uNoise, P.xz*.022, 0.).r);
@@ -171,5 +187,5 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
     c += vec3(1.,.56,.26)*exp(-dot(lane,lane)*.07)*mix(.46,.105,uStreet.y)*alb*s.ao;
   }
   if (uStreet.z > .5) amb += ringLight(P);
-  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.24 + .22*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao; return c; }
+  c += amb*alb*mix(vec3(1.), vec3(.80, .92, 1.03), sat(s.dep*4. - .25))*s.ao*(1. + (s.grain - .5)*(.24 + .22*uCloud)*smoothstep(16., 3., d)); vec3 r = reflect(-V, N); float ed = pow(1. - max(dot(N, V), .16), 5.); c += skyLod(vec3(r.x, abs(r.y), r.z), mix(6., 3., hd))*(mix(.03, .42, hd)*ed + .04*hd)*s.ao*(uSpotN > .5 ? .22 : 1.); return c; }
 `;
