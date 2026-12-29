@@ -10,7 +10,7 @@ const HF = `uniform bool uCity; uniform highp sampler2D uComp, uMidH; uniform sa
 
 export class Field {
   constructor(renderer) {
-    this.r = renderer; this.frame = 0; this.strip = 0; const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+    this.r = renderer; this.frame = 0; this.round = 0; this.strip = 0; /* frame: how far the average has settled, held back while the weather moves. round: which rays are next. It only ever counts up, or the same few would be traced for ever and their noise would stay in the shade */ const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
     this.sum = rt(FW, FH, { ...o, count: 3 }); this.sv = rt(FW, FH); this.atlas = rt(FW * 2, FH * 2); G.uGI.value = this.atlas.texture;
     this.comp = new Float32Array(FW * FH); this.compTex = new THREE.DataTexture(this.comp, FW, FH, THREE.RedFormat, THREE.FloatType); this.compTex.internalFormat = 'R32F'; this.compTex.minFilter = this.compTex.magFilter = THREE.LinearFilter; this.compTex.needsUpdate = true;
     this.tree = new Uint8Array(FW * FH * 4); this.treeTex = new THREE.DataTexture(this.tree, FW, FH, THREE.RGBAFormat, THREE.UnsignedByteType); this.treeTex.minFilter = this.treeTex.magFilter = THREE.LinearFilter; this.treeTex.needsUpdate = true;
@@ -70,13 +70,13 @@ export class Field {
   relight(mid) { this.compTex.needsUpdate = true; const a = this.svPass.uniforms.uArea.value; a.set(1024, 2048, .35, 2.2); pass(this.r, this.svPass, this.sv); if (mid) { a.set(8192, 8192, 4, 10); pass(this.r, this.svPass, mid); } this.frame = mid ? 0 : Math.min(this.frame, 4); this.strip = 0; }
   // part `i` of `n` of one more round of rays
   trace(i, n) {
-    const r = this.r, u = this.giPass, ac = r.autoClear, y = Math.round(i * FH / n), h = Math.round((i + 1) * FH / n) - y, f = this.frame; u.uniforms.uFrame.value = f % 4096; u.blendAlpha = 1 / (f < 16 ? Math.min(f, 5) + 1 : f - 12); r.autoClear = false; const S = this.sum, A = this.atlas;
+    const r = this.r, u = this.giPass, ac = r.autoClear, y = Math.round(i * FH / n), h = Math.round((i + 1) * FH / n) - y, f = this.frame; u.uniforms.uFrame.value = this.round % 4096; u.blendAlpha = 1 / (f < 16 ? Math.min(f, 5) + 1 : f - 12); r.autoClear = false; const S = this.sum, A = this.atlas;
     S.scissor.set(0, y, FW, h); S.scissorTest = A.scissorTest = true; pass(r, u, S); for (const m of this.quad) { A.scissor.set(m.at[0], m.at[1] + y, FW, h); pass(r, m, A); } r.autoClear = ac;
   }
   // whole rounds while the picture is still settling, then a strip a frame; `rest` strips to a round. Once it has settled it costs nothing, unless the weather is moving
   update(per, live, rest = 3, max = 150) {
-    if (this.frame < 24) { for (let k = 0; k < per; k++) { this.trace(0, 1); this.frame++; } return; } if (live) this.frame = Math.min(this.frame, 36); else if (this.frame >= max) return;
+    if (this.frame < 24) { for (let k = 0; k < per; k++) { this.trace(0, 1); this.frame++; this.round++; } return; } if (live) this.frame = Math.min(this.frame, rest > 11 ? 36 : 76); /* where a round is quick, more of them are averaged */ else if (this.frame >= max) return;
     if (rest > 11) { if ((this.tick = (this.tick || 0) + 1) % 4) return; rest = Math.round(rest / 4); } // few and wide costs less than many and narrow
-    this.trace(this.strip, rest); if (++this.strip >= rest) { this.strip = 0; this.frame++; }
+    this.trace(this.strip, rest); if (++this.strip >= rest) { this.strip = 0; this.frame++; this.round++; }
   }
 }
