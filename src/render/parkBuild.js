@@ -87,11 +87,14 @@ export function buildProps(g, list, ter) {
     if (t === 'wallride') {
       const run = o.d.geo(p).run, n = 9, at = (i, v, dy = .01) => { const u = lerp(-.8, run, i / n), [x, z] = o.world(u, v); return V(x, G(x, z) + o.d.h(p, { run }, u) + dy, z); };
       if (ter.spec?.street) {
-        // Urban retaining bank: Brooklyn red-brick banks, Tokyo architectural concrete with neon trim, Bergen granite seawall.
-        const pk = ter.spec.theme || ter.spec.base?.urban || ter.spec.park, faceCol = pk === 'brooklyn' ? [.35, .13, .08] : pk === 'tokyo' ? [.38, .40, .44] : [.28, .30, .33];
-        const capCol = pk === 'brooklyn' ? [.42, .41, .39] : pk === 'tokyo' ? [.56, .58, .62] : [.34, .36, .39];
+        // Urban retaining bank matched to each famous spot's regional masonry.
+        const pk = ter.spec.theme || ter.spec.base?.urban || ter.spec.park;
+        const bricky = pk === 'brooklyn' || pk === 'manhattan-bridge' || pk === 'sf-emb' || pk === 'socal-school' || pk === 'carlsbad-campus';
+        const bright = pk === 'tokyo' || pk === 'tokyo-shibuya' || pk === 'artdeco-school' || pk === 'barcelona-macba' || pk === 'philly-civic';
+        const faceCol = bricky ? [.36, .14, .085] : bright ? [.48, .49, .52] : [.28, .30, .33];
+        const capCol = bricky ? [.46, .44, .42] : bright ? [.62, .63, .66] : [.36, .38, .41];
         const back = (v, u, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); };
-        g.pen(K.stone);
+        g.pen(bricky || bright ? K.frame : K.stone);
         for (let i = 0; i < n; i++) g.quad(at(i, 0), at(i, p.len), at(i + 1, p.len), at(i + 1, 0), i === n - 1 ? capCol : faceCol, [.75, 0]);
         // Solid masonry retaining back & end walls
         const backU = run + .9;
@@ -105,7 +108,7 @@ export function buildProps(g, list, ter) {
           }
         }
         g.pen(K.rail); g.tube([at(n, 0, -.02), at(n, p.len, -.02)], .048, STEEL, [.32, .85], 12);
-        if (pk === 'tokyo') { g.pen(K.neon); g.tube([at(n, 0, -.26), at(n, p.len, -.26)], .035, [.04, .74, 1], [.4, 0], 6); }
+        if (pk === 'tokyo' || pk === 'tokyo-shibuya') { g.pen(K.neon); g.tube([at(n, 0, -.26), at(n, p.len, -.26)], .035, [.04, .74, 1], [.4, 0], 6); }
         for (let v = .5; v < p.len; v += 2.2) { const [x, z] = o.world(backU + .2, v); heap(x, z, .55, .14); }
         g.pen();
       } else {

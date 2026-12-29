@@ -2,16 +2,16 @@
 import { rng, lerp } from './util.js';
 
 export const PARKS = [
-  { id: 'el-toro', name: 'El Toro 20-Stair', line: 'Lake Forest, CA', note: 'The legendary 20-stair with three black handrails and brick hubbas, flowing through a snow-covered SoCal campus.', seed: 41, night: false, street: 16, pitch: 10, theme: 'brooklyn' },
-  { id: 'brooklyn-banks', name: 'Brooklyn Banks', line: 'New York, NY', note: 'Sweeping red-brick banks under the vaulted Brooklyn Bridge arches, plus the 9-stair, wall-to-rail and Small Banks.', seed: 72, night: false, street: 18, pitch: 10, theme: 'brooklyn' },
-  { id: 'love-park', name: 'LOVE Park', line: 'Philadelphia, PA', note: 'Launch the LOVE Fountain Gap over frozen blue ice, grind sweeping granite fountain ledges and link the 4-block steps.', seed: 53, night: false, street: 20, pitch: 9.5, theme: 'brooklyn' },
-  { id: 'macba', name: 'MACBA Plaza', line: 'Barcelona', note: 'Session the long low white-granite Big Ledge and MACBA 4-Block drop beside the bright modernist museum facade.', seed: 64, night: false, street: 22, pitch: 9, theme: 'bergen' },
-  { id: 'hollywood-high', name: 'Hollywood High 16', line: 'Los Angeles, CA', note: 'Hit the iconic 16-stair handrails and wide square concrete hubbas, then link the 12-stair and campus quad.', seed: 85, night: false, street: 16, pitch: 10, theme: 'brooklyn' },
-  { id: 'carlsbad', name: 'Carlsbad Gap', line: 'Carlsbad, CA', note: 'Clear the classic wide 11-stair sidewalk gap between brick campus walls, or grind the flanking handrail and brick hubbas.', seed: 91, night: false, street: 16, pitch: 10, theme: 'brooklyn' },
-  { id: 'emb', name: 'Embarcadero (EMB)', line: 'San Francisco, CA', note: 'Link the stacked brick-and-concrete EMB manual blocks, Gonz Gap, C-Block ledge and 7-stair waterfront plaza.', seed: 37, night: false, street: 20, pitch: 9.5, theme: 'brooklyn' },
-  { id: 'oslo-kink', name: 'Oslo Double-Kink', line: 'Oslo / Helsinki', note: 'Drop into a 3-flight Nordic granite staircase with a continuous double-kink iron handrail, painted gables and harbor quay.', seed: 21, night: true, street: 16, pitch: 11, theme: 'bergen' },
-  { id: 'shibuya-battleship', name: 'Shibuya Battleship', line: 'Tokyo', note: 'Grind the brutalist concrete Battleship double-kink beside the neon metro stairset, Shibuya C-Rail and Yokocho alley.', seed: 48, night: true, street: 20, pitch: 10, theme: 'tokyo' },
-  { id: 'quebec-bridge', name: 'Quebec Bridge', line: 'Quebec City', note: 'Slide an arched stone footbridge rainbow rail into a steep brick wallride-to-downrail and festoon-lit old-town kinks.', seed: 29, night: true, street: 14, pitch: 11, theme: 'bergen' },
+  { id: 'el-toro', name: 'El Toro 20-Stair', line: 'Lake Forest, CA', note: 'The legendary 20-stair with three black handrails and brick hubbas, flowing through a snow-covered SoCal campus.', seed: 41, night: false, street: 16, pitch: 10, theme: 'socal-school' },
+  { id: 'brooklyn-banks', name: 'Brooklyn Banks', line: 'New York, NY', note: 'Sweeping red-brick banks under the vaulted Brooklyn Bridge arches, plus the 9-stair, wall-to-rail and Small Banks.', seed: 72, night: false, street: 18, pitch: 10, theme: 'manhattan-bridge' },
+  { id: 'love-park', name: 'LOVE Park', line: 'Philadelphia, PA', note: 'Launch the LOVE Fountain Gap over frozen blue ice, grind sweeping granite fountain ledges and link the 4-block steps.', seed: 53, night: false, street: 20, pitch: 9.5, theme: 'philly-civic' },
+  { id: 'macba', name: 'MACBA Plaza', line: 'Barcelona', note: 'Session the long low white-granite Big Ledge and MACBA 4-Block drop beside the bright modernist museum facade.', seed: 64, night: false, street: 22, pitch: 9, theme: 'barcelona-macba' },
+  { id: 'hollywood-high', name: 'Hollywood High 16', line: 'Los Angeles, CA', note: 'Hit the iconic 16-stair handrails and wide square concrete hubbas, then link the 12-stair and campus quad.', seed: 85, night: false, street: 16, pitch: 10, theme: 'artdeco-school' },
+  { id: 'carlsbad', name: 'Carlsbad Gap', line: 'Carlsbad, CA', note: 'Clear the classic wide 11-stair sidewalk gap between brick campus walls, or grind the flanking handrail and brick hubbas.', seed: 91, night: false, street: 16, pitch: 10, theme: 'carlsbad-campus' },
+  { id: 'emb', name: 'Embarcadero (EMB)', line: 'San Francisco, CA', note: 'Link the stacked brick-and-concrete EMB manual blocks, Gonz Gap, C-Block ledge and 7-stair waterfront plaza.', seed: 37, night: false, street: 20, pitch: 9.5, theme: 'sf-emb' },
+  { id: 'oslo-kink', name: 'Oslo Double-Kink', line: 'Oslo / Helsinki', note: 'Drop into a 3-flight Nordic granite staircase with a continuous double-kink iron handrail, painted gables and harbor quay.', seed: 21, night: true, street: 16, pitch: 11, theme: 'oslo-nordic' },
+  { id: 'shibuya-battleship', name: 'Shibuya Battleship', line: 'Tokyo', note: 'Grind the brutalist concrete Battleship double-kink beside the neon metro stairset, Shibuya C-Rail and Yokocho alley.', seed: 48, night: true, street: 20, pitch: 10, theme: 'tokyo-shibuya' },
+  { id: 'quebec-bridge', name: 'Quebec Bridge', line: 'Quebec City', note: 'Slide an arched stone footbridge rainbow rail into a steep brick wallride-to-downrail and festoon-lit old-town kinks.', seed: 29, night: true, street: 14, pitch: 11, theme: 'quebec-old' },
 ];
 const key = (p, night) => 'park-' + p.id + (night ? '-night' : '-day');
 export const parkKeys = new Map(PARKS.flatMap(p => [false, true].map(night => [key(p, night), { p, night }])));
@@ -126,13 +126,14 @@ function spotHelpers(s, p) {
 
 function addSidewalk(s, rnd, halfAt) {
   s.sidewalk = [];
-  for (const side of [-1, 1]) for (let z = 974; z > -860; z -= 18 + rnd() * 10) {
+  const cali = s.theme === 'socal-school' || s.theme === 'artdeco-school' || s.theme === 'carlsbad-campus' || s.theme === 'sf-emb';
+  for (const side of [-1, 1]) for (let z = 974; z > -860; z -= (cali ? 15 : 18) + rnd() * (cali ? 7 : 10)) {
     const hw = halfAt(z), x = (hw - 1.45) * side;
     if (s.posts.some(([u, v]) => Math.abs(x - u) < 1.5 && Math.abs(z - v) < 2.6)) continue;
     if (s.features.some(f => Math.abs(f.x - x) < 3.6 && z < f.z + 6 && z > f.z - (f.p.len || 12) - 5)) continue;
     if (s.blocks.some(b => Math.abs(b.x - x) < b.w / 2 + 1.2 && Math.abs(b.z - z) < b.d / 2 + 1.2)) continue;
     if (!s.blocks.some(b => b.row < 2 && Math.abs(b.z - z) < b.d * .55 && Math.abs(Math.abs(b.x - x) - b.w / 2) < 5)) continue;
-    const tree = rnd() < .52;
+    const tree = rnd() < (cali ? .74 : .52);
     s.sidewalk.push({ x, z, tree, side });
     if (tree) s.posts.push([x, z, 3, .37, 'planter']);
   }
@@ -141,7 +142,7 @@ function addSidewalk(s, rnd, halfAt) {
 // ------------------------------------------------------------------ 1. EL TORO 20-STAIR
 function buildElToro(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hSchool = () => 9 + rnd() * 5, hBack = () => 12 + rnd() * 8;
+  const hSchool = () => 6.8 + rnd() * 2.8, hBack = () => 8.5 + rnd() * 3.8;
   const zones = [
     { top: 992, bot: 850, hw: 24, gap: 20 },
     { top: 850, bot: 690, hw: 28, gap: 22 },
@@ -155,8 +156,7 @@ function buildElToro(s, p) {
     { top: -510, bot: -700, hw: 28, gap: 22 },
     { top: -700, bot: -900, hw: 24, gap: 20 },
   ];
-  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 18, d0: 16 });
-  s.crossings.push(860, 540, 198, -140, -500);
+  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 16, d0: 22 });
 
   // Main feature right from spawn: El Toro 20-Stair!
   H.elToro(0, 944);
@@ -205,7 +205,9 @@ function buildBrooklynBanks(s, p) {
     zones.push({ top: z, bot: z - 140, hw: i % 2 === 0 ? 22 : 30, gap: 20, yard: i % 2 === 1 });
   }
   H.frameDistrict(rnd, zones, hLoft, hWare, { w0: 20, d0: 18 });
-  // Monumental vaulted Brooklyn Bridge brick arches right over Big Banks!
+  // Monumental vaulted Brooklyn Bridge brick arches & iconic granite suspension tower over Big Banks!
+  s.landmarks.push({ kind: 'bridgeTower', x: -34, z: 922 });
+  s.landmarks.push({ kind: 'bridgeTower', x: 34, z: 644 });
   for (const az of [948, 904, 860, 670, 626, 390, 346, 110, -170, -450]) {
     s.landmarks.push({ kind: 'bridgeArches', x: 0, z: az, w: 26 });
   }
@@ -258,8 +260,11 @@ function buildLovePark(s, p) {
   for (let z = 992, i = 0; z > -900; z -= 148, i++) {
     zones.push({ top: z, bot: z - 148, hw: i % 2 === 0 ? 28 : 22, gap: 22 });
   }
-  H.frameDistrict(rnd, zones, hCity, hBack, { w0: 20, d0: 18 });
-  s.crossings.push(836, 540, 244, -52, -348, -644);
+  H.frameDistrict(rnd, zones, hCity, hBack, { w0: 20, d0: 20 });
+  // Iconic red LOVE sculpture & Philadelphia City Hall clocktower flanking JFK Plaza!
+  s.landmarks.push({ kind: 'loveStatue', x: -16.5, z: 944 });
+  s.landmarks.push({ kind: 'phillyHall', x: 38, z: 860 });
+  s.landmarks.push({ kind: 'loveStatue', x: 16.5, z: 642 });
 
   // Opening right at spawn: LOVE Park Frozen Fountain Gap + sweeping granite ledges!
   H.lip(0, 956, 1.85, 31, 5.8);
@@ -304,15 +309,15 @@ function buildLovePark(s, p) {
 // ------------------------------------------------------------------ 4. MACBA PLAZA
 function buildMacba(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hOld = () => 9 + rnd() * 5, hBack = () => 11 + rnd() * 6;
+  const hOld = () => 13 + rnd() * 5, hBack = () => 15 + rnd() * 6;
   const zones = [];
   for (let z = 992, i = 0; z > -900; z -= 136, i++) {
-    zones.push({ top: z, bot: z - 136, hw: i % 2 === 0 ? 28 : 22, gap: 18, sideGable: i % 2 === 1 });
+    zones.push({ top: z, bot: z - 136, hw: i % 2 === 0 ? 28 : 22, gap: 18 });
   }
-  H.frameDistrict(rnd, zones, hOld, hBack, { w0: 16, d0: 14 });
+  H.frameDistrict(rnd, zones, hOld, hBack, { w0: 18, d0: 15 });
   for (let z = 948; z > -860; z -= 272) {
     s.landmarks.push({ kind: 'macbaMuseum', x: 26, z });
-    for (const gz of [z + 24, z - 12]) s.garlands.push({ x: 0, z: gz, w: 50 });
+    s.landmarks.push({ kind: 'conventArch', x: -27, z: z - 10 });
   }
 
   // Opening right at spawn: MACBA Big Ledge + MACBA 4-Block + Museum Flat-Bar!
@@ -350,13 +355,12 @@ function buildMacba(s, p) {
 // ------------------------------------------------------------------ 5. HOLLYWOOD HIGH 16
 function buildHollywoodHigh(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hSchool = () => 10 + rnd() * 6, hBack = () => 14 + rnd() * 10;
+  const hSchool = () => 9.5 + rnd() * 3.5, hBack = () => 12 + rnd() * 6;
   const zones = [];
   for (let z = 992, i = 0; z > -900; z -= 142, i++) {
     zones.push({ top: z, bot: z - 142, hw: i % 2 === 0 ? 24 : 28, gap: 20 });
   }
-  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 18, d0: 16 });
-  s.crossings.push(842, 558, 274, -10, -294, -578);
+  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 18, d0: 20 });
 
   // Opening right at spawn: Hollywood High 16-Stair (twin handrails + twin chunky square concrete hubbas!)
   H.hollywood16(0, 946);
@@ -400,13 +404,12 @@ function buildHollywoodHigh(s, p) {
 // ------------------------------------------------------------------ 6. CARLSBAD GAP
 function buildCarlsbad(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hSchool = () => 8 + rnd() * 5, hBack = () => 11 + rnd() * 7;
+  const hSchool = () => 5.8 + rnd() * 2.2, hBack = () => 7 + rnd() * 3;
   const zones = [];
   for (let z = 992, i = 0; z > -900; z -= 142, i++) {
-    zones.push({ top: z, bot: z - 142, hw: i % 2 === 0 ? 24 : 28, gap: 20 });
+    zones.push({ top: z, bot: z - 142, hw: i % 2 === 0 ? 24 : 28, gap: 24 });
   }
-  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 18, d0: 16 });
-  s.crossings.push(842, 558, 274, -10, -294, -578);
+  H.frameDistrict(rnd, zones, hSchool, hBack, { w0: 16, d0: 22 });
 
   // Opening right at spawn: The legendary Carlsbad Gap (wide 11-stair sidewalk gap between tan-brick walls!)
   H.carlsbadGap(0, 944);
@@ -442,13 +445,17 @@ function buildCarlsbad(s, p) {
 // ------------------------------------------------------------------ 7. EMBARCADERO (EMB)
 function buildEmb(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hPlaza = () => 16 + rnd() * 22, hBack = () => 24 + rnd() * 34;
+  const hPlaza = () => 22 + rnd() * 30, hBack = () => 34 + rnd() * 44;
   const zones = [];
   for (let z = 992, i = 0; z > -900; z -= 144, i++) {
     zones.push({ top: z, bot: z - 144, hw: i % 2 === 0 ? 26 : 22, gap: 20 });
   }
-  H.frameDistrict(rnd, zones, hPlaza, hBack, { w0: 20, d0: 18 });
-  s.crossings.push(840, 552, 264, -24, -312, -600);
+  H.frameDistrict(rnd, zones, hPlaza, hBack, { w0: 20, d0: 20 });
+  // San Francisco Embarcadero landmarks: Vaillancourt concrete fountain, Ferry Building clocktower & Transamerica Pyramid!
+  s.landmarks.push({ kind: 'vaillancourt', x: -19.5, z: 940 });
+  s.landmarks.push({ kind: 'ferryTower', x: 34, z: 890 });
+  s.landmarks.push({ kind: 'sfPyramid', x: -46, z: 830 });
+  s.landmarks.push({ kind: 'vaillancourt', x: 19.5, z: 654 });
 
   // Opening right at spawn: 3-tier EMB brick-and-concrete blocks + Gonz Gap + C-Block + 7-Stair!
   H.embBlocks(0, 958);
@@ -486,12 +493,12 @@ function buildEmb(s, p) {
 // ------------------------------------------------------------------ 8. OSLO DOUBLE-KINK
 function buildOsloKink(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hTown = () => 7 + rnd() * 5, hBack = () => 9 + rnd() * 6;
+  const hTown = () => 11 + rnd() * 5, hBack = () => 13 + rnd() * 6;
   const zones = [];
   for (let z = 992, i = 0; z > -900; z -= 130, i++) {
-    zones.push({ top: z, bot: z - 130, hw: i % 2 === 0 ? 20 : 24, gap: 18, sideGable: i % 2 === 1, wharf: i % 3 === 2 });
+    zones.push({ top: z, bot: z - 130, hw: i % 2 === 0 ? 20 : 24, gap: 18, sideGable: i % 2 === 1 });
   }
-  H.frameDistrict(rnd, zones, hTown, hBack, { w0: 15, d0: 11 });
+  H.frameDistrict(rnd, zones, hTown, hBack, { w0: 16, d0: 13 });
   for (let z = 964; z > -860; z -= 65) s.garlands.push({ x: 0, z, w: 38 });
 
   // Opening right at spawn: Iconic Nordic 3-Flight Stone Hillside Staircase with Double-Kink Iron Handrail!
@@ -537,6 +544,8 @@ function buildShibuyaBattleship(s, p) {
   }
   H.frameDistrict(rnd, zones, hMain, hBack, { w0: 18, d0: 14 });
   for (let z = 924; z > -840; z -= 136) s.skywalks.push({ z, x: 0, span: 28 });
+  s.landmarks.push({ kind: 'shibuya109', x: -34, z: 912 });
+  s.landmarks.push({ kind: 'shibuya109', x: 34, z: 640 });
   for (let z = 846, i = 0; z > -860; z -= 272, i++) {
     s.arches.push({ x: i % 2 ? 12 : -12, z, w: 18, col: i % 6 });
     s.crossings.push(z + 10);
@@ -578,12 +587,14 @@ function buildShibuyaBattleship(s, p) {
 // ------------------------------------------------------------------ 10. QUEBEC BRIDGE
 function buildQuebecBridge(s, p) {
   const rnd = rng(p.seed), H = spotHelpers(s, p);
-  const hTown = () => 8 + rnd() * 5.5, hBack = () => 10 + rnd() * 6.5;
+  const hTown = () => 10 + rnd() * 4.5, hBack = () => 12 + rnd() * 6;
   const zones = [];
   for (let z = 992, i = 0; z > -900; z -= 130, i++) {
-    zones.push({ top: z, bot: z - 130, hw: i % 2 === 0 ? 18 : 22, gap: 18, sideGable: i % 2 === 0, wharf: i % 2 === 1 });
+    zones.push({ top: z, bot: z - 130, hw: i % 2 === 0 ? 18 : 22, gap: 18 });
   }
-  H.frameDistrict(rnd, zones, hTown, hBack, { w0: 15, d0: 12 });
+  H.frameDistrict(rnd, zones, hTown, hBack, { w0: 15, d0: 13 });
+  s.landmarks.push({ kind: 'chateauTurret', x: 30, z: 904 });
+  s.landmarks.push({ kind: 'chateauTurret', x: -30, z: 644 });
   for (let z = 964; z > -860; z -= 65) s.garlands.push({ x: 0, z, w: 36 });
 
   // Opening right at spawn: Iconic Arched Stone Footbridge Rainbow -> Stone Wallride-to-Downrail -> Old-Town Kinks!

@@ -121,11 +121,11 @@ export function furniture(S, list = S.T.features) {
           for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .02, iron, [.35, .6], 6, false);
         }
       } else {
-        g.pen(K.stone);
+        g.pen(p.eltoroWall || p.hollywoodHubba ? K.frame : K.stone);
         const n = Math.max(4, Math.round(len));
         for (let i = 0; i < n; i++) {
           const v = len * (i + .5) / n, y = top(v);
-          box(0, y - .68, v, w, 1.04, len / n - .008, wallCol);
+          box(0, y - .68, v, w, 1.04, len / n - .008, wallCol, [.78, 0]);
         }
         g.pen(K.frame);
         box(0, top(len / 2) - .076, len / 2, w + .01, .15, Math.hypot(len, drop), capCol, [.34, .22], 0, Math.atan2(drop, len));
@@ -152,19 +152,18 @@ export function furniture(S, list = S.T.features) {
         for (const k of [-1, 1]) g.tube([P(a, k * (hw - .01), a[1] - .02), P(b, k * (hw - .01), b[1] - .02)], .028, [.62, .64, .67], [.3, .8], 8, false);
       }
     } else if (macba) {
-      // World-famous MACBA crisp white-granite Big Ledge & 4-Block drop!
+      // World-famous MACBA crisp sleek white-granite Big Ledge & 4-Block drop!
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .45;
       const bodyH = Math.max(.5, ym - foot - .04);
-      g.pen(K.stone);
-      box(0, ym - bodyH / 2 - .02, len / 2, w - .04, bodyH, full, macbaStone, [.52, 0], 0, sl);
-      box(0, ym - .05, len / 2, w + .04, .1, full + .04, [.80, .81, .83], [.45, 0], 0, sl);
+      g.pen(K.frame);
+      box(0, ym - bodyH / 2 - .02, len / 2, w - .04, bodyH, full, [.74, .75, .77], [.52, .05], 0, sl);
+      box(0, ym - .05, len / 2, w + .04, .1, full + .04, [.82, .83, .85], [.45, .05], 0, sl);
       if (p.macba4) {
-        // Iconic 4 wide white-granite steps stepped cleanly on the outer side of the 4-block!
         for (let s = 0; s < 4; s++) {
           const sv = (s + .5) * len / 4, sy = top(sv) - .06 - s * .14;
-          box(w / 2 + 1.1, sy - .4, sv, 2.1, .8, len / 4 - .02, macbaStone);
-          g.pen(K.snow); box(w / 2 + 1.1, sy + .01, sv, 2.04, .04, len / 4 - .06, WHITE); g.pen(K.stone);
+          box(w / 2 + 1.1, sy - .4, sv, 2.1, .8, len / 4 - .02, [.76, .77, .79], [.55, .05]);
+          g.pen(K.snow); box(w / 2 + 1.1, sy + .01, sv, 2.04, .04, len / 4 - .06, WHITE); g.pen(K.frame);
         }
       }
       g.pen(K.rail);
@@ -178,12 +177,12 @@ export function furniture(S, list = S.T.features) {
           const sx = -dz / segL, sz = dx / segL;
           const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
           const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
-          g.pen(K.stone);
-          g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.58, .57, .55], [.58, 0]);
+          g.pen(K.frame);
+          g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.64, .63, .60], [.62, 0]);
           for (const k of [-1, 1]) {
             const a0 = P(a, k * hw, a[1] - .012), b0 = P(b, k * hw, b[1] - .012);
             const a1 = P(a, k * (hw - .04), ga), b1 = P(b, k * (hw - .04), gb);
-            if (k > 0) g.quad(a0, b0, b1, a1, brickCol, [.82, 0]); else g.quad(b0, a0, a1, b1, brickCol, [.82, 0]);
+            if (k > 0) g.quad(a0, b0, b1, a1, [.44, .18, .12], [.82, 0]); else g.quad(b0, a0, a1, b1, [.44, .18, .12], [.82, 0]);
           }
           g.pen(K.rail);
           for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .022, [.56, .58, .60], [.35, .6], 6, false);
@@ -192,22 +191,22 @@ export function furniture(S, list = S.T.features) {
         const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
         const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .45;
         const bodyH = Math.max(.45, ym - foot - .12);
-        g.pen(K.stone);
-        box(0, ym - bodyH / 2 - .1, len / 2, w - .16, bodyH, full - .14, brickCol, [.82, 0], 0, sl);
-        box(0, ym - .06, len / 2, w + .04, .12, full + .06, [.58, .57, .55], [.58, 0], 0, sl);
+        g.pen(K.frame);
+        box(0, ym - bodyH / 2 - .1, len / 2, w - .16, bodyH, full - .14, [.44, .18, .12], [.82, 0], 0, sl);
+        box(0, ym - .06, len / 2, w + .04, .12, full + .06, [.64, .63, .60], [.62, 0], 0, sl);
         g.pen(K.rail);
         for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .024, [.56, .58, .60]);
       }
     } else if (loveLedge) {
-      // Classic LOVE Park chunky pale pink-grey Philadelphia granite fountain ledges!
+      // Classic LOVE Park dressed pale pink-grey Philadelphia granite fountain ledges!
       const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
       const segs = Math.max(4, Math.round(len / 2.2));
-      g.pen(K.stone);
+      g.pen(K.frame);
       for (let i = 0; i < segs; i++) {
         const v = len * (i + .5) / segs, y = top(v), fy = groundAt(0, v) - .4, bh = Math.max(.45, y - fy - .12);
-        box(0, fy + bh / 2, v, w - .08, bh, len / segs - .03, loveGranite);
+        box(0, fy + bh / 2, v, w - .08, bh, len / segs - .03, [.60, .56, .54], [.68, 0]);
       }
-      box(0, ym - .065, len / 2, w + .06, .13, full, [.60, .56, .54], [.55, 0], 0, sl);
+      box(0, ym - .065, len / 2, w + .06, .13, full, [.68, .64, .62], [.62, 0], 0, sl);
       g.pen(K.rail);
       for (const k of [-1, 1]) bar([k * (w / 2 + .02), h0 - .02, 0], [k * (w / 2 + .02), top(len) - .02, len], .024, [.54, .56, .58]);
     } else if (bridgeArch && rail) {
@@ -443,12 +442,51 @@ export function shops(F, face, d, type, R, secondary) {
   }
 }
 
+function palmTree(g, p, box, side, R, planterCol) {
+  // Tall snow-dusted Southern California / San Francisco Mexican fan palm!
+  g.pen(K.stone); box(0, .24, 0, .96, .62, .96, planterCol);
+  g.pen(K.snow); box(0, .58, 0, 1.0, .1, 1.0, WHITE);
+  const H = 7.4 + R() * 4.2, lean = -side * (.45 + R() * .65), sway = (R() - .5) * .6;
+  const trunk = Array.from({ length: 6 }, (_, i) => {
+    const t = i / 5, bend = Math.sin(t * Math.PI * .75);
+    return p(lean * t + .22 * bend * -side, .45 + H * t, sway * t);
+  });
+  g.pen(K.bark);
+  g.tube(trunk, t => .21 - .08 * t, [.29, .23, .17], [.9, 0], 7);
+  const tx = lean + .22 * Math.sin(.75 * Math.PI) * -side, ty = .45 + H, tz = sway;
+  // Dried palm frond skirt just beneath the green crown
+  g.pen(K.bark);
+  g.tube([p(tx, ty - .75, tz), p(tx, ty - .05, tz)], t => .34 - .12 * t, [.34, .24, .15], [.92, 0], 7);
+  // Radiating arching green palm fronds with light snow dusting on top!
+  const fronds = 9;
+  for (let i = 0; i < fronds; i++) {
+    const a = (i + R() * .35) / fronds * Math.PI * 2, len = 1.9 + R() * .85;
+    const dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx;
+    const arch = i % 3 === 0 ? .85 : .42;
+    const q = (s, w) => {
+      const r = len * s, y = ty + arch * Math.sin(s * Math.PI * .78) - .75 * s * s;
+      return p(tx + dx * r + sx * w, y, tz + dz * r + sz * w);
+    };
+    const col = i % 2 ? [.13, .28, .14] : [.17, .32, .16];
+    g.pen(K.board);
+    g.quad(q(0, .06), q(0, -.06), q(.52, -.42), q(.52, .42), col, [.78, 0]);
+    g.quad(q(.52, .42), q(.52, -.42), q(1, -.04), q(1, .04), col, [.78, 0]);
+    if (i % 2 === 0) {
+      g.pen(K.snow);
+      g.quad(q(.08, .05), q(.08, -.05), q(.62, -.16), q(.62, .16), WHITE, [.86, 0]);
+    }
+  }
+}
+
 export function sidewalk(S, s) {
-  const R = S.r, theme = s.theme || s.park, tokyo = theme === 'tokyo', brook = theme === 'brooklyn';
+  const R = S.r, raw = s.theme || s.park;
+  const theme = raw === 'tokyo' ? 'tokyo-shibuya' : raw === 'brooklyn' ? 'manhattan-bridge' : raw;
+  const tokyo = theme === 'tokyo-shibuya', brook = theme === 'manhattan-bridge';
+  const cali = theme === 'socal-school' || theme === 'artdeco-school' || theme === 'carlsbad-campus' || theme === 'sf-emb';
   for (const item of s.sidewalk) {
     const { x, z, tree } = item, side = item.side ?? (Math.sign(x) || 1);
     const { g, p, box, bar } = S.at(x, z);
-    // Small drifts, planters, city-specific street props and winter street trees.
+    // Small drifts, planters, city-specific street props and regional street trees.
     S.heap(x + .45 * side, z, .67, .22);
     if (tree) {
       if (tokyo && R() < .35) {
@@ -461,7 +499,7 @@ export function sidewalk(S, s) {
         continue;
       }
       if (brook && R() < .34) {
-        // Classic NYC cast-iron fire hydrant + yellow curb bollard
+        // Classic NYC cast-iron fire hydrant
         g.pen(K.frame);
         g.tube([p(0, -.1), p(0, .76)], .13, [.62, .08, .05], [.45, .3], 8);
         g.tube([p(0, .76), p(0, .9)], t => .15 * (1 - t * .6), [.62, .08, .05], [.45, .3], 8);
@@ -469,8 +507,27 @@ export function sidewalk(S, s) {
         g.pen(K.snow); box(0, .91, 0, .24, .06, .24, WHITE);
         continue;
       }
-      if (!tokyo && !brook && R() < .34) {
-        // Bergen cast-iron mooring bollard / wooden barrel planter
+      if (cali) {
+        const planterCol = theme === 'artdeco-school' ? [.68, .66, .62] : [.50, .28, .18];
+        if (R() < .16) {
+          g.pen(K.frame); box(0, .48, 0, .68, 1.05, .68, planterCol, [.8, 0]);
+          g.pen(K.frame); box(0, 1.05, 0, .74, .10, .74, DARK);
+          g.pen(K.snow); box(0, 1.14, 0, .70, .08, .70, WHITE);
+          continue;
+        }
+        palmTree(g, p, box, side, R, planterCol);
+        continue;
+      }
+      if ((theme === 'philly-civic' || theme === 'barcelona-macba' || theme === 'quebec-old') && R() < .35) {
+        // Civic granite / Catalan stone / Old Quebec wrought-iron bollard
+        const bCol = theme === 'philly-civic' ? loveGranite : theme === 'barcelona-macba' ? [.22, .23, .25] : [.14, .15, .17];
+        g.pen(K.stone);
+        g.tube([p(0, -.1), p(0, .86)], t => .16 - .03 * t, bCol, [.72, .1], 8);
+        g.pen(K.snow); box(0, .90, 0, .26, .08, .26, WHITE);
+        continue;
+      }
+      if ((theme === 'bergen' || theme === 'oslo-nordic') && R() < .34) {
+        // Nordic harbor wooden barrel planter
         g.pen(K.plank);
         g.tube([p(0, -.1), p(0, .72)], t => .32 + .05 * Math.sin(t * Math.PI), wood, [.82, 0], 10);
         g.pen(K.frame);
@@ -478,8 +535,10 @@ export function sidewalk(S, s) {
         g.pen(K.snow); box(0, .76, 0, .64, .12, .64, WHITE);
         continue;
       }
-      g.pen(K.frame); box(0, .18, 0, .72, .65, .91, iron);
-      g.pen(K.snow); box(0, .55, 0, .78, .12, .98, WHITE);
+      const boxCol = theme === 'philly-civic' ? loveGranite : theme === 'barcelona-macba' ? macbaStone : iron;
+      g.pen(theme === 'philly-civic' || theme === 'barcelona-macba' ? K.stone : K.frame);
+      box(0, .18, 0, .78, .65, .94, boxCol);
+      g.pen(K.snow); box(0, .55, 0, .82, .12, .98, WHITE);
       const root = p(0, .46), trunk = p(-.24 * side, 2.45);
       g.pen(K.bark); g.tube([root, trunk], t => .11 - .055 * t, [.088, .063, .044], [.88, 0], 6);
       for (let j = 0; j < 8; j++) {
