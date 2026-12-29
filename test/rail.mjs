@@ -1,5 +1,5 @@
 // Rails have to feel like steel under a base: nothing pulls you to the middle, and nothing spins you once you stand on it.
-import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { Body, boardY } from '../src/pose.js';
+import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST, rollIn } from '../src/physics.js'; import { Body, boardY } from '../src/pose.js'; import { Terrain } from '../src/terrain.js'; import { PARKS, parkSpec } from '../src/parks.js';
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 export function ride(as, plan, { len = 16, kind = 'rail', x = 0, v0 = 8, wind = 0, pop = 4.2, steep = 14, p = {} } = {}) { // straight at the rail, one ollie on; `wind` is how hard the shoulders are wound up and thrown
   const T = slope(steep, [{ t: kind, x: 0, z: 0, r: 0, p: { len, ...p } }]), R = new Rider(T), tr = [], ev = []; R.assist = ASSIST[as]; R.reset(x, 24, 0); R.v.copy(R.f).multiplyScalar(v0); let on = false;
@@ -82,6 +82,54 @@ if (process.argv[1].endsWith('rail.mjs')) {
         }, { kind, steep: 10, p, ...o });
       }
       ok('the board as it is drawn never sinks into the top of a box, leaned in a bend or shoved', worst < .03 && frames > 500, `${(worst * 100).toFixed(1)} cm at most in ${frames} frames on a box`);
+    }
+    { // hopping cleanly onto the start of a rail or box locks on without bouncing off the front edge
+      let bounced = 0, checked = 0;
+      for (const [kind, p, rt] of [['rail', { len: 12, h0: .55, h1: .55, ramp: 1 }, .55], ['rail', { len: 12, h0: .35, h1: .35, ramp: 0 }, 1], ['box', { len: 10, w: .6, h0: .45, h1: .45, ramp: 1 }, .55], ['kink', { len: 14, h0: 1.2, h1: .45, w: .1, ramp: 1 }, .55]]) {
+        const T = slope(14, [{ t: kind, x: 0, z: 0, r: 0, p }]);
+        for (const as of A) for (const x of [0, .08]) for (const pop of [3.5, 4.5]) {
+          checked++; const R = new Rider(T); R.assist = ASSIST[as]; R.reset(x, 16, 0); R.v.copy(R.f).multiplyScalar(6); let on = false, tipHit = false;
+          for (let i = 0; i < 60 * 4 && !on && R.mode !== 'bail'; i++) {
+            const I = I0(); if (R.mode === 'ground' && R.p.z > pop && R.p.z < pop + 4) I.rt = rt;
+            R.step(I, 1 / 60);
+            if (R.events.some(e => e.type === 'clank' && e.tip)) tipHit = true;
+            if (R.events.some(e => e.type === 'railOn')) on = true;
+            R.events.length = 0;
+          }
+          if (tipHit || !on) bounced++;
+        }
+      }
+      ok('hopping onto the start of a rail, box or kink locks on without bouncing off', bounced === 0, `${bounced} of ${checked} bounced or missed`);
+      let parkBounces = 0, parkRuns = 0;
+      for (const id of ['el-toro', 'brooklyn-banks', 'shibuya-battleship']) {
+        const spec = parkSpec(PARKS.find(q => q.id === id), false), T = new Terrain(); T.build(spec); const sp = spec.spots[0];
+        for (const as of A) {
+          parkRuns++; const R = new Rider(T); R.assist = ASSIST[as]; R.reset(sp.x, sp.z, sp.h || 0); rollIn(R); let on = false, tipHit = false;
+          for (let i = 0; i < 60 * 6 && !on && R.mode !== 'bail'; i++) {
+            R.step(I0(), 1 / 60);
+            if (R.events.some(e => e.type === 'clank' && e.tip)) tipHit = true;
+            if (R.events.some(e => e.type === 'railOn')) on = true;
+            R.events.length = 0;
+          }
+          if (tipHit || !on) parkBounces++;
+        }
+      }
+      ok('dropping onto street down-rails locks cleanly without bouncing off the start', parkBounces === 0, `${parkBounces} of ${parkRuns} bounced`);
+    }
+    { // angled slightly off-center hops onto a rail never lock and immediately eject on the first tick
+      const T = slope(14, [{ t: 'rail', x: 0, z: 0, r: 0, p: { len: 14, h0: .55, h1: .55, ramp: 1 } }]); let instant = 0, locked = 0;
+      for (const as of A) for (const ang of [5, 8]) for (const x of [0, .15]) for (const pop of [2.5, 3.5]) for (const slide of [0, .9]) {
+        const R = new Rider(T), a = ang / D; R.assist = ASSIST[as]; R.reset(x + Math.tan(a) * 18, 16, -a); R.v.copy(R.f).multiplyScalar(9); let on = false;
+        for (let i = 0; i < 60 * 4 && R.mode !== 'bail'; i++) {
+          const I = I0(); if (R.mode === 'ground' && !on && R.p.z > pop && R.p.z < pop + 4) I.rt = .75; else if (R.mode === 'air' && !on && slide) I.lx = slide; else if (R.mode === 'rail') { on = true; I.lx = clamp(-R.bal * 1.4 - R.balV * .35, -.6, .6); }
+          R.step(I, 1 / 60);
+          for (const e of R.events) if (e.type === 'railOff' && e.fell && e.time < .015) instant++;
+          R.events.length = 0;
+          if (on && R.mode === 'ground' && R.landT > .2) break;
+        }
+        if (on) locked++;
+      }
+      ok('angled rail hops never eject on the first substep after locking on', instant === 0 && locked > 30, `${instant} instant ejections in ${locked} locks`);
     }
   }
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

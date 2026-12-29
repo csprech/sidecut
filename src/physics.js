@@ -696,7 +696,7 @@ export class Rider {
     const slp = f.y + S.pit - q0.ty * al, zAl = clamp(S.sup + clamp(-slp * 8, -1, 1) * .62, z0, z1);
     let z;
     if (Math.abs(lf) > .16) {
-      const dEdge = d - clamp(d, -W, W), zHit = clamp(S.sup - dEdge / lf, z0, z1);
+      const dEdge = d - clamp(d, -W, W), z0c = clamp(S.sup - dEdge / lf, z0, z1), wHit = W + .13 * Math.abs(al), zHit = Math.abs(z0c) > .56 ? clamp(S.sup - (d - clamp(d, -wHit, wHit)) / lf, z0, z1) : z0c;
       z = Math.abs(lf) < .3 ? lerp(zAl, zHit, smooth(.16, .3, Math.abs(lf))) : zHit;
     } else z = zAl;
     const x = z - S.sup, P = _d.copy(p).addScaledVector(f, x), q = nearRail(R, P); if (!q) return null;
@@ -721,20 +721,25 @@ export class Rider {
     for (const o of list) for (const R of o.rails) {
       if (R === S.prop) continue; const m = S.meet(R); let deep = 0, side = 0, into = 0, gap = 0, low = false;
       if (m) {
-        if (m.dy > .012) continue; const depth = -Math.max(m.dy, m.dy0) - Math.max(0, m.vn) * DT * 1.5, end = !m.across && m.sc < .02, tip = m.across && Math.abs(m.z) > .56;
+        if (m.dy > .012) continue; const depth = -Math.max(m.dy, m.dy0) - Math.max(0, m.vn) * DT * 1.5, end = !m.across && m.sc < .02, tip = (m.across || Math.abs(m.d) > R.r + .13) && Math.abs(m.z) > .56;
         // The base has to come down on it. All that rides up is the turned-up nose, onto the end of the rail, and an edge that is no lower than the round of the steel
-        const flat = R.kind === 'box' || R.kind === 'wood', onTop = Math.abs(m.d) <= R.r + .06;
-        const up = air && (m.vn > -.2 || flat && m.sc >= .02 && v.y < -1.2) && onTop ? (flat ? .085 : .06) : !m.across && m.sc < .7 && m.sc > -.8 ? .035 : R.kind === 'round' ? .03 : .022;
-        if (m.vn < -.6 && (!flat || m.sc < .02 || v.y > -1.2 || m.dy > -.015) && depth < up) continue;
+        const flat = R.kind === 'box' || R.kind === 'wood', onTop = m.across ? Math.abs(m.z) <= .56 : Math.abs(m.d) <= R.r + .13;
+        const comVn = m.q.ty * m.along - v.y, vnEff = Math.max(m.vn, comVn);
+        const up = air && (vnEff > -.2 || flat && m.sc >= .02 && v.y < -1.2) && onTop ? (flat ? .085 : .06) : !m.across && m.sc < .7 && m.sc > -.8 ? .035 : R.kind === 'round' ? .03 : .022;
+        if (vnEff < -.6 && (!flat || m.sc < .02 || v.y > -1.2 || m.dy > -.015) && depth < up) continue;
         if (depth < up) {
           if (cool) continue; const k = clamp((depth - .012) / (up - .012));
           if (!m.across && (m.sc < .02 || m.sc > R.len - .02)) {
-            if (air && m.sc > -.45 && m.sc < .02 && m.q.s > .02 && m.vn > 0 && m.along > 1 && Math.abs(m.lat) <= Math.abs(m.along) * 1.3 + 1.5) return S.lock(R, m, I, k);
-            const a = R.pts[0], b = R.pts[R.pts.length - 1], drop = m.along * ((b[1] - b[3]) - (a[1] - a[3])) / R.len - v.y;
-            if (air && end && (drop > 1.4 || k > 0)) return S.strike(R, m, k);
+            if (air && m.sc > -.55 && m.sc < .02 && onTop && vnEff > -.2 && m.along > 1 && Math.abs(m.lat) <= Math.abs(m.along) * 1.3 + 1.5) return S.lock(R, m, I, k);
+            if (air && end && m.dy <= -.005 && k > .25) return S.strike(R, m, k);
             continue;
           }
-          return tip || Math.abs(m.lat) > Math.abs(m.along) * 1.3 + 1.5 || Math.abs(m.along) < 1 ? S.strike(R, m, k) : S.lock(R, m, I, k);
+          if (tip || Math.abs(m.lat) > Math.abs(m.along) * 1.3 + 1.5 || Math.abs(m.along) < 1) {
+            if (m.dy > 0) continue; // board has not actually touched the steel yet
+            if (tip && m.d * m.lat < -.25 && Math.abs(m.d) < R.r + .68 && m.dy > -.035) continue; // upturned tip grazing on the way inward onto the rail
+            return S.strike(R, m, k);
+          }
+          return S.lock(R, m, I, k);
         }
         const body = R.kind === 'tube' || R.kind === 'log' ? R.r * 2 : .3; let thick = R.kind === 'box' ? (R.skirt ??= clamp(Math.max(...R.pts.map(a => a[1] - S.ter.ground(a[0], a[2]))) * .55, .16, .34)) + .05 /* the skirts down its sides, as they are built (render/parkBuild.js) */ : body; if (R.kind !== 'round' && R.kind !== 'wood') { const g = m.q.y - S.ter.ground(m.q.x, m.q.z); if (g < thick + .25) thick = g + .1; } // what stands low has its skirts in the snow, or lies in it: nothing of a board goes in under that
         deep = depth; if (depth + m.dome < thick) { low = depth + m.dome >= body; /* this far down it is the nose or the tail that has got in under it, along the snow */ side = -Math.sign(m.across ? m.z * m.lf || 1 : -m.d || 1); gap = m.across ? (TIP - Math.abs(m.z)) * Math.abs(m.lf) : m.inn; if (end && !low && m.along > hard) return S.bail('Hit the end of the rail'); }
@@ -764,7 +769,7 @@ export class Rider {
   // only a tip caught it: the board gets knocked, and you come off on the side you came from
   strike(R, m, k) {
     const S = this, { v } = S, vx = v.x, vz = v.z, end = Math.sign(m.z) || 1, vn = Math.max(.6, m.vn), J = Math.min(70, vn * 14 + k * 16);
-    const floorVy = Math.min(1.2, Math.max(0, m.q.ty * m.along)) + Math.min(1.2, vn * .2 + .3);
+    const floorVy = Math.min(1.2, m.q.ty * m.along) + Math.min(.55, vn * .12 + .12);
     v.y = Math.max(v.y + J / MASS * 1.5, floorVy);
     if (m.dy < 0) { const lift = Math.min(-m.dy, .08); S.p.y += lift; if (S.mode === 'air') S.c.y += lift; }
     if (S.mode === 'air') S.L.add(_c.crossVectors(_b.copy(S.f).multiplyScalar(m.x), UP).multiplyScalar(J * .45)); S.pitV = clamp(S.pitV + end * vn * 1.5, -7, 7);
@@ -772,7 +777,7 @@ export class Rider {
     S.sketch = Math.max(S.sketch, .5); S.railCd = .05; S.struckT = S.t; S.legV -= vn; S[end > 0 ? 'bnV' : 'btV'] += (vn + k) * 14; const h = Math.hypot(v.x - vx, v.z - vz) || 1; S.emit('clank', { v: 1.4 + vn * .8 + k * 2, kind: R.kind, at: m.z, tip: true, dx: (v.x - vx) / h, dz: (v.z - vz) / h });
   }
   lock(R, m, I, clip = 0) {
-    const S = this, { v } = S, q = m.across ? m.q : m.q0, vs = v.x * q.tx + v.y * q.ty + v.z * q.tz; if (Math.abs(vs) < 1) return;
+    const S = this, { v } = S, usePt = m.across || Math.abs(m.q0.d) > R.r + .13, q = usePt ? m.q : m.q0, vs = v.x * q.tx + v.y * q.ty + v.z * q.tz; if (Math.abs(vs) < 1) return;
     const inAir = S.mode === 'air', vn = m.vn, way = Math.sign(vs), c0 = S.c.clone(), su = STUFF[R.kind] || STUFF.round;
     if (inAir && Math.acos(clamp(S.u.y, -1, 1)) / DEG > 48) return S.bail('Missed the rail');
     S.landedTo = inAir ? { air: S.airT, spin: S.spin / DEG, inv: S.inv, minUp: S.minUp, flip: S.flipA / DEG, roll: S.rollA / DEG, grabs: S.grabbed, tkSw: S.tkSw, height: S.airH } : null;
@@ -780,9 +785,9 @@ export class Rider {
     // You arrive where you arrive. Across the rail the board sits on it at sup, wherever that is between nose and tail; along it, rl is how far off the middle. Nothing moves you.
     const nr = new V3(-q.tx * q.ty, 1 - q.ty * q.ty, -q.tz * q.ty).normalize(), pit = Math.asin(clamp(S.f.dot(nr), -1, 1)) + S.pit, rol = Math.asin(clamp(S.r.dot(nr), -1, 1)) + S.rol, pv = inAir ? _d.crossVectors(S.w, S.f).dot(nr) : 0;
     const fT = S.f.clone().addScaledVector(nr, -S.f.dot(nr)).normalize(), wu = inAir ? _c.crossVectors(S.w, S.u).multiplyScalar(S.leg).clone() : new V3(), lead = S.r.dot(_b.set(q.tx, 0, q.tz)) * way; // wu: how fast the body is tipping over the feet as they touch
-    if (m.across) { S.p.addScaledVector(S.f, m.x); S.sup = m.z; } else S.sup = clamp(S.sup, -.54, .54);
+    if (usePt) { S.p.addScaledVector(S.f, m.x); S.sup = m.z; } else S.sup = clamp(S.sup, -.54, .54);
     Object.assign(S, {
-      rail: R, rs: clamp(q.s, .02, Math.max(.02, R.len - .02)), rv: vs, mode: 'rail', rl: q.d, ry: clamp(m.across ? m.dy - m.dome : S.p.y - q.y - S.rise(pit), -.08, .28), bal: 0, balV: 0, railT: 0, home: (inAir ? S.tkSw : S.sw) < 0 ? Math.PI : 0, railSpin: 0, railDwell: {}, railStill: 0, railSq: 0, railSqT: 0, spike: Math.max(0, vn), ryv: vn > 1.6 && !clip ? vn * .1 : 0,
+      rail: R, rs: clamp(q.s, .02, Math.max(.02, R.len - .02)), rv: vs, mode: 'rail', rl: q.d, ry: clamp(usePt ? m.dy - m.dome : S.p.y - q.y - S.rise(pit), -.08, .28), bal: 0, balV: 0, railT: 0, home: (inAir ? S.tkSw : S.sw) < 0 ? Math.PI : 0, railSpin: 0, railDwell: {}, railStill: 0, railSq: 0, railSqT: 0, spike: Math.max(0, vn), ryv: vn > 1.6 && !clip ? vn * .1 : 0,
       grab: null, grabAmt: 0, tweak: 0, bx: 0, by: 0, bxV: 0, byV: 0, poke: 0, shift: 0, boned: 0, edge: 0, popT: 0, landImpact: clamp(vn / 7), crouch: inAir ? bent(S.leg) : S.crouch, hit: Math.max(0, vn), brace: G, hold: G + vn * vn / (2 * Math.max(.12, S.leg - .53)) * 1.1, airT: 0, load: 1, gl: 1, pit: clamp(pit, -.5, .5), rol: clamp(rol, -.5, .5), slipped: false, cleanOff: false, railClip: clip, psh: 0, pfx: 0, swung: 0, turnG: 0, railOffCenter: 0, railPressT: 0,
     });
     S.pitV = clamp(pv + (m.across ? m.z * vn * 2.4 : -Math.sign(pit) * vn * .5), -7, 7); S.rolV = clip * 3 * Math.sign(rol || 1); if (clip) S.sketch = Math.max(S.sketch, .35 + .4 * clip);
@@ -850,7 +855,8 @@ export class Rider {
     const n0 = _b.set(-S.rt.x * S.rt.y, 1 - S.rt.y * S.rt.y, -S.rt.z * S.rt.y).normalize(); n0.x += S.latx * way * tilt; n0.z += S.latz * way * tilt; S.n.lerp(n0.normalize(), 1 - Math.exp(-22 * dt)).normalize(); S.basis(); // the board rocks on the steel: that is all there is to push the weight sideways with
     S.rs += S.rv * dt; const gone = S.rs < 0 || S.rs > R.len, e = S.steel(); S.p.set(e.x + S.latx * S.rl, e.y + .01 + S.ry, e.z + S.latz * S.rl); S.v.copy(S.rt).multiplyScalar(S.rv); S.v.x += S.latx * S.lyv * way; S.v.z += S.latz * S.lyv * way; S.v.y += S.ryv; S.poise(tilt); S.camF.lerp(_d.set(S.v.x, 0, S.v.z).normalize(), 1 - Math.exp(-10 * dt)).normalize();
     if (Math.abs(S.lx) > .40 && side > .6) return S.bail(S.lx > 0 ? 'Caught on the rail' : 'Slipped out on the rail');
-    const slid = Math.abs(S.rl * co) > R.r + .14 || side > .5 && Math.abs(S.sup) > .68, wantOff = !slid && Math.abs(S.bal) > 1 && I.lx * S.bal > .45 && Math.abs(S.lx) < .35, fell = !wantOff && (Math.abs(S.bal) > 1 || slid || Math.abs(S.lx) > .72); S.cleanOff = wantOff; let off = gone || Math.abs(S.rv) < .4 || S.ry > .4 || wantOff;
+    const entering = S.railT < .14 && S.bal * S.balV < -.4 && Math.abs(S.bal) < 1.35;
+    const slid = Math.abs(S.rl * co) > R.r + .14 || side > .5 && Math.abs(S.sup) > .68, wantOff = !slid && Math.abs(S.bal) > 1 && I.lx * S.bal > .45 && Math.abs(S.lx) < .35, fell = !wantOff && (Math.abs(S.bal) > 1 && !entering || slid || Math.abs(S.lx) > .72); S.cleanOff = wantOff; let off = gone || Math.abs(S.rv) < .4 || S.ry > .4 || wantOff;
     if (S.popT > 0) { S.popped = S.t; S.popAcc = Math.max(0, S.legV * BODY); S.popT -= dt; if (S.popT <= 0 || S.leg >= .90) { S.popT = 0; S.pitV -= S.nol * S.sw * 3.2; off = true; } } // push down on the steel, feel the board give, and go
     if (fell) { S.sketch = .6; off = true; S.slipT = S.t; } S.slipped = fell; // the weight has left the support: nothing throws you off, you go where you were going
     if (!off) return;

@@ -13,6 +13,6 @@ export class Forest {
   }
   // one trunk near by: d metres away, s how far to the right (-1 to 1), size metres
   trunk(d, s, size) { const q = .34 * size / 9 / Math.max(3.4, d * d * d); this.el += q * (1 - .8 * s); this.er += q * (1 + .8 * s); }
-  // what comes back at each ear, against the sound itself. How loud is squeezed like the rest of the mix (dB x .62), the difference between the ears is not
-  scatter(dt) { const q = 1 - Math.exp(-dt / .03), s = this.el + this.er, a = s > 1e-9 ? Math.min(.45, Math.pow(s / 2, .31)) * Math.sqrt(2 / s) : 0; this.l += (a * Math.sqrt(this.el) - this.l) * q; this.r += (a * Math.sqrt(this.er) - this.r) * q; this.el = this.er = 0; }
+  // what comes back at each ear, against the sound itself. Kept subtle and damped so snow-covered trunks add close directional presence without sounding like a hall
+  scatter(dt) { const q = 1 - Math.exp(-dt / .03), s = this.el + this.er, a = s > 1e-9 ? Math.min(.14, .30 * Math.pow(s / 2, .42)) * Math.sqrt(2 / s) : 0; this.l += (a * Math.sqrt(this.el) - this.l) * q; this.r += (a * Math.sqrt(this.er) - this.r) * q; this.el = this.er = 0; }
 }
