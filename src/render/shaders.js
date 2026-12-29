@@ -37,7 +37,11 @@ vec3 ringLight(vec3 P){
   float i = clamp(floor((940.-P.z)/82.+.5),0.,23.);
   vec2 q = vec2(abs(P.x)-15.5,P.z-(940.-82.*i));
   vec3 tint = mod(i,3.) < .5 ? vec3(1.,.055,.24) : vec3(.03,.58,1.);
-  return tint*(.38*exp(-.060*dot(q,q))+.082*exp(-.004*q.x*q.x-.012*q.y*q.y));
+  float deck = 1.-smoothstep(65.,115.,abs(P.x));
+  float spill = exp(-.003*q.y*q.y);
+  // Overlap the floodlights between arches, including the pipe and jump lanes.
+  return deck*vec3(.105,.145,.205)*(1.+.48*spill)
+    + tint*(.48*exp(-.054*dot(q,q))+.17*exp(-.003*q.x*q.x-.009*q.y*q.y));
 }
 uniform sampler2D uSky, uNoise; // uUp: light from the whole sky on flat ground, shAmb(up)
 vec2 eq(vec3 d){ return vec2(atan(d.z, d.x)/(2.*PI) + .5, asin(clamp(d.y, -1., 1.))/PI + .5); }
@@ -128,7 +132,7 @@ vec3 ambient(vec3 P, vec3 N, float sv){ float up = .5 + .5*N.y; vec3 sk = shAmb(
       e += lamp*(.18 + .82*sat(dot(N,normalize(toLamp))))*intensity/(24. + dot(toLamp,toLamp));
     }
   }
-  if (uStreet.z > .5) e += ringLight(P);
+  if (uStreet.z > .5) e += ringLight(P)*(.9+.45*up);
   return e; }
 float D_ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2 - 1.) + 1.; return a2/(PI*d*d); }
 // A curved surface can reflect a whole patch of sky into one pixel. Widen

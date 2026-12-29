@@ -175,7 +175,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     ro = mix(.83, .2, glass); me = 0.;
   }
   else if (k == 26) {
-    vec3 shop = texture2D(uStore, vT.yz).rgb;
+    vec3 shop = textureGrad(uStore, vT.yz, u1, u2).rgb;
     float pane = smoothstep(.02,.24,shop.r), fresnel = pow(1.-sat(dot(N,V)),4.);
     alb = shop*.55;
     vec3 reflection = skyLod(reflect(-V,N),3.);
@@ -197,8 +197,16 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     ro = mix(.24,.79,frame); me = 0.;
   }
   else if (k == 24 || k == 25){
-    vec3 ink = k == 25 ? texture2D(uSigns, vT.yz).rgb : vec3(1.);
-    alb = vC*ink*.4; glow = vC*(ink*2.8 + .055); me = 0.;
+    // Use the UV derivatives from before the material branches. At distance,
+    // fade fine strokes into the average light of one panel, never neighbouring
+    // words on the atlas. The panel itself stays luminous at grazing angles.
+    vec3 ink = vec3(1.);
+    if (k == 25) {
+      float footprint = max(length(u1*vec2(2048.,1536.)),length(u2*vec2(2048.,1536.)));
+      ink = textureGrad(uSigns,vT.yz,u1*1.2,u2*1.2).rgb;
+      ink = mix(ink,vec3(.22),smoothstep(15.,52.,footprint));
+    }
+    alb = vC*ink*.32; glow = vC*(ink*2.55 + (k==25 ? .18 : .055)); me = 0.; ro = .68;
   }
   if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); if (me > .3){ steel(alb, ro, me, N, sn, near, T, B, u, v, max(fw, d*.0012)); } } }
   if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22 && k != 28){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along

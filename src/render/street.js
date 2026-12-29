@@ -1,92 +1,442 @@
 // All measurements are in metres, in the local frame of the facade or feature.
+import * as THREE from 'three';
 import { K } from './build.js';
 import { DARK, WHITE } from './site.js';
 import { POSE } from './crowd.js';
 
-const brass = [.32,.21,.095], wood = [.29,.122,.05], stone = [.23,.235,.24];
-const warm = [1,.64,.32], iron = [.054,.056,.061];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const brass = [.32, .21, .095], wood = [.29, .122, .05], stone = [.23, .235, .24];
+const warm = [1, .64, .32], iron = [.054, .056, .061], concrete = [.36, .37, .39];
+const hazard = [.92, .62, .04], cyan = [.04, .72, 1], mint = [.06, .88, .54];
+const brickCol = [.38, .15, .10], macbaStone = [.74, .75, .77], loveGranite = [.54, .50, .48];
+const boxColors = [[.42, .11, .065], [.075, .13, .22], [.14, .19, .11], [.46, .29, .07]];
+const stallColors = [[.54, .09, .045], [.74, .44, .09], [.09, .24, .23], [.58, .50, .34]];
 
-export function furniture(S) {
-  for (const o of S.T.features) {
-    const { stairs, bench, coping, len, h0, h1, w } = o.p;
-    if (!stairs && !bench && !coping) continue;
-    const F = S.at(o.x, o.z, 0, S.T.ground(o.x, o.z)), { g, box, bar, p } = F;
-    const drop = o.rails[0].pts.at(-1)[1] - o.rails[0].pts[0][1];
-    const top = v => h0 + drop*v/len;
+export function furniture(S, list = S.T.features) {
+  for (const o of list) {
+    const p = o.p, { stairs, subway, eltoro, hollywood16, multiStair, bench, coping, planterBox, container, dock, jersey, dumpster, stall, quay, battleship, macba, emb, loveLedge, bridgeArch, len, h0, h1, w } = p;
+    if (!stairs && !subway && !eltoro && !hollywood16 && !multiStair && !bench && !coping && !planterBox && !container && !dock && !jersey && !dumpster && !stall && !quay && !battleship && !macba && !emb && !loveLedge && !bridgeArch) continue;
+    const F = S.at(o.x, o.z, o.f?.r || 0, S.T.ground(o.x, o.z)), { g, box, bar } = F;
+    const groundAt = (u, v) => { const q = F.p(u, 0, v); return S.T.ground(q.x, q.z) - F.m.elements[13]; };
+    const rail = o.rails[0];
+    const drop = rail ? rail.pts.at(-1)[1] - rail.pts[0][1] : 0;
+    const top = v => h0 + drop * v / len;
+    const seed = Math.abs(Math.round(o.x * 13 + o.z * 7)) | 0;
+
     if (bench) {
       g.pen(K.frame);
-      for (const v of [.28,len-.28]) {
-        const foot = F.snow(0,v);
-        box(0,(foot+h0)/2-.09,v,w-.08,h0-foot+.06,.115,iron);
-        box(0,foot+.04,v,w+.05,.085,.27,iron);
+      for (const v of [.28, len - .28]) {
+        const foot = groundAt(0, v);
+        box(0, (foot + h0) / 2 - .09, v, w - .08, h0 - foot + .06, .115, iron);
+        box(0, foot + .04, v, w + .05, .085, .27, iron);
       }
-      box(0,h0-.115,len/2,w,.095,len,iron);
+      box(0, h0 - .115, len / 2, w, .095, len, iron);
       g.pen(K.plank);
-      for (let i=0; i<5; i++) box((i-2)*w/5,h0-.036,len/2,w/5-.008,.072,len,wood);
+      for (let i = 0; i < 5; i++) box((i - 2) * w / 5, h0 - .036, len / 2, w / 5 - .008, .072, len, wood);
       g.pen(K.rail);
-      for (const k of [-1,1]) box(k*w/2,h0-.036,len/2,.022,.07,len,brass);
-    } else if (stairs) {
+      for (const k of [-1, 1]) box(k * w / 2, h0 - .036, len / 2, .022, .07, len, brass);
+    } else if (hollywood16) {
+      // Iconic Hollywood High 16-Stair: 7.8 m wide pale concrete 16-step staircase centered between twin handrails.
+      const steps = 16, depth = len / steps;
+      for (let i = 0; i < steps; i++) {
+        const v = (i + .5) * depth, y = top(v) - h1;
+        g.pen(K.stone); box(1.5, y - .55, v, 7.8, 1.1, depth, [.62, .60, .57]);
+        g.pen(K.snow); box(1.5, y - .008, v, 7.76, .052, depth, WHITE);
+        g.pen(K.frame); box(1.5, y - .04, v + depth * .5, 7.8, .045, .024, iron);
+      }
+    } else if (eltoro) {
+      // Iconic El Toro 20-Stair: 8.4 m wide pale-concrete 20-step staircase with snow treads & steel nosings.
+      const steps = 20, depth = len / steps;
+      for (let i = 0; i < steps; i++) {
+        const v = (i + .5) * depth, y = top(v) - h1;
+        g.pen(K.stone); box(0, y - .55, v, 8.4, 1.1, depth, [.52, .51, .49]);
+        g.pen(K.snow); box(0, y - .008, v, 8.36, .052, depth, WHITE);
+        g.pen(K.frame); box(0, y - .04, v + depth * .5, 8.4, .045, .024, iron);
+      }
+    } else if (multiStair && rail) {
+      // Famous Nordic 3-flight stone hillside staircase with two flat mid-landings matching the double-kink rail!
+      const pts = rail.pts, nSteps = 22, depth = len / nSteps;
+      const sampleH = v => {
+        const s = v / len * rail.len;
+        let k = 0; while (k < pts.length - 2 && s > rail.S[k + 1]) k++;
+        const t = (s - rail.S[k]) / (rail.S[k + 1] - rail.S[k] || 1);
+        return (pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t) - F.m.elements[13] - h1;
+      };
+      for (let i = 0; i < nSteps; i++) {
+        const v = (i + .5) * depth, y = sampleH(v);
+        g.pen(K.stone); box(0, y - .6, v, 4.8, 1.2, depth, [.28, .29, .31]);
+        g.pen(K.snow); box(0, y - .008, v, 4.76, .052, depth, WHITE);
+        g.pen(K.frame); box(0, y - .04, v + depth * .5, 4.8, .04, .022, iron);
+      }
+    } else if (stairs || subway) {
       // A flight follows the same descent as the handrail. The board rides the
       // snow packed across the nosings while the exposed faces retain their steps.
-      const steps = Math.round(-drop/.165), depth = len/steps;
-      for (let i=0; i<steps; i++) {
-        const v = (i+.5)*depth, y = top(v)-h1;
-        g.pen(K.stone); box(stairs*.98,y-.47,v,1.96,.9,depth,stone);
-        g.pen(K.snow); box(stairs*.98,y-.009,v,1.96,.056,depth,WHITE);
-        g.pen(K.frame); box(stairs*.98,y-.044,v+depth*.5,1.96,.045,.02,iron);
+      const dir = stairs || subway;
+      const steps = Math.max(4, Math.round(-drop / .165)), depth = len / steps;
+      for (let i = 0; i < steps; i++) {
+        const v = (i + .5) * depth, y = top(v) - h1;
+        g.pen(K.stone); box(dir * .98, y - .47, v, 1.96, .9, depth, stone);
+        g.pen(K.snow); box(dir * .98, y - .009, v, 1.96, .056, depth, WHITE);
+        g.pen(K.frame); box(dir * .98, y - .044, v + depth * .5, 1.96, .045, .02, iron);
       }
-    } else {
+      if (subway) {
+        // Tokyo Metro entrance shelter: high glass-and-steel canopy over the
+        // lower steps with an illuminated station fascia sign clear of the rider.
+        const v0 = len * .42, v1 = len + .6, yTop = top(v0) + 2.45, yEnd = top(v1) + 2.65;
+        const ym = (yTop + yEnd) / 2, sl = Math.atan2(yEnd - yTop, v1 - v0), cLen = Math.hypot(v1 - v0, yEnd - yTop);
+        const outer = dir * 2.18, inner = -dir * .18, midU = (outer + inner) / 2, cw = Math.abs(outer - inner) + .35;
+        g.pen(K.frame);
+        for (const v of [v0 + .3, v1 - .3]) {
+          const fy = groundAt(outer, v), hy = v < len * .7 ? yTop : yEnd;
+          bar([outer, fy - .2, v], [outer, hy, v], .07, [.18, .21, .24]);
+        }
+        box(midU, ym, (v0 + v1) / 2, cw, .14, cLen, [.15, .18, .22], [.4, .5], 0, sl);
+        g.pen(K.snow);
+        box(midU, ym + .11, (v0 + v1) / 2, cw + .08, .09, cLen + .08, WHITE, [.85, 0], 0, sl);
+        // Illuminated Tokyo Metro header fascia facing uphill toward approaching riders.
+        g.pen(K.frame);
+        box(midU, yTop - .22, v0, cw + .1, .52, .22, DARK);
+        g.pen(K.neon);
+        box(midU, yTop - .22, v0 - .12, cw - .18, .28, .05, seed % 2 ? cyan : mint);
+        box(outer - dir * .08, ym - .1, (v0 + v1) / 2, .06, .08, cLen - .4, warm, [.5, 0], 0, sl);
+      }
+    } else if (coping) {
+      const wallCol = p.eltoroWall ? brickCol : p.hollywoodHubba ? [.62, .60, .57] : stone;
+      const capCol = p.eltoroWall ? [.58, .56, .53] : p.hollywoodHubba ? [.70, .68, .65] : [.37, .39, .43];
+      if (rail && p.kinks) {
+        // Multi-segment kinked hubba wall (e.g. Oslo 3-flight flanking granite hubbas)
+        const pts = rail.pts;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
+          const sx = -dz / segL, sz = dx / segL, hw = w / 2;
+          const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
+          const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
+          g.pen(K.stone);
+          g.quad(P(a, hw, a[1] - .01), P(a, -hw, a[1] - .01), P(b, -hw, b[1] - .01), P(b, hw, b[1] - .01), capCol, [.62, 0]);
+          for (const k of [-1, 1]) {
+            const q0 = P(a, k * hw, a[1] - .01), q1 = P(b, k * hw, b[1] - .01), q2 = P(b, k * hw, gb), q3 = P(a, k * hw, ga);
+            if (k > 0) g.quad(q0, q1, q2, q3, wallCol, [.82, 0]); else g.quad(q1, q0, q3, q2, wallCol, [.82, 0]);
+          }
+          g.pen(K.rail);
+          for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .02, iron, [.35, .6], 6, false);
+        }
+      } else {
+        g.pen(K.stone);
+        const n = Math.max(4, Math.round(len));
+        for (let i = 0; i < n; i++) {
+          const v = len * (i + .5) / n, y = top(v);
+          box(0, y - .68, v, w, 1.04, len / n - .008, wallCol);
+        }
+        g.pen(K.frame);
+        box(0, top(len / 2) - .076, len / 2, w + .01, .15, Math.hypot(len, drop), capCol, [.34, .22], 0, Math.atan2(drop, len));
+        g.pen(K.rail);
+        for (const k of [-1, 1]) bar([k * w / 2, h0 - .02, 0], [k * w / 2, top(len) - .02, len], .02, iron);
+      }
+    } else if (battleship && rail) {
+      // Iconic snowboard-video Battleship bevelled brutalist concrete double-kink hubba!
+      const pts = rail.pts, hw = w / 2, baseW = hw + .22;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
+        const sx = -dz / segL, sz = dx / segL;
+        const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
+        const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
+        g.pen(K.stone);
+        g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.44, .46, .49], [.55, 0]);
+        for (const k of [-1, 1]) {
+          const a0 = P(a, k * hw, a[1] - .012), b0 = P(b, k * hw, b[1] - .012);
+          const a1 = P(a, k * baseW, ga), b1 = P(b, k * baseW, gb);
+          if (k > 0) g.quad(a0, b0, b1, a1, [.30, .32, .35], [.78, 0]);
+          else g.quad(b0, a0, a1, b1, [.30, .32, .35], [.78, 0]);
+        }
+        g.pen(K.rail);
+        for (const k of [-1, 1]) g.tube([P(a, k * (hw - .01), a[1] - .02), P(b, k * (hw - .01), b[1] - .02)], .028, [.62, .64, .67], [.3, .8], 8, false);
+      }
+    } else if (macba) {
+      // World-famous MACBA crisp white-granite Big Ledge & 4-Block drop!
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .45;
+      const bodyH = Math.max(.5, ym - foot - .04);
       g.pen(K.stone);
-      const n = 7;
-      for (let i=0; i<n; i++) {
-        const v = len*(i+.5)/n, y = top(v);
-        box(0,y-.68,v,w,1.04,len/n-.008,stone);
+      box(0, ym - bodyH / 2 - .02, len / 2, w - .04, bodyH, full, macbaStone, [.52, 0], 0, sl);
+      box(0, ym - .05, len / 2, w + .04, .1, full + .04, [.80, .81, .83], [.45, 0], 0, sl);
+      if (p.macba4) {
+        // Iconic 4 wide white-granite steps stepped cleanly on the outer side of the 4-block!
+        for (let s = 0; s < 4; s++) {
+          const sv = (s + .5) * len / 4, sy = top(sv) - .06 - s * .14;
+          box(w / 2 + 1.1, sy - .4, sv, 2.1, .8, len / 4 - .02, macbaStone);
+          g.pen(K.snow); box(w / 2 + 1.1, sy + .01, sv, 2.04, .04, len / 4 - .06, WHITE); g.pen(K.stone);
+        }
       }
-      g.pen(K.frame);
-      box(0,top(len/2)-.076,len/2,w+.01,.15,Math.hypot(len,drop),[.37,.39,.43],[.34,.22],0,Math.atan2(drop,len));
       g.pen(K.rail);
-      for (const k of [-1,1]) bar([k*w/2,h0-.02,0],[k*w/2,top(len)-.02,len],.02,iron);
+      for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .022, [.58, .60, .63]);
+    } else if (emb) {
+      // Classic Embarcadero ("EMB") stacked brick risers & overhanging concrete slab manual pads (straight or curved C-Block).
+      if (rail && rail.pts.length > 3) {
+        const pts = rail.pts, hw = w / 2;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
+          const sx = -dz / segL, sz = dx / segL;
+          const ga = S.T.ground(a[0], a[2]) - .35, gb = S.T.ground(b[0], b[2]) - .35;
+          const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
+          g.pen(K.stone);
+          g.quad(P(a, hw, a[1] - .012), P(a, -hw, a[1] - .012), P(b, -hw, b[1] - .012), P(b, hw, b[1] - .012), [.58, .57, .55], [.58, 0]);
+          for (const k of [-1, 1]) {
+            const a0 = P(a, k * hw, a[1] - .012), b0 = P(b, k * hw, b[1] - .012);
+            const a1 = P(a, k * (hw - .04), ga), b1 = P(b, k * (hw - .04), gb);
+            if (k > 0) g.quad(a0, b0, b1, a1, brickCol, [.82, 0]); else g.quad(b0, a0, a1, b1, brickCol, [.82, 0]);
+          }
+          g.pen(K.rail);
+          for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .022, [.56, .58, .60], [.35, .6], 6, false);
+        }
+      } else {
+        const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+        const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .45;
+        const bodyH = Math.max(.45, ym - foot - .12);
+        g.pen(K.stone);
+        box(0, ym - bodyH / 2 - .1, len / 2, w - .16, bodyH, full - .14, brickCol, [.82, 0], 0, sl);
+        box(0, ym - .06, len / 2, w + .04, .12, full + .06, [.58, .57, .55], [.58, 0], 0, sl);
+        g.pen(K.rail);
+        for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .024, [.56, .58, .60]);
+      }
+    } else if (loveLedge) {
+      // Classic LOVE Park chunky pale pink-grey Philadelphia granite fountain ledges!
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const segs = Math.max(4, Math.round(len / 2.2));
+      g.pen(K.stone);
+      for (let i = 0; i < segs; i++) {
+        const v = len * (i + .5) / segs, y = top(v), fy = groundAt(0, v) - .4, bh = Math.max(.45, y - fy - .12);
+        box(0, fy + bh / 2, v, w - .08, bh, len / segs - .03, loveGranite);
+      }
+      box(0, ym - .065, len / 2, w + .06, .13, full, [.60, .56, .54], [.55, 0], 0, sl);
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 + .02), h0 - .02, 0], [k * (w / 2 + .02), top(len) - .02, len], .024, [.54, .56, .58]);
+    } else if (bridgeArch && rail) {
+      // Famous Quebec / Scandinavian Arched Stone Footbridge Rainbow!
+      const pts = rail.pts, hw = w / 2;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
+        const sx = -dz / segL, sz = dx / segL;
+        const t = (i + .5) / (pts.length - 1), archCut = Math.sin(t * Math.PI);
+        const ga = S.T.ground(a[0], a[2]), gb = S.T.ground(b[0], b[2]);
+        // Hollow stone arch cutout under the middle of the bridge span!
+        const yaBot = archCut > .28 ? Math.max(ga - .3, a[1] - .78) : ga - .4;
+        const ybBot = archCut > .28 ? Math.max(gb - .3, b[1] - .78) : gb - .4;
+        const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
+        g.pen(K.stone);
+        g.quad(P(a, hw, a[1] - .015), P(a, -hw, a[1] - .015), P(b, -hw, b[1] - .015), P(b, hw, b[1] - .015), [.38, .39, .42], [.68, 0]);
+        for (const k of [-1, 1]) {
+          const a0 = P(a, k * hw, a[1] - .015), b0 = P(b, k * hw, b[1] - .015);
+          const a1 = P(a, k * (hw + .08), yaBot), b1 = P(b, k * (hw + .08), ybBot);
+          if (k > 0) g.quad(a0, b0, b1, a1, [.27, .28, .30], [.82, 0]);
+          else g.quad(b0, a0, a1, b1, [.27, .28, .30], [.82, 0]);
+        }
+        g.pen(K.rail);
+        for (const k of [-1, 1]) g.tube([P(a, k * hw, a[1] - .02), P(b, k * hw, b[1] - .02)], .026, iron, [.35, .7], 8, false);
+      }
+    } else if (planterBox) {
+      // Modern Tokyo granite/concrete plaza planter with brushed steel grind
+      // coping and warm recessed toe-kick LED glow.
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const segs = Math.max(3, Math.round(len / 3));
+      g.pen(K.stone);
+      for (let i = 0; i < segs; i++) {
+        const v = len * (i + .5) / segs, y = top(v), f = groundAt(0, v) - .35, bh = Math.max(.4, y - f - .1);
+        box(0, f + bh / 2, v, w - .1, bh, len / segs - .03, [.30, .31, .34]);
+      }
+      // Overhanging granite cap + dark toe-kick + warm under-lip LED strip
+      g.pen(K.frame);
+      box(0, ym - .055, len / 2, w + .04, .11, full, [.42, .44, .47], [.36, .18], 0, sl);
+      g.pen(K.snow);
+      box(0, ym + .005, len / 2, w - .26, .04, full - .35, WHITE, [.85, 0], 0, sl);
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .022, [.58, .60, .63]);
+      g.pen(K.neon);
+      for (const k of [-1, 1]) box(k * (w / 2 - .03), ym - .14, len / 2, .035, .045, full - .3, warm, [.5, 0], 0, sl);
+    } else if (container) {
+      // Brooklyn corrugated steel ISO shipping container resting solidly in the snow.
+      const col = boxColors[seed % boxColors.length];
+      const darkCol = col.map(c => c * .58);
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .55;
+      const bodyH = Math.max(.9, ym - foot - .04);
+      g.pen(K.frame);
+      // Main steel shell
+      box(0, ym - bodyH / 2 - .02, len / 2, w - .08, bodyH, full - .06, col, [.58, .35], 0, sl);
+      // Vertical corrugated side ribs
+      const ribs = Math.max(6, Math.round(len / .68));
+      for (let i = 1; i < ribs; i++) {
+        const v = len * i / ribs, y = top(v), fy = groundAt(0, v) - .4, rh = Math.max(.5, y - fy - .12);
+        for (const k of [-1, 1]) box(k * (w / 2 - .03), fy + rh / 2, v, .055, rh, .24, darkCol, [.55, .4]);
+      }
+      // Corner steel posts, end cargo door bars & top/bottom frame rails
+      for (const v of [.1, len - .1]) {
+        const y = top(v), fy = groundAt(0, v) - .45, ph = Math.max(.6, y - fy);
+        for (const k of [-1, 1]) box(k * (w / 2 - .06), fy + ph / 2, v, .14, ph, .16, darkCol, [.45, .5]);
+        // Cargo door lock rods on both ends
+        for (const u of [-.38, -.16, .16, .38]) bar([u, fy + .15, v + (v < 1 ? -.06 : .06)], [u, y - .12, v + (v < 1 ? -.06 : .06)], .022, [.48, .50, .52]);
+      }
+      // Roof panel & grindable top edge rails
+      box(0, ym - .03, len / 2, w - .04, .06, full, darkCol, [.46, .42], 0, sl);
+      g.pen(K.snow);
+      box(0, ym + .004, len / 2, w - .34, .03, full - .4, WHITE, [.86, 0], 0, sl);
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 - .015), h0 - .02, 0], [k * (w / 2 - .015), top(len) - .02, len], .026, [.52, .54, .56]);
+    } else if (dock) {
+      // Brooklyn poured-concrete warehouse loading dock with black rubber bumpers & yellow hazard stripe.
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .5;
+      const bodyH = Math.max(.8, ym - foot - .04);
+      g.pen(K.stone);
+      box(0, ym - bodyH / 2 - .02, len / 2, w - .06, bodyH, full, concrete, [.78, 0], 0, sl);
+      // Hazard stripe & steel coping along outer side
+      const edgeSide = Math.sign(dock) || 1;
+      g.pen(K.frame);
+      box(edgeSide * (w / 2 - .01), ym - .11, len / 2, .05, .14, full, hazard, [.55, .1], 0, sl);
+      const nb = Math.max(3, Math.round(len / 2.8));
+      for (let i = 0; i < nb; i++) {
+        const v = len * (i + .5) / nb, y = top(v);
+        box(edgeSide * (w / 2 + .04), y - .36, v, .12, .44, .22, DARK, [.85, 0]);
+        box(edgeSide * (w / 2 - .01), y - .11, v, .058, .145, .42, DARK, [.6, .1]);
+      }
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 - .01), h0 - .02, 0], [k * (w / 2 - .01), top(len) - .02, len], .024, [.56, .58, .60]);
+    } else if (jersey && rail) {
+      // Precast concrete NYC Jersey barrier rendered along the exact rail polyline
+      // (works for straight, kinked, and curved barriers alike!).
+      const pts = rail.pts;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], segL = Math.hypot(dx, dz) || 1;
+        const sx = -dz / segL, sz = dx / segL;
+        const ga = S.T.ground(a[0], a[2]) - .28, gb = S.T.ground(b[0], b[2]) - .28;
+        const P = (pt, u, y) => V(pt[0] + sx * u, y, pt[2] + sz * u);
+        const wt = .13, wm = .21, wb = .34;
+        const yaT = a[1] - .015, ybT = b[1] - .015;
+        const yaM = Math.max(ga + .16, yaT - .46), ybM = Math.max(gb + .16, ybT - .46);
+        g.pen(K.stone);
+        // Flat top crest
+        g.quad(P(a, wt, yaT), P(a, -wt, yaT), P(b, -wt, ybT), P(b, wt, ybT), [.44, .45, .47], [.72, 0]);
+        // Upper tapered walls & flared lower feet on both sides
+        for (const k of [-1, 1]) {
+          const a0 = P(a, k * wt, yaT), b0 = P(b, k * wt, ybT);
+          const a1 = P(a, k * wm, yaM), b1 = P(b, k * wm, ybM);
+          const a2 = P(a, k * wb, ga), b2 = P(b, k * wb, gb);
+          if (k > 0) {
+            g.quad(a0, b0, b1, a1, concrete, [.82, 0]);
+            g.quad(a1, b1, b2, a2, [.29, .30, .32], [.86, 0]);
+          } else {
+            g.quad(b0, a0, a1, b1, concrete, [.82, 0]);
+            g.quad(b1, a1, a2, b2, [.29, .30, .32], [.86, 0]);
+          }
+        }
+        // Subtle steel grind edge along crest
+        g.pen(K.rail);
+        g.tube([V(a[0], yaT, a[2]), V(b[0], ybT, b[2])], .032, [.52, .53, .55], [.4, .5], 6, false);
+        // End caps at start & end
+        if (i === 0) {
+          g.pen(K.stone);
+          g.quad(P(a, -wt, yaT), P(a, wt, yaT), P(a, wb, ga), P(a, -wb, ga), [.31, .32, .34], [.85, 0]);
+        }
+        if (i === pts.length - 2) {
+          g.pen(K.stone);
+          g.quad(P(b, wt, ybT), P(b, -wt, ybT), P(b, -wb, gb), P(b, wb, gb), [.31, .32, .34], [.85, 0]);
+        }
+      }
+    } else if (dumpster) {
+      // Brooklyn steel roll-off dumpster with sloped lid & side forklift pockets.
+      const col = seed % 2 ? [.075, .20, .12] : [.08, .15, .26];
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .35;
+      const bodyH = Math.max(.75, ym - foot - .06);
+      g.pen(K.frame);
+      box(0, ym - bodyH / 2 - .05, len / 2, w - .08, bodyH, full - .08, col, [.62, .3], 0, sl);
+      // Heavy sloped lid + forklift sleeves
+      box(0, ym - .035, len / 2, w + .04, .07, full + .04, DARK, [.55, .15], 0, sl);
+      for (const k of [-1, 1]) {
+        box(k * (w / 2), ym - bodyH * .45, len / 2, .12, .22, full * .72, col.map(c => c * .65), [.55, .35], 0, sl);
+        box(k * (w / 2 - .02), ym - .14, len / 2, .05, .07, full, hazard, [.55, .1], 0, sl);
+      }
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .022, iron);
+    } else if (stall) {
+      // Bergen painted Nordic timber market stall / wharf booth with warm window & snow roof.
+      const col = stallColors[seed % stallColors.length];
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const foot = Math.min(groundAt(0, 0), groundAt(0, len)) - .4;
+      const bodyH = Math.max(.9, ym - foot - .14);
+      g.pen(K.board);
+      box(0, ym - bodyH / 2 - .12, len / 2, w - .24, bodyH, full - .24, col, [.72, 0], 0, sl);
+      // Warm glowing market counter windows along both sides
+      g.pen(K.neon);
+      for (const k of [-1, 1]) box(k * (w / 2 - .11), ym - .48, len / 2, .04, .42, full - .9, warm, [.5, 0], 0, sl);
+      // White painted timber corner posts & counter shelf
+      g.pen(K.plank);
+      for (const v of [.18, len - .18]) {
+        const y = top(v), fy = groundAt(0, v) - .35;
+        for (const k of [-1, 1]) box(k * (w / 2 - .1), (y + fy) / 2, v, .14, y - fy, .14, [.86, .81, .70]);
+      }
+      for (const k of [-1, 1]) box(k * (w / 2 - .02), ym - .72, len / 2, .22, .07, full - .4, wood, [.78, 0], 0, sl);
+      // Overhanging timber roof slab + iron roof flashing
+      g.pen(K.frame);
+      box(0, ym - .06, len / 2, w + .08, .12, full + .24, [.16, .17, .19], [.62, .15], 0, sl);
+      g.pen(K.snow);
+      box(0, ym + .01, len / 2, w - .12, .05, full + .08, WHITE, [.86, 0], 0, sl);
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 + .03), h0 - .02, 0], [k * (w / 2 + .03), top(len) - .02, len], .022, iron);
+    } else if (quay) {
+      // Bergen dressed Nordic granite harbor / terrace retaining wall with capstones & iron edge.
+      const sl = Math.atan2(drop, len), full = Math.hypot(len, drop), ym = top(len / 2);
+      const segs = Math.max(4, Math.round(len / 1.8));
+      g.pen(K.stone);
+      for (let i = 0; i < segs; i++) {
+        const v = len * (i + .5) / segs, y = top(v), fy = groundAt(0, v) - .4, bh = Math.max(.45, y - fy - .12);
+        const shade = .88 + (i % 3) * .06;
+        box(0, fy + bh / 2, v, w - .06, bh, len / segs - .03, [.26 * shade, .27 * shade, .29 * shade]);
+      }
+      box(0, ym - .065, len / 2, w + .04, .13, full, [.36, .38, .41], [.68, 0], 0, sl);
+      g.pen(K.rail);
+      for (const k of [-1, 1]) bar([k * (w / 2 + .01), h0 - .02, 0], [k * (w / 2 + .01), top(len) - .02, len], .022, iron);
     }
   }
 }
 
 // Each frontage is stepped into the hillside at the height of its own entrance.
 export function shops(F, face, d, type, R, secondary) {
-  const { g, p, box, bar, snow } = F, dir = Math.sign(face), n = Math.max(1,Math.round(d/8));
-  for (let i=0; i<n; i++) {
-    const v = (i+.5)*d/n-d/2, y = snow(face,v), a = d/n/2-.09;
-    const tile = (type === 'tokyo' ? R()*4 : (type === 'brooklyn' ? 4 : 6) + R()*2) | 0;
-    const tx = (tile%2)*.5+.005, ty = .75-Math.floor(tile/2)*.25+.003;
-    const height = 3.72 + R()*.55, roof = y+height, lip = face+dir*.45;
+  const { g, p, box, bar, snow } = F, dir = Math.sign(face), n = Math.max(1, Math.round(d / 8));
+  for (let i = 0; i < n; i++) {
+    const v = (i + .5) * d / n - d / 2, y = snow(face, v), a = d / n / 2 - .09;
+    const tile = (type === 'tokyo' ? R() * 4 : (type === 'brooklyn' ? 4 : 6) + R() * 2) | 0;
+    const tx = (tile % 2) * .5 + .005, ty = .75 - Math.floor(tile / 2) * .25 + .003;
+    const height = 3.72 + R() * .55, roof = y + height, lip = face + dir * .45;
     g.pen(K.frame);
-    box(face,y+1.32,v,.78,5.1,2*a+.14,iron);
+    box(face, y + 1.32, v, .78, 5.1, 2 * a + .14, iron);
     g.pen(K.shop);
-    const Q = (x,h) => p(lip,h,v+dir*x);
-    g.quad(Q(-a,y-.18), Q(a,y-.18), Q(a,roof), Q(-a,roof), [1,.96,.9],[.4,0],null,
-      [[tx,ty],[tx+.49,ty],[tx+.49,ty+.244],[tx,ty+.244]]);
+    const Q = (x, h) => p(lip, h, v + dir * x);
+    g.quad(Q(-a, y - .18), Q(a, y - .18), Q(a, roof), Q(-a, roof), [1, .96, .9], [.4, 0], null,
+      [[tx, ty], [tx + .49, ty], [tx + .49, ty + .244], [tx, ty + .244]]);
     g.pen(K.frame);
-    for (const k of [-1,1]) box(lip,y+1.5,v+k*a,.32,5,.16,iron);
-    box(lip,roof-.03,v,.8,.16,2*a+.12,iron);
-    g.pen(K.snow); box(lip,roof+.08,v,.82,.115,2*a+.14,WHITE);
+    for (const k of [-1, 1]) box(lip, y + 1.5, v + k * a, .32, 5, .16, iron);
+    box(lip, roof - .03, v, .8, .16, 2 * a + .12, iron);
+    g.pen(K.snow); box(lip, roof + .08, v, .82, .115, 2 * a + .14, WHITE);
     if (secondary) continue;
     g.pen(K.frame);
-    const awning = tile===2 || tile===5 || R()<.3, depth = awning ? 1.22 : .38;
-    const beam = lip+dir*depth;
-    box(lip+dir*depth/2,roof-1.15,v,depth,.085,2*a,iron);
-    box(beam,roof-1.215,v,.09,.19,2*a,awning ? [wood,iron,[.28,.035,.025]][tile%3] : iron);
-    g.pen(K.snow); box(lip+dir*depth/2,roof-1.08,v,depth+.045,.085,2*a,WHITE);
+    const awning = tile === 2 || tile === 5 || R() < .3, depth = awning ? 1.22 : .38;
+    const beam = lip + dir * depth;
+    box(lip + dir * depth / 2, roof - 1.15, v, depth, .085, 2 * a, iron);
+    box(beam, roof - 1.215, v, .09, .19, 2 * a, awning ? [wood, iron, [.28, .035, .025]][tile % 3] : iron);
+    g.pen(K.snow); box(lip + dir * depth / 2, roof - 1.08, v, depth + .045, .085, 2 * a, WHITE);
     g.pen(K.neon);
-    for (const j of [-.66,0,.66]) box(beam-dir*.12,roof-1.205,v+j*a,.13,.035,.22,warm);
+    for (const j of [-.66, 0, .66]) box(beam - dir * .12, roof - 1.205, v + j * a, .13, .035, .22, warm);
     g.pen(K.frame);
-    bar([lip+dir*.18,y-.6,v+a-.12],[lip+dir*.18,roof+2,v+a-.12],.06,iron);
-    if (tile===2 || tile===3) {
-      const u = lip+dir*.84;
-      for (let j=-1; j<=1; j++) {
-        const t = v+j*a*.61;
-        bar([u,roof-1,t],[u,roof-1.45,t],.025,iron);
+    bar([lip + dir * .18, y - .6, v + a - .12], [lip + dir * .18, roof + 2, v + a - .12], .06, iron);
+    if (tile === 2 || tile === 3) {
+      const u = lip + dir * .84;
+      for (let j = -1; j <= 1; j++) {
+        const t = v + j * a * .61;
+        bar([u, roof - 1, t], [u, roof - 1.45, t], .025, iron);
         g.pen(K.neon);
-        g.tube([p(u,roof-1.63,t),p(u,roof-1.56,t),p(u,roof-1.3,t),p(u,roof-1.23,t)],
-          q => .105+.07*Math.sin(q*Math.PI),tile===2 ? [.92,.12,.035] : warm,[.66,0],8);
+        g.tube([p(u, roof - 1.63, t), p(u, roof - 1.56, t), p(u, roof - 1.3, t), p(u, roof - 1.23, t)],
+          q => .105 + .07 * Math.sin(q * Math.PI), tile === 2 ? [.92, .12, .035] : warm, [.66, 0], 8);
         g.pen(K.frame);
       }
     }
@@ -94,42 +444,69 @@ export function shops(F, face, d, type, R, secondary) {
 }
 
 export function sidewalk(S, s) {
-  const R = S.r;
-  for (const {x,z,tree} of s.sidewalk) {
-    const side = Math.sign(x);
-    const {g,p,box,bar} = S.at(x,z);
-    // Small drifts, planters and winter street trees.
-    S.heap(x+.45*side,z,.67,.22);
+  const R = S.r, theme = s.theme || s.park, tokyo = theme === 'tokyo', brook = theme === 'brooklyn';
+  for (const item of s.sidewalk) {
+    const { x, z, tree } = item, side = item.side ?? (Math.sign(x) || 1);
+    const { g, p, box, bar } = S.at(x, z);
+    // Small drifts, planters, city-specific street props and winter street trees.
+    S.heap(x + .45 * side, z, .67, .22);
     if (tree) {
-      g.pen(K.frame); box(0,.18,0,.72,.65,.91,iron);
-      g.pen(K.snow); box(0,.55,0,.78,.12,.98,WHITE);
-      const root = p(0,.46), tree = p(-.24*side,2.45);
-      g.pen(K.bark); g.tube([root,tree],t=>.11-.055*t,[.088,.063,.044],[.88,0],6);
-      for (let j=0; j<8; j++) {
-        const a = R()*6.28, r = .65+R()*1.35;
-        const u = Math.cos(a)*r-side*.82, v = Math.sin(a)*r, h = 4.1+R()*2.7;
-        const fork = [u*.55,h*.68+.84,v*.48], tip = [u,h,v];
-        g.pen(K.bark); bar([-.24*side,2.44,0],fork,.038,iron); bar(fork,tip,.023,iron);
-        for (const k of [-1,1]) {
-          const end = [u+k*.64,h+.24*R(),v+k*.55];
-          bar(fork,end,.018,iron);
-          for (let t=0; t<3; t++) {
-            const start = fork.map((value,i)=>value+(end[i]-value)*(.45+t*.18));
-            bar(start,[start[0]+k*.43,start[1]+.32,start[2]+(t-1)*.4],.009,iron);
+      if (tokyo && R() < .35) {
+        // Glowing Japanese street vending machine tucked beside the sidewalk!
+        const col = R() < .5 ? [.78, .80, .84] : [.68, .10, .07];
+        g.pen(K.frame); box(0, .92, 0, .74, 1.84, 1.12, col, [.38, .1]);
+        g.pen(K.neon); box(-side * .38, 1.24, 0, .04, .78, .92, [.85, .94, 1]);
+        g.pen(K.frame); box(-side * .38, .52, 0, .05, .36, .76, DARK);
+        g.pen(K.snow); box(0, 1.89, 0, .78, .1, 1.16, WHITE);
+        continue;
+      }
+      if (brook && R() < .34) {
+        // Classic NYC cast-iron fire hydrant + yellow curb bollard
+        g.pen(K.frame);
+        g.tube([p(0, -.1), p(0, .76)], .13, [.62, .08, .05], [.45, .3], 8);
+        g.tube([p(0, .76), p(0, .9)], t => .15 * (1 - t * .6), [.62, .08, .05], [.45, .3], 8);
+        bar([-.19, .54, 0], [.19, .54, 0], .065, [.62, .08, .05]);
+        g.pen(K.snow); box(0, .91, 0, .24, .06, .24, WHITE);
+        continue;
+      }
+      if (!tokyo && !brook && R() < .34) {
+        // Bergen cast-iron mooring bollard / wooden barrel planter
+        g.pen(K.plank);
+        g.tube([p(0, -.1), p(0, .72)], t => .32 + .05 * Math.sin(t * Math.PI), wood, [.82, 0], 10);
+        g.pen(K.frame);
+        for (const y of [.18, .54]) g.tube([p(0, y), p(0, y + .05)], .375, iron, [.45, .5], 10);
+        g.pen(K.snow); box(0, .76, 0, .64, .12, .64, WHITE);
+        continue;
+      }
+      g.pen(K.frame); box(0, .18, 0, .72, .65, .91, iron);
+      g.pen(K.snow); box(0, .55, 0, .78, .12, .98, WHITE);
+      const root = p(0, .46), trunk = p(-.24 * side, 2.45);
+      g.pen(K.bark); g.tube([root, trunk], t => .11 - .055 * t, [.088, .063, .044], [.88, 0], 6);
+      for (let j = 0; j < 8; j++) {
+        const a = R() * 6.28, r = .65 + R() * 1.35;
+        const u = Math.cos(a) * r - side * .82, v = Math.sin(a) * r, h = 4.1 + R() * 2.7;
+        const fork = [u * .55, h * .68 + .84, v * .48], tip = [u, h, v];
+        g.pen(K.bark); bar([-.24 * side, 2.44, 0], fork, .038, iron); bar(fork, tip, .023, iron);
+        for (const k of [-1, 1]) {
+          const end = [u + k * .64, h + .24 * R(), v + k * .55];
+          bar(fork, end, .018, iron);
+          for (let t = 0; t < 3; t++) {
+            const start = fork.map((value, i) => value + (end[i] - value) * (.45 + t * .18));
+            bar(start, [start[0] + k * .43, start[1] + .32, start[2] + (t - 1) * .4], .009, iron);
           }
         }
-        g.pen(K.snow); bar([-.24*side,2.49,0],[fork[0],fork[1]+.04,fork[2]],.026,WHITE);
+        g.pen(K.snow); bar([-.24 * side, 2.49, 0], [fork[0], fork[1] + .04, fork[2]], .026, WHITE);
       }
     } else {
-      const yaw = -side*1.57+R()-.5;
-      S.stand(x,z,yaw,R()<.45 ? POSE.phone : POSE.pockets, .2, S.T.ground(x,z));
-      if (s.park === 'tokyo') {
-        const col = R()<.6 ? [.48,.48,.46] : iron;
-        g.pen(K.frame); bar([-.22*side,1.08,0],[-.22*side,2.22,0],.013,DARK);
-        for (let i=0; i<10; i++) {
-          const q = j=>p(-side*.22+.65*Math.cos(j*Math.PI/5),1.89,.65*Math.sin(j*Math.PI/5));
-          const cap = p(-side*.22,2.21);
-          g.quad(q(i),q(i+1),cap,cap,col,[.85,0]);
+      const yaw = -side * 1.57 + R() - .5;
+      S.stand(x, z, yaw, R() < .45 ? POSE.phone : POSE.pockets, .2, S.T.ground(x, z));
+      if (tokyo) {
+        const col = R() < .6 ? [.48, .48, .46] : iron;
+        g.pen(K.frame); bar([-.22 * side, 1.08, 0], [-.22 * side, 2.22, 0], .013, DARK);
+        for (let i = 0; i < 10; i++) {
+          const q = j => p(-side * .22 + .65 * Math.cos(j * Math.PI / 5), 1.89, .65 * Math.sin(j * Math.PI / 5));
+          const cap = p(-side * .22, 2.21);
+          g.quad(q(i), q(i + 1), cap, cap, col, [.85, 0]);
         }
       }
     }

@@ -89,7 +89,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   #else
   o.hard = max(o.hard, k.ice);
   #endif
-  if (wP > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder); o.s += (l.xy*RW)*wP*1.5; lm += l.z*wP*.35; }
+  if (wP > .02 && d < 85.){ float pf = wP*smoothstep(85., 16., d); vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder); o.s += (l.xy*RW)*pf*.9; lm += l.z*pf*.14; }
   // loose snow that ran down the slope. The same runnels again four times larger, mirrored, for what you see from further off
   wU = 0.; if (k.sluff > .02){ float a = k.sluff*left, n = smoothstep(40., 14., d); vec4 l; if (n > .02){ wU = a*n; l = tile(p, gX, gY, T_sluff, L_sluff); o.s += l.xy*wU; lt += l.z*wU; deb = max(deb, l.w*wU); }
     #if SNOW_MARCH > 0
@@ -106,11 +106,11 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
   if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v*wall; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
   // grains, twice: as they are, and as the clumps you see from a few steps away
-  float soft = 1. - .75*o.hard - .35*T0.a; o.grain = .5; if (d < 60.){ vec4 g = d < 16. ? tile(p, gX, gY, T_grain, L_grain) : vec4(0., 0., 0., .5); vec2 g2 = vec2(0.);
+  float soft = 1. - .75*o.hard - .35*T0.a; o.grain = .5; if (d < 34.){ vec4 g = d < 14. ? tile(p, gX, gY, T_grain, L_grain) : vec4(0., 0., 0., .5); vec2 g2 = vec2(0.);
     #if SNOW_MARCH > 0
-    mat2 R = RA*.27; g2 = tile(R*p + .4, R*gX, R*gY, T_grain, L_grain).xy*R*.75;
+    mat2 R = RA*.52; g2 = tile(R*p + .4, R*gX, R*gY, T_grain, L_grain).xy*R*.55;
     #endif
-    o.g = (g.xy*.8*smoothstep(16., 8., d) + g2)*soft*wall*smoothstep(60., 14., d); o.grain = mix(g.w, .5, 1. - soft); }
+    o.g = (g.xy*.8*smoothstep(14., 6., d) + g2*smoothstep(34., 10., d))*soft*wall; o.grain = mix(g.w, .5, 1. - soft); }
   // hollows see less sky, but the light bounces about in them, so they never go black
   o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, mix(.5, .72, smoothstep(.5, .8, uCloud)), 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
   #if SNOW_MARCH > 0
@@ -143,8 +143,8 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   // Preserve the blue in compacted grooves and the warm ridge beside each
   // one in flat light. The footprint fades before the grooves turn subpixel.
   float relief = clamp(dot(N-Nm,normalize(vec3(uSun.x,.36,uSun.z))),-.28,.28);
-  float detail = (1.-smoothstep(8.,42.,d))*(.45+.55*uCloud);
-  alb *= 1. + detail * (relief*vec3(.38,.29,.19) - (1.-s.ao)*vec3(.16,.09,.03));
+  float detail = (1.-smoothstep(6.,32.,d))*(.45+.55*uCloud);
+  alb *= 1. + detail * (relief*vec3(.24,.18,.12) - (1.-s.ao)*vec3(.14,.08,.03));
   float th = degrees(acos(clamp(dot(uSun, -V), -1., 1.))), ph = 11.1*exp(-.087*th) + 1.1*exp(-.014*th), R0 = min((1.247 + 1.186*(mu + nv) + 5.157*mu*nv + ph)/(4.*(mu + nv)), 2.2), K = (3./7.)*(1. + 2.*mu)*(3./7.)*(1. + 2.*nv); vec3 R = R0*pow(alb, vec3(K/R0*1.7));
   vec3 H = normalize(V + uSun); float vh = sat(dot(V, H)), fr = .02 + .98*pow(1. - vh, 5.), nh = sat(dot(normalize(mix(N, G, .5)), H)), hd = sat(s.hard + ice), gl = 0.;
   vec3 sunC = uSunCol*gRed, c = sunC*sv*(R/PI*m0*(1. + (s.grain - .5)*.42*smoothstep(16., 3., d)) + fr*(D_ggx(nh, mix(.42, .16, hd))*mix(.10, .16, hd))*sat(nl*4.));

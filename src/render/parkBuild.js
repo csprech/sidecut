@@ -3,6 +3,7 @@
 // Returns the places where the crew has shovelled snow against the feet.
 import * as THREE from 'three';
 import { K, SIGN } from './build.js';
+import { furniture } from './street.js';
 import { Site } from './site.js';
 import { rng, lerp, clamp } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), T4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), RY = a => new THREE.Matrix4().makeRotationY(a);
@@ -10,7 +11,7 @@ const STEEL = [.60, .61, .62], INK = [.022, .024, .028], LUMBER = [.42, .30, .18
 const PAINT = [[.028, .030, .035], [.52, .040, .025], [.025, .10, .30], [.70, .44, .025]], TOPS = [[.52, .040, .025], [.025, .125, .34], [.70, .44, .030], [.035, .037, .042]], HUE = [[.86, .16, .05], [.03, .23, .55], [.93, .62, .04], [.04, .42, .36]];
 
 export function buildProps(g, list, ter) {
-  const heaps = [], M = new THREE.Matrix4(), S = { T: ter, geo: () => g }, G = (x, z) => ter.ground(x, z), heap = (x, z, r, h, a = 0, l = 0) => heaps.push({ x, z, r, h, a, l });
+  const heaps = [], M = new THREE.Matrix4(), S = { T: ter, geo: () => g, at: Site.prototype.at }, G = (x, z) => ter.ground(x, z), heap = (x, z, r, h, a = 0, l = 0) => heaps.push({ x, z, r, h, a, l });
   const place = (o, u, v, y, ry = 0) => { const [x, z] = o.world(u, v); return T4(x, (y ?? 0) + G(x, z), z).multiply(M.makeRotationY(-(o.f.r || 0) + ry)).clone(); };
   // two splayed legs on foot plates, with a bar between them near the snow
   const legs = (q, s, w, splay, col, r = .024) => { const [a, b] = [-1, 1].map(k => { const x = q.x + s.x * (w + splay) * k, z = q.z + s.z * (w + splay) * k, y = G(x, z); g.tube([V(q.x + s.x * w * k, q.y, q.z + s.z * w * k), V(x, y - .12, z)], r, col, [.45, .35], 6, false); heap(x, z, .27, .055); return V(x, y + .13, z); }); if (q.y - Math.min(a.y, b.y) > .22) g.tube([a, b], r * .8, col, [.45, .35], 6, false); };
@@ -20,18 +21,45 @@ export function buildProps(g, list, ter) {
     const p = o.p, seed = Math.imul(Math.round(o.x*100), 73856093) ^ Math.imul(Math.round(o.z*100), 19349663);
     const id = (seed ^ (seed >>> 13)) >>> 0, variant = id & 3;
     const paint = ter.spec?.street ? [.086,.093,.1] : PAINT[variant];
-    const topc = ter.spec?.park === 'orbit' ? [.025,.12,.19] : ter.spec?.park === 'prism' ? [.23,.055,.32] : TOPS[variant];
-    // Street furniture is detailed in the same site cells as the surrounding shops.
-    if (p.bench || p.coping) continue;
+    const topc = p.freight ? [.64,.15,.033] : ter.spec?.park === 'orbit' ? [.025,.12,.19] : ter.spec?.park === 'prism' ? [.23,.055,.32] : TOPS[variant];
+    // Editable pieces share the feature mesh with their placement preview.
+    if (o.d.cat === 'Street') { furniture(S, [o]); g.pen(); }
+    // Street furniture and urban boxes/barriers are detailed in the same site cells as the surrounding buildings.
+    if (p.bench || p.coping || p.planterBox || p.container || p.dock || p.jersey || p.dumpster || p.stall || p.quay || p.battleship || p.macba || p.emb || p.loveLedge || p.bridgeArch) continue;
     for (const R of o.rails) {
       const pts = R.pts.map(q => V(q[0], q[1], q[2])), n = pts.length - 1, along = i => pts[Math.min(i + 1, n)].clone().sub(pts[Math.max(i - 1, 0)]).normalize(), at = s => { let k = 0; while (k < R.pts.length - 2 && s > R.S[k + 1]) k++; const t = (s - R.S[k]) / (R.S[k + 1] - R.S[k]), d = pts[k + 1].clone().sub(pts[k]).normalize(); return { q: pts[k].clone().lerp(pts[k + 1], t), s: V(-d.z, 0, d.x).normalize(), d }; };
       if (R.kind === 'round') { // the tube turns down at both ends and goes into the snow
+        const railCol = p.eltoro || p.eltoroRail || p.hollywood16 || p.multiStair ? [.032, .034, .038] : p.guardrail ? (o.d.cat === 'Street' ? [.085, .12, .16] : [.76, .79, .83]) : p.wharfRail ? [.14, .13, .12] : paint;
         const c = pts.map(q => q.clone().add(V(0, -R.r, 0))), bend = e => { const d = along(e ? n : 0).multiplyScalar(e ? 1 : -1), q = c[e ? n : 0], y = G(q.x, q.z); return [[.10, -.012], [.19, -.055], [.25, -.13], [.27, -.24]].map(([a, h]) => q.clone().addScaledVector(d, a).add(V(0, h, 0))).concat([q.clone().addScaledVector(d, .27).setY(y - .3)]); };
-        g.pen(K.rail); g.tube([...bend(0).reverse(), ...c, ...bend(1)], R.r, paint, [.42, .1], 14, false); g.pen(K.frame); const m = Math.max(2, Math.round(R.len / 2.4)); for (let i = 0; i < m; i++) { const { q, s, d } = at((i + .5) / m * R.len); if (q.y - G(q.x, q.z) < .14) continue; q.y -= R.r * 2 + .02; if (p.stairs) {
-          g.tube([V(q.x,G(q.x,q.z),q.z),q],.038,paint,[.31,.6],8);
-          continue;
+        g.pen(K.rail); g.tube([...bend(0).reverse(), ...c, ...bend(1)], R.r, railCol, p.guardrail ? [.34, .35] : [.42, .1], 14, false);
+        if (p.guardrail) {
+          // Japanese pedestrian guardrail: twin horizontal pipes on straight vertical posts.
+          g.pen(K.frame);
+          const low = c.map(q => q.clone().add(V(0, -.34, 0)));
+          g.tube(low, R.r * .78, railCol, [.4, .25], 10, false);
         }
-        g.box(T4(q.x, q.y + .012, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .22, .012, .13, paint, [.45, .3]); legs(q, s, .03, .10 + .30 * clamp(q.y - G(q.x, q.z)), paint); }
+        if (p.wharfRail) {
+          g.pen(K.timber);
+          const low = c.map(q => q.clone().add(V(0, -.34, 0)));
+          g.tube(low, .048, [.24, .17, .11], [.84, 0], 6, false);
+        }
+        g.pen(p.wharfRail ? K.timber : K.frame);
+        const step = p.guardrail ? 2.1 : p.wharfRail ? 2.3 : 2.4;
+        const m = Math.max(2, Math.round(R.len / step));
+        for (let i = 0; i < m; i++) {
+          const { q, s, d } = at((i + .5) / m * R.len); if (q.y - G(q.x, q.z) < .14) continue;
+          const foot = G(q.x, q.z); q.y -= R.r * 2 + .02;
+          if (p.stairs || p.guardrail || p.wharfRail || ter.spec?.street) {
+            if (p.wharfRail) {
+              g.box(T4(q.x, (foot + q.y) / 2, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .13, q.y - foot + .25, .13, [.22, .15, .10], [.85, 0]);
+            } else {
+              g.tube([V(q.x, foot - .18, q.z), q], p.guardrail ? .036 : .038, railCol, [.35, .5], 8);
+              g.box(T4(q.x, foot + .02, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .16, .03, .16, [.18, .20, .22], [.45, .4]);
+            }
+            continue;
+          }
+          g.box(T4(q.x, q.y + .012, q.z).multiply(RY(Math.atan2(-d.z, d.x))), .22, .012, .13, paint, [.45, .3]); legs(q, s, .03, .10 + .30 * clamp(q.y - foot), paint);
+        }
         for (const e of [0, n]) { const d = along(e).multiplyScalar(e ? .27 : -.27); heap(c[e].x + d.x, c[e].z + d.z, .34, .08); } g.pen();
       } else if (R.kind === 'tube') { // a rolled pipe, open at the high end
         const c = pts.map(q => q.clone().add(V(0, -R.r, 0))), d = along(0), L = c[0].clone(), H = c[n].clone(); g.pen(K.rail); const P = Array.from({ length: 13 }, (_, i) => L.clone().lerp(H, i / 12)); g.tube(P, R.r, HUE[(id * 3) % 4], [.40, .06], 28, false); g.pen(); for (const [e, k] of [[L, -1], [H, 1]]) { const a = e.clone(), b = e.clone().addScaledVector(d, -k * .9); g.tube([a, b], R.r - .014, [.05, .05, .052], [.8, .2], 24); g.tube([e.clone().addScaledVector(d, -k * .035), e.clone().addScaledVector(d, k * .002)], R.r + .006, STEEL, [.3, 1], 28, false); }
@@ -57,10 +85,35 @@ export function buildProps(g, list, ter) {
     }
     const t = o.f.t;
     if (t === 'wallride') {
-      const run = o.d.geo(p).run, n = 9, at = (i, v, dy = .01) => { const u = lerp(-.8, run, i / n), [x, z] = o.world(u, v); return V(x, G(x, z) + o.d.h(p, { run }, u) + dy, z); }, m = p.len / 2, W = Math.min(m - .4, 2.1), dark = [.035, .037, .042], bands = [[0, m - W], [m - W, m + W], [m + W, p.len]];
-      for (let i = 0; i < n; i++) for (const [j, [a, b]] of bands.entries()) { if (j === 1 && (i === 5 || i === 6)) { const [x, y, w, h] = SIGN.black, k = i - 5; g.sign(at(i, b), at(i, a), at(i + 1, a), at(i + 1, b), [x, y + h * k / 2, w, h / 2], .45); } else { g.pen(K.plastic); g.quad(at(i, a), at(i, b), at(i + 1, b), at(i + 1, a), i === n - 1 ? [.62, .63, .62] : dark, [.32, 0]); } }
-      g.pen(K.timber); { const [bx, bz] = o.world(.022, 0), bk = V(bx - o.x, -.008, bz - o.z); for (let i = 0; i < n; i++) g.quad(at(i, 0).add(bk), at(i, p.len).add(bk), at(i + 1, p.len).add(bk), at(i + 1, 0).add(bk), [.40, .29, .18], [.85, 0]); } // plywood on the back
-      g.pen(K.rail); g.tube([at(n, 0, -.02), at(n, p.len, -.02)], .05, STEEL, [.3, .9], 12); g.pen(K.timber); const back = (v, u, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); }, np = Math.max(3, Math.round(p.len / 1.5) + 1); for (let i = 0; i < np; i++) { const v = .08 + (p.len - .16) * i / (np - 1), rib = [3, 4, 5, 6, 7, 8, 9].map(k => { const q = at(k, v), [x, z] = o.world(.09, 0); return q.add(V(x - o.x, -.03, z - o.z)); }); g.tube(rib, .05, LUMBER, [.85, 0], 4, false); g.tube([back(v, run + .10, p.h - .08), back(v, run + .10, -.3)], .055, LUMBER, [.85, 0], 4, false); g.tube([back(v, run + .12, p.h * .72), back(v, run + 1.25, -.2)], .05, LUMBER, [.85, 0], 4, false); g.tube([back(v, run + .10, p.h * .35), back(v, run * .38, p.h * .30)], .045, LUMBER, [.85, 0], 4, false); const [x, z] = o.world(run + 1.2, v); heap(x, z, .4, .14); const [x1, z1] = o.world(run + .1, v); heap(x1, z1, .45, .12); } for (const y of [.3, .66, .95]) g.tube([back(.02, run + .16, p.h * y), back(p.len - .02, run + .16, p.h * y)], .042, LUMBER, [.85, 0], 4); g.pen();
+      const run = o.d.geo(p).run, n = 9, at = (i, v, dy = .01) => { const u = lerp(-.8, run, i / n), [x, z] = o.world(u, v); return V(x, G(x, z) + o.d.h(p, { run }, u) + dy, z); };
+      if (ter.spec?.street) {
+        // Urban retaining bank: Brooklyn red-brick banks, Tokyo architectural concrete with neon trim, Bergen granite seawall.
+        const pk = ter.spec.theme || ter.spec.base?.urban || ter.spec.park, faceCol = pk === 'brooklyn' ? [.35, .13, .08] : pk === 'tokyo' ? [.38, .40, .44] : [.28, .30, .33];
+        const capCol = pk === 'brooklyn' ? [.42, .41, .39] : pk === 'tokyo' ? [.56, .58, .62] : [.34, .36, .39];
+        const back = (v, u, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); };
+        g.pen(K.stone);
+        for (let i = 0; i < n; i++) g.quad(at(i, 0), at(i, p.len), at(i + 1, p.len), at(i + 1, 0), i === n - 1 ? capCol : faceCol, [.75, 0]);
+        // Solid masonry retaining back & end walls
+        const backU = run + .9;
+        g.quad(at(n, 0), at(n, p.len), back(p.len, backU, p.h), back(0, backU, p.h), capCol, [.72, 0]);
+        g.quad(back(0, backU, p.h), back(p.len, backU, p.h), back(p.len, backU, -.4), back(0, backU, -.4), faceCol.map(c => c * .78), [.82, 0]);
+        for (const v of [0, p.len]) {
+          for (let i = 0; i < n; i++) {
+            const a = at(i, v), b = at(i + 1, v), c = back(v, backU, -.4);
+            if (v === 0) g.quad(a, b, back(v, backU, p.h), c, faceCol.map(k => k * .82), [.82, 0]);
+            else g.quad(b, a, c, back(v, backU, p.h), faceCol.map(k => k * .82), [.82, 0]);
+          }
+        }
+        g.pen(K.rail); g.tube([at(n, 0, -.02), at(n, p.len, -.02)], .048, STEEL, [.32, .85], 12);
+        if (pk === 'tokyo') { g.pen(K.neon); g.tube([at(n, 0, -.26), at(n, p.len, -.26)], .035, [.04, .74, 1], [.4, 0], 6); }
+        for (let v = .5; v < p.len; v += 2.2) { const [x, z] = o.world(backU + .2, v); heap(x, z, .55, .14); }
+        g.pen();
+      } else {
+        const m = p.len / 2, W = Math.min(m - .4, 2.1), dark = [.035, .037, .042], bands = [[0, m - W], [m - W, m + W], [m + W, p.len]];
+        for (let i = 0; i < n; i++) for (const [j, [a, b]] of bands.entries()) { if (j === 1 && (i === 5 || i === 6)) { const [x, y, w, h] = SIGN.black, k = i - 5; g.sign(at(i, b), at(i, a), at(i + 1, a), at(i + 1, b), [x, y + h * k / 2, w, h / 2], .45); } else { g.pen(K.plastic); g.quad(at(i, a), at(i, b), at(i + 1, b), at(i + 1, a), i === n - 1 ? [.62, .63, .62] : dark, [.32, 0]); } }
+        g.pen(K.timber); { const [bx, bz] = o.world(.022, 0), bk = V(bx - o.x, -.008, bz - o.z); for (let i = 0; i < n; i++) g.quad(at(i, 0).add(bk), at(i, p.len).add(bk), at(i + 1, p.len).add(bk), at(i + 1, 0).add(bk), [.40, .29, .18], [.85, 0]); } // plywood on the back
+        g.pen(K.rail); g.tube([at(n, 0, -.02), at(n, p.len, -.02)], .05, STEEL, [.3, .9], 12); g.pen(K.timber); const back = (v, u, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); }, np = Math.max(3, Math.round(p.len / 1.5) + 1); for (let i = 0; i < np; i++) { const v = .08 + (p.len - .16) * i / (np - 1), rib = [3, 4, 5, 6, 7, 8, 9].map(k => { const q = at(k, v), [x, z] = o.world(.09, 0); return q.add(V(x - o.x, -.03, z - o.z)); }); g.tube(rib, .05, LUMBER, [.85, 0], 4, false); g.tube([back(v, run + .10, p.h - .08), back(v, run + .10, -.3)], .055, LUMBER, [.85, 0], 4, false); g.tube([back(v, run + .12, p.h * .72), back(v, run + 1.25, -.2)], .05, LUMBER, [.85, 0], 4, false); g.tube([back(v, run + .10, p.h * .35), back(v, run * .38, p.h * .30)], .045, LUMBER, [.85, 0], 4, false); const [x, z] = o.world(run + 1.2, v); heap(x, z, .4, .14); const [x1, z1] = o.world(run + .1, v); heap(x1, z1, .45, .12); } for (const y of [.3, .66, .95]) g.tube([back(.02, run + .16, p.h * y), back(p.len - .02, run + .16, p.h * y)], .042, LUMBER, [.85, 0], 4); g.pen();
+      }
     }
     else if (t === 'roof') { const e = (v, k, y) => { const [x, z] = o.world(k, v); return V(x, y + lerp(G(...o.world(0, 0)), G(...o.world(0, p.len)), clamp(v / p.len)), z); }, a = -.35, b = p.len + .35, tile = [.075, .082, .09], brick = [.36, .33, .30], ey = p.h0 - .95; g.pen(K.frame); for (const k of [-1, 1]) { for (let i = 0; i < 5; i++) { const f = i / 5, f1 = (i + 1.12) / 5, hh = q => p.h0 - .1 - .95 * Math.pow(q, .8), w = q => k * (p.w / 2 + q * 1.35); g.quad(e(a, w(f), hh(f) + .05), e(b, w(f), hh(f) + .05), e(b, w(f1), hh(f1)), e(a, w(f1), hh(f1)), tile, [.7, .1]); } g.pen(K.timber); g.quad(e(.15, k * 1.25, ey + .1), e(p.len - .15, k * 1.25, ey + .1), e(p.len - .15, k * 1.25, -.6), e(.15, k * 1.25, -.6), brick, [.85, 0]); g.pen(K.frame); } g.pen(K.timber); for (const v of [.15, p.len - .15]) { g.quad(e(v, -1.25, -.6), e(v, 1.25, -.6), e(v, 1.25, ey + .1), e(v, -1.25, ey + .1), brick, [.85, 0]); g.quad(e(v, -1.25, ey + .1), e(v, 1.25, ey + .1), e(v, .1, p.h0 - .15), e(v, -.1, p.h0 - .15), [.10, .105, .11], [.6, 0]); } g.pen(); for (let v = .4; v < p.len; v += 1.3) for (const k of [-1, 1]) { const [x, z] = o.world(k * 1.35, v); heap(x, z, .5, .2, o.f.r || 0, 1.3); } }
     else if (t === 'deck') { g.pen(K.bark); const bark = i => { const s = .75 + .5 * ((i * 7 + id * 3) % 5) / 5; return [.20 * s, .14 * s, .09 * s]; }, n = Math.max(2, Math.ceil(p.h / .3)), P = (u, v, y) => { const [x, z] = o.world(u, v); return V(x, G(x, z) + y, z); }, H = v => o.d.h(p, v); for (let i = 0; i <= n; i++) { const y = -.25 + (p.h + .1) * i / n; g.tube([P(-p.w / 2 - .35, p.len + .06, y), P(p.w / 2 + .35, p.len + .06, y)], .15, bark(i), [.95, 0], 9); } for (const k of [-1, 1]) for (let i = 0; i < n; i++) { const y = p.h * (i + .7) / n - .12; let v0 = p.len; while (v0 > 0 && H(v0) > y + .1) v0 -= .2; if (p.len - v0 > .6) g.tube([P(k * (p.w / 2 + .2), v0, y), P(k * (p.w / 2 + .2), p.len + .3, y)], .13, bark(i + 3), [.95, 0], 9); } for (const k of [-1, 1]) g.tube([P(k * (p.w / 2 + .1), p.len + .26, -.5), P(k * (p.w / 2 + .1), p.len + .26, p.h + .15)], .11, bark(k + 5), [.95, 0], 9); g.pen(); for (let u = -p.w / 2; u <= p.w / 2; u += 1.1) { const [x, z] = o.world(u, p.len + .35); heap(x, z, .8, .3); } }

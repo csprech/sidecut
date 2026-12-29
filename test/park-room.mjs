@@ -1,4 +1,4 @@
-// Map chooser, alternate starts and a guest arriving on the same street after dark.
+// Famous spots chooser, alternate lines and a guest arriving on the same spot after dark.
 import assert from 'node:assert/strict';
 import { begin, end, page, errs } from './two.mjs';
 
@@ -15,17 +15,17 @@ try {
   await host.waitForFunction(() => app.room.ready > 0);
   const hash = '#room=' + await host.evaluate(() => app.room.code);
   await host.evaluate(() => { app.ui.clear(); app.ui.open('home'); });
-  await menu(host, 'Parks & cities');
-  await host.getByRole('button', { name: 'Tokyo at night' }).click();
-  await ready(host, 'park-tokyo-night');
+  await menu(host, 'Famous spots');
+  await host.getByRole('button', { name: 'Shibuya Battleship at night' }).click();
+  await ready(host, 'park-shibuya-battleship-night');
   const guest = await page('BEN', { ...options, hash });
-  await ready(guest, 'park-tokyo-night');
+  await ready(guest, 'park-shibuya-battleship-night');
   assert.deepEqual(await details(guest), await details(host));
   assert.equal((await details(guest))[1], 1);
   // A room's snow is separate from the guest's own saved terrain and markers.
   assert.deepEqual(await guest.evaluate(async () => {
     const key = 'sidecut.work.' + g.spec.id;
-    const saved = JSON.stringify({ spawns: [{ x: 4, z: 978, n: 1 }], added: [] });
+    const saved = JSON.stringify({ spawns: [{ x: 14, z: 978, n: 1 }], added: [] });
     localStorage.setItem(key, saved);
     g.dug = true;
     const offered = app.worked;
@@ -36,41 +36,41 @@ try {
   await host.evaluate(() => app.pause());
   await host.evaluate(() => g.addSpawn(0, 975, 0));
   await menu(host, 'Start a line');
-  await host.getByRole('button', { name: 'Benches' }).click();
-  await host.waitForFunction(() => g.mode === 'ride' && Math.abs(g.rider.p.x - 4) < 1);
-  await host.waitForFunction(() => g.rider.rail?.owner.p.bench, null, { timeout: 20000 });
+  await host.getByRole('button', { name: 'Shibuya C-Rail' }).click();
+  await host.waitForFunction(() => g.mode === 'ride' && Math.abs(g.rider.p.x - 14) < 1);
+  await host.waitForFunction(() => g.rider.rail?.owner.p.guardrail, null, { timeout: 20000 });
   assert.deepEqual(await host.evaluate(() => {
     g.drop();
     return [g.rider.p.x, g.marker, g.spawns.length, g.spec.spawn.x];
-  }), [4, null, 1, 0], 'Retry the selected line without deleting the saved marker or changing the default');
+  }), [14, null, 1, 0], 'Retry the selected line without deleting the saved marker or changing the default');
   await host.evaluate(() => app.pause());
   await menu(host, 'Start a line');
-  await host.getByRole('button', { name: 'Stone ledges' }).click();
-  await host.waitForFunction(() => g.rider.rail?.owner.p.coping, null, { timeout: 20000 });
+  await host.getByRole('button', { name: 'Battleship Hubba' }).click();
+  await host.waitForFunction(() => g.rider.rail?.owner.p.battleship, null, { timeout: 20000 });
   await host.evaluate(() => app.pause());
-  await menu(host, 'Parks & cities');
-  await host.getByRole('button', { name: 'Orbit Park by day' }).click();
-  await Promise.all([host, guest].map(p => ready(p, 'park-orbit-day')));
+  await menu(host, 'Famous spots');
+  await host.getByRole('button', { name: 'El Toro 20-Stair by day' }).click();
+  await Promise.all([host, guest].map(p => ready(p, 'park-el-toro-day')));
   assert.deepEqual(await details(guest), await details(host));
   assert.equal((await details(guest))[1], 0);
-  const chooser = guest.locator('.menu button').filter({ hasText: 'Parks & cities' });
+  const chooser = guest.locator('.menu button').filter({ hasText: 'Famous spots' });
   await guest.evaluate(() => app.pause());
   assert.equal(await chooser.count(), 0);
   await host.evaluate(() => app.room.leave());
   await guest.waitForFunction(() => app.room.hosting);
-  assert.equal(await chooser.count(), 1, 'The new host can change parks');
+  assert.equal(await chooser.count(), 1, 'The new host can change spots');
   await chooser.click();
-  await guest.getByRole('button', { name: 'Orbit Park at night' }).click();
-  await ready(guest, 'park-orbit-night');
+  await guest.getByRole('button', { name: 'Brooklyn Banks at night' }).click();
+  await ready(guest, 'park-brooklyn-banks-night');
   assert.equal((await details(guest))[1], 1);
   // Clear before the delayed save fires. Reloading must keep only the marker.
   assert.deepEqual(await guest.evaluate(async () => {
-    g.addSpawn(-25, 978, 0);
-    g.spec.features.push({ t: 'kicker', x: 12, z: 800, r: 0, p: {}, dug: 1 });
+    g.addSpawn(-11.5, 978, 0);
+    g.spec.features.push({ t: 'kicker', x: 4, z: 800, r: 0, p: {}, dug: 1 });
     app.saveSoon();
     await app.clearWork();
     return [app.worked, g.marker?.x, g.spec.base.loc];
-  }), [false, -25, 'park-orbit-night']);
+  }), [false, -11.5, 'park-brooklyn-banks-night']);
   assert.equal(errs, 0);
-  console.log('Park starts, late join and host map change passed.');
+  console.log('Famous spots starts, late join and host map change passed.');
 } finally { await end(); }

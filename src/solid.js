@@ -35,7 +35,7 @@ export const resetStructures = T => built.delete(T);
 // nearby queries, so a physics substep only visits its own part of town.
 function stands(T, z, reach) {
   const S = T.spec;
-  if (!(S?.lift || S?.lifts || S?.blocks || S?.houses || S?.posts)) return empty;
+  if (!(T.district || S?.lift || S?.lifts || S?.blocks || S?.houses || S?.posts)) return empty;
   let data = built.get(T);
   if (!data || data.spec !== S) {
     const all = structures(T, S), rows = new Map();
@@ -54,7 +54,7 @@ function structures(T, S) {
   const L = [], put = (b, far) => L.push({ ...b, mx: b.x + b.vx / 2, mz: b.z + b.vz / 2, far });
   const lifts = S.lift ? [theLift(T, S), ...liftsOf(S)] : liftsOf(S);
   for (const q of lifts) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], .36, 'tower'), .4); } }
-  for (const o of S.blocks || []) {
+  for (const o of T.district?.blocks || S.blocks || []) {
     const y = T.ground(o.x, o.z) + o.h;
     // Shop windows project 45 cm from the wall on both sides of the first
     // row, on the avenue side only in the second row.
@@ -63,7 +63,7 @@ function structures(T, S) {
     put(slab([x, y, o.z - o.d / 2], [x, y, o.z + o.d / 2], width / 2, o.h + 6, 'house'), Math.hypot(width, o.d) / 2);
   }
   for (const o of housesOf(S)) { const y = T.ground(o.x, o.z) + o.h, P = (u, v) => [o.x + o.rx * u + o.fx * v, y, o.z + o.rz * u + o.fz * v], a = o.d / 2, b = o.w / 2; if (o.shell) for (const [p, q] of [[P(-b, -a), P(-b, a)], [P(b, -a), P(b, a)], [P(-b, a * .64), P(b, a * .64)]]) put(slab(p, q, .15, o.h + 4, 'house'), Math.max(a, b)); else put(slab(P(0, -a), P(0, a), b, o.h + o.low, 'house'), o.R); }
-  for (const [x, z, h, r] of S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, S.park ? 'post' : 'tree'), r); }
+  for (const [x, z, h, r] of T.district?.posts || S.posts || []) { const y = T.ground(x, z); put(bar([x, y - .4, z], [x, y + h * .9, z], r, S.park || T.district ? 'post' : 'tree'), r); }
   return L;
 }
 export function blockedByStructure(T, x, z, radius) {

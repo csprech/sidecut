@@ -90,7 +90,7 @@ const BY = [];
 // How far somebody gets who sets off from here this way, before rock, a trunk, a house, a step down or a bank, m
 export function openWay(T, x, z, a, far = 14) {
   const s = Math.sin(a), c = Math.cos(a); let y = T.height(x, z);
-  for (let d = 1; d <= far; d++) { const X = x + s * d, Z = z - c * d, q = T.height(X, Z), hit = T.hit?.d; if (hit?.rock || !hit && (y - q > 1.8 || q - y > .7 || T.rockAt(X, Z) > .4)) return d - 1; for (const b of solids(T, X, Z, .9, BY)) if ((b.k === 'house' || b.k === 'tower' || b.k === 'tree' || T.spec?.park && b.k === 'post') && footprintDistance(b, X, Z) < .9) return d - 1; y = q; } return far;
+  for (let d = 1; d <= far; d++) { const X = x + s * d, Z = z - c * d, q = T.height(X, Z), hit = T.hit?.d; if (hit?.rock || !hit && (y - q > 1.8 || q - y > .7 || T.rockAt(X, Z) > .4)) return d - 1; for (const b of solids(T, X, Z, .9, BY)) if ((b.k === 'house' || b.k === 'tower' || b.k === 'tree' || (T.spec?.park || T.district) && b.k === 'post') && footprintDistance(b, X, Z) < .9) return d - 1; y = q; } return far;
 }
 // Which way a rider looks who is put down somewhere. Up to 28 degrees the board points down the hill, or where it was told to (h), and past what is in the way. From 40 on nobody lets go like that, and nobody does above a step or a rock:
 // you stand on the edge across the slope, look down, and leave when you are ready, with the chest to the valley unless there is no room on that side. In between it is something of both

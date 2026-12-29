@@ -67,7 +67,7 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   float path = play ? vPath : 0., ice = 0., gully = 0., lap = 0.; Snow sn; sn.s = sn.g = vec2(0.); sn.ao = sn.fluff = sn.dim = sn.glaze = 1.; sn.pack = sn.dep = sn.hard = 0.; sn.grain = .5; sn.sh = vec3(1.);
   float fresh = uWx.x, groom = sf.r*smoothstep(.95, .6, slope), wild = 1. - sf.r;
   if (d < 900. && slope < 1.05){ // long low drifts, 10 to 30 m, lying across the wind. Flutings down steep faces are in the normal map already (flutes.js)
-    vec2 wp = WIND*P.xz*vec2(.046, .017) + 2.; float h0 = ns(wp); vec2 dr = vec2(ns(wp + vec2(.014, 0.)) - h0, ns(wp + vec2(0., .014)) - h0)/.014*vec2(.046, .017); N = normalize(N - vec3(dr*WIND, 0.).xzy*(.30 - .22*sf.r)*smoothstep(1.05, .55, slope)*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))); }
+    vec2 wp = WIND*P.xz*vec2(.009, .0034) + 2.; float h0 = textureLod(uNoise, wp, 3.2).r; vec2 dr = vec2(textureLod(uNoise, wp + vec2(.016, 0.), 3.2).r - h0, textureLod(uNoise, wp + vec2(0., .016), 3.2).r - h0)/.016*vec2(.009, .0034); N = normalize(N - vec3(dr*WIND, 0.).xzy*(.65 - .48*sf.r)*smoothstep(1.05, .55, slope)*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))); }
   vec3 Gn = N, tint = vec3(1.); if (d < 420. && rk < .99){ // the surface itself. On the run: what the groomer left, worn away where people ride. Beside it: what wind and sun made of the last snowfall
     vec2 q = vec2(P.x - path, P.z); vec3 wr = wornAt(q); float worn = wr.x, z1 = wr.y, z2 = wr.z, old = 1. - fresh, fade = smoothstep(420., 200., d);
     #if SNOW_MARCH > 0
@@ -140,13 +140,15 @@ export class Ground {
     this.tSurf = new THREE.DataTexture(T.surf, PW, PH, THREE.RGBAFormat); this.tSurf.minFilter = THREE.LinearMipmapLinearFilter; this.tSurf.magFilter = THREE.LinearFilter; this.tSurf.generateMipmaps = true; this.tSurf.anisotropy = 4;
     G.uPlayH.value = this.tPlay; G.uMidH.value = this.tMid; { const K = T.skirt, n = K ? K.h.length : 1, a = new Float32Array(n * 2); for (let i = 0; K && i < n; i++) { a[i * 2] = K.h[i]; a[i * 2 + 1] = K.snow[i] * .02; } const t = this.tSkirt = new THREE.DataTexture(a, K ? 896 : 1, K ? 1408 : 1, THREE.RGFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uSkirt.value = t; } G.uFarH.value = this.tFar; G.uSurf.value = this.tSurf; G.uPath.value = this.tPath; this.lit = false; yield; this.canopy(); yield; { const u = this.mFl.uniforms; u.h.value = this.tPlay; u.rk.value = this.tRock; u.on.value = T.rock ? 1 : 0; pass(this.r, this.mFl, this.fl); } this.normals(true); yield; this.wide.load(T); yield; this.composite(); this.stamps.forget(); this.maps.finish();
     // height bounds per quadtree node, for culling
-    this.tree.clear();
+    this.tree.clear(); this.tree.bake(T);
   }
-  canopy() { this.field.plant(this.T.trees, this.T.spec?.blocks); if (this.lit) this.relight(true); const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } if (this.T.spec?.blocks) streetShade(this.T); if (this.T.abyss) for (const [k, v] of this.T.abyss) s[k * 4 + 3] = v; this.tSurf.needsUpdate = true; }
+  canopy() { this.field.plant(this.T.trees, this.T.district?.blocks || this.T.spec?.blocks); if (this.lit) this.relight(true); this.contactShadows(); }
+  contactShadows() { const s = this.T.surf; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of this.T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + 512 - R | 0), x1 = Math.min(PW - 1, t.x + 512 + R | 0), z0 = Math.max(0, t.z + 1024 - R | 0), z1 = Math.min(PH - 1, t.z + 1024 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - 512 - t.x, j + .5 - 1024 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } if (this.T.district || this.T.spec?.blocks) streetShade(this.T); if (this.T.abyss) for (const [k, v] of this.T.abyss) s[k * 4 + 3] = v; this.tSurf.needsUpdate = true; }
   normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.fo.value = t === this.nPlay ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
   composite(soft) { // terrain plus shaped features on a 2 m grid, used by the light transport
     const T = this.T, c = this.comp, p = T.play; for (let j = 0; j < 1024; j++) for (let i = 0; i < 512; i++) { const k = j * 2 * PW + i * 2; c[j * 512 + i] = (p[k] + p[k + 1] + p[k + PW] + p[k + PW + 1]) * .25; }
     for (const o of T.features) if (o.off) { const x0 = clamp(Math.floor((o.x - o.R + 512) / 2), 0, 511), x1 = clamp(Math.ceil((o.x + o.R + 512) / 2), 0, 511), z0 = clamp(Math.floor((o.z - o.R + 1024) / 2), 0, 1023), z1 = clamp(Math.ceil((o.z + o.R + 1024) / 2), 0, 1023); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = i * 2 + 1 - 512, z = j * 2 + 1 - 1024, dx = x - o.x, dz = z - o.z, h = o.off(dx * o.c + dz * o.s, dx * o.s - dz * o.c); if (h > 0) c[j * 512 + i] = Math.max(c[j * 512 + i], T.ground(x, z) + h); } }
+    if (T.district) this.contactShadows();
     this.relight(soft);
   }
   relight(soft) { this.field.relight(soft ? null : this.nMid); if (!soft && this.lit) this.wide.light(this.nMid); this.lit = true; }
@@ -157,7 +159,9 @@ export class Ground {
     a[3].copy(p.anL); a[4].copy(p.toL); a[5].copy(p.anR); a[6].copy(p.toR);
   }
   dirty(rect) { // after a brush stroke: push heights and refresh what depends on them
-    this.tPlay.needsUpdate = true; this.tSurf.needsUpdate = true; this.tRock.needsUpdate = true; this.normals(false);
+    this.tPlay.needsUpdate = true; this.tSurf.needsUpdate = true; this.tRock.needsUpdate = true;
+    if (!rect) { const u = this.mFl.uniforms; u.h.value = this.tPlay; u.rk.value = this.tRock; u.on.value = this.T.rock ? 1 : 0; pass(this.r, this.mFl, this.fl); }
+    this.normals(false); this.tree.update(this.T, rect);
   }
   updateGI(per = 1) { this.field.update(per, this.live, this.rest || 3, this.rest > 20 ? 40 : 150); }
 
@@ -178,10 +182,21 @@ function streetShade(T) {
       mask[k] = Math.max(mask[k], strength*fade);
     }
   }
-  for (const b of T.spec.blocks) stamp(b.x,b.z,b.w/2,b.d/2,2.3,220);
-  for (const [x,z] of T.spec.posts) stamp(x,z,.25,.25,1.05,210);
-  for (const {x,z,p} of T.features) {
-    if (p.bench) stamp(x,z-p.len/2,.34,p.len/2,1,255);
-    if (p.stairs) stamp(x+p.stairs,z-p.len/2,1,p.len/2,.84,228);
+  for (const b of (T.district || T.spec).blocks) stamp(b.x,b.z,b.w/2,b.d/2,2.3,220);
+  for (const [x,z] of (T.district || T.spec).posts) stamp(x,z,.25,.25,1.05,210);
+  for (const o of T.features) {
+    const p = o.p;
+    if (p.bench || p.stairs || p.subway || p.eltoro || p.hollywood16 || p.multiStair || p.planterBox || p.container || p.dock || p.dumpster || p.stall || p.quay || p.macba || p.emb || p.loveLedge) {
+      const half = p.eltoro ? 4.4 : p.hollywood16 ? 4.1 : p.multiStair ? 2.5 : p.stairs || p.subway ? 1 : (p.w || .6) * .52;
+      const offU = p.hollywood16 ? 1.5 : p.eltoro || p.multiStair ? 0 : p.stairs || p.subway ? (p.stairs || p.subway) : 0;
+      const n = Math.max(2, Math.ceil((p.len || 4) / 3));
+      const step = (p.len || 4) / n;
+      for (let i = 0; i < n; i++) {
+        const [sx, sz] = o.world(offU, (i + .5) * step);
+        stamp(sx, sz, half, step * .55, .95, p.container || p.dock || p.stall || p.eltoro || p.macba ? 245 : 225);
+      }
+    } else if ((p.jersey || p.battleship || p.bridgeArch) && o.rails[0]) {
+      for (const pt of o.rails[0].pts) stamp(pt[0], pt[2], p.battleship ? .55 : .36, .65, .8, 220);
+    }
   }
 }

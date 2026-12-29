@@ -12,12 +12,14 @@ function slab(vs,prof,half,side){return vs.map(v=>{const o=prof(v),w=half(v),s=s
 const GAP=1.5,HOP=.26,railRamp=p=>{const h=p.entry??((p.h0??p.h)-HOP);return p.ramp&&h>.1?{h,L:1.5+h*8}:null}; // Standard ramps need an ollie. A built-in ride-on can specify a higher entry.
 
 function railDef(o){return{cat:'Rails',rail:true,...o,
- off(p,c){const r=railRamp(p);if(!r)return null;const w=Math.max(.9,(p.w||.1)*.5+.7);
-  return(u,v)=>{if(p.stairs && v>=0 && v<=p.len && u*p.stairs>=0 && u*p.stairs<=1.96) return (p.h0-p.h1)*(1-v/p.len);
-    const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));return Math.max(0,h-Math.max(0,Math.abs(u)-w)*SIDE)}},
- sections(p){const r=railRamp(p);if(!r)return[];const w=Math.max(.9,(p.w||.1)*.5+.7);
+ off(p,c){const r=railRamp(p);if(!r&&!p.stairs)return null;const w=Math.max(.9,(p.w||.1)*.5+.7);
+  return(u,v)=>{if(p.stairSpan && v>=0 && v<=p.len && u>=p.stairSpan[0] && u<=p.stairSpan[1]) return (p.h0-p.h1)*(1-v/p.len);
+    if(p.stairs && v>=0 && v<=p.len && u*p.stairs>=0 && u*p.stairs<=1.96) return (p.h0-p.h1)*(1-v/p.len);
+    if(!r)return 0;
+    const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));const rw=p.rampW||w;return Math.max(0,h-Math.max(0,Math.abs(u)-rw)*SIDE)}},
+ sections(p){const r=railRamp(p);if(!r)return[];const w=p.rampW||Math.max(.9,(p.w||.1)*.5+.7);
   const f=v=>{const x=clamp((v+r.L+GAP)/r.L);return r.h*(.5-.5*Math.cos(Math.PI*x))};return[...slab(range(-r.L-GAP,-GAP,12),f,()=>w),{v:.01-GAP,pts:slab([-GAP],f,()=>w)[0].pts.map(q=>[q[0],-.18])}]},
- bound:p=>{const r=railRamp(p);return(p.len||4)+3+(r?r.L:0)}}}
+ bound:p=>{const r=railRamp(p);return Math.max((p.len||4)+3+(r?r.L:0),(p.rampW||0)+3)}}}
 const line=(len,f,n=Math.max(2,Math.ceil(len/.5)))=>range(0,len,n).map(v=>f(v));
 export const CATALOG={
  kicker:{name:'Tabletop',cat:'Jumps',params:[N('h','Lip height',.6,8,.1,2.6,'m'),N('ang','Lip angle',12,60,1,32,'°'),N('w','Width',2,14,.5,5,'m'),N('gap','Table length',0,34,.5,9,'m'),N('land','Landing steepness',4,28,1,16,'°'),N('skew','Turn of the lip',-20,20,1,0,'°')],
@@ -72,7 +74,7 @@ export const CATALOG={
  box:railDef({name:'Box',params:[N('len','Length',2,16,.5,6,'m'),N('w','Width',.25,1.6,.05,.6,'m'),N('h0','Start height',.15,1.6,.05,.4,'m'),N('h1','End height',.15,1.6,.05,.4,'m'),N('ramp','Snow ramp',0,1,1,1)],
   rails:p=>[{kind:'box',r:p.w/2,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
  kink:railDef({name:'Kinked rail',params:[N('len','Length',6,24,.5,12,'m'),N('h0','Start height',.4,3,.05,1.5,'m'),N('h1','End height',.2,2,.05,.45,'m'),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
-  rails:p=>[{kind:p.w>.2?'box':'round',r:p.w/2,pts:[[0,p.h0,0],[0,p.h0,p.len*.3],[0,p.h1,p.len*.7],[0,p.h1,p.len]]}]}),
+  rails:p=>{const m=lerp(p.h0,p.h1,.5);return[{kind:p.w>.2?'box':'round',r:p.w/2,pts:p.kinks===2?[[0,p.h0,0],[0,p.h0,p.len*.16],[0,m,p.len*.42],[0,m,p.len*.58],[0,p.h1,p.len*.84],[0,p.h1,p.len]]:[[0,p.h0,0],[0,p.h0,p.len*.3],[0,p.h1,p.len*.7],[0,p.h1,p.len]]}]}}),
  rainbow:railDef({name:'Rainbow',params:[N('len','Length',3,16,.5,7,'m'),N('h0','End height',.15,1.2,.05,.35,'m'),N('rise','Arch',.3,3,.1,1.1,'m'),N('w','Width',.08,.8,.02,.3,'m'),N('ramp','Snow ramp',0,1,1,1)],
   rails:p=>[{kind:p.w>.2?'box':'round',r:p.w/2,pts:line(p.len,v=>[0,p.h0+p.rise*Math.sin(v/p.len*Math.PI),v],18)}]}),
  curve:railDef({name:'Curved rail',params:[N('len','Length',5,24,.5,12,'m'),N('bend','Bend',-90,90,5,45,'°'),N('h0','Height',.2,2,.05,.55,'m'),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
@@ -112,10 +114,47 @@ export const CATALOG={
  sign:{name:'Trail sign',cat:'Props',params:[N('d','Difficulty',0,3,1,2)],sections:()=>[],bound:()=>2},
  cannonball:{name:'Snow gun',cat:'Props',params:[N('on','Running',0,1,1,1)],sections:()=>[],bound:()=>3},
 };
+// Editable street pieces use the same grind surfaces as boxes and rails.
+// Keep construction flags and ride-on ramp heights derived from the sliders.
+function streetPiece(name, style, len, width, height, extra = {}) {
+ const round = style === 'stairs' || style === 'guardrail';
+ const params = [
+  N('len','Length',style === 'bench' ? 1.5 : 3,style === 'bench' ? 6 : 24,.5,len,'m'),
+  N('h0',style === 'stairs' ? 'Rail height' : 'Height',round ? .5 : .3,1.4,.05,height,'m'),
+ ];
+ if (style === 'stairs') params.push(N('rise','Stair drop',.2,1.2,.05,.65,'m'),N('left','Steps on left',0,1,1,0));
+ if (extra.width) params.push(N('w','Width',...extra.width,.05,width,'m'));
+ params.push(N('ramp','Snow ramp',0,1,1,1));
+ return railDef({
+  cat:'Street', name, params,
+  prepare(p,groundDrop) {
+   p[style] = true;
+   p.w ??= width;
+   p.h1 = p.h0;
+   if (style === 'bench') p.h1 += groundDrop;
+   if (style === 'stairs') { p.stairs = p.left ? -1 : 1; p.h0 += p.rise; }
+   p.entry = p.h0 + (style === 'bench' ? .1 : .16);
+  },
+  rails:p => [{kind:round ? 'round' : 'box', r:(p.w ?? width)/2,
+   pts:line(p.len,v=>[0,lerp(p.h0,p.h1 ?? p.h0,v/p.len),v],2)}]
+ });
+}
+Object.assign(CATALOG, {
+ stairs:streetPiece('Stair rail','stairs',7,.1,.8),
+ bench:streetPiece('Bench','bench',3,.6,.4,{width:[.4,.9]}),
+ guardrail:streetPiece('Guardrail','guardrail',10,.1,.55),
+ ledge:streetPiece('Stone ledge','coping',8,.4,.45,{width:[.3,1.2]}),
+ barrier:streetPiece('Jersey barrier','jersey',6,.26,.75),
+ planter:streetPiece('Lit planter','planterBox',8,1.2,.55,{width:[.6,2]}),
+ container:streetPiece('Container','container',12,2.4,.8),
+ dock:streetPiece('Loading dock','dock',12,2.5,.8,{width:[1.5,4]}),
+ dumpster:streetPiece('Dumpster','dumpster',5,1.65,.9),
+});
 export const defaults=t=>Object.fromEntries(CATALOG[t].params.map(p=>[p.k,p.def]));
 let uid=1;
 export function compile(f,ter){ // f:{t,x,z,r,p}
  const d=CATALOG[f.t],p={...defaults(f.t),...f.p},c=Math.cos(f.r||0),s=Math.sin(f.r||0);
+ if(d.prepare)d.prepare(p,ter.ground(f.x,f.z)-ter.ground(f.x+s*p.len,f.z-c*p.len));
  const o={id:f.id||(f.id=uid++),f,d,p,c,s,x:f.x,z:f.z,R:d.bound(p)+1,off:d.off?d.off(p):null,solid:d.solid?d.solid(p):null,rails:[]};
  o.world=(u,v)=>[f.x+u*c+v*s,f.z+u*s-v*c];
  if(d.rails)for(const r of d.rails(p)){const pts=r.pts.map(q=>{const[x,z]=o.world(q[0],q[2]);return[x,0,z,q[1]]});

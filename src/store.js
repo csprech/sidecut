@@ -1,4 +1,5 @@
 // Settings, progress and saved mountains. Everything stays in this browser; sharing is by copy-and-paste code.
+import { AVENUE, DISTRICTS } from './urban.js';
 import { clamp, b64enc, b64dec } from './util.js';
 import { defaultSetup, ASSIST } from './physics.js'; import { CATALOG } from './features.js'; import { LOCATIONS } from './world.js'; import { CAMERA } from './camera.js';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del = k => { try { localStorage.removeItem(k); } catch { } };
@@ -33,6 +34,11 @@ const paints = p => p && typeof p === 'object' ? { a: typeof p.a === 'string' ? 
 export function clean(s) { // never trust a pasted mountain
   if (!s || typeof s !== 'object' || !s.base) throw new Error('This code does not contain a mountain.'); const B = s.base, E = s.env || {}, Gm = s.groom || {}, Tr = s.trees || {};
   const o = { v: 1, custom: true, name: String(s.name || 'Untitled mountain').slice(0, 48), base: B.type === 'real' && Object.hasOwn(LOCATIONS, B.loc) ? { type: 'real', loc: B.loc } : { type: 'gen', seed: num(B.seed, 1, 9999, 1), steep: num(B.steep, 6, 38, 16), ridges: num(B.ridges, 0, 1.5, .5), bumps: num(B.bumps, 0, 1.5, .3), bowl: num(B.bowl, 0, 1.5, .5) } };
+  if (o.base.type === 'gen' && DISTRICTS.some(([id]) => id === B.urban)) {
+    o.base.urban = B.urban;
+    o.street = AVENUE;
+    o.base.steep = Math.min(o.base.steep, 16);
+  }
   o.groom = { width: num(Gm.width, 0, 200, 50), smooth: num(Gm.smooth, 10, 120, 40), x0: num(Gm.x0, -200, 200, 0) }; o.rough = num(s.rough, 0, 4, 1); o.powder = num(s.powder, 0, 1, .5); o.ice = num(s.ice, 0, 1, .06); o.trees = { density: num(Tr.density, 0, 1, .3), line: num(Tr.line, -500, 9000, 2300), size: num(Tr.size, .4, 2, 1) };
   o.env = { hour: num(E.hour, 5, 22, 11), cloud: num(E.cloud, 0, 1, .2), haze: num(E.haze, .2, 12, .9), wind: num(E.wind, 0, 12, 1.5), snow: num(E.snow, 0, 1, 0), valley: num(E.valley, 0, 1, 0), seed: num(E.seed, 0, 1, .4) };
   if (s.spawn) { o.spawn = { z: num(s.spawn.z, -900, 1010, 992) }; if (Number.isFinite(s.spawn.x)) o.spawn.x = num(s.spawn.x, -500, 500, 0); if (Number.isFinite(s.spawn.h)) o.spawn.h = s.spawn.h; } if (s.lift) o.lift = { x: num(s.lift.x, -400, 400, 76) }; if (s.markers) o.markers = true;
@@ -50,7 +56,7 @@ export const mountains = { // newest first
   code: id => get('sidecut.mtn.' + id) || '',
   async save(spec) {
     const c = await encode(spec); spec.id ||= 'm' + Date.now().toString(36); if (!set('sidecut.mtn.' + spec.id, c)) return false; const L = this.list().filter(m => m.id !== spec.id);
-    L.unshift({ id: spec.id, name: spec.name, base: spec.base.type === 'real' ? LOCATIONS[spec.base.loc].name : 'Generated', n: spec.features?.length || 0, t: Date.now() }); return set('sidecut.mtns', JSON.stringify(L));
+    L.unshift({ id: spec.id, name: spec.name, base: spec.base.type === 'real' ? LOCATIONS[spec.base.loc].name : spec.base.urban ? 'Urban sandbox' : 'Generated', n: spec.features?.length || 0, t: Date.now() }); return set('sidecut.mtns', JSON.stringify(L));
   },
   remove(id) { del('sidecut.mtn.' + id); set('sidecut.mtns', JSON.stringify(this.list().filter(m => m.id !== id))); },
 };

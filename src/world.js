@@ -1,3 +1,4 @@
+import { AVENUE } from './urban.js';
 import { parkSpec, parkKeys } from './parks.js';
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
 import { clamp } from './util.js'; import { unpack } from './unpack.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
@@ -82,6 +83,20 @@ const G0 = (o = {}) => ({ v: 1, groom: { width: 60, smooth: 40, x0: 0 }, rough: 
 export const TEMPLATES = [
   { name: 'Blank slope', blurb: 'One long groomer. All yours.', spec: () => G0({ base: { type: 'gen', seed: 3, steep: 15, ridges: .4, bumps: .2, bowl: .4 } }) },
   { name: 'Slopestyle starter', blurb: 'Three jumps and three rail sections to rearrange.', spec: () => G0({ base: { type: 'gen', seed: 8, steep: 14, ridges: .6, bumps: .2, bowl: .6 }, layout: place([['gate', 984, 0], ['box', 900, 8, { len: 7 }], ['rail', 900, -6], ['kicker', 780, 0, J(2.2, 32, 9, 15, 7)], ['kink', 650, 8], ['rainbow', 650, -8], ['kicker', 520, 0, J(3.2, 36, 14, 16, 8)], ['curve', 390, 6, { bend: 18, w: .3 }], ['kicker', 250, 0, J(4.6, 38, 20, 17, 9)]]) }) },
+  { name: 'Urban sandbox', empty: true, blurb: 'Build a street line between storefronts. Switch districts, ride the stairs or film under the lights.', spec: () => G0({
+    base: { type: 'gen', urban: 'brooklyn', seed: 72, steep: 10, ridges: .4, bumps: .25, bowl: 1 },
+    street: AVENUE, groom: { width: 0, smooth: 40, x0: 0 }, rough: 0, powder: .25, ice: .03,
+    trees: { density: 0, line: 2300, size: 1 }, spawn: { x: 0, z: 978, h: 0 },
+    env: { hour: 15, cloud: .54, haze: 1.6, snow: .18, wind: 1, valley: 0, seed: .72 },
+    features: [
+      { t: 'guardrail', x: 0, z: 956, r: 0, p: { len: 16 } },
+      { t: 'stairs', x: -5, z: 958, r: 0, p: { left: 1 } },
+      { t: 'bench', x: 5, z: 964, r: 0, p: {} },
+      { t: 'ledge', x: 5, z: 935, r: 0, p: {} },
+      { t: 'barrier', x: 0, z: 909, r: 0, p: {} },
+      { t: 'container', x: -6, z: 914, r: 0, p: {} },
+    ],
+  }) },
   { name: 'Backcountry bowl', blurb: 'Deep snow, wild terrain, nothing groomed.', spec: () => G0({ groom: { width: 0, smooth: 40, x0: 0 }, rough: 2, powder: .95, trees: { density: .3, line: 2050, size: 1 }, base: { type: 'gen', seed: 21, steep: 21, ridges: 1, bumps: .9, bowl: 1 }, env: { hour: 15.2, cloud: .3, haze: 1, wind: 3, snow: 0, seed: .9 } }) },
   { name: 'Pipe yard', blurb: 'Two halfpipes side by side for long sessions.', spec: () => G0({ base: { type: 'gen', seed: 14, steep: 17, ridges: .5, bumps: .1, bowl: .3 }, groom: { width: 110, smooth: 40, x0: 0 }, layout: place([['pipe', 940, -24, { h: 6.7, w: 20, len: 200 }], ['pipe', 940, 24, { h: 4, w: 16, len: 200, ang: 74 }]]) }) },
 ];

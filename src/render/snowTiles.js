@@ -5,12 +5,12 @@ import { G, fsq, rt } from './shaders.js';
 
 // layer order, metres one tile covers, and how it is packed into 8 bits: slope range, height range, height offset
 export const TILES = {
-  grain: { size: 1.1, pack: [1.4, .016, .5] }, // single grains and small clumps. a: how bright this grain happens to be
+  grain: { size: .85, pack: [1.4, .016, .5] }, // single grains and small clumps. a: how bright this grain happens to be
   crumb: { size: 3.2, pack: [2.0, .07, 0] }, // broken pieces of every size. a: how much loose snow it takes before this one shows
   tracks: { size: 16, pack: [1.2, .09, .55] }, // what other people's skis and boards cut. a: loose snow beside it
   skied: { size: 16, pack: [.8, .16, .4] }, // turns skidded through until the hard base shows: scrapes and the piles beside them. a: 0 scraped bare, .5 untouched, 1 piled
   wind: { size: 8, pack: [1.5, .30, .30] }, // snow carved by the wind, which blows along x: ledges and pointed ridges. a: how hard it is packed
-  powder: { size: 6, pack: [.45, .11, .5] }, // new snow that has settled: soft swells, and patches of faint ripples
+  powder: { size: 3.4, pack: [.45, .055, .5] }, // new snow that has settled: soft swells, and patches of faint ripples
   crust: { size: 4, pack: [1.0, .08, .5] }, // melted by the sun and frozen again: shallow cups with a glazed skin. a: glaze
   sluff: { size: 12, pack: [1.2, .20, .5] }, // loose snow that ran down a steep face. Down the slope is -y. a: loose snow beside and below it
 };
@@ -57,7 +57,7 @@ const HEIGHTS = {
   wind: `vec2 w = vec2(gn(p, 5, 120), gn(p, 6, 121))*.012 + vec2(gn(p, 19, 122), gn(p, 23, 123))*.0045, q = p + w; float on = smoothstep(-.35, .30, gn(p, 2, 130) + .5*gn(p, 5, 131)), big = points(q, ivec2(4, 11), 2.3, .37, .15, 124), mid = points(q + .37, ivec2(8, 25), 1.05, .16, .070, 125), low = points(q + .71, ivec2(19, 60), .42, .064, .028, 126);
     float base = gn(p, 2, 127)*.030 + gn(p, ivec2(3, 7), 128)*.022, h = base + max(big, mid*.9)*on + low*(.35 + .65*on)*.8; float t = (h + gn(p, 9, 132)*.010 + gn(p, 21, 135)*.005)/.017, f = fract(t), led = (floor(t) + smoothstep(.0, .30, f))*.017; h = mix(h, led, .30*on*smoothstep(-.1, .35, gn(p, 6, 134)));
     float e = gn(q, ivec2(8, 84), 129)*.0040 + gn(q, ivec2(24, 210), 133)*.0016; return vec4(h + e, clamp(.35 + (h - base)*9. + .4*on, 0., 1.), 0., 1.);`,
-  powder: `float a = gn(p, 4, 140)*.020 + gn(p, 9, 141)*.011 + gn(p, 22, 142)*.0042 + gn(p, 61, 164)*.0024 + gn(p, 133, 165)*.0013 + gn(p, 290, 166)*.0006, on = smoothstep(-.15, .50, gn(p, 3, 143) + .3*gn(p, 8, 144)); vec2 q = p + vec2(gn(p, 6, 145), gn(p, 6, 146))*.022 + vec2(gn(p, 17, 147), 0.)*.004; float r = gn(q, ivec2(36, 7), 148)*.7 + gn(q, ivec2(47, 10), 149)*.45; r = r > 0. ? r*1.25 : r*.75; return vec4(a + r*.0062*on, on, 0., 1.);`,
+  powder: `float a = gn(p, 7, 140)*.0045 + gn(p, 17, 141)*.0024 + gn(p, 41, 142)*.0012 + gn(p, 97, 164)*.00065 + gn(p, 211, 165)*.00032, on = smoothstep(-.15, .50, gn(p, 3, 143) + .3*gn(p, 8, 144)); vec2 q = p + vec2(gn(p, 6, 145), gn(p, 6, 146))*.020 + vec2(gn(p, 17, 147), 0.)*.004; float r = gn(q, ivec2(36, 7), 148)*.7 + gn(q, ivec2(47, 10), 149)*.45; r = r > 0. ? r*1.25 : r*.75; return vec4(a + r*.0028*on, on, 0., 1.);`,
   // runnels start at a point where something came loose, get wider on the way down, throw up a low bank on each side and end in a heap of what they carried. Between them little balls have rolled and left their trails
   sluff: `vec2 P0 = p*TS; float n = gn(p, 40, 53), n2 = gn(p, 120, 54), n3 = gn(p, 260, 55), w6 = 6.2831853, al = 0.; float h = gn(p, 5, 170)*.014 + gn(p, 13, 171)*.006 + (gn(p, ivec2(170, 13), 172)*.0026 + gn(p, ivec2(380, 31), 173)*.0011)*smoothstep(-.25, .35, gn(p, 3, 174)) + n2*.0016 + n3*.0008;
     for (int i = 0; i < 34; i++){ vec2 a = rnd(ivec2(i, 1), 997, 176), b = rnd(ivec2(i, 2), 997, 177), c = rnd(ivec2(i, 3), 997, 178); float len = TS*(.22 + .62*b.x), y = a.y*TS - P0.y; y -= TS*floor(y/TS); if (y > len + .7) continue; float t = min(y/len, 1.);

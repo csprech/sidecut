@@ -1,4 +1,5 @@
 import {clamp,lerp,smooth,noise,fbm,ridged,bspline,rng,b64enc,b64dec} from './util.js';
+import {district} from './urban.js';
 import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
 import {Woods,standAt, crowns} from './woods.js';import {scour} from './scour.js';import{forms,formAt,skin} from './lay.js';import {pads,benches} from './pad.js';
@@ -36,7 +37,8 @@ export class Terrain{
  build(spec){for(const _ of this.make(spec));}
  async raise(spec,rest,ms=20){let t=performance.now();for(const _ of this.make(spec))if(performance.now()-t>ms){await rest();t=performance.now()}}
  *make(spec){resetStructures(this);this.slides?.reset();const B=spec.base;this.spec=spec;const at=B.type==='real'&&LOCATIONS[B.loc]||{},own=B.type==='real'?this.own:null;this.water=spec.water?.level??null;this.lines=at.lines||[];this.glade=at.set==='wild'?at.runs[0]:null;
-  if(B.type==='gen')this.generate(B);
+  this.district=B.urban?district(B):null;
+  if(B.type==='gen')this.generate(this.district?{...B,grade:220}:B);
   const w=spec.groom?.width??34;
   this.path(spec);const nat=this.base,N=noise;
   const prof=new Float32Array(PH);for(let j=0;j<PH;j++)prof[j]=this.midAt(this.pathX[j],j+.5-PH/2);
@@ -116,7 +118,7 @@ export class Terrain{
   if(kind==='trees'||kind==='clear'){const P=this.paintTrees||(this.paintTrees=new Uint8Array((PW>>2)*(PH>>2)));for(let j=j0>>2;j<=j1>>2;j++)for(let i=i0>>2;i<=i1>>2;i++){const d=Math.hypot(i*4+2-PW/2-x,j*4+2-PH/2-z)/r;if(d<1){const k=j*(PW>>2)+i;P[k]=kind==='clear'?1:clamp(Math.max(P[k],1)+amt*90*(1-d),1,255)}}}
   else this.cover([i0-1,j0-1,i1+1,j1+1]);return[i0,j0,i1,j1]}
  // sparse RLE of quantised height deltas
- encodeDelta(){this.slides?.hide(true);const s=rle(PW*PH,k=>Math.round((this.play[k]-this.base[k])*50));this.slides?.hide(false);return s}
+ encodeDelta(){this.slides?.hide(true);const s=rle(PW*PH,k=>clamp(Math.round((this.play[k]-this.base[k])*50),-32767,32767));this.slides?.hide(false);return s}
  applyDelta(s){unrle(s,(k,v)=>{this.play[k]=this.base[k]+v/50})}
  encodePaint(){this.slides?.hide(true);const s=this.surf,M=this.mask,r={a:M&&rle(PW*PH/4,k=>{if(!M[k])return 65535;const i=(k%512)*2,j=Math.floor(k/512)*2,q=(j*PW+i)*4;return(s[q]>>4)|(s[q+1]>>4)<<4|(s[q+2]>>4)<<8}),t:this.paintTrees?b64enc(packBytes(this.paintTrees)):null};this.slides?.hide(false);return r}
  applyPaint(p){if(p.a)unrle(p.a,(k,v)=>{if(v===65535)return;(this.mask||(this.mask=new Uint8Array(PW*PH/4)))[k]=1;const i=(k%512)*2,j=Math.floor(k/512)*2;for(let b=0;b<2;b++)for(let a=0;a<2;a++){const q=((j+b)*PW+i+a)*4;this.surf[q]=(v&15)*17;this.surf[q+1]=(v>>4&15)*17;this.surf[q+2]=(v>>8&15)*17}},true);if(p.t)this.paintTrees=unpackBytes(b64dec(p.t),(PW>>2)*(PH>>2));}
