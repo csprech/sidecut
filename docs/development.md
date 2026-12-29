@@ -32,6 +32,18 @@ Tests, films, reference pictures and how the rider was made. Run the commands in
 
 `node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/snow.mjs out.png all` shows every kind of snow alone from 1, 5, 20 and 100 m. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 
+### Moves next to photographs
+
+`node tools/studio.mjs out.jpg hard,powhard three 9 25 9 4` draws the rider alone on a plain slope, frame after frame, one or more moves to a sheet. It uses the game's own physics, pose and clothes but no mountain, so a sheet takes a few seconds even without a graphics card. The arguments are the moves (`tools/studioMoves.mjs` lists them), the side to look from (`three`, `toe`, `heel`, `front`, `back` or degrees), how many frames apart, how many to skip, columns and rows. `ROOT=<another checkout>` draws that one for comparison. The right arm is blue and the left one red; the nose is green and the tail yellow. `node test/style.mjs` checks the same things in numbers, regular and goofy.
+
+What to look for, and where it was seen:
+
+- Groomed snow, hard turns: tall and light while the edge changes, then low. On the toe edge the whole body lies out over the snow, the leading hand reaching down inside the turn and the other arm up behind. On the heel edge the hips sit down behind the board. [A carver on hard snow](https://en.wikipedia.org/wiki/File:Snowboarder_during_carving_on_hard_slope.webm), [how to carve](https://snowboardaddiction.com/blogs/training-education/11018837-how-to-carve-on-a-snowboard).
+- Powder: weight over the back foot, front leg long, arms spread wide like a surfer's, slower and rounder, less up and down. [Riders in Japan](https://whitelines.com/?p=104876), [Taro Tamai](https://www.gearpatrol.com/outdoors/a289467/profile-taro-tamai), [the picture at the top of Snowboarding](https://en.wikipedia.org/wiki/Snowboarding).
+- Rails: arms up to get on, then lower and still, below the head. The shoulders turn against the board and the eyes stay on the end. [Backside boardslide](https://whitelines.com/snowboarding-advice/trick-tips/rails-jibbing/snowboarding.html), [backside lipslide](https://whitelines.com/snowboarding-advice/trick-tips/rails-jibbing/how-to-backside-lipslide.html), [50-50 to frontside boardslide](https://whitelines.com/snowboarding-advice/trick-tips/rails-jibbing/50-50-to-frontside-boardslide-with-sam-turnbull.html).
+- Method: knees pulled up under, the board brought up behind to the front hand, the free arm long and high behind. [Method, step by step](https://whitelines.com/snowboarding-advice/trick-tips/kicker/how-to-do-a-method.html).
+- Spins and other grabs: arms thrown up at the lip, a tight middle, the board coming up to the hand, the free arm level, legs reaching for the landing. [Frontside 540 indy](https://whitelines.com/snowboarding-advice/trick-tips/kicker/how-to-frontside-540-indy.html), [tail grab](https://whitelines.com/snowboarding-advice/trick-tips/kicker/how-to-tail-grab.html), [backside rodeo](https://whitelines.com/snowboarding-advice/trick-tips/kicker/how-to-backside-rodeo-540-melon.html), [tweaks and bones](https://snowboardaddiction.com/blogs/training-education/how-to-tweak-bone-your-tricks).
+
 ### Comparing mountain scenes
 
 Use the same camera, time of day and weather for each comparison. These photographs guided the shapes and lighting in the game.
