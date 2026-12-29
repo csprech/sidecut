@@ -11,9 +11,9 @@ export class Company {
   aim(p, i, h, live, look) {
     const a8 = h.a8; for (let n = 0; n < CO; n++, i += CN) {
       const v = this.v[n], here = clamp(p[i]) * live; if (!(here > .001)) { v.low.t = v.hiss.t = v.hum.t = v.mt = 0; continue; } const m = p[i + 1], x = p[i + 2], y = p[i + 3], z = p[i + 4], d = Math.max(.5, Math.hypot(x, y, z)), s = Math.max(0, p[i + 6]), slip = Math.abs(p[i + 7]), pw = clamp(p[i + 8]), K = .55 * here * loud(d), was = v.on; v.on = true; if (!was) { v.at.clear(); v.at.new = true; }
-      h.g = 1; h.a8 = a8; h.o = p[i + 5] > 0 ? p[i + 5] - .15 : -9; h.lead = d; v.at.aim(x, y, z, d, h); const ground = m === 1, rail = m === 3, fall = m === 4, skid = ground ? clamp(slip / 5) : fall ? .5 : 0, go = ground || fall ? s / (s + 7) : 0; // faster is louder, a skid roars, powder only whispers
-      v.low.tune(lerp(260, 700, clamp(s / 25)), .6, this.sr); v.hiss.tune(lerp(lerp(2300, 3900, clamp(s / 25)), 1100, pw), .55, this.sr); v.low.t = K * go * amp(-29 + 7 * pw + 5 * skid); v.hiss.t = K * go * amp(-33 + 13 * skid * (1 - .5 * pw) - 5 * pw);
-      if (rail) { const w = p[i + 9] === 2; v.hum.tune((w ? 340 : 1180) * lerp(.85, 1.2, clamp(s / 14)), w ? 2 : 9, this.sr); v.hum.t = K * clamp(s / 9) * amp(w ? -26 : -26); v.hiss.t = K * clamp(s / 9) * amp(-42); } else v.hum.t = 0; if (m === 6) { v.mt = K * amp(-16); v.rpm = p[i + 9]; v.low.t = K * clamp(s / 12) * amp(-30); } else v.mt = 0;
+      h.g = 1; h.a8 = a8; h.o = p[i + 5] > 0 ? p[i + 5] - .15 : -9; h.lead = d; v.at.aim(x, y, z, d, h); const ground = m === 1, rail = m === 3, fall = m === 4, skid = ground ? clamp((slip - .35) / 4.65) : fall ? .5 : 0, go = ground || fall ? s / (s + 7) : 0; // faster is louder, a skid roars, powder only whispers
+      v.low.tune(lerp(260, 700, clamp(s / 25)), .6, this.sr); v.hiss.tune(lerp(lerp(1500, 2900, clamp(s / 25)) + 900 * skid, 1100, pw), .55, this.sr); v.low.t = K * go * amp(-29 + 7 * pw + 5 * skid); v.hiss.t = K * go * amp(-37 + 17 * skid * (1 - .5 * pw) - 6 * pw);
+      if (rail) { const w = p[i + 9] === 2; v.hum.tune((w ? 340 : 1180) * lerp(.85, 1.2, clamp(s / 14)), w ? 2 : 5, this.sr); v.hum.t = K * clamp(s / 9) * amp(w ? -28 : -27); v.hiss.t = K * clamp(s / 9) * amp(-42); } else v.hum.t = 0; if (m === 6) { v.mt = K * amp(-16); v.rpm = p[i + 9]; v.low.t = K * clamp(s / 12) * amp(-30); } else v.mt = 0;
     } h.a8 = a8; h.g = 1; for (const q of this.blows) if (q.life > 0) { q.life--; look(q); }
   }
   spot(x, y, z, o, look) { const q = this.blows[this.next = (this.next + 1) % this.blows.length]; q.clear(); q.quiet = 0; q.px = x; q.py = y; q.pz = z; q.o = o; q.new = true; q.life = 240; look(q); return q; }
@@ -30,7 +30,7 @@ export class Company {
 // one blow: a what (0 pop, 1 landing, 2 rail, 3 fall, 4 step), b how hard, m/s, k powder 0 to 1, d metres away. S is the synthesizer
 export function blow(S, a, b, k, at, d) {
   const w = d / S.c, K = .8 * loud(d), deep = clamp(k * 1.6); if (a === 0) { S.puff(1500, 420, .7, .05, K * amp(-35 + 1.5 * b) * (1 - .5 * deep), .002, at, w); S.tone(170, 90, .07, K * amp(-36 + b) * (1 - .6 * deep), 0, 0, at, w); }
-  else if (a === 1) { const q = Math.pow(clamp(b, .3, 12) / 5, .9); S.tone(lerp(125, 80, deep), 42, .10 + .08 * deep, K * amp(-22) * q, 0, 0, at, w); S.puff(lerp(1500, 420, deep), lerp(420, 130, deep), .5, .10 + .16 * deep, K * amp(-25 - 1.5 * deep) * q, .003, at, w, .6); }
+  else if (a === 1) { const q = Math.pow(clamp(b, .3, 12) / 5, .9); S.tone(lerp(125, 80, deep), 42, .10 + .08 * deep, K * amp(-22) * q, 0, 0, at, w); S.puff(lerp(1500, 420, deep), lerp(420, 130, deep), .5, .10 + .16 * deep, K * amp(-26 - 3 * deep) * q, .004 + .018 * deep, at, w, .6); }
   else if (a === 2) { const q = clamp(b / 3, .3, 1.5), f = 820 + 260 * S.rnd(); S.tone(f, f * .99, .22, K * amp(-31) * q, 0, 0, at, w); S.tone(f * 2.62, f * 2.6, .12, K * amp(-36) * q, 0, 0, at, w); S.puff(3400, 1500, .8, .03, K * amp(-26) * q, .001, at, w); }
   else if (a === 3) { const q = clamp(b / 7, .3, 1.4); S.tone(82, 38, .16, K * amp(-21) * q, 0, 0, at, w); S.puff(600, 160, .5, .32, K * amp(-23) * q, .01, at, w, .5); }
   else { S.play('step', K * amp(-33) * Math.sqrt(1 - .8 * deep), { at, wait: w, lp: 8000 }); if (deep > .1) S.play('soft', K * amp(-32) * Math.sqrt(deep), { at, wait: w, lp: 6000 }); }

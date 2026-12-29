@@ -6,9 +6,19 @@ import { program, QUAD } from './globe.js'; import { unpng, heights } from './de
 export const INKLIB = /* glsl */`
 vec4 bw(float f){ float g = f*f, h = g*f; return vec4(1. - 3.*f + 3.*g - h, 4. - 6.*g + 3.*h, 1. + 3.*f + 3.*g - 3.*h, h)/6.; }
 vec4 bd(float f){ float g = f*f; return vec4(-.5 + f - .5*g, -2.*f + 1.5*g, .5 + f - 1.5*g, .5*g); }
-vec3 sp(highp sampler2D t, vec2 p){ p -= .5; ivec2 n = textureSize(t, 0) - 1, i = ivec2(floor(p)); vec2 f = p - vec2(i); vec4 a = bw(f.x), b = bw(f.y), da = bd(f.x), db = bd(f.y); vec3 r = vec3(0.);
-  for (int y = 0; y < 4; y++){ vec4 q; for (int x = 0; x < 4; x++) q[x] = texelFetch(t, clamp(i + ivec2(x - 1, y - 1), ivec2(0), n), 0).r; float v = dot(q, a); r += vec3(v*b[y], dot(q, da)*b[y], v*db[y]); } return r; }
-float iso(float h, float s, float I, float w){ float gap = I/max(s, 1e-5), d = abs(fract(h/I + .5) - .5)*gap; return clamp(w*.5 + .5 - d, 0., 1.)*clamp(gap*.4 - .7, 0., 1.); }
+vec3 sp(highp sampler2D t, vec2 p){ p -= .5; ivec2 n = textureSize(t, 0) - 1, i = ivec2(floor(p)); vec2 f = p - vec2(i); vec4 a = bw(f.x), b = bw(f.y), da = bd(f.x), db = bd(f.y); vec3 r = vec3(0.); float base = 0.;
+  // Interpolate local differences. A constant patch then has exactly zero slope,
+  // even when its elevation is an exact multiple of the contour interval.
+  for (int y = 0; y < 4; y++){ vec4 q; for (int x = 0; x < 4; x++) q[x] = texelFetch(t, clamp(i + ivec2(x - 1, y - 1), ivec2(0), n), 0).r;
+    if (y == 0) base = q.x; q -= base; float v = dot(q, a); r += vec3(v*b[y], dot(q, da)*b[y], v*db[y]); } r.x += base; return r; }
+float iso(float h, float s, float I, float w){
+  // A plateau is not a line. Fade out before the height change per pixel
+  // becomes smaller than the precision of the elevation.
+  float eps = max(1e-5, abs(h)*1.2e-7);
+  if (s <= eps) return 0.;
+  float gap = I/s, d = abs(h - floor(h/I + .5)*I)/s;
+  return smoothstep(eps, 3.*eps, s)*clamp(w*.5 + .5 - d, 0., 1.)*clamp(gap*.4 - .7, 0., 1.);
+}
 float steps(float slope){ return slope < .5774 ? 0. : slope < .7002 ? .8 : slope < .8391 ? 1.3 : slope < 1. ? 1.8 : slope < 1.1918 ? 2.3 : 9.; }
 vec2 mid(vec2 f, float p){ mat2 m = mat2(.70711, .70711, -.70711, .70711); return (floor(m*f/p) + .5)*p*m; }
 `;

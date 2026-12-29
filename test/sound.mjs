@@ -17,7 +17,28 @@ const calm = play(4, () => ride(0, { groom: 0 })), g5 = play(4, () => ride(5)), 
 { const [a, b, c, d, e, f, g, i] = [calm, g5, g10, g20, carve, skid, ice, pow].map(q => loud(q));
   ok(a < -38 && a > -52, `standing still is quiet but not dead: ${f1(a)}`); ok(b < c - 4 && c < d - 4 && d < -14, `faster is louder: ${f1(b)}, ${f1(c)}, ${f1(d)} at 5, 10 and 20 m/s`); ok(f > c + 5, `a skid roars over a glide by ${f1(f - c)} dB`); ok(e > c && e < f, `a clean carve lies between: ${f1(e)}`); ok(g > -21 && g < -13, `scraping on ice: ${f1(g)}`);
   const hf = above(skid, 3000), hi = above(ice, 3000), hp = above(pow, 3000); ok(hi > hf - 1 && hp < hf - 1.5, `over 3 kHz: ice ${f1(hi)}, groomed ${f1(hf)}, powder ${f1(hp)} dB`); }
+// Cross a groomed run at the same speed. Listen to the board alone so wind
+// and the jacket cannot mask short bursts of scraping or an overly bright edge.
+{
+  const board = o => play(3, () => ride(13, { airU: 0, wind: 0, around: 0, cord: 5, ...o }));
+  const glide = board({}), drift = board({ slip: .3, edge: .18 }), turn = board({ slip: .3, edge: .65, carve: 1.1 });
+  const hard = board({ slip: .3, edge: .65, carve: 1.1, ice: 1 }), brake = board({ slip: 4, edge: .65, carve: .5 });
+  const spread = q => {
+    const x = kw(q.L), db = [], n = SR / 50; // 20 ms windows, ignoring the initial fade
+    for (let i = SR / 2; i + n <= x.length; i += n) {
+      let e = 0; for (let j = i; j < i + n; j++) e += x[j] ** 2;
+      db.push(10 * Math.log10(e / n));
+    }
+    db.sort((a, b) => a - b); return db[Math.floor(db.length * .95)] - db[Math.floor(db.length * .05)];
+  };
+  const range = spread(glide), bright = q => above(q, 3000);
+  ok(range < 7 && spread(brake) > range + 2, 'steady glide across ribs, 5th to 95th percentile ' + f1(range) + ' dB');
+  ok(bright(glide) < bright(brake) - 3 && bright(drift) < bright(brake) - 3 && bright(turn) < bright(hard) - 3, 'a small drift stays smooth and a held edge is softer than ice');
+  ok(loud(glide) > -34 && loud(turn) > loud(glide) + 1 && loud(brake) > loud(turn) + 3, 'the base stays audible as the edge engages and the board breaks loose');
+}
 { const one = (v, o = {}) => play(1.6, (t, hit) => { if (once(.5, t)) hit(K.land, v, .05, 0, v / 5); return ride(3, { wind: 0, mode: t < .5 ? M.air : M.ground, ...o }); }), L = [1, 2.5, 5, 9].map(v => { const q = one(v); return [loud(q, .5, .9), q]; }), p = one(5, { powder: .95, groom: 0 });
+  const hf = q => above(q, 3000, .5, .9);
+  ok(hf(p) < hf(L[2][1]) - 3 && loud(p, .5, .9) < L[2][0], 'powder absorbs the sharp onset of a landing at the same impact speed');
   ok(L.every((x, i) => !i || x[0] > L[i - 1][0] + 1.5), `harder landings are louder: ${L.map(x => f1(x[0])).join(', ')} at 1, 2.5, 5 and 9 m/s, over 0.4 s`); const rise = q => { let m = 0, k = 0; for (let i = SR / 2 | 0; i < SR; i++) { const a = Math.abs(q.L[i]); if (a > m) m = a; } for (let i = SR / 2 | 0; i < SR; i++) if (Math.abs(q.L[i]) > m * .5) { k = i; break; } return (k - SR / 2) / SR * 1000; }; ok(rise(p) > rise(L[2][1]) + 3, `powder gives way: half the push after ${f1(rise(p))} ms, ${f1(rise(L[2][1]))} on groomed snow`); }
 { const rail = k => play(2.4, (t, hit) => { if (once(.4, t)) hit(K.clank, k, 4, 6, 1.1); return { mode: M.air, wind: 0, around: 0, gale: .3 }; }), len = q => { const at = loud(q, .4, .44); let t = .44; while (t < 2.3 && loud(q, t, t + .03) > at - 25) t += .02; return t - .4; }, [s, b, w] = [0, 1, 2].map(k => len(rail(k))); ok(s > b * 1.8 && s > w * 1.8 && s < 1.6, `steel rings on, a box and a log do not: ${s.toFixed(2)}, ${b.toFixed(2)}, ${w.toFixed(2)} s to -25 dB`); }
 { const q = play(4, t => ({ mode: M.air, airU: 14, earU: 13, speed: 13, hush: t > 2 ? 1 : 0 })), d = loud(q, .7, 1.9) - loud(q, 2.4, 3.8); ok(d > 4, `the top of a big jump is ${f1(d)} dB quieter`); }

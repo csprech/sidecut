@@ -12,3 +12,11 @@ export function fitDistance(ground, S, fov, pitch, field = [512, 1024]) {
 }
 const ROUND = [1000, 500, 200, 100, 50, 20, 10, 5]; export const bar = (mpp, most) => { const m = ROUND.find(r => r / mpp <= most) || 2; return { m, px: m / mpp }; }; // the longest round length that is not longer than that many pixels
 export const interval = (mpp, steep, gap = 7.5) => [1, 2, 5, 10, 20, 50, 100].find(i => i / (steep * mpp) >= gap) || 200; // metres between two lines so that they lie at least that many pixels apart on a slope that rises steep metres per metre
+
+// Ignore rounding noise when adjacent samples both lie on a level terrace.
+// Zero metres is a valid contour, so use null for no crossing.
+export function contourLevel(a, b, interval) {
+  if (Math.abs(a - b) <= 1e-5) return null;
+  const level = Math.floor(Math.max(a, b) / interval) * interval;
+  return level >= Math.min(a, b) ? level : null;
+}

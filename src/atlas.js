@@ -1,6 +1,6 @@
 // The mountain pages: the globe with every place on it, the same places as a table, and the page of one place. The maps themselves are drawn by the plotter (plotter.js), which gets one message per picture.
 import { LOCATIONS, LEVELS, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { FACTS } from './profiles.js'; import { h, svg, fit } from './ui.js'; import { RAD, unit, frame, project, dot } from './globe.js';
-import { KINDS3, kindOf, climateOf, whereIs, sunAt, sunLine, clockAt, coords, compass, dark, far } from './geo.js'; import { plotter } from './plotter.js';
+import { KINDS3, kindOf, climateOf, whereIs, sunAt, sunLine, clockAt, coords, compass, dark, far } from './geo.js'; import { plotter } from './plotter.js'; import { contourLevel } from './mapFit.js';
 
 export const LETTERS = 'ABCDEFGHJKLM'; const metres = v => v.toLocaleString('en') + ' m', deg = v => v + '°', INK = [.039, .039, .039], PAPER = [.957, .957, .957], NS = 'http://www.w3.org/2000/svg';
 // the hill from the side, as high as it is long: what looks steep is steep. f: a run from profiles.js
@@ -145,7 +145,7 @@ export class Atlas {
   // heights at the left edge, where the strong lines leave the map
   heights() {
     const g = this.ch?.querySelector('.el'), e = this.edge, H = this.ch?.clientHeight / zoomed(), I = this.iv * 5; if (!g || e?.id !== this.sel || !H) return; const n = e.L.length - 1, out = []; let last = -99;
-    for (let i = 1; i <= n; i++) { const a = e.L[i - 1], b = e.L[i], c = Math.floor(Math.max(a, b) / I) * I; if (c < Math.min(a, b) || a === b) continue; const y = (i - 1 + (c - a) / (b - a)) / n * H; if (y - last < 17 || y < 9 || y > H - 9) continue; last = y; out.push(`<rect x="0" y="${(y - 8).toFixed(1)}" width="${String(c).length * 6.9 + (c > 999 ? 3 : 0) + 12}" height="16"/><text x="7" y="${(y + 4.3).toFixed(1)}">${c.toLocaleString('en')}</text>`); } g.replaceChildren(...svg(`<svg xmlns="${NS}">${out.join('')}</svg>`).children);
+    for (let i = 1; i <= n; i++) { const a = e.L[i - 1], b = e.L[i], c = contourLevel(a, b, I); if (c === null) continue; const y = (i - 1 + (c - a) / (b - a)) / n * H; if (y - last < 17 || y < 9 || y > H - 9) continue; last = y; out.push(`<rect x="0" y="${(y - 8).toFixed(1)}" width="${String(c).length * 6.9 + (c > 999 ? 3 : 0) + 12}" height="16"/><text x="7" y="${(y + 4.3).toFixed(1)}">${c.toLocaleString('en')}</text>`); } g.replaceChildren(...svg(`<svg xmlns="${NS}">${out.join('')}</svg>`).children);
   }
   chart() {
     this.dirty = false; const r = this.ch.getBoundingClientRect(), D = Math.min(devicePixelRatio || 1, 2), q = this.by[this.sel]; if (!r.width) return; plotter.on = m => { if (m.t === 'edge') { this.edge = m; this.heights(); if (this.key) this.explain(); } };

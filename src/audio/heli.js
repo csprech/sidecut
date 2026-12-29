@@ -22,17 +22,17 @@ export class HeliSound {
     this.ld += (load - this.ld) * k; this.sl += (slap - this.sl) * k;
     const att = 1 / (1 + Math.pow(dist / 26, 1.05)) * (1 - smooth(950, 1550, dist));
     this.gn += (att * this.env - this.gn) * k;
-    const fcT = clamp(10500 / (1 + dist / 16), 180, 10500);
+    const fcT = clamp(10500 / (1 + dist / 13 + (dist / 76) ** 2), 180, 10500);
     this.fc += (fcT - this.fc) * k;
     const washWant = smooth(24, 3, agl) * smooth(48, 8, dist) * Math.sqrt(this.ld) * spin;
     this.wg += (washWant - this.wg) * k;
     const glT = side(az + .96), grT = side(az - .96), itdT = clamp(Math.sin(az) * .00028 * sr, -24, 24);
     this.gl += (glT - this.gl) * .06; this.gr += (grT - this.gr) * .06; this.itd += (itdT - this.itd) * .06;
 
-    const rate = spin * this.dop * fs, fM = 19.5 * rate, fT = 69.5 * rate, fE = (3680 + 260 * clamp(this.ld - .5, 0, 1.2)) * this.dop * fs, fG = (1240 + 45 * this.ld) * this.dop * fs;
+    const rate = spin * this.dop * fs, fM = 19.5 * rate, fT = 69.5 * rate, fE = (3680 + 260 * clamp(this.ld - .5, 0, 1.2)) * rate, fG = (1240 + 45 * this.ld) * rate;
     const dM = fM / sr, dT = fT / sr, dE = TAU * Math.min(fE, sr * .44) / sr, dG = TAU * Math.min(fG, sr * .44) / sr;
     const lpK = 1 - Math.exp(-TAU * this.fc / sr), swLo = 1 - Math.exp(-TAU * 1350 * fs / sr), swHi = 1 - Math.exp(-TAU * 280 * fs / sr), wsLo = 1 - Math.exp(-TAU * 240 * fs / sr), bviLo = 1 - Math.exp(-TAU * 1800 * fs / sr), bviHi = 1 - Math.exp(-TAU * 140 * fs / sr);
-    const loadK = .55 + .55 * this.ld, slapAmt = .14 + .22 * clamp(this.ld - .6, 0, 1.4) + 1.45 * this.sl, turbK = (1 - smooth(120, 420, dist)) * (.028 + .020 * this.ld), tailK = .105 * (.55 + .55 * this.ld) * (1 - smooth(260, 800, dist)), swishK = .11 * (.6 + .5 * this.ld) * (1 - smooth(90, 280, dist));
+    const loadK = .55 + .55 * this.ld, slapAmt = .14 + .22 * clamp(this.ld - .6, 0, 1.4) + 1.45 * this.sl, turbK = (1 - smooth(120, 420, dist)) * (.014 + .011 * this.ld), tailK = .105 * (.55 + .55 * this.ld) * (1 - smooth(260, 800, dist)), swishK = .15 * (.6 + .5 * this.ld) * (1 - smooth(90, 280, dist));
     let phM = this.phM, phT = this.phT, phE = this.phE, phG = this.phG, lp1 = this.lp1, lp2 = this.lp2, sw1 = this.sw1, sw2 = this.sw2, ws1 = this.ws1, ws2 = this.ws2, bvi1 = this.bvi1, bvi2 = this.bvi2, dc = this.dc, di = this.di;
     const del = this.del, gl = this.gl, gr = this.gr, itd = this.itd, g = this.gn * 1.15, wg = this.wg * .24;
 
@@ -54,7 +54,8 @@ export class HeliSound {
       // Tail rotor 2-blade buzz at 69.5 Hz + harmonics
       const aT = TAU * phT, tail = (Math.sin(aT) * .55 + Math.sin(2 * aT + .3) * .32 + Math.sin(3 * aT + .6) * .16 + Math.sin(4 * aT) * .08) * tailK;
       // Arriel turbine whine + transmission gear mesh
-      const turb = (Math.sin(phE) * .65 + Math.sin(phG) * .35) * turbK;
+      // Passing blades shade the turbine. Keep gearbox mesh audible at low power.
+      const turb = (Math.sin(phE) * .55 + Math.sin(phG) * .45) * turbK * (.88 + .12 * Math.cos(aM));
       // Ground outwash broadband rumble near the snow
       ws1 += (n - ws1) * wsLo; ws2 += (ws1 - ws2) * wsLo;
       const wash = ws2 * wg * (.82 + .28 * Math.cos(aM));
