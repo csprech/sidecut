@@ -10,7 +10,7 @@ const park = [
 ];
 const hits = [[-160, 95, -10, 1.1, 8, 8], [-62, 361, 10, 1.1, 8, 9], [-20, 285, -8, 1.2, 9, 9], [-300, 330, -60, 1.3, 9, 9], [-216, -240, -20, 1.1, 8, 8], [-280, -400, 0, 1.2, 9, 9], [44, 100, -5, 1, 7, 8]];
 export default place => { const L = lines(park); return {
-  name: 'Cardrona', region: 'Otago, New Zealand', elev: [1815, 1450], level: 1, lat: -44.869, lon: 168.947, tz: 'Pacific/Auckland', climate: 'transitional', kind: 'park', lines: L,
+  name: 'Cardrona', region: 'Otago, New Zealand', elev: [1824, 1450], level: 1, lat: -44.869, lon: 168.947, tz: 'Pacific/Auckland', climate: 'transitional', kind: 'park', lines: L,
   blurb: 'Winter when the north has summer. Wide open tussock hills under snow, one of the best pipes on earth, and the jump line where new tricks are learned before anybody else sees them.',
   drops: [{ id: 'mcdougall', name: 'McDougall’s Chondola', x: -45, z: 500, yaw: 0, foot: 1, note: 'The top of the park' }, { id: 'arcadia', name: 'Arcadia', x: -172, z: 419, yaw: -75, foot: 1, note: 'Over the edge into the chutes' }, { id: 'pipe', name: 'Top of the pipe', x: 214, z: 78, yaw: -28, foot: 1, note: 'For laps' }],
   card: [215, 95, -30, -8, 22],

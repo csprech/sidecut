@@ -3,14 +3,14 @@
 import { lines, laid, style } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: 196, z: -150, deg: -28, w: 38, top: [[12, 17], [84, 12]], out: [40, 10], runs: [{ name: 'My-O-My', sub: 'Two rows of rails, then three tables of 12 to 17 m', end: 380, hits: 5 }],
-    jumps: [{ len: 88, deg: 13, h: 1.5, ang: 21, gap: 12, u: -7, w: 7, ln: 23, ld: 25, pre: 12, side: [{ h: .7, ang: 13, gap: 9, u: 8, w: 6 }] }, { len: 92, deg: 12.5, h: 1.9, ang: 23, gap: 15, u: -7, w: 7, ln: 24, ld: 26, pre: 12, side: [{ h: .9, ang: 14, gap: 12, u: 8, w: 6 }] }, { len: 98, deg: 12, h: 2.2, ang: 25, gap: 17, w: 9, ln: 26, ld: 27, pre: 12 }],
+  style({ x: 196, z: -150, deg: -28, w: 38, top: [[12, 17], [84, 12]], out: [40, 10], runs: [{ name: 'My-O-My', sub: 'Two rows of rails, then three tables of 14 to 19 m', end: 380, hits: 5 }],
+    jumps: [{ len: 88, deg: 13, h: 1.5, ang: 21, gap: 14, u: -7, w: 7, ln: 23, ld: 25, pre: 12, side: [{ h: .7, ang: 13, gap: 11, u: 8, w: 6 }] }, { len: 92, deg: 12.5, h: 1.9, ang: 23, gap: 17.5, u: -7, w: 7, ln: 24, ld: 26, pre: 12, side: [{ h: .9, ang: 14, gap: 15, u: 8, w: 6 }] }, { len: 98, deg: 12, h: 2.2, ang: 25, gap: 19, w: 9, ln: 26, ld: 27, pre: 12 }],
     items: [['box', 32, -11, { len: 7, w: .6, h0: .35, h1: .35 }], ['rail', 32, 0, { len: 8, h0: .45, h1: .45 }], ['rainbow', 32, 11, { len: 8, h0: .35, rise: .9, w: .3 }], ['kink', 70, -11, { len: 13, h0: 1.4, h1: .45, w: .1 }], ['log', 70, 0, { len: 10, h0: .4, h1: .8 }], ['wallride', 70, 12, { h: 2.6, ang: 60, len: 8 }]] }),
 ];
 const HOLLOW = [[81, 445], [-9, 380], [-90, 306], [-169, 234], [-180, 192], [-143, 95], [-89, 67], [-59, 37]], MAJ = [[-136, -236], [-129, -482], [-89, -680], [-107, -749]];
 const hits = [[-120, 285, -40, 1.2, 9, 9], [-165, 130, 25, 1.1, 8, 8], [154, -80, 0, 1.2, 9, 9], [118, -227, -25, 1.1, 8, 8], [60, -320, -25, 1.2, 9, 9], [238, -190, 0, 1.1, 8, 8], [140, -372, -30, 1.1, 8, 9]];
 export default place => { const L = lines(park); return {
-  name: 'Brighton', region: 'Utah, USA', elev: [3080, 2680], level: 2, lat: 40.5905, lon: -111.5815, tz: 'America/Denver', climate: 'transitional', kind: 'park', lines: L,
+  name: 'Brighton', region: 'Utah, USA', elev: [3033, 2680], level: 2, lat: 40.5905, lon: -111.5815, tz: 'America/Denver', climate: 'transitional', kind: 'park', lines: L,
   blurb: 'Every crew with a camera has been here. Dry Wasatch snow, trees with takeoffs between them, a park that never closes, and the gates to the backcountry open from the top of the lifts.',
   drops: [{ id: 'crest', name: 'Below Crest Express', x: 489, z: 735, yaw: -45, foot: 1, note: 'Just under the top of the lift' }, { id: 'majestic', name: 'Majestic', x: 262, z: -30, yaw: -20, foot: 1, note: 'For laps in the park' }, { id: 'hollow', name: 'Wren Hollow', x: 81, z: 445, yaw: -50, foot: 1, note: 'Straight into the trees' }],
   card: [120, 40, 200, 6, 40],
