@@ -2,7 +2,7 @@
 
 [Front page](../README.md) · [Manual](manual.md) · **Mountains** · [Graphics](graphics.md) · [Sound](sound.md) · [Development](development.md) · [Credits](credits.md) · [Your own server](../server/README.md)
 
-All 31 places, the freeride runs and the contests, weather, water and ice.
+All 39 places, the freeride runs and the contests, weather, water and ice.
 
 - [The mountains](#the-mountains)
 - [Contest courses](#contest-courses)
@@ -32,7 +32,16 @@ All 31 places, the freeride runs and the contests, weather, water and ice.
 | Toubkal, Morocco | Two valleys and a black wall in the High Atlas |
 | Tharpu Chuli, Annapurna, Nepal | 1,000 m from 5,650 m up |
 | Andvord Bay, Antarctic Peninsula | Glaciers down to the ice in the bay |
+| Mt. Baker, Washington | The Natural Halfpipe of the Legendary Banked Slalom, and the Shuksan Arm above it |
+| Kicking Horse, British Columbia | Two sharp ridges with a bowl between them, a stop of the freeride world tour |
+| Fieberbrunn, Austria | The north face of the Wildseeloder: rock bands and spines, 540 m |
+| Hakuba, Japan | Happo-One above the last lift: ridges and gullies in the deepest snow of Honshu |
+| Brighton, Utah | Tree runs and side hits in dry Wasatch snow, with a park under the Majestic chair |
+| Breckenridge, Colorado | Peak 8 with its park and pipe |
+| Cardrona, New Zealand | Snow when the north has summer: a jump line and an Olympic pipe |
 | Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
+
+**The whole mountain.** There is no fence. Ride past the edge of the first field and the game lays out the next one under you, from the same survey: every lift, run, road and house that OpenStreetMap knows, woods where trees stand and as tall as they stand, cliffs, lakes and the backcountry behind, 65 to 180 square kilometres of it, depending on the place. **Map** shows all of it. Pick a run, a lift or any spot and you are there.
 
 The ground of most of these places comes from laser or satellite surveys with a height every one to five metres. Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is ours. The mountains round them come from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
 
@@ -50,7 +59,7 @@ The ground of most of these places comes from laser or satellite surveys with a 
 
 ## Contest courses
 
-Eight of the places are contest venues. Pick one, then pick an event.
+Eleven of the places have a contest course. Pick one, then pick an event.
 
 | Place | Events |
 |---|---|
@@ -62,6 +71,9 @@ Eight of the places are contest venues. Pick one, then pick an event.
 | Genting (Beijing 2022) | Slopestyle, halfpipe |
 | Phoenix Park (PyeongChang 2018) | Slopestyle, halfpipe |
 | Rosa Khutor (Sochi 2014) | Slopestyle, halfpipe |
+| Corvatsch (world championships 2025) | Slopestyle, halfpipe |
+| Cardrona (Winter Games NZ) | Slopestyle, halfpipe |
+| Breckenridge (Dew Tour) | Slopestyle, halfpipe |
 
 Cross the finish and your score is the average of your best tricks on that run, out of 100. In the pipe, Big Air and Knuckle Huck only airs count. The game keeps your best score for each event. Change events from the pause menu or from the map.
 

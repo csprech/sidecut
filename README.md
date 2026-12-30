@@ -2,7 +2,7 @@
 
 # Two sticks. Your feet and your shoulders. The rest is physics.
 
-Sidecut is a snowboarding game that runs in the browser. 31 real places from Mt. Hood to Annapurna, no canned tricks, nothing to install.
+Sidecut is a snowboarding game that runs in the browser. 39 real places from Mt. Hood to Annapurna, no canned tricks, nothing to install.
 
 <a href="https://playsidecut.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/play-dark.png"><img src="docs/media/play-light.png" height="56" alt="Play in the browser"></picture></a> <a href="https://github.com/csprech/sidecut/blob/main/docs/media/sidecut.mp4"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/film-dark.png"><img src="docs/media/film-light.png" height="56" alt="Watch the film"></picture></a>
 
@@ -41,7 +41,7 @@ Choose **Parks & cities** on the main menu, then **Day** or **Night** to ride. P
 - **Tokyo**, **Brooklyn** and **Bergen** are fictional street courses inspired by each city. Link median rails and alley boxes, or pick **Benches** or **Stair rails** under **Start a line**. Each staircase has a steel handrail and a stone ledge to grind.
 - **Orbit Park** has a 240 m opening box, a row of big jumps and a halfpipe lane. **Prism Peaks** puts the big jumps down the middle and a 180 m rainbow rail on the right.
 
-## 31 REAL PLACES
+## 39 REAL PLACES
 
 <table>
 <tr>
@@ -61,12 +61,12 @@ Choose **Parks & cities** on the main menu, then **Day** or **Night** to ride. P
 </tr>
 </table>
 
-Most of them are built from laser or satellite surveys with a height every one to five metres, and the mountains around them are real too. Pick a line on the map and start at its top, or let the helicopter put you on the summit. Ride a freeride face for a score out of 100, or one of eight contest venues.
+Most of them are built from laser or satellite surveys with a height every one to five metres, and the mountains around them are real too. Pick a line on the map and start at its top, or let the helicopter put you on the summit. Ride a freeride face for a score out of 100, or one of eleven contest venues.
 
 Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is ours. [All places, lines and contests](docs/mountains.md)
 
 <details>
-<summary><b>Show all 31</b></summary>
+<summary><b>Show all 39</b></summary>
 <br>
 
 <table>
@@ -122,6 +122,18 @@ Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is
 </tr>
 <tr>
 <td width="33%" valign="top"><img src="assets/img/antarctica.webp" width="100%" alt="Menu picture of Andvord Bay"><br><b>Andvord Bay</b><br>Antarctic Peninsula</td>
+<td width="33%" valign="top"><img src="assets/img/baker.webp" width="100%" alt="Menu picture of Mt. Baker"><br><b>Mt. Baker</b><br>Washington, USA</td>
+<td width="33%" valign="top"><img src="assets/img/cardrona.webp" width="100%" alt="Menu picture of Cardrona"><br><b>Cardrona</b><br>Otago, New Zealand</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/img/brighton.webp" width="100%" alt="Menu picture of Brighton"><br><b>Brighton</b><br>Wasatch, Utah</td>
+<td width="33%" valign="top"><img src="assets/img/breck.webp" width="100%" alt="Menu picture of Breckenridge"><br><b>Breckenridge</b><br>Colorado, USA</td>
+<td width="33%" valign="top"><img src="assets/img/corvatsch.webp" width="100%" alt="Menu picture of Corvatsch"><br><b>Corvatsch</b><br>Engadin, Switzerland</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/img/kickinghorse.webp" width="100%" alt="Menu picture of Kicking Horse"><br><b>Kicking Horse</b><br>Golden, British Columbia</td>
+<td width="33%" valign="top"><img src="assets/img/fieberbrunn.webp" width="100%" alt="Menu picture of Fieberbrunn"><br><b>Fieberbrunn</b><br>Kitzbühel Alps, Austria</td>
+<td width="33%" valign="top"><img src="assets/img/hakuba.webp" width="100%" alt="Menu picture of Hakuba"><br><b>Hakuba</b><br>Northern Alps, Japan</td>
 </tr>
 </table>
 
@@ -201,7 +213,7 @@ A Linux server with one processor core and 1 GB of memory is enough. One command
 ## READ ON
 
 - [Manual](docs/manual.md): Every control, how the rider and the board behave, building, riding together
-- [Mountains](docs/mountains.md): All 31 places, freeride, contests, weather, water and ice
+- [Mountains](docs/mountains.md): All 39 places, freeride, contests, weather, water and ice
 - [Graphics](docs/graphics.md): Quality levels, upscaling, how the snow is made
 - [Sound](docs/sound.md): Worked out while you ride, without loops
 - [Development](docs/development.md): Tests, filming a run, rebuilding the rider
