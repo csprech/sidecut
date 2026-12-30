@@ -933,19 +933,19 @@ export class Rider {
         if ((p.x - q.mx) ** 2 + (p.z - q.mz) ** 2 > (q.far + 1.9) ** 2) continue; const rail = isRail(q) || !!q.R, top = rail && !q.leg && !(q.end && q.k === 'post'); if (rail && (S.mode === 'rail' && q.R === S.rail || S.railCd > 0) || i === 0 && top || !sweeps(_A[0], _A[1], _A[2], ux, uy, uz, th, q, v.x * DT, v.y * DT, v.z * DT)) continue;
         const nx = HIT.x, ny = HIT.y, nz = HIT.z, deep = HIT.pen, x = _A[0] + ux * HIT.s, y = _A[1] + uy * HIT.s, z = _A[2] + uz * HIT.s, ox = x - (air ? c.x : p.x), oy = y - (air ? c.y : p.y), oz = z - (air ? c.z : p.z), w = air ? S.w : _d.copy(S.u).multiplyScalar(S.yawRate);
         const into = -((v.x + w.y * oz - w.z * oy) * nx + (v.y + w.z * ox - w.x * oz) * ny + (v.z + w.x * oy - w.y * ox) * nz);
-        if (into > limit) return S.bail(q.R ? q.end || HIT.t * q.R.len < .4 && part === 'shin' && Math.abs(v.x * q.vx + v.z * q.vz) > .8 * Math.hypot(v.x, v.z) * Math.hypot(q.vx, q.vz) ? 'Hit the end of the rail' : 'Clipped the rail' : { tree: 'Tree', net: 'Hit the fence', tower: 'Hit a lift tower', house: S.ter.spec?.street ? 'Hit a building' : 'Hit a hut', ice: 'Hit an iceberg' }[q.k] || 'Hit a post');
+        if (into > limit) return S.bail(q.R ? q.end || HIT.t * q.R.len < .4 && part === 'shin' && Math.abs(v.x * q.vx + v.z * q.vz) > .8 * Math.hypot(v.x, v.z) * Math.hypot(q.vx, q.vz) ? 'Hit the end of the rail' : 'Clipped the rail' : { tree: 'Tree', net: 'Hit the fence', tower: 'Hit a lift tower', house: S.ter.spec?.street ? 'Hit a building' : 'Hit a hut', ice: 'Hit an iceberg' }[q.k] || 'Hit a post', undefined, q.k === 'tree' ? q : null, into);
         const e = Math.min(deep, .02); p.x += nx * e; p.z += nz * e; if (air) { p.y += ny * e; c.x += nx * e; c.y += ny * e; c.z += nz * e; } if (into <= 0) continue; if (!air) S.along(nx, nz, ox * f.z - oz * f.x);
         const J = into * lin * (q.k === 'net' ? .7 : 1.2), hl = Math.hypot(nx, nz) || 1; v.x += nx * J; v.z += nz * J; if (air) { v.y += ny * J; S.L.add(_c.set(oy * nz - oz * ny, oz * nx - ox * nz, ox * ny - oy * nx).multiplyScalar(into * .9)); }
         else { const h = clamp((y - p.y) / S.leg, 0, 1.6) - .5, b = into * h * 1.1; S.lfv += (nx * f.x + nz * f.z) / hl * b; S.lrv += (nx * r.x + nz * r.z) / hl * b; S.yawRate = clamp(S.yawRate + (oz * nx - ox * nz) * into * (part === 'arm' ? 1.0 : .7), -6, 6); }
-        if (into > .4) { S.sketch = Math.max(S.sketch, .2 + into * .12); if (q.k === 'net') S.emit('slap', { v: 1 + into }); else S.emit('clank', { v: 1 + into * lin, kind: q.k === 'tree' ? 'log' : q.R ? q.R.kind : 'wood', dx: nx / hl, dz: nz / hl }); }
+        if (into > .4) { S.sketch = Math.max(S.sketch, .2 + into * .12); if (q.k === 'net') S.emit('slap', { v: 1 + into }); else S.emit('clank', { v: 1 + into * lin, kind: q.k === 'tree' ? 'log' : q.R ? q.R.kind : 'wood', dx: nx / hl, dz: nz / hl, tree: q.k === 'tree' ? q : null, into }); }
       }
     }
   }
-  bail(why, res) { // what the body was doing goes on: turning with the board, and tipping over the feet if there was something under them
+  bail(why, res, tree, into) { // what the body was doing goes on: turning with the board, and tipping over the feet if there was something under them
     if (why === 'Clipped the rail' && this.t - (this.slipT ?? -9) < 1.5) why = 'Tipped off the rail'; // the steel only finished what the balance had begun
     const S = this, m = S.mode; if (m === 'bail') return;
     if (m === 'ground') S.w.crossVectors(S.u, _a.copy(S.f).multiplyScalar(S.lfv).addScaledVector(S.r, S.lrv)).addScaledVector(S.u, S.yawRate); else if (m === 'rail') { const way = Math.sign(S.rv || 1), k = way / S.leg; _a.copy(S.rt).multiplyScalar(S.lxv * k); _a.x += S.latx * (S.lyv - S.bv) * k; _a.z += S.latz * (S.lyv - S.bv) * k; S.w.crossVectors(UP, _a).addScaledVector(UP, S.yawRate); }
-    S.fell = m; S.why = why; S.mode = 'bail'; S.emit('bail', { why, res, impact: S.v.length() });
+    S.fell = m; S.why = why; S.mode = 'bail'; S.emit('bail', { why, res, impact: S.v.length(), tree, into });
   }
 }
 

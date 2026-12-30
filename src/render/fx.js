@@ -4,7 +4,7 @@
 // Simulated on the CPU, drawn as sun-lit billboards.
 import * as THREE from 'three';
 import { G, material, use } from './shaders.js';
-import { Snowfall } from './snowfall.js'; import { Drift } from './drift.js'; import { Spray } from './spray.js'; import { Grains } from './grains.js';
+import { Snowfall } from './snowfall.js'; import { Drift } from './drift.js'; import { Spray } from './spray.js'; import { Grains } from './grains.js'; import { Skim } from './skim.js';
 import { sprayOf, CALM } from '../spray.js'; import { snowAt } from '../snowpack.js';
 import { clamp, lerp, noise, smooth } from '../util.js';
 const MAX = 7000, Rn = Math.random, V = () => new THREE.Vector3(), HOLD = r => Math.min(8, .00075 / Math.max(r, 5e-5)); // drag per metre for a ball of snow of this radius: 3/8 of air over snow density times 0.6 over r
@@ -33,7 +33,7 @@ export class Fx {
         c = vec3(.92, .94, .965)*(uSunCol*sv/PI*(lit*1.05 + glow*vec3(.94, .99, 1.05)) + shAmb(n)*.62 + gi.rgb*(.42 - .12*n.y)) + uSunCol*sv*pow(nh, 90.)*.10*step(.9, vB.w); } c = applyFog(c, vP); gl_FragColor = vec4(c*a, a); }` });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; engine.fxScene.add(this.mesh);
     this.fall = new Snowfall(engine, engine.uDepth, engine.uNF); this.drift = new Drift(this); this.snow = 0; this.wind = V(); this.acc = {}; this.soft = 0; this.tmp = [V(), V(), V()];
-    this.spray = new Spray(engine); this.spray.mat.uniforms.uSee = du.uSee; this.grains = new Grains(engine, this.spray.lit, du); this.turn = { f: V(), on: false }; this.floor = (x, z) => this.T.height(x, z); this.blow = (x, y, z, o) => { const w = this.wind, h = this.wash; o.x = w.x; o.y = 0; o.z = w.z; if (h?.power > .02 && (x - h.c.x) ** 2 + (z - h.c.z) ** 2 < 1156) { const b = h.at(x, y, z, this.tmp[2]) || this.tmp[2]; o.x += b.x; o.y += b.y; o.z += b.z; } };
+    this.spray = new Spray(engine); this.spray.mat.uniforms.uSee = du.uSee; this.grains = new Grains(engine, this.spray.lit, du); this.skim = new Skim(engine, du); this.turn = { f: V(), on: false }; this.floor = (x, z) => this.T.height(x, z); this.blow = (x, y, z, o) => { const w = this.wind, h = this.wash; o.x = w.x; o.y = 0; o.z = w.z; if (h?.power > .02 && (x - h.c.x) ** 2 + (z - h.c.z) ** 2 < 1156) { const b = h.at(x, y, z, this.tmp[2]) || this.tmp[2]; o.x += b.x; o.y += b.y; o.z += b.z; } };
   }
   add(x, y, z, vx, vy, vz, life, size, alpha, kind) {
     let i = this.n; if (i >= MAX * Math.min(1, this.k + .15)) { i = Rn() * this.n | 0; } else this.n++;
@@ -100,10 +100,10 @@ export class Fx {
       const t = D[d] / D[d + 1], j = i * 4, kind = D[d + 4], grain = kind === 1 || kind === 4; A[j] = P[a]; A[j + 1] = P[a + 1]; A[j + 2] = P[a + 2]; A[j + 3] = D[d + 2] * (kind === 4 ? 1 - Math.max(0, t - .8) * 5 : grain ? 1 : 1 + t * (k === 2 ? 4.5 : k === 5 ? 1.8 : 2.6)); B[j] = D[d + 3] * (grain ? 1 : kind === 5 ? 1 - t * t : (1 - t) * (1 - t) * Math.min(1, D[d] * (k === 3 ? 3 : k > 5 ? 3 * smooth(3, 15, Math.hypot(P[a] - cam.position.x, P[a + 2] - cam.position.z)) : 22))); /* banners off a ridge are something to look at, not a fog to ride in */ B[j + 1] = D[d + 5]; B[j + 2] = D[d]; B[j + 3] = grain ? 1 : kind === 5 ? .5 + t * .28 : t * .4; C[j] = Ve[a]; C[j + 1] = Ve[a + 1]; C[j + 2] = Ve[a + 2]; C[j + 3] = grain ? .011 : kind === 3 || kind === 7 ? .09 : kind === 6 ? .16 : kind === 5 ? .03 : 0;
     }
     this.n = n; this.geo.instanceCount = n; this.mesh.visible = n > 0; for (const b of [this.a, this.b, this.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * 4); b.needsUpdate = true; }
-    this.spray.step(dt, this.floor, this.blow); this.spray.warm = this.warm; this.spray.view(cam); this.grains.film = this.spray.film; this.grains.step(dt, this.wind); this.grains.view(this.warm > 0);
+    this.spray.step(dt, this.floor, this.blow); this.spray.warm = this.warm; this.spray.view(cam); this.grains.film = this.spray.film; this.grains.step(dt, this.wind); this.grains.view(this.warm > 0); this.skim.update(cam, this.k, this.grains.u.uShut.value, this.warm > 0);
     this.du.uRes.value.set(this.e.w, this.e.h); if (this.warm > 0) { /* drawn once behind the loading screen, or the first spray stops the picture for a tenth of a second */ this.warm--; this.mesh.visible = true; if (!n) this.geo.instanceCount = 1; }
   }
   // falling snow, seen from where the lens is
   flakes(game, dt, cam) { const a = this.lens ||= { x: 0, y: 0, z: 0 }; this.field = game.wind; game.wind.at(cam.position.x, cam.position.z, Math.max(1.5, Math.min(30, cam.position.y - game.T.ground(cam.position.x, cam.position.z))), a); this.fall.update(game, dt, cam, a, this.snow, this.e.wall || dt, this.warm > 0); }
-  clear() { this.n = 0; this.turn.on = false; this.spray.clear(); this.grains.clear(); this.fall.clear(); }
+  clear() { this.n = 0; this.turn.on = false; this.spray.clear(); this.grains.clear(); this.fall.clear(); this.drift.forget(); }
 }
