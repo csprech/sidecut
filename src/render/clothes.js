@@ -257,7 +257,7 @@ ${FINISH}
       else if (k == 0 && !bib){ t *= .8377; q1.x = t*2.; q3 = vec2(t, y*3.7 - abs(t)*2.4); lay = vec4(.14 + .46*smoothstep(.13, .02, abs(y - 1.03)) + .42*smoothstep(.10, .17, ax)*smoothstep(.13, .02, abs(y - 1.25)) + .20*smoothstep(.92, .84, y), .84, 3.7, -2.4*sign(t)); } }
     vec4 g1 = vec4(dFdx(q1), dFdy(q1)), g3 = vec4(dFdx(q3), dFdy(q3)); g1.xz -= floor(g1.xz + .5); g3 -= floor(g3 + .5); // the angle jumps by whole turns at the back
     if (fab >= 0){ vec4 w1 = textureGrad(uWeave, q1, g1.xy, g1.zw), w2 = textureGrad(uWeave, q1*3. + .37, g1.xy*3., g1.zw*3.), w3 = vec4(.5); if (lay.x > 0.) w3 = textureGrad(uWeave, q3, g3.xy, g3.zw); lay.x *= fab == 0 ? 1. : fab == 1 ? .92 : fab == 3 ? .80 : .55;
-      crumple = (fab == 0 ? .21 : fab == 1 ? .13 : fab == 3 ? .22 : fab == 4 ? .09 : .12)*(k == 1 ? .45 : 1.); if (back){ crumple *= .5; lay.x *= .5; }
+      crumple = (fab == 0 ? .21 : fab == 1 ? .13 : fab == 3 ? .22 : fab == 4 ? .09 : .12)*(k == 1 ? .28 : 1.); if (back){ crumple *= .5; lay.x *= .5; }
       vec2 g = ((w1.rg*2. - 1.)*1.0 + (w2.rg*2. - 1.)*.55)*crumple*.62; w3.rg = w3.rg*2. - 1.; g += vec2(w3.r + w3.g*lay.w, w3.g)*lay.x*lay.yz*.17; vec3 u = cross(tv, Ng)*hand; u *= inversesqrt(max(.01, dot(u, u))); vec3 v = cross(Ng, u)*hand; N = normalize(N - u*g.x - v*g.y); ao *= mix(1., .72 + .40*w1.b, crumple*.4)*mix(1., .66 + .70*w3.b, min(1., lay.x)); alb *= mix(1., .95 + .10*w3.b, min(1., lay.x)); float blot = w1.a - .5, fine_ = fab == 1 || fab == 4 ? textureGrad(uWeave, q1*12., g1.xy*12., g1.zw*12.).b - .4 : 0.;
       if (fab == 0){
         float l = lace(c, .0062)*seen(.0062);
