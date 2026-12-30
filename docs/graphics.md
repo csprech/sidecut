@@ -20,4 +20,8 @@ Spray leaves the board the way the board pushes it, and flies by its own weight:
 
 At Whistler and Verbier you can see cloud fill the valleys below the ridges. Its upper surface drifts with the wind and catches light on the folds facing the sun. At Whistler the lower part of the run takes you into the mist. Nearby trees stay visible as the ridges behind them disappear.
 
+When the sun has left the snow, the clouds still see it. They are lit from their own height, so they keep their light after the slope lies in shade and turn from white to gold to red, last of all on their undersides. At dusk the brightest stars come out first.
+
+At night the street spots are lit by work lights on tripods, small lamps on the drop-ins and the street lamps round the place. The work lights are aimed, and each throws real shadows: the rider's shadow turns and splits as you pass from one lamp to the next. Frost and snow in the air light up in the beams, and a lamp that shines into the lens spreads a glare around itself. Low refreshes one lamp's shadows in every picture, Medium two, High and Ultra four, and the others take turns.
+
 The bounced light is a real-time approximation. It is not ray tracing.

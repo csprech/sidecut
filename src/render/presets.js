@@ -19,6 +19,13 @@ const light = {
   high: { soft: 1, sky: 4096, slices: 2, steps: 6, rest: 6 },
   ultra: { soft: 1, taps: 12, sky: 5120, slices: 3, steps: 8, rest: 4 },
 };
+// lamps at night. beams: how many work lights round the rider get fresh shadows in every frame, beamAir: looks along each line of sight at the light they throw into the air (0: none), heads: street lamps at a time
+const lamps = {
+  low: { beams: 1, beamAir: 2, heads: 3 },
+  medium: { beams: 2, beamAir: 3, heads: 5 },
+  high: { beams: 4, beamAir: 5, heads: 8 },
+  ultra: { beams: 4, beamAir: 8, heads: 8 },
+};
 // snow surface and spray. plume: how many parcels of fine snow can hang in the air, shade: how finely the light through them is worked out, in pixels (0: the cloud neither shades itself nor the slope)
 const snow = {
   low: { plume: 180, shade: 0 },
@@ -82,4 +89,4 @@ const gusts = {
   high: { flakes: 70000, roof: 256, banners: 110 },
   ultra: { flakes: 110000, roof: 384, banners: 110 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k], ...gusts[k] }]));
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...lamps[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k], ...gusts[k] }]));

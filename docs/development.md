@@ -32,6 +32,8 @@ Tests, films, reference pictures and how the rider was made. Run the commands in
 
 `node tools/looks.mjs shots/a all` takes the same pictures of the snow each time (carving, skidding, a jump, a halfpipe, powder, falls, and close-ups), to judge a change to the graphics. `node tools/snow.mjs out.png all` shows every kind of snow alone from 1, 5, 20 and 100 m. `node tools/spray.mjs out.png all` makes the same sharp turn on every kind of snow and prints how high the spray flies. `CALM` in [src/spray.js](../src/spray.js) sets how much spray there is overall: speed, density, loose pieces and how fast it clears. `node tools/ride.mjs <ffmpeg> out.mp4` films plain riding through the follow camera.
 
+`node tools/light.mjs shots/a sunset,dusk,toro high` takes the same views in different light (every hour, fog, storm, overcast, moonlight and the street spots at night), to judge a change to sun, sky, fog or lamps. Leave out the names for all of them. `ANGLE=swiftshader` draws without a graphics card; that takes minutes per picture.
+
 ### Moves next to photographs
 
 `node tools/studio.mjs out.jpg hard,powhard three 9 25 9 4` draws the rider alone on a plain slope, frame after frame, one or more moves to a sheet. It uses the game's own physics, pose and clothes but no mountain, so a sheet takes a few seconds even without a graphics card. The arguments are the moves (`tools/studioMoves.mjs` lists them), the side to look from (`three`, `toe`, `heel`, `front`, `back` or degrees), how many frames apart, how many to skip, columns and rows. `ROOT=<another checkout>` draws that one for comparison. The right arm is blue and the left one red; the nose is green and the tail yellow. `node test/style.mjs` checks the same things in numbers, regular and goofy.

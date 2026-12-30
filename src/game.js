@@ -4,8 +4,8 @@ import { loadStreets } from './render/build.js';
 import { wearing } from './render/clothes.js';
 import { PowderBed } from './powder.js';
 import { Terrain } from './terrain.js'; import { Rider, assistOf, defaultSetup, safeSpot, rollIn } from './physics.js'; import { cliffRecover, wayOff } from './cliff.js'; import { Body, Ragdoll, PN, at, blend, shift } from './pose.js'; import { TrickLog } from './tricks.js'; import { Tape } from './tape.js';
-import { Engine, PRESETS, shape } from './render/engine.js'; import { G, fsq, pass, rt } from './render/shaders.js'; import { Sky } from './render/sky.js'; import { fogTint } from './render/air.js'; import { Ice } from './render/ice.js'; import { Ground, groundSoon } from './render/ground.js'; import { CROWNS } from './render/wide.js'; import { Cliffs } from './render/cliffs.js'; import { ahead } from './render/ahead.js'; import { firstDraw } from './render/firstDraw.js'; import { Forest, Props } from './render/objects.js'; import { RiderMesh, loadRider } from './render/riderMesh.js'; import { loadCrowd } from './render/people.js'; import { Fx } from './render/fx.js'; import { Water } from './render/water.js'; import { Steam } from './render/steam.js';
-import { FollowCam, FreeCam, WalkCam } from './camera.js'; import { Film } from './replay.js'; import { Walker, Works, STEP_OFF } from './foot.js'; import { Sled } from './sled.js'; import { HeliOps } from './drop.js'; import { walkPose, sitPose, sledBoard } from './figure.js'; import { loadBase, runsAt } from './world.js'; import { Weather } from './weather.js'; import { Wind, gustTex } from './wind.js'; import { Slides } from './avalanche.js'; import { SlideView } from './render/avalanche.js'; import { noiseField } from './cover.js'; import { clamp, lerp, smooth, damp, noise } from './util.js';
+import { Engine, PRESETS, shape } from './render/engine.js'; import { G, MAX_BEAMS, fsq, pass, rt } from './render/shaders.js'; import { Sky } from './render/sky.js'; import { fogTint } from './render/air.js'; import { Ice } from './render/ice.js'; import { Ground, groundSoon } from './render/ground.js'; import { CROWNS } from './render/wide.js'; import { Cliffs } from './render/cliffs.js'; import { ahead } from './render/ahead.js'; import { firstDraw } from './render/firstDraw.js'; import { Forest, Props } from './render/objects.js'; import { RiderMesh, loadRider } from './render/riderMesh.js'; import { loadCrowd } from './render/people.js'; import { Fx } from './render/fx.js'; import { Water } from './render/water.js'; import { Steam } from './render/steam.js';
+import { FollowCam, FreeCam, WalkCam } from './camera.js'; import { Film } from './replay.js'; import { Walker, Works, STEP_OFF } from './foot.js'; import { Sled } from './sled.js'; import { HeliOps } from './drop.js'; import { walkPose, sitPose, sledBoard } from './figure.js'; import { loadBase, runsAt } from './world.js'; import { aimOf, lampHeads } from './parks.js'; import { Weather } from './weather.js'; import { Wind, gustTex } from './wind.js'; import { Slides } from './avalanche.js'; import { SlideView } from './render/avalanche.js'; import { noiseField } from './cover.js'; import { clamp, lerp, smooth, damp, noise } from './util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), nextFrame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(() => setTimeout(f)); setTimeout(f, 120); });
 const RS = 50, RSEC = 22, RHZ = 60, RN = RSEC * RHZ, MODES = ['ground', 'air', 'rail', 'bail', 'foot', 'sled'], IDLE = { lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0 }, SAFE = { ...IDLE, lt: 1 }; // replay
 
@@ -35,12 +35,14 @@ export class Game {
     G.uStreet.value.set(s.street || 0, E.night ? 1 : 0, s.park === 'orbit' && E.night ? 1 : 0);
     const L = E.night && s.lights?.length ? s.lights : [];
     G.uSpotN.value = Math.min(G.uSpotP.value.length, L.length);
-    for (let i = 0; i < G.uSpotN.value; i++) {
-      const q = L[i];
-      const y = (q.kind === 'deck' ? this.T.ground(q.x, q.z) : this.T.height(q.x, q.z)) + (q.h ?? 3.5);
+    const beams = []; for (let i = 0; i < G.uSpotN.value; i++) {
+      const q = L[i], aim = aimOf(q), k = aim && beams.length < MAX_BEAMS ? beams.length : -1;
+      const y = (aim ? this.T.ground(q.x, q.z) : this.T.height(q.x, q.z)) + (q.h ?? 3.5) + (q.kind === 'flood' ? .16 : 0);
       G.uSpotP.value[i].set(q.x, y, q.z, 1 / Math.max(25, (q.r || 22) ** 2));
       G.uSpotC.value[i].set(q.col[0], q.col[1], q.col[2], q.kind === 'pole' ? 0 : 1);
+      if (aim) { G.uSpotD.value[i].set(...aim, k + 1); if (k >= 0) beams.push({ i, k, dir: V(...aim) }); } else G.uSpotD.value[i].set(0, 0, 0, 0);
     }
+    this.e.light(beams, E.night && s.park ? lampHeads(s).map(q => ({ p: V(q.x, this.T.height(q.x, q.z) + q.h, q.z), c: V(...q.col) })) : []);
     if (L.length) this.sky.direct.multiplyScalar(.16);
     G.uTreeLine.value = s.trees?.line ?? 2000; G.uForest.value = clamp((s.trees?.density ?? .4) * 1.25 + .05); this.load0 = s.trees?.load ?? clamp(.14 + (s.powder ?? .5) * .45 + (E.snow || 0) * .3); /* load: rime and storms can leave more on the trees than the snow on the ground tells */ G.uSnowLoad.value = this.load0; if (Math.abs((this.forest.baked ?? -1) - G.uSnowLoad.value) > .01) this.forest.bakeAtlas(); this.air(0); this.balance(9); this.ground.live = false; this.ground.relight(); this.e.cut = true;
   }
@@ -50,7 +52,7 @@ export class Game {
   settle(on) { if (!!this.calm === on) return; this.calm = on; if (!this.spec) return; const was = this.wx.mode; this.wx.set(this.wxMode(), true); if (this.wx.mode !== was) this.light(true); }
   // wind, fog, falling snow and white balance for the weather of this moment
   air(dt) {
-    const X = this.wx, E = X.now, gust = X.gust ?? 1, w = E.wind * gust, a = X.moving ? .6435 + Math.sin(X.t * .017) * .2 : .6435, wx = w * Math.cos(a), wz = w * Math.sin(a); G.uWind.value.set(wx, wz); const wl = Math.hypot(wx, wz) || 1; G.uRockW.value.set(wx / wl, wz / wl, G.uTreeLine.value, clamp(.18 + E.wind * .08 + (this.spec?.powder ?? .5) * .25, .1, .85)); this.T.wind = wx; this.T.windZ = wz; this.T.fresh = X.cover; this.T.slides.fresh = X.fresh; this.fx.wind.set(wx, 0, wz); this.fx.snow = E.snow; this.gale = w;
+    const X = this.wx, E = X.now, gust = X.gust ?? 1, w = E.wind * gust, a = X.moving ? .6435 + Math.sin(X.t * .017) * .2 : .6435, wx = w * Math.cos(a), wz = w * Math.sin(a); G.uWind.value.set(wx, wz); const wl = Math.hypot(wx, wz) || 1; G.uRockW.value.set(wx / wl, wz / wl, G.uTreeLine.value, clamp(.18 + E.wind * .08 + (this.spec?.powder ?? .5) * .25, .1, .85)); this.T.wind = wx; this.T.windZ = wz; this.T.fresh = X.cover; this.T.slides.fresh = X.fresh; this.fx.wind.set(wx, 0, wz); this.fx.snow = E.snow; this.e.lamps.snow = E.snow || 0; this.gale = w;
     const O = G.uCloudO.value, lift = 5 + E.wind * 2.2; O.x += Math.cos(a) * lift * dt; O.y += Math.sin(a) * lift * dt;
     G.uWx.value.set(X.cover, smooth(2.4, 4, w) * (1 - smooth(.3, 1, E.fog / .003) * .35), smooth(0, .0015, E.fog) * .55, 0); { const f = 1 - .66 * smooth(.0008, .007, E.fog); G.uSunCol.value.copy(this.sky.direct).multiplyScalar(f); G.uWx.value.w = (1 / f - 1) * .62; } G.uFog.value.set(8e-6 * E.haze + E.fog, 1 / 2400, this.alt, E.valley); G.uFogTint.value.set(...fogTint(this.alt, this.sky.u.uHaze.value, this.geoE?.dust));
   }
