@@ -230,7 +230,7 @@ export class Extras {
   build({ jp, jd, pp, hem, bag }) {
     const { K, w } = this, fixed = new Kit(), worn = new Kit(), head = { ride: bone('head') }, out = []; if (!this.on) return out;
     if (w.head === 0 && w.helm || w.cam === 1 && w.head !== 2 || w.head === 1 && w.hat) {
-      const hat = w.head === 0 ? K.helmet : K.beanie, S = new Shell(hat.shape('base'), hat.quads); if (w.head === 0 && w.helm === 1) visor(fixed, S, head.ride); if (w.head === 0 && w.helm === 2) chinBar(fixed, head.ride); if (w.head === 1 && w.hat === 1) pompom(fixed, S, head.ride); if (w.head === 1 && w.hat === 2) earflaps(fixed, null, head.ride);
+      const hat = w.head === 0 ? K.helmet : K.beanie, S = new Shell(hat.shape('base'), hat.quads, i => i < (hat.core ?? 1e9)); /* not the brim */ if (w.head === 0 && w.helm === 1) visor(fixed, S, head.ride); if (w.head === 0 && w.helm === 2) chinBar(fixed, head.ride); if (w.head === 1 && w.hat === 1) pompom(fixed, S, head.ride); if (w.head === 1 && w.hat === 2) earflaps(fixed, null, head.ride);
       if (w.cam === 1) { const h = S.cast(HEAD, w.head === 0 ? dir(0, 57*DEG) : dir(0, 33*DEG)); if (w.head === 1) headStrap(fixed, S, head.ride); if (w.head === 0) fixed.add(place(actionCam(-.12), h.p.addScaledVector(h.n, -.0012), [0, h.n.y > .97 ? 0 : -h.n.z*.9, 1], h.n), head); else fixed.add(place(actionCam().map(([f, m]) => [f.move(0, -.012, 0), m]), h.p.addScaledVector(h.n, .010).add(V(0, -.004, 0)), [0, -.05, 1]), head); }
     }
     if (w.audio) {

@@ -4,7 +4,7 @@ import * as T from 'three';
 import { BI } from '../skeleton.js';
 import { smooth } from '../util.js';
 import { Shell } from './extras.js';
-import { box, lathe, tube } from './forms.js';
+import { box, lathe, lattice, tube } from './forms.js';
 
 const up = new T.Vector3(0, 1, 0);
 function turn(profile, axis, center, sides = 20) {
@@ -170,6 +170,19 @@ function binding(add) {
   }
 }
 
+// A short stiff brim over the goggles, and at the nape the dial that draws the cradle tight. The shell keeps its own normals; only the new points get theirs worked out.
+function trimHelmet(shell) {
+  const n = shell.core = shell.n, nor = shell.nor, P = shell.shape('base'), skin = new Shell(P, shell.quads, i => shell.mat[i] < 22), geo = f => { const g = new T.BufferGeometry(), ix = []; for (const q of f.f) { ix.push(q[0], q[1], q[2]); if (q.length > 3) ix.push(q[0], q[2], q[3]); } g.setAttribute('position', new T.Float32BufferAttribute(f.p, 3)); return g.setIndex(ix); };
+  detail(shell, 'helmet', add => {
+    const N = 22, edge = Array.from({ length: N + 1 }, (_, i) => { const t = i / N * 2 - 1, a = 1.10 * t, y = 1.7565 - .017 * smooth(.62, 1, Math.abs(t)), d = [Math.sin(a), 0, Math.cos(a)], h = skin.cast([0, y, .018], d); return { p: h.p, d, out: .0205 * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)) + .0006 }; });
+    const cut = [[-.006, .0052], [.45, .0046], [.90, .0018], [1, -.0004], [.94, -.0022], [.45, -.0008], [-.006, -.0014]]; // out from the shell, as a share of the brim, and up
+    const brim = lattice(N, cut.length - 1, (i, j) => { const { p, d, out } = edge[i], [u, v] = cut[j], r = u < 0 ? u : u * out; return [p.x + d[0] * r, p.y + v - .10 * Math.max(0, r), p.z + d[2] * r]; }).outward(); add(geo(brim), 20, false);
+    const back = skin.cast([0, 1.656, .018], [0, 0, -1]); if (back) { add(turn([[.0135, -.004], [.0135, .0035], [.0120, .0055], [.0085, .0055], [.0075, .0040], [0, .0040]], back.n.toArray(), back.p.toArray(), 20), 25, false); }
+  });
+  const L = shell.n, Q = shell.quads, B = shell.shape('base'), F = new Float64Array(L * 3), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(); for (let i = 0; i < Q.length; i += 4) { if (Q[i] < n) continue; a.fromArray(B, Q[i] * 3); b.fromArray(B, Q[i + 1] * 3).sub(a); c.fromArray(B, Q[i + 2] * 3).sub(a); b.cross(c); for (let j = 0; j < 3; j++) { const k = Q[i + j] * 3; F[k] += b.x; F[k + 1] += b.y; F[k + 2] += b.z; } }
+  shell.nor = new Int16Array(L * 3); shell.nor.set(nor.subarray(0, n * 3)); for (let i = n; i < L; i++) { if (!Math.hypot(F[i * 3], F[i * 3 + 1], F[i * 3 + 2])) F[i * 3 + 2] = -1; /* the middle of the dial's cap, once more */ const l = 32767 / Math.hypot(F[i * 3], F[i * 3 + 1], F[i * 3 + 2]); for (let j = 0; j < 3; j++) shell.nor[i * 3 + j] = Math.round(F[i * 3 + j] * l); }
+}
+
 function fitGoggleStraps(parts) {
   // Seat the outside strap behind each frame wing, overlapping the seam.
   const outer = parts.strap.shape('base');
@@ -269,6 +282,7 @@ export function finishGear(parts) {
     normal[i] = Math.round(x * scale); normal[i + 1] = Math.round(y * scale); normal[i + 2] = Math.round(z * scale);
   }
   detail(parts.frame, 'frame', add => frame(add, lens, parts.frame.shape('base')));
+  trimHelmet(parts.helmet);
   fitGoggleStraps(parts);
   detail(parts.strap, 'strap', keeper);
   const laced = parts.laced = twin(parts.boots);
