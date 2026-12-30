@@ -1,16 +1,18 @@
 // An ordinary day at a resort: the patrol's hut, a map, ropes and poles along the run, snow guns, a groomer, and people standing about.
 import * as THREE from 'three';
 import { K, SIGN } from './build.js';
-import { gabled, CEDAR, TRIM, chimney } from './house.js';
+import { gabled, CEDAR, TRIM, chimney, icicles } from './house.js';
 import { POSE } from './crowd.js';
 import { GALV, DARK, WOOD, STEELY } from './site.js';
-import { clamp } from '../util.js';
+import { clamp, rng } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4(), { pockets, easy, crossed, clap, phone, photo, sit, board } = POSE;
 
 // a solid with the same outline all the way across: outline in (v, y), convex, from u0 to u1
 function prism(F, P, u0, u1, col, rm = [.5, .1]) {
   const g = F.g, n = P.length, c = P.reduce((a, q) => [a[0] + q[0] / n, a[1] + q[1] / n], [0, 0]); for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], N = V(0, a[0] - b[0], a[1] - b[1]).normalize(), m = [(a[0] + b[0]) / 2 - c[0], (a[1] + b[1]) / 2 - c[1]]; if (N.y * m[1] - N.z * m[0] < 0) N.negate(); g.quad(F.p(u0, a[1], a[0]), F.p(u1, a[1], a[0]), F.p(u1, b[1], b[0]), F.p(u0, b[1], b[0]), col, rm, N.transformDirection(F.m)); for (const u of [u0, u1]) { const q = F.p(u, c[1], c[0]); g.quad(q, F.p(u, a[1], a[0]), F.p(u, b[1], b[0]), q, col, rm, V(Math.sign(2 * u - u0 - u1), 0, 0).transformDirection(F.m)); } }
 }
+// icicles under an eave, their own dice for each hut: drawn from the site's, everybody who stands on the hill would move
+const ice = (F, A, B, dens, long) => { const p = F.p(...A); F.g.pen(); icicles(F, A, B, rng((Math.round(p.x * 40) * 7919 ^ Math.round(p.z * 40)) >>> 0), dens, long); F.g.pen(); };
 // a small cabin with windows all round and a roof that sticks out
 export function cabin(S, F, w, d, h) {
   const g = F.g, y = Math.max(...[[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([a, b]) => F.snow(a * w / 2, b * d / 2))) + .12, wall = [.10, .105, .115], rm = [.6, .1]; g.pen(); F.box(0, y - .8, 0, w + .2, 1.6, d + .2, [.34, .33, .31], [.9, 0]); F.box(0, y + .5, 0, w, 1.0, d, wall, rm); F.box(0, y + h - .15, 0, w, .3, d, wall, rm); g.pen(K.glass); F.box(0, y + h / 2 + .35, 0, w - .06, h - 1.2, d - .06, DARK, [.05, 0]); g.pen(); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * (w / 2 - .05), y + h / 2, b * (d / 2 - .05), .1, h, .1, wall, rm);
@@ -22,7 +24,7 @@ export function cabin(S, F, w, d, h) {
     F.box(k * w / 2, y + .97, 0, .2, .066, d - .2, GALV, STEELY);
   }
   F.box(0, y + h - .15, 0, w + .12, .11, d + .12, [.56, .065, .012], rm);
-  F.box(0, y + h + .05, 0, w + .5, .12, d + .5, wall, rm); S.cap(F, 0, y + h + .1, 0, w + .5, d + .5, .26); const q = F.p(0, 0, 0); S.heap(q.x, q.z, w * .95, .3);
+  F.box(0, y + h + .05, 0, w + .5, .12, d + .5, wall, rm); S.cap(F, 0, y + h + .1, 0, w + .5, d + .5, .26); for (const k of [-1, 1]) { ice(F, [k * (w / 2 + .24), y + h, -d / 2 - .2], [k * (w / 2 + .24), y + h, d / 2 + .2], 1.5, .42); ice(F, [-w / 2 - .2, y + h, k * (d / 2 + .24)], [w / 2 + .2, y + h, k * (d / 2 + .24)], 1.3, .34); } const q = F.p(0, 0, 0); S.heap(q.x, q.z, w * .95, .3);
 }
 // The front of the hut faces uphill. Put the entrance at the higher end of
 // the wall and carry the threshold out to steps cut into that day's snow.
@@ -82,6 +84,7 @@ export function patrol(S, frame) {
   const eave = y + 2.64, ridge = y + 4.22, win = [[2.2, y + 1, 1.5, .94, 3, 2]];
   gabled(S, F, { w, l: d, y0: lo, base: y - lo + .5, eave, ridge, col: CEDAR, ice: 0, snow: .52,
     front: [[w / 2 - side * .91, y + 1.05, 1.63, .94, 3, 2]], win: [win, win], back: win });
+  { const e = w / 2 + .55, ye = eave - .55 * (ridge - eave) / (w / 2) - .06; for (const k of [-1, 1]) ice(F, [k * (e + .12), ye, -.35], [k * (e + .12), ye, d + .35], 1.5, .6); }
   chimney(S, F, -side * 1.66, 2.8, .6, .55, eave, ridge + .58);
   entrance(S, F, door, y);
   toboggans(F, -side * 2.48);
@@ -132,7 +135,9 @@ export function resort(S, spec) {
   for (const [u, dz] of [[13, -8], [16, -8], [13, -18], [19, -14], [13, -28], [11, 2]]) { const [x, z] = at(z0 + dz, side * (W * .55 + u)), a = dir(z0) + side * .9; if (!free(x, z, a, 3.4, 2.6)) continue; patrol(S, S.at(x, z, a)); break; }
   { const [mx, mz] = at(z0 - 3, -side * 11); if (S.clear(mx, mz, 1.4)) trailMap(S, S.at(mx, mz, dir(z0) - side * .55)); for (let i = 0; i < 13; i++) { const k = i % 3 ? side : -side, [a, b] = at(z0 - 9 + r() * 12, k * (6.5 + r() * 11)); S.stand(a, b, dir(z0) - k * (.2 + r() * .9), pick([sit, sit, board, pockets, easy, crossed]), .35); } }
   // somebody is always watching the jumps, and somebody films
-  for (const o of T.features) { if (!['kicker', 'stepup', 'hip', 'quarter'].includes(o.f.t) || !o.d.lip) continue; const l = o.d.lip(o.p), k = o.f.x > X(o.z) ? 1 : -1, w = (o.d.geo?.(o.p).W2 || (o.p.w || 6) / 2) + 3.2, n = 2 + (r() * 4 | 0), [cx, cz] = o.world(0, l.v); for (let i = 0; i < n; i++) { const [x, z] = o.world(k * (w + r() * 3), l.v + 1 + r() * 7); S.stand(x, z, Math.atan2(cx - x, -(cz - z)), i ? pick([sit, sit, easy, pockets, clap, phone]) : pick([phone, photo]), .3 + .6 * r()); } { const [x, z] = o.world(-k * ((o.p.w || 6) / 2 + 2.6), l.v * .4); if (S.clear(x, z, .4)) S.feather(x, z, r() < .5 ? SIGN.vwhite : SIGN.vblack, 3.5); } }
+  for (const o of T.features) { if (!['kicker', 'stepup', 'hip', 'quarter'].includes(o.f.t) || !o.d.lip) continue; const l = o.d.lip(o.p), k = o.f.x > X(o.z) ? 1 : -1, w = (o.d.geo?.(o.p).W2 || (o.p.w || 6) / 2) + 3.2, n = 2 + (r() * 4 | 0), [cx, cz] = o.world(0, l.v); for (let i = 0; i < n; i++) { const [x, z] = o.world(k * (w + r() * 3), l.v + 1 + r() * 7); S.stand(x, z, Math.atan2(cx - x, -(cz - z)), i ? pick([sit, sit, easy, pockets, clap, phone]) : pick([phone, photo]), .3 + .6 * r()); } { const [x, z] = o.world(-k * ((o.p.w || 6) / 2 + 2.6), l.v * .4); if (S.clear(x, z, .4)) S.feather(x, z, r() < .5 ? SIGN.vwhite : SIGN.vblack, 3.5); }
+    const gone = (x, z) => S.clear(x, z, 1) && Math.abs(x - X(z)) > 6 && T.features.every(q => { if (q === o) return true; const L = q.p.len || 8, [a, b] = q.world(0, L / 2); return Math.hypot(a - x, b - z) > L / 2 + (q.p.w || 2) / 2 + 3; }); // out of the way of everything else that can be ridden
+    { const p = o.world(-k * ((o.p.w || 6) / 2 + 3.3), l.v * .4 - 3.2); if (gone(...p)) S.tools(...p, 3, o.f.r || 0); const B = [.5, 3.1, 5.7].map(v => o.world(k * (w - 1.1), l.v + v)); if (B.every(q => gone(...q))) S.boards(B, .8); } }
   // snow guns beside the run, the groomer where it was left this morning, ropes and nets at the edges
   let q = 0; for (let z = z0 - 95; z > -900; z -= 185) { const k = q++ & 1 ? side : -side; for (let d = 0; d < 60; d += 7) { const [x, w] = at(z - d, k * (W + 6)), a = dir(z) - k * 1.2; if (!S.clear(x, w, 1.6)) continue; S.gun(x, w, V(Math.sin(a), .5, -Math.cos(a)).normalize(), S.geo(x, w), S.heaps, 0); break; } }
   for (const [z, k] of [[z0 - 62, -side], [-300, side]]) for (let i = 0; i < 24; i++) { const z1 = z - (i >> 1) * 8, [x, w] = at(z1, k * (W + (i & 1 ? 3 : 7))), a = dir(z1) + k * .22; if (!free(x, w, a, 2.8, 4)) continue; groomer(S, S.at(x, w, a)); break; }
