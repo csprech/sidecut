@@ -31,8 +31,8 @@ export class Input {
   key(n) { return this.opt.keys?.[n] || KEYB[n]; }
   bound(code) { for (const n in KEYB) if (this.key(n) === code) return ACT.has(n) ? n : null; return FIXED[code]; }
   phys(n) { return this.opt.map?.[n] ?? BTN.indexOf(n); }
-  glyph(n, plain) {
-    const G = GLYPH[this.kind]; if (n === 'act') { if (this.kind === 'key') return keyName(this.key('a')); n = 'a'; } if (plain) return G[n]; const sw = this.opt.swap;
+  glyph(n, plain) { // plain: what is printed on it, which is what counts in the menus
+    const G = GLYPH[this.kind]; if (n === 'back') return this.kind === 'key' ? G.menu : G.b; if (n === 'lr') return '← →'; if (n === 'act') { if (this.kind === 'key') return keyName(this.key('a')); n = 'a'; } if (plain) return G[n]; const sw = this.opt.swap;
     if (this.kind === 'key') { if (n === 'ls' || n === 'rs') { const f = n === 'ls' !== !!sw ? 'f' : 's', q = ['u', 'l', 'd', 'r'].map(d => f + d); return q.every(c => this.key(c) === KEYB[c]) ? G[f === 'f' ? 'ls' : 'rs'] : q.map(c => keyName(this.key(c))).join(' '); } return KEYB[n] && this.key(n) !== KEYB[n] ? keyName(this.key(n)) : G[n]; }
     if (n === 'ls' || n === 'rs') return sw ? G[n === 'ls' ? 'rs' : 'ls'] : G[n]; const i = this.phys(n); return i === BTN.indexOf(n) ? G[n] : G[BTN[i]] || G[n];
   }
