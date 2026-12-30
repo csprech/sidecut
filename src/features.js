@@ -1,6 +1,7 @@
 // Feature catalogue. Every feature is an analytic height offset above the terrain (so physics and mesh agree exactly)
 // and/or a set of rail lines. Local frame: v = along the feature (downhill at rot 0), u = to the right.
 import {clamp,smooth,DEG,lerp,noise} from './util.js';
+const BANK=1.7; // side of a jump as a snowcat leaves it
 const SIDE=2.4; // side wall steepness of shaped snow
 const arc=(v,R)=>v<=0?0:R-Math.sqrt(Math.max(0,R*R-Math.min(v,R)**2));
 const N=(k,label,min,max,step,def,unit='')=>({k,label,min,max,step,def,unit});
@@ -9,6 +10,14 @@ function softTop(t,r){return t<-r?0:t>r?t:(t+r)*(t+r)/(4*r)} // smooth ramp max(
 const range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
 // a section is {v, pts:[[u,off]...]}; off<0 is buried
 function slab(vs,prof,half,side){return vs.map(v=>{const o=prof(v),w=half(v),s=side||SIDE,out=Math.max(0,o)/s+.12;return{v,pts:[[-w-out,-.18],...range(-w,w,10).map(u=>[u,o]),[w+out,-.18]]}})}
+// The side of a shape made by a machine: over a rounded shoulder, down a straight bank, and out into the ground without a corner. h: height at the edge, d: metres beyond the edge, s: steepness
+const ROUND=.22;
+function flank(h,d,s){if(d<=0||h<=0)return Math.max(0,h);return softTop(h-s*softTop(d-ROUND,ROUND),Math.min(.3,h*.6))}
+// Sections with columns down each side that end exactly where the shape does, taken from the same height the board rides on. So no corner of the mesh hangs in the air or folds over.
+// 27 columns: a buried one, seven down the side, eleven across the top, and the same back
+const DOWN=[.07,.15,.27,.44,.64,.84,1];
+function banked(vs,off,half){const e=[8,18];return vs.map(v=>{const w=half(v),side=q=>{let a=0,b=.05;while(b<40&&off(q*(w+b),v)>0){a=b;b+=.25}if(a>0)for(let i=0;i<12;i++){const m=(a+b)/2;off(q*(w+m),v)>0?a=m:b=m}return[...DOWN.map(t=>[q*(w+t*b),t===1?0:off(q*(w+t*b),v)]),[q*(w+b+.15),-.18]]};
+ return{v,e,pts:[...side(-1).reverse(),...range(-w,w,10).slice(1,-1).reduce((L,u)=>(L.push([u,off(u,v)]),L),[[-w,off(-w,v)]]),[w,off(w,v)],...side(1)]}})}
 const GAP=1.5,HOP=.26,railRamp=p=>{const h=p.entry??((p.h0??p.h)-HOP);return p.ramp&&h>.1?{h,L:1.5+h*8}:null}; // Standard ramps need an ollie. A built-in ride-on can specify a higher entry.
 
 function railDef(o){return{cat:'Rails',rail:true,...o,
@@ -16,41 +25,40 @@ function railDef(o){return{cat:'Rails',rail:true,...o,
   return(u,v)=>{if(p.stairSpan && v>=0 && v<=p.len && u>=p.stairSpan[0] && u<=p.stairSpan[1]) return (p.h0-p.h1)*(1-v/p.len);
     if(p.stairs && v>=0 && v<=p.len && u*p.stairs>=0 && u*p.stairs<=1.96) return (p.h0-p.h1)*(1-v/p.len);
     if(!r)return 0;
-    const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));const rw=p.rampW||w;return Math.max(0,h-Math.max(0,Math.abs(u)-rw)*SIDE)}},
+    const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));const rw=p.rampW||w;return flank(h,Math.abs(u)-rw,BANK)}},
  sections(p){const r=railRamp(p);if(!r)return[];const w=p.rampW||Math.max(.9,(p.w||.1)*.5+.7);
-  const f=v=>{const x=clamp((v+r.L+GAP)/r.L);return r.h*(.5-.5*Math.cos(Math.PI*x))};return[...slab(range(-r.L-GAP,-GAP,12),f,()=>w),{v:.01-GAP,pts:slab([-GAP],f,()=>w)[0].pts.map(q=>[q[0],-.18])}]},
+  const f=v=>{const x=clamp((v+r.L+GAP)/r.L);return r.h*(.5-.5*Math.cos(Math.PI*x))};const off=(u,v)=>flank(f(v),Math.abs(u)-w,BANK),S=banked(range(-r.L-GAP,-GAP,12),off,()=>w);return[...S,{v:.01-GAP,e:S[0].e,pts:S.at(-1).pts.map(q=>[q[0],-.18])}]},
  bound:p=>{const r=railRamp(p);return Math.max((p.len||4)+3+(r?r.L:0),(p.rampW||0)+3)}}}
 const line=(len,f,n=Math.max(2,Math.ceil(len/.5)))=>range(0,len,n).map(v=>f(v));
 export const CATALOG={
  kicker:{name:'Tabletop',cat:'Jumps',params:[N('h','Lip height',.6,8,.1,2.6,'m'),N('ang','Lip angle',12,60,1,32,'°'),N('w','Width',2,14,.5,5,'m'),N('gap','Table length',0,34,.5,9,'m'),N('land','Landing steepness',4,28,1,16,'°'),N('skew','Turn of the lip',-20,20,1,0,'°')],
   geo(p){const k=kick(p);let D0,D=D0=p.h-Math.min(1.1,p.h*.28),t=Math.tan(p.land*DEG),LL=D/t;const want=5+p.gap*.32;if(LL<want){/* a real landing is long enough to miss by a few metres: the table is built up toward its end, and the slope below it carries on */D+=Math.min(p.gap*.06,(want-LL)*t);LL=want;t=D/LL}return{...k,D,up:D-D0,t,LL,v1:k.L+p.gap,v2:k.L+p.gap+LL,W2:p.w*.5+3.2}},
   prof(g,v){if(v<=0)return 0;if(v<=g.L)return arc(v,g.R);const r=Math.min(3,g.LL*.3);const d=v-g.v1;const a=g.D-softTop(d,r)*g.t-Math.max(0,1-(v-g.L)/Math.max(1,g.v1-g.L))*g.up;const e=v-g.v2;return Math.max(0,d>g.LL*.5?softTop(-e,r)*g.t:a)},
-  off(p){const g=this.geo(p),hw=p.w/2,q=(p.skew||0)*DEG;if(q){const sn=Math.sin(q),cs=Math.cos(q);return(u,v)=>{if(v<-8||v>g.v2+4)return 0;const d=v-g.L,rv=g.L+u*sn+d*cs,ru=u*cs-d*sn;if(rv<=g.L)return rv<=0?0:Math.max(0,arc(rv,g.R)-Math.max(0,Math.abs(ru)-hw)*SIDE);const w=lerp(hw,g.W2,smooth(0,5,rv-g.L));return Math.max(0,this.prof(g,Math.max(v,g.L+.01))-Math.max(0,Math.abs(u)-w)*.9)}}
-   return(u,v)=>{if(v<=0||v>g.v2+4)return 0;const h=this.prof(g,v);if(v<=g.L)return Math.max(0,h-Math.max(0,Math.abs(u)-hw)*SIDE);
-    const w=lerp(hw,g.W2,smooth(g.L,g.L+5,v));return Math.max(0,h-Math.max(0,Math.abs(u)-w)*.9)}},
-  sections(p){const g=this.geo(p),f=v=>this.prof(g,v),hw=()=>p.w/2,A=slab(range(0,g.L,28),f,hw),B=slab([g.L+.015,...range(g.L+.4,g.v2+3,46)],f,v=>lerp(p.w/2,g.W2,smooth(g.L,g.L+5,v)),.9),q=(p.skew||0)*DEG;
+  off(p){const g=this.geo(p),hw=p.w/2,q=(p.skew||0)*DEG;if(q){const sn=Math.sin(q),cs=Math.cos(q);return(u,v)=>{if(v<-8||v>g.v2+4)return 0;const d=v-g.L,rv=g.L+u*sn+d*cs,ru=u*cs-d*sn;if(rv<=g.L)return rv<=0?0:flank(arc(rv,g.R),Math.abs(ru)-hw,BANK);const k=smooth(0,5,rv-g.L);return flank(this.prof(g,Math.max(v,g.L+.01)),Math.abs(u)-lerp(hw,g.W2,k),lerp(BANK,.9,k))}}
+   return(u,v)=>{if(v<=0||v>g.v2+4)return 0;const k=smooth(g.L,g.L+5,v);/* from the lip on the body grows wider and its sides lie back. Both begin at nothing: when they changed at once, a flat wedge stood out beside the lip */return flank(this.prof(g,v),Math.abs(u)-lerp(hw,g.W2,k),lerp(BANK,.9,k))}},
+  sections(p){const g=this.geo(p),off=this.off({...p,skew:0}),A=banked(range(0,g.L,28),off,()=>p.w/2),B=banked([g.L+.015,...range(g.L+.4,g.v2+3,46)],off,v=>lerp(p.w/2,g.W2,smooth(g.L,g.L+5,v))),q=(p.skew||0)*DEG;
    if(q){const sn=Math.sin(q),cs=Math.cos(q),tn=Math.tan(q);for(const s of A)s.pts=s.pts.map(([u,o])=>[u*cs+(s.v-g.L)*sn,o,g.L-u*sn+(s.v-g.L)*cs]);for(const s of B){const k=1-smooth(g.L,g.L+7,s.v);s.pts=s.pts.map(([u,o])=>[u,o,s.v-u*tn*k])}}return[...A,...B]},
   bound(p){const g=this.geo(p);return Math.max(g.v2+4,g.W2+p.h*2)},lip(p){const g=this.geo(p);return{v:g.L,h:p.h,th:g.th,far:g.v1+Math.min(3,g.LL*.3),end:g.v2,turn:(p.skew||0)*DEG}}},
  stepup:{name:'Step-up',cat:'Jumps',params:[N('h','Lip height',.8,6,.1,2.6,'m'),N('ang','Lip angle',20,60,1,42,'°'),N('w','Width',2,12,.5,5,'m'),N('gap','Gap',2,16,.5,6,'m'),N('top','Landing height',1,8,.1,3.4,'m'),N('land','Landing steepness',4,28,1,12,'°')],
   geo(p){const k=kick(p),t=Math.tan(p.land*DEG),v0=k.L+p.gap;return{...k,t,v0,D:p.top,v1:v0+3,LL:p.top/t,v2:v0+3+p.top/t,W2:p.w*.5+3}},
   prof(g,v){if(v<=0)return 0;if(v<=g.L)return arc(v,g.R);if(v<g.v0-g.D*.7)return 0;if(v<g.v0)return g.D-(g.v0-v)/.7;const d=v-g.v1,r=2.5;return Math.max(0,d>g.LL*.5?softTop(g.v2-v,r)*g.t:g.D-softTop(d,r)*g.t)},
-  off(p){const g=this.geo(p);return(u,v)=>{if(v<=0||v>g.v2+4)return 0;const h=this.prof(g,v),w=v<=g.L?p.w/2:g.W2;return Math.max(0,h-Math.max(0,Math.abs(u)-w)*(v<=g.L?SIDE:.9))}},
-  sections(p){const g=this.geo(p),f=v=>this.prof(g,v);return[...slab([...range(0,g.L,24)],f,()=>p.w/2),...slab([g.L+.015,g.v0-g.D*.7,...range(g.v0-g.D*.7+.05,g.v0,5),...range(g.v0+.3,g.v2+3,36)],f,()=>g.W2,.9)]},
+  off(p){const g=this.geo(p);return(u,v)=>{if(v<=0||v>g.v2+4)return 0;const up=v<=g.L;return flank(this.prof(g,v),Math.abs(u)-(up?p.w/2:g.W2),up?BANK:.9)}},
+  sections(p){const g=this.geo(p),off=this.off(p);return[...banked(range(0,g.L,24),off,()=>p.w/2),...banked([g.L+.015,g.v0-g.D*.7,...range(g.v0-g.D*.7+.05,g.v0,5),...range(g.v0+.3,g.v2+3,36)],off,()=>g.W2)]},
   bound(p){const g=this.geo(p);return Math.max(g.v2+4,g.W2+p.top*2)},lip(p){const g=this.geo(p);return{v:g.L,h:p.h,th:g.th,far:g.v1+1,end:g.v2}}},
  lip:{name:'Kicker only',cat:'Jumps',params:[N('h','Lip height',.3,5,.1,1.4,'m'),N('ang','Lip angle',10,75,1,34,'°'),N('w','Width',1.5,12,.5,3.5,'m')],
-  geo:kick,off(p){const g=kick(p);return(u,v)=>v<=0||v>g.L?0:Math.max(0,arc(v,g.R)-Math.max(0,Math.abs(u)-p.w/2)*SIDE)},
-  sections(p){const g=kick(p),s=slab(range(0,g.L,24),v=>arc(v,g.R),()=>p.w/2);return[...s,{v:g.L+.35,pts:s[s.length-1].pts.map(q=>[q[0]*1.03,-.18])}]},
+  geo:kick,off(p){const g=kick(p);return(u,v)=>v<=0||v>g.L?0:flank(arc(v,g.R),Math.abs(u)-p.w/2,BANK)},
+  sections(p){const g=kick(p),s=banked(range(0,g.L,24),this.off(p),()=>p.w/2);return[...s,{v:g.L+.35,e:s[0].e,pts:s[s.length-1].pts.map(q=>[q[0]*1.03,-.18])}]},
   bound(p){return kick(p).L+p.w+p.h},lip(p){const g=kick(p);return{v:g.L,h:p.h,th:g.th,far:g.L+3,end:g.L+40}}},
  hip:{name:'Hip',cat:'Jumps',params:[N('h','Lip height',1,6,.1,2.6,'m'),N('ang','Lip angle',20,60,1,38,'°'),N('w','Width',3,12,.5,5,'m'),N('len','Hip length',6,40,1,20,'m'),N('land','Side steepness',15,40,1,27,'°')],
   geo(p){const k=kick(p);return{...k,D:p.h*.85,t:Math.tan(p.land*DEG),v2:k.L+p.len}},
-  h(p,g,u,v){if(v<=0||v>g.v2+g.D*2)return 0;if(v<=g.L)return Math.max(0,arc(v,g.R)-Math.max(0,Math.abs(u)-p.w/2)*SIDE);const e=v>g.v2?(v-g.v2)*.5:0;return Math.max(0,g.D-e-softTop(Math.abs(u)-1,1)*g.t)},
+  h(p,g,u,v){if(v<=0||v>g.v2+g.D*2)return 0;const a=Math.abs(u);if(v<=g.L){/* the sides lie back toward the lip until they are as wide as the body behind it, or its end stood there as a wall */const wide=g.D/g.t+1-p.w/2;return flank(arc(v,g.R),a-p.w/2,lerp(BANK,wide>.1?clamp(p.h/wide,.5,BANK):BANK,smooth(0,g.L,v)))}const D=g.D-(v>g.v2?(v-g.v2)*.5:0);return D>0?softTop(D-softTop(a-1,1)*g.t,Math.min(.3,D*.6)):0},
   off(p){const g=this.geo(p);return(u,v)=>this.h(p,g,u,v)},
-  sections(p){const g=this.geo(p),W=g.D/g.t+2.2,us=range(-W,W,26);return[...slab(range(0,g.L,24),v=>arc(v,g.R),()=>p.w/2).map(s=>({v:s.v,pts:us.map((_,i)=>{const n=s.pts.length-1,x=i/26*n,j=Math.min(n-1,Math.floor(x)),f=x-j;return[lerp(s.pts[j][0],s.pts[j+1][0],f),lerp(s.pts[j][1],s.pts[j+1][1],f)]})})),...range(g.L+.015,g.v2+g.D*2,24).map(v=>({v,pts:us.map(u=>{const o=this.h(p,g,u,v);return[u,o>0?o:-.18]})}))]},
+  sections(p){const g=this.geo(p),off=this.off(p);return banked([...range(0,g.L,24),g.L+.015,...range(g.L+.4,g.v2+g.D*2,28)],off,()=>p.w/2)},
   bound(p){const g=this.geo(p);return g.v2+g.D*2+6},lip(p){const g=this.geo(p);return{v:g.L,h:p.h,th:g.th,far:g.L+3,end:g.v2}}},
  roller:{name:'Rollers',cat:'Jumps',params:[N('h','Height',.3,3,.1,1,'m'),N('len','Spacing',5,24,.5,11,'m'),N('n','Count',1,8,1,3),N('w','Width',4,30,1,12,'m')],
   h(p,v){return v<0||v>p.len*p.n?0:p.h*(.5-.5*Math.cos(v/p.len*2*Math.PI))},
-  off(p){return(u,v)=>Math.max(0,this.h(p,v)-Math.max(0,Math.abs(u)-p.w/2)*.7)},
-  sections(p){return slab(range(0,p.len*p.n,16*p.n),v=>this.h(p,v),()=>p.w/2,.7)},bound:p=>p.len*p.n+p.w},
+  off(p){return(u,v)=>flank(this.h(p,v),Math.abs(u)-p.w/2,.7)},
+  sections(p){return banked(range(0,p.len*p.n,16*p.n),this.off(p),()=>p.w/2)},bound:p=>p.len*p.n+p.w},
  bank:{name:'Side hit',cat:'Jumps',params:[N('h','Height',.8,5,.1,2,'m'),N('ang','Steepness',20,75,1,50,'°'),N('len','Length',4,40,1,14,'m')],
   geo:kick,h(p,g,u,v){const e=smooth(0,4,v)*smooth(0,4,p.len-v);if(u<=0)return 0;const o=u<g.L?arc(u,g.R):p.h-Math.max(0,u-g.L-1.2)*.8;return Math.max(0,o*e)},
   off(p){const g=kick(p);return(u,v)=>v<0||v>p.len?0:this.h(p,g,u,v)},

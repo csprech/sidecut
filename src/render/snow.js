@@ -62,8 +62,9 @@ float wM, wT, wS, wW, wP, wC, wR, wV, wD, wU, wK; vec2 wSel;
 float hAt(vec2 w, vec2 p, vec2 q, float ru, float fp){ float h = 0.; if (wM > 0.) h += trkH(trkL(w, fp)); if (wT > .02) h += (wSel.x >= wSel.y ? tileH(q, fp, T_tracks, L_tracks).x*wSel.x : tileH(RB*q*1.21 + 5.3, fp, T_tracks, L_tracks).x*wSel.y)*wT;
   if (wS > .02) h += tileH(q, fp, T_skied, L_skied).x*wS; if (wW > .02) h += tileH(RW*p, fp, T_wind, L_wind).x*wW; if (wC > .02) h += tileH(RW*p, fp, T_crust, L_crust).x*wC; if (wR > .02) h += ribH(ru)*wR;
   if (wU > .02) h += tileH(p, fp, T_sluff, L_sluff).x*wU; if (wK > .02) h += tileH(q, fp, T_raked, L_raked).x*wK; if (wV > .02){ vec2 c = tileH(RA*p, fp, T_crumb, L_crumb); h += c.x*smoothstep(c.y - .05, c.y + .05, wD)*wV; } return h; }
+// The lifts have just opened: most of a run is as the groomer left it, and a few people have been down.
 // how worn a run is at a place measured along the piste, and where the base is bare ice; both kinds of ground ask the same question so that no seam shows
-vec3 wornAt(vec2 q){ float a = texture2D(uNoise, q*.0091 + .17).r, b = texture2D(uNoise, q*.027 + .61).r; return vec3(sat(smoothstep(.40, .56, a*.65 + b*.35 + .05*smoothstep(26., 4., abs(q.x)))*1.1), a, b); }
+vec3 wornAt(vec2 q){ float a = texture2D(uNoise, q*.0091 + .17).r, b = texture2D(uNoise, q*.027 + .61).r; return vec3(.85*smoothstep(.53, .70, a*.65 + b*.35 + .03*smoothstep(26., 4., abs(q.x))), a, b); }
 float iceAt(vec2 q, float b, float amount){ return amount < .02 ? 0. : smoothstep(0., .07, b*.45 + texture2D(uNoise, q*.083 + .29).r*.55 + (texture2D(uNoise, q*vec2(.93, .31)).r - .5)*.14 - .80 + amount*1.15); }
 // w: position on the map and M: how a step over the surface moves on it. p: metres over the surface, q: the same measured along the piste. L: the sun over the surface (xy) and above it (z)
 // a slope no steeper than m. Seen from far off and nearly flat, every bank steep enough to turn from the sun is a hard dark dash
@@ -80,12 +81,12 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   k.sel = k.sel.x >= k.sel.y ? vec2(1., 0.) : vec2(0., 1.); // weak machines: one copy at a time
   #endif
   if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); ribs -= smoothstep(.002, .006, -l.z)*smoothstep(.05, .20, wT); }
-  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); ribs *= 1. - max(smoothstep(.42, .28, l.w), smoothstep(.58, .74, l.w))*smoothstep(.03, .25, wS); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ float full = wS, most = mix(.9, .16, smoothstep(7., 22., d)); wS *= smoothstep(14., 5., d); /* their shadows are for close by as well */ o.s += ease(l.xy, most)*full; lt += l.z*wS; lm += l.z*(full - wS)*.6;
+  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); ribs *= 1. - max(smoothstep(.42, .28, l.w), smoothstep(.58, .74, l.w))*smoothstep(.10, .55, wS); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ float full = wS, most = mix(.9, .16, smoothstep(7., 22., d)); wS *= smoothstep(14., 5., d); /* their shadows are for close by as well */ o.s += ease(l.xy, most)*full; lt += l.z*wS; lm += l.z*(full - wS)*.6;
     // broader scrapes and the low swells between them, which is what is left to see from further off
     if (d > BROAD && SNOW_MARCH > 0){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = full*smoothstep(BROAD, 26., d); o.s += (ease(l.xy, most)*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
   // What a blade or a rake left. On a jump shaped by hand it is all there is to see from close by. On a groomed run the ribs are what counts near the board, but they are too fine to be seen from ten metres away, and from there on
   // the long broken lines the machine leaves take their place: the run keeps its grain, and you see which way it goes
-  float hewn = (1. - k.lane)*(1. - k.pow), rake = left*max(hewn*(1. - .5*k.cord), k.lane*sat(k.cord*.90 + k.skied*.45)*smoothstep(4., 16., d))*(1. - .8*k.ice)*(uSpotN > .5 ? .42 : 1.); // lamps stand low, and light that comes in flat makes a furrow of every scratch
+  float hewn = (1. - k.lane)*(1. - k.pow), rake = left*max(hewn*(1. - .5*k.cord), k.lane*sat(k.cord*.22 + k.skied*.45)*smoothstep(4., 16., d))*(1. - .8*k.ice)*(uSpotN > .5 ? .42 : 1.); // lamps stand low, and light that comes in flat makes a furrow of every scratch
   #if SNOW_MARCH == 0
   rake *= step(.3, hewn); // weak machines: on the shaped jumps only
   #endif
@@ -137,9 +138,14 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
   float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03, fm = max(abs(gX.x), abs(gY.x)); wR = 0.;
-  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.13, .42, n)*(1. - .85*seam);
+  if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.04, .24, n)*(1. - .85*seam);
     ru += k.lane*id*.0171; /* four pixels to a rib show it in full, with two it is gone, whichever way it runs in the picture */ float a = smoothstep(RIB*.48, RIB*.26, fm), all = c*whole*ribs; wR = all*a; o.s += vec2(ribS(ru, fu*1.3)*wR + sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55*smoothstep(.12, .03, fu), k.lane*way*.055*c*smoothstep(8., 30., d));
-    o.s.x += sign(x)*k.lane*jn/.0289*.030*exp(-jn*jn/.0289)*2.*(k.cord*.8 + k.skied*.35)*left*(.35 + 1.1*n)*smoothstep(9., 24., d)*smoothstep(.30, .10, fu); /* the join, as a low bank a hand high at most, is what is left to see of the passes from further off */ h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
+    o.s.x += sign(x)*k.lane*jn/.0289*.030*exp(-jn*jn/.0289)*2.*(k.cord*.8 + k.skied*.35)*left*(.35 + 1.1*n)*smoothstep(9., 24., d)*smoothstep(.30, .10, fu); /* the join, as a low bank a hand high at most, is what is left to see of the passes from further off */
+    #if SNOW_MARCH > 0
+    // Ribs finer than a pixel are gone, and the run would lie there like paper. So further off every fourth rib, and then every sixteenth, stands for those between them, a little lower each time: the eye still sees lines that run down the hill
+    float b4 = smoothstep(RIB*1.92, RIB*1.04, fm)*(1. - a), b16 = smoothstep(RIB*7.7, RIB*4.2, fm)*(1. - a)*(1. - .6*b4); if (b4 + b16 > .01){ float c4 = c*whole*ribs*smoothstep(170., 60., d); o.s.x += (ribS(ru*.25, fu*.325)*.24*b4 + ribS(ru*.0625, fu*.0813)*.10*b16)*c4; }
+    #endif
+    h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
     o.dim = 1. - (all - wR)*.16*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
   if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v*wall; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
