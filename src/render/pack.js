@@ -1,12 +1,35 @@
 import { Vector3, Matrix3, Matrix4, Euler, BoxGeometry, TubeGeometry, CatmullRomCurve3, CapsuleGeometry } from 'three';
 import { clamp, lerp, smooth } from '../util.js';
 import { BI } from '../skeleton.js';
+import { Shell } from './extras.js';
+import { box, sweep, band } from './forms.js';
 
 // Both sliders are fixed to the pack. The cord and rubber grip swing as one about
 // the eye of each slider. Store distances from that eye in the unused cloth UVs.
 const sliders = [[-.036, 1.428, -.274, .058], [.042, 1.284, -.294, .045]];
 export function packHardware(bag) {
   const pos = [], pivot = [], mat = [], quads = [];
+  // Webbing that is pulled tight over the bag: two compression straps round each side, and one down over the lid on both sides of the outer pocket. Rays from the
+  // middle of the load find the cloth, so they lie on it. Everything here is as stiff as the bag, and the shader swings only what is made of cord or rubber.
+  const skin = new Shell(bag.shape('base'), bag.quads), fix = (form, kind) => {
+    const start = mat.length;
+    for (let i = 0; i < form.n; i++) { pos.push(form.p[i*3], form.p[i*3+1], form.p[i*3+2]); pivot.push(0, 0, 0, 0); mat.push(kind); }
+    for (const f of form.f) quads.push(start + f[0], start + f[1], start + f[2], start + (f[3] ?? f[2]));
+  };
+  const lay = (from, dirs, w, lift) => { const hits = dirs.map(d => skin.cast(from, d)).filter(Boolean); if (hits.length < 3) return null; const line = hits.map(h => h.p.clone().addScaledVector(h.n, lift)); fix(sweep(line, band(w, .0022), { out: (t, i) => hits[i].n, smooth: false }), 41); return hits; };
+  const plate_ = (h, along, w, l, t, kind, lift) => { const f = box(w, l, t, Math.min(.0016, t*.45), 1), z = h.n.clone().normalize(), y = along.clone().addScaledVector(z, -along.dot(z)).normalize(), x = new Vector3().crossVectors(y, z); fix(f.lay(new Matrix4().makeBasis(x, y, z).setPosition(h.p.clone().addScaledVector(z, lift))), kind); };
+  for (const s of [-1, 1]) {
+    for (const y of [1.338, 1.172]) { // from the webbing beside the outer pocket round to the back panel, through a ladder lock, with the loose end hanging down
+      const hits = lay([0, y, -.205], Array.from({ length: 9 }, (_, i) => { const a = (.56 + .082*i)*Math.PI/2; return [s*Math.sin(a), 0, -Math.cos(a)]; }), .017, .0016);
+      if (!hits) continue; const at = hits[5], round = hits[6].p.clone().sub(hits[4].p);
+      plate_(at, round, .025, .021, .0050, 42, .0034); for (const k of [-.0062, .0062]) plate_({ p: at.p.clone().addScaledVector(round.clone().normalize(), k), n: at.n }, round, .0205, .0030, .0040, 43, .0056);
+      const tail = [0, .012, .026, .041, .056].map(d => skin.cast([0, y - d, -.205], [at.p.x, 0, at.p.z + .205])).filter(Boolean); if (tail.length > 2) fix(sweep(tail.map((h, i) => h.p.clone().addScaledVector(h.n, .0042 + .0016*i)), band(.0125, .0018), { out: (t, i) => tail[i].n, smooth: false }), 41);
+    }
+    const over = lay([s*.102, 1.40, -.20], Array.from({ length: 9 }, (_, i) => { const a = 1.32 - .245*i; return [0, Math.sin(a), -Math.cos(a)]; }), .015, .0016);
+    if (over) { const h = over[5], down = over[6].p.clone().sub(over[4].p); // a side-release buckle: a body, and the two spring arms of the part that clicks into it
+      plate_(h, down, .024, .021, .0062, 42, .0040); const d = down.clone().normalize(), side = new Vector3().crossVectors(d, h.n).normalize(); plate_({ p: h.p.clone().addScaledVector(d, .016), n: h.n }, down, .0165, .013, .0048, 42, .0036);
+      for (const k of [-1, 1]) plate_({ p: h.p.clone().addScaledVector(side, k*.0118).addScaledVector(d, .001), n: h.n }, down, .0030, .010, .0050, 43, .0042); }
+  }
   for (const [index, [x, y, z, length]] of sliders.entries()) {
     const add = (g, kind) => {
       const a = g.attributes.position, start = mat.length;
