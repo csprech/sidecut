@@ -19,7 +19,7 @@ for (const k of list) {
     const g = window.g, R = g.rider, I = window.I, T = g.T; window.kind = k; T.pack = k[3]; T.packed = T.spec; g.e.render = () => { }; g.mode = 'ride'; g.fx.clear(); g.drop({ x: T.pathX[1024 + 700] + 3, z: 700, v: 13 }); let top = 0, slip = 0, last = 0; const vs = [];
     const step = f => { for (const n in I) if (typeof I[n] === 'number') I[n] = 0; I.grab = false; Object.assign(I, f); g.frame(1 / 60, I); };
     for (let i = 0; i < 40; i++) step({}); const n = Math.round(at * 60); for (let i = 0; i < n; i++) { step(move === 'carve' ? { lx: .8 } : move === 'brake' ? { lx: .2, lt: .95 } : { lx: .75, lt: .75 }); slip = Math.max(slip, Math.abs(R.slip)); const F = g.fx, S = F.spray; const hs = []; for (let j = 0; j < F.n; j++) if (F.D[j * 6 + 4] < 6) hs.push(F.P[j * 3 + 1] - T.height(F.P[j * 3], F.P[j * 3 + 2])); if (S) for (let j = 0; j < S.n; j++) hs.push(S.top(j) - T.height(S.P[j * 3], S.P[j * 3 + 2])); hs.sort((a, b) => a - b); top = Math.max(top, hs[Math.floor(hs.length * .97)] || 0); last = hs.length; }
-    return { kind: R.snow.kind, mode: R.mode, v: +R.speed.toFixed(1), slip: +slip.toFixed(1), edge: +R.edge.toFixed(2), carveG: +R.carveG.toFixed(2), top: +top.toFixed(2), pieces: last, plume: g.fx.spray?.n };
+    return { kind: R.snow.kind, mode: R.mode, v: +R.speed.toFixed(1), slip: +slip.toFixed(1), edge: +R.edge.toFixed(2), carveG: +R.carveG.toFixed(2), top: +top.toFixed(2), pieces: last, plume: g.fx.spray?.n, jets: g.fx.grains?.n };
   }, { k: KINDS[k], move: E.MOVE || 'slash', at }); console.log(k.padEnd(8), JSON.stringify(run)); if (E.NODRAW) continue;
   const row = []; for (let s = 0; s < seq; s++) {
     const png = await p.evaluate(({ side, s, look }) => {

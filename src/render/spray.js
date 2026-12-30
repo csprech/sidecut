@@ -1,14 +1,15 @@
-// The cloud of fine snow a board throws, as you see it. How it flies is worked out in ../spray.js; here each parcel is a soft ball with billows, lit by the sun through all the others.
+// The haze in the snow a board throws: all that is too fine to be told apart. The grains you do tell apart fly in it, see grains.js. How it flies is worked out in ../spray.js; here each parcel is a wisp of dust without an edge, lit by the sun through all the others.
 // The sun's view of the cloud is drawn first, small: how much snow the light has passed on its way, at four depths (opacity shadow maps, T.-Y. Kim and U. Neumann 2001). With it the far side of a plume
 // turns grey, the rim glows against the light, and the whole of it throws a shade on the slope, on the rider and on the trees, as in any photograph of a slash.
 import * as THREE from 'three';
-import { G, FRAG_HEAD, material, use, rt } from './shaders.js';
+import { G, FRAG_HEAD, COMMON, material, use, rt } from './shaders.js';
 import { Parcels } from '../spray.js';
 import { clamp } from '../util.js';
-const MOST = 1200, QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], BINS = 512;
+const MOST = 1500, QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], BINS = 512;
+const ALONE = .6; // the most a single parcel can hide of what is behind it (optical depth). It takes many of them to make a cloud, and one that strays from the rest is only a breath. When each could hide everything, the stray ones were balls of cotton wool
 const over = { side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending };
 // what is left of the sun behind the cloud. uLM: world to the box round the cloud, z grows away from the sun
-const SHADE = `uniform sampler2D uLit; uniform mat4 uLM; uniform float uLitOn;
+export const SHADE = `uniform sampler2D uLit; uniform mat4 uLM; uniform float uLitOn;
 float inFront(vec3 P){ if (uLitOn < .5) return 0.; vec3 s = (uLM*vec4(P, 1.)).xyz; vec2 b = abs(s.xy - .5); if (max(b.x, b.y) > .5 || s.z <= 0.) return 0.; vec4 t = textureLod(uLit, s.xy, 0.); float z = min(s.z, 1.)*4.; vec4 k = clamp(vec4(z) - vec4(0., 1., 2., 3.), 0., 1.); return t.r*k.r + (t.g - t.r)*k.g + (t.b - t.g)*k.b + (t.a - t.b)*k.a; }\n`;
 
 export class Spray extends Parcels {
@@ -18,22 +19,20 @@ export class Spray extends Parcels {
     this.key = new Uint16Array(MOST); this.order = new Uint16Array(MOST); this.bin = new Uint32Array(BINS + 1); this.lm = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.sx = new THREE.Vector3(); this.sy = new THREE.Vector3(); this.tmp = new THREE.Vector3();
     const lit = this.lit = { uLit: { value: null }, uLM: { value: this.lm }, uLitOn: { value: 0 } }, view = this.u = { uDepth: engine.uDepth, uNF: engine.uNF, uRes: { value: new THREE.Vector2(1, 1) }, uSee: { value: new THREE.Vector3() }, uFilm: { value: 0 } };
     this.mat = material({ ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...lit, ...view },
-      vert: `uniform vec3 uSee; uniform float uFilm; attribute vec4 iA, iB, iC; varying vec2 q; varying vec3 vP; varying vec4 vB; varying float vZ, vR; varying mat3 vM;
+      vert: `${COMMON}uniform vec3 uSee; uniform float uFilm; attribute vec4 iA, iB, iC; varying vec2 q; varying vec3 vP, vL; varying vec4 vB; varying float vZ, vR; varying mat3 vM;
       void main(){ q = position.xy; vB = iB; vR = iA.w; vec4 c = viewMatrix*vec4(iA.xyz, 1.); vM = transpose(mat3(viewMatrix)); vec3 e = uSee - cameraPosition, p = iA.xyz - cameraPosition; float l = max(length(e), .01), k = dot(p, e)/l; // you can still make out the rider in it, more so while you ride than in a film of it
-        vB.x *= 1. - mix(.80, .30, uFilm)*smoothstep(1.5, .4, length(p - e*(k/l)))*smoothstep(l + .1, l - .6, k); vec2 o = q*iA.w*1.12, d = (mat3(viewMatrix)*iC.xyz).xy; float s = length(d); if (s > 1e-3){ d /= s; s = min(s*iC.w/iA.w, 2.2); o += d*dot(o, d)*s; vB.x /= 1. + s*.6; } /* fresh off the board it is a streak, not yet a ball: together they make a sheet */ c.xy += o; vZ = -c.z; vP = iA.xyz; gl_Position = projectionMatrix*c; }`,
-      frag: SHADE + `uniform highp sampler2D uDepth; uniform vec2 uNF, uRes; varying vec2 q; varying vec3 vP; varying vec4 vB; varying float vZ, vR; varying mat3 vM;
+        vB.x *= 1. - mix(.80, .30, uFilm)*smoothstep(1.5, .4, length(p - e*(k/l)))*smoothstep(l + .1, l - .6, k); vec2 o = q*iA.w*1.12, d = (mat3(viewMatrix)*iC.xyz).xy; float s = length(d); if (s > 1e-3){ d /= s; s = min(s*iC.w/iA.w, 2.2); o += d*dot(o, d)*s; vB.x /= 1. + s*.6; } /* fresh off the board it is a streak, not yet a ball: together they make a sheet */ c.xy += o; vZ = -c.z; vP = iA.xyz; gl_Position = projectionMatrix*c;
+        vL = vec3(0.); if (uSpotN > .5) for (int i = 0; i < MAX_SPOTS; i++){ if (float(i) >= uSpotN) break; vec3 l, E = spotAt(i, vP, l); float m = max(dot(p/max(length(p), .01), l), 0.); vL += E/PI*(.62 + .8*m*m*m + pow(m, 9.)); } /* lamps, at night */ }`,
+      frag: SHADE + `uniform highp sampler2D uDepth; uniform vec2 uNF, uRes; varying vec2 q; varying vec3 vP, vL; varying vec4 vB; varying float vZ, vR; varying mat3 vM;
       float sceneZ(){ float z = textureLod(uDepth, gl_FragCoord.xy/uRes, 0.).r; return uNF.x*uNF.y/(uNF.y - z*(uNF.y - uNF.x)); }
-      float puff(vec2 u){ return textureLod(uNoise, u, 1.5).r*.58 + textureLod(uNoise, u*2.7 + .31, 1.).r*.29; }
-      void main(){ float r2 = dot(q, q); if (r2 > 1.) discard; float a0 = vB.y*6.28 + vB.z*(vB.y - .5)*1.6, ca = cos(a0), sa = sin(a0); vec2 w = mat2(ca, sa, -sa, ca)*q, u = w*(.055 + .045*min(vR, 1.)) + vB.y*vec2(7.31, 3.17); u -= w*vB.z*.012; // the pattern swells outward with the parcel
-        float n0 = puff(u), n = n0 + textureLod(uNoise, u*6.9 + .67, 0.).r*.13, e = .012, nx = puff(u + vec2(e, 0.)) - n0, ny = puff(u + vec2(0., e)) - n0, z = sqrt(1. - r2), body = clamp((1. - r2)*1.55 + (n - .5)*3.4 - .30, 0., 1.); body *= body*(3. - 2.*body)*smoothstep(1., .72, r2); if (body < .004) discard;
-        float dz = sceneZ() - vZ, od = vB.x*body*(.35 + .65*z); { // as it leaves the board it is still a throng of grains, with gaps between them. Only later it is mist
-          float fresh = exp(-vB.z*2.6)*smoothstep(9., 3., vZ/max(vR, .05)*.12); if (fresh > .03) od *= mix(1., .70 + .85*smoothstep(.30, .86, textureLod(uNoise, w*vR*2.9 + vB.y*vec2(3.7, 9.1), max(0., log2(vZ/uRes.y*3560.))).r), fresh); /* a clump is as big as two fingers, however large the parcel is */ } od *= smoothstep(-vR*.15, vR*.75, dz)*smoothstep(.5, 2.6, vZ); float a = 1. - exp(-od); if (a < .003) discard;
-        vec2 gn = mat2(ca, -sa, sa, ca)*vec2(nx, ny); vec3 N = normalize(vM*vec3(q*.85 - gn*7., z + .25)), P = vP + vM*vec3(q*vR, z*vR*.6), V = normalize(vP - uCam); float mu = dot(V, uSun);
+      void main(){ float r2 = dot(q, q); if (r2 > 1.) discard; float z = sqrt(1. - r2), a0 = vB.y*6.28, ca = cos(a0), sa = sin(a0), dz = sceneZ() - vZ, od = vB.x*z*z*z*z*smoothstep(-vR*.15, vR*.75, dz)*smoothstep(.5, 2.6, vZ); if (od < .003) discard; // it has no edge and no folds: flour in the air is thickest in the middle and thins out to nothing. Folds are what makes smoke of it
+        vec2 u = mat2(ca, sa, -sa, ca)*q*vR*2.5 + vB.y*vec2(37.3, 91.7); float l = max(1., log2(vZ/uRes.y*3070.)), dust = clamp(8.*exp2(.8*max(0., 4.5 - l))*(textureLod(uNoise, u, l - .3).r - textureLod(uNoise, u, l + 1.2).r), -1., 1.); od *= 1. + .55*dust; float a = 1. - exp(-od); // and up close it is dust, not milk: only the finest marks of the pattern count, a pixel or two wide
+        vec3 N = normalize(vM*vec3(q*.7, z + .35)), P = vP + vM*vec3(q*vR, z*vR*.6), V = normalize(vP - uCam); float mu = dot(V, uSun);
         // light goes through many grains before it comes out: some of it straight, most of it on roundabout ways that are much harder to block
-        float tau = uLitOn > .5 ? inFront(P + uSun*vR*.35) : vB.w*1.6*(.6 - .6*dot(N, uSun)) /* no view from the sun: at least it shades itself */, through = .50*exp(-tau*1.1) + .32*exp(-tau*.32) + .18*exp(-tau*.07), wrap = clamp(dot(N, uSun)*.42 + .60, 0., 1.), sv = sunVis(vP, uSun);
+        float tau = uLitOn > .5 ? inFront(P + uSun*vR*.35)*.9 : vB.w*.8*(.6 - .6*dot(N, uSun)) /* no view from the sun: at least it shades itself */, through = .50*exp(-tau*1.1) + .32*exp(-tau*.32) + .18*exp(-tau*.07), wrap = clamp(dot(N, uSun)*.42 + .60, 0., 1.), sv = sunVis(vP, uSun);
         float m1 = max(mu, 0.), fwd = .80*m1*m1*m1 + 1.0*pow(m1, 9.) + 2.4*pow(m1, 28.); // grains of ice throw light mostly forward: against the sun the thin parts shine, and the rim of the cloud is the brightest of all
         vec3 sun = uSunCol*gRed*sv/PI*(through*wrap*1.10 + fwd*exp(-tau*.9)*(1. - .75*a)); vec4 gi = giAt(vP); float dull = smoothstep(.5, .8, uCloud); vec3 sky = (gi.rgb*.62 + shAmb(N)*.42)*mix(mix(.62, 1.12, dull), 1. + .24*dull, exp(-tau*.22))*mix(vec3(1.), vec3(.99, 1., 1.03), dull) /* under a grey sky light comes from everywhere, and the cloud is as bright as the snow round it */*(.86 + .14*N.y);
-        vec3 c = vec3(.93, .95, .98)*(sun + sky); c = applyFog(c, vP); gl_FragColor = vec4(c*a, a); }` });
+        if (uSpotN > .5) sky = sky*vec3(.20, .24, .34) + vL; vec3 c = vec3(.93, .95, .98)*(sun + sky); c = applyFog(c*(1. + .14*dust), vP); gl_FragColor = vec4(c*a, a); }` });
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.visible = false; m.renderOrder = -1; engine.fxScene.add(m);
     // the shade it throws. Laid over the finished light: a place loses the sun's part of what lights it, and nothing where the sun does not get to anyway
     this.uBox = { value: new THREE.Vector4(-1, -1, 1, 1) }; this.uPI = { value: new THREE.Matrix4() };
@@ -57,7 +56,7 @@ export class Spray extends Parcels {
   }
   view(cam) { // fills in what is drawn, for this camera
     const { P, r, t, s } = this, A = this.a.array, B = this.b.array, C = this.c.array, n = this.n, on = n > 0 || this.warm > 0; this.mesh.visible = on; this.floor.visible = on && !!this.map; this.geo.instanceCount = Math.max(1, n); if (!on) return; cam.updateMatrixWorld(); this.sort(cam);
-    if (!n) { A.fill(0, 0, 4); B.fill(0, 0, 4); } for (let j = 0; j < n; j++) { const i = this.order[j], q = j * 4, a = i * 3, k = clamp(t[i] * 18 + .25), th = this.thick(i); A[q] = P[a]; A[q + 1] = P[a + 1]; A[q + 2] = P[a + 2]; A[q + 3] = r[i]; B[q] = Math.min(5, th * 1.5) * k; B[q + 1] = s[i]; B[q + 2] = t[i]; B[q + 3] = Math.min(4, th) * k; C[q] = this.V[a]; C[q + 1] = this.V[a + 1]; C[q + 2] = this.V[a + 2]; C[q + 3] = .030 * Math.exp(-t[i] * 4.5); }
+    if (!n) { A.fill(0, 0, 4); B.fill(0, 0, 4); } for (let j = 0; j < n; j++) { const i = this.order[j], q = j * 4, a = i * 3, k = clamp(t[i] * 18 + .25), th = this.thick(i); A[q] = P[a]; A[q + 1] = P[a + 1]; A[q + 2] = P[a + 2]; A[q + 3] = r[i]; B[q] = ALONE * (1 - Math.exp(-th * 1.1 / ALONE)) * k; B[q + 1] = s[i]; B[q + 2] = t[i]; B[q + 3] = Math.min(4, th) * k; C[q] = this.V[a]; C[q + 1] = this.V[a + 1]; C[q + 2] = this.V[a + 2]; C[q + 3] = .060 * Math.exp(-t[i] * 3); }
     for (const b of [this.a, this.b, this.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, Math.max(1, n) * 4); b.needsUpdate = true; } this.u.uFilm.value = this.film; this.u.uRes.value.set(this.e.w, this.e.h); if (this.map) this.light(cam);
   }
   light(cam) {

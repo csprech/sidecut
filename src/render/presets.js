@@ -26,12 +26,12 @@ const lamps = {
   high: { beams: 4, beamAir: 5, heads: 8 },
   ultra: { beams: 4, beamAir: 8, heads: 8 },
 };
-// snow surface and spray. plume: how many parcels of fine snow can hang in the air, shade: how finely the light through them is worked out, in pixels (0: the cloud neither shades itself nor the slope)
+// snow surface and spray. plume: how many parcels of haze can hang in the air (how many grains fly in it goes by particles), shade: how finely the light through them is worked out, in pixels (0: the cloud neither shades itself nor the slope)
 const snow = {
-  low: { plume: 180, shade: 0 },
-  medium: { plume: 380, shade: 96 },
-  high: { plume: 700, shade: 160 },
-  ultra: { plume: 1200, shade: 256 },
+  low: { plume: 230, shade: 0 },
+  medium: { plume: 500, shade: 96 },
+  high: { plume: 900, shade: 160 },
+  ultra: { plume: 1500, shade: 256 },
 };
 // trees, rocks, lifts, buildings, people
 const world = { // cards: share of the groups of trees far away, crowd: how many of the people are there, crowdNear and liftNear: metres within which people and chairs get the fine body, liftFar: metres beyond which chairs are boxes, crumbs: how many of the lumps of snow at the foot of a jump are drawn, and how many throw a shadow (0: none, 1: the bigger ones, 2: all)

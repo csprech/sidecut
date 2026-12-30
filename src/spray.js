@@ -1,4 +1,4 @@
-// The snow a board throws: how much, how fast, how high and what it is made of. No pictures here, those are in render/spray.js.
+// The snow a board throws: how much, how fast, how high and what it is made of. No pictures here, those are in render/spray.js and render/grains.js.
 //
 // A board that stands across its way is a plough. Snow runs up its base and leaves it with a share of the speed the two met with, turned upward by the tilt of the base and by the snow that is
 // already piled up in front. Cold loose snow is pushed off in a thick layer and keeps nearly all of its speed. Firm snow breaks into chips that lose theirs in breaking, and ice is only shaved.
