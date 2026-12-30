@@ -2,7 +2,7 @@
 const core = {
   low: { label: 'Low', scale: .7, msaa: 0, shadow: 1024, cascades: 2, taps: 4, lod: 1.7, leaf: 16, ssgi: 0, blur: 0, bloom: 3, glints: 0, trees: .45, particles: .3, track: 512, fine: 1024, near: 4, march: 0, snow: 512, sky: 1024, strips: 480, rest: 10 },
   medium: { label: 'Medium', scale: .85, msaa: 0, shadow: 1536, cascades: 3, taps: 4, lod: 2.1, leaf: 16, ssgi: 0, blur: 0, bloom: 4, glints: 1, trees: .7, particles: .6, track: 1024, fine: 1024, near: 2, march: 3, snow: 1024, sky: 1536, strips: 320, rest: 5 },
-  high: { label: 'High', scale: 1, msaa: 4, shadow: 2048, cascades: 3, taps: 8, lod: 2.6, leaf: 16, ssgi: 8, blur: 1, bloom: 5, glints: 1, trees: 1, particles: 1, track: 2048, fine: 2048, near: 1, march: 5, snow: 2048, sky: 2048, strips: 240, rest: 3, rays: 1 },
+  high: { label: 'High', scale: 1, msaa: 2, shadow: 2048, cascades: 3, taps: 8, lod: 2.6, leaf: 16, ssgi: 8, blur: 1, bloom: 5, glints: 1, trees: 1, particles: 1, track: 2048, fine: 2048, near: 1, march: 5, snow: 2048, sky: 2048, strips: 240, rest: 3, rays: 1 },
   ultra: { label: 'Ultra', scale: 1, msaa: 4, shadow: 3072, cascades: 4, taps: 8, lod: 3.4, leaf: 8, ssgi: 14, blur: 1, bloom: 6, glints: 1, trees: 1.5, particles: 1.6, track: 2048, fine: 2048, near: 1, march: 7, snow: 2048, sky: 3072, strips: 240, rest: 2, rays: 1 },
 };
 // anti-aliasing, upscaling, lens and film

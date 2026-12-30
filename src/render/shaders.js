@@ -374,7 +374,9 @@ const FINE = '#ifdef MIP\nvec4 fine(sampler2D s, vec2 u){ return texture(s, u, M
 export const lightUniforms = () => use('uStreet', 'uSpotP', 'uSpotC', 'uSpotD', 'uSpotM', 'uSpotT', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uValleyY', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
 
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0, SAMPLES: 4 }; const all = new Set();
-export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }
+export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; if (m.userData.veil) veil(m); m.needsUpdate = true; } }
+// Trees leave a mark where they cover only a part of a pixel: 1 + a(1 - a) in the alpha of the picture, 1 where they cover all of it. temporal.js calms the noise there. Written as it is, that alpha would look like the .75 of water
+const veil = m => { m.blending = DEF.SAMPLES > 0 ? THREE.CustomBlending : THREE.NormalBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.OneMinusSrcAlphaFactor; m.blendDstAlpha = THREE.OneFactor; };
 // leaves cover part of a pixel: with frames added up, that part is drawn as a part of the frames, so a tree's outline is as soft as it really is and does not change with the resolution
 const SPIN = { value: new THREE.Vector2() }; export const spin = (f, k = 1) => { SPIN.value.set(f * 5.588238, Math.log2(k)); }; const THIN = `uniform vec2 uSpin; // the frame's own noise, and how much smaller than the picture it is drawn
   // how much of a pixel leaves cover: a: from the picture, f: its texels per pixel. A shrunken picture of twigs loses more than a real tree does, so it is filled up with distance, by k per halving
@@ -393,10 +395,10 @@ const SPIN = { value: new THREE.Vector2() }; export const spin = (f, k = 1) => {
     return a;
   #endif
   }\n`;
-export function material({ vert, frag, uniforms = {}, defines = {}, light = true, ...o }) {
-  if (o.alphaToCoverage) { if (!/\bcover\(/.test(frag)) frag = frag.replace(/void main\(\)\s*\{/, 'void inner(){') + '\nvoid main(){ inner(); gl_FragColor.a = cover(gl_FragColor.a); if (gl_FragColor.a < .1) discard; }'; frag = THIN + frag; uniforms = { ...uniforms, uSpin: SPIN }; }
+export function material({ vert, frag, uniforms = {}, defines = {}, light = true, tree = false, ...o }) {
+  if (o.alphaToCoverage) { if (!/\bcover\(/.test(frag)) frag = frag.replace(/void main\(\)\s*\{/, 'void inner(){') + '\nvoid main(){ inner(); gl_FragColor.a = min(cover(gl_FragColor.a), 1.); if (gl_FragColor.a < .1) discard; }'; frag = THIN + frag; uniforms = { ...uniforms, uSpin: SPIN }; }
   const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: FRAG_HEAD + (light ? FINE + COMMON + LIGHT + SNOW : '') + frag, uniforms: { uAt: G.uAt, ...(light ? lightUniforms() : {}), ...uniforms }, defines: { ...defines, ...DEF }, ...o });
-  m.userData.own = defines; all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m;
+  m.userData.own = defines; if (tree) { m.userData.veil = true; veil(m); } all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m;
 }
 // fullscreen pass helper
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
