@@ -4,7 +4,7 @@
 //   height and length of waves by wind and by the room it has to blow: JONSWAP, K. Hasselmann and others (1973). Foam: E. Monahan and I. O'Muircheartaigh (1980)
 // The mountains in the water are found by walking along the mirrored ray over the height maps. Their colour comes from the last frame where they stood in the picture, and from slope and light where they did not.
 import * as THREE from 'three';
-import { G, use, material, fsq, pass, rt } from './shaders.js';
+import { AT, G, use, material, fsq, pass, rt } from './shaders.js';
 import { SPACE } from './temporal.js';
 import { Ripples, splash, spray } from './ripples.js';
 import { IceField } from './icefield.js';
@@ -65,7 +65,7 @@ class Waves {
   step(t) { const u = this.mat.uniforms, r = this.r, ac = r.autoClear; r.autoClear = false; this.w.forEach((W, c) => { if (this.fast && c === 1) return; u.uK.value = 2 * Math.PI / TILE[c]; W.forEach((w, i) => u.w.value[i].set(w.m, w.n, w.a * 2.155, (w.p - w.w * t) % 6.283185307)); this.rt.texture.mipmapsAutoUpdate = c === 2; pass(r, this.mat, this.rt, c); }); r.autoClear = ac; }
 }
 
-const FLOOR = /* glsl */`float floorAt(vec2 p){ p -= uAt; vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
+const FLOOR = AT + /* glsl */`float floorAt(vec2 p){ p -= uAt; vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
 `;
 // swell that feels the ground: lines of waves that turn toward the shore, stand up and break there. From the distance to the shore: x how far behind the front (0 to 1), y height, z how strong this wave is here, w its number
 const SURF = /* glsl */`float soft(vec2 u){ vec2 n = vec2(textureSize(uNoise, 1)); u = u*n + .5; vec2 i = floor(u), f = u - i; f = f*f*f*(f*(f*6. - 15.) + 10.); return textureLod(uNoise, (i + f - .5)/n, 1.).r; } // without the straight pieces between the dots of the picture

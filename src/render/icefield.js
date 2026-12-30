@@ -2,7 +2,7 @@
 // Optical absorption of pure glacial ice (red absorbed strongly, blue/cyan transmitted): S. G. Warren & R. E. Brandt, Optical constants of ice from the ultraviolet to the microwave (2008).
 // Internal reflection & refraction of lake ice (n = 1.31): Snell parallax across three fracture depths.
 import * as THREE from 'three';
-import { G, use, material } from './shaders.js';
+import { AT, G, use, material } from './shaders.js';
 import { TRACKS } from './snow.js';
 import { clamp } from '../util.js';
 import { bergGeo } from './berg.js';
@@ -32,7 +32,7 @@ vec3 glacier(vec3 c, float rk, float ab, vec3 P, vec3 Nm, vec3 V, float d, float
 
 // ---- Frozen Lake Shader (reuses Water's radial mesh, clipped by uPool)
 const REACH = 30000, ROUND = 7.43e6;
-const FLOOR = /* glsl */`float floorAt(vec2 p){ p -= uAt; vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
+const FLOOR = AT + /* glsl */`float floorAt(vec2 p){ p -= uAt; vec2 a = abs(p); return a.x < 508. && a.y < 1020. ? textureLod(uPlayH, (p + vec2(512., 1024.))/vec2(1024., 2048.), 0.).r : max(a.x, a.y) < 3990. ? textureLod(uMidH, p/8192. + .5, 0.).r : textureLod(uFarH, p/65536. + .5, 0.).r; }
 `;
 const FROZEN_V = /* glsl */`
 uniform float uLevel, uFar; varying vec3 vP;
