@@ -83,7 +83,7 @@ export class Game {
   *ahead(T) { return { wind: yield* this.wind.make(T), ground: yield* this.ground.make(T), cliffs: yield* this.cliffs.make(T), forest: yield* this.forest.make(T) }; }
   // f is done at p; if that is elsewhere on the mountain, first the field goes there
   there(p, f) {
-    const L = this.land; if (!L.on || L.inside(p.x, p.z, 40)) return f(); const [x, z] = L.plan(p.x, p.z), no = L.no; if (!x && !z) { L.next = null; L.take({ home: true }); return f(); }
+    const L = this.land, off = !L.on && !L.inside(p.x, p.z); if (off) { const no = L.no, go = () => { if (no !== L.no) return; if (L.on) return this.there(p, f); if (p === this.marker) this.marker = null; this.drop(this.spawn); }; /* the mountain round the place is still being unpacked, or cannot be had */ if (!L.opening) return go(); this.hooks.veil?.(true); L.opening.then(go).finally(() => this.hooks.veil?.(false)); return; } if (!L.on || L.inside(p.x, p.z, 40)) return f(); const [x, z] = L.plan(p.x, p.z), no = L.no; if (!x && !z) { L.next = null; L.take({ home: true }); return f(); }
     this.hooks.veil?.(true); L.go(p.x, p.z).then(() => { if (no === L.no) f(); }, e => { console.warn('the way there: ' + (e.message || e)); if (no === L.no && p !== this.spawn) { this.marker = null; this.drop(this.spawn); } }).finally(() => this.hooks.veil?.(false));
   }
   // the events held here: each has its own start and finish

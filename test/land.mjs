@@ -14,4 +14,7 @@ for (const id of process.argv[2] ? process.argv.slice(2) : all) {
   const cx = Math.round((x0 + x1) / 2 / 16 + (x1 - x0) / 64) * 16, cz = Math.round((z0 + (z1 - z0) * .3) / 16) * 16, a = await L.window(cx, cz), b = await L.window(cx + 320, cz - 640); let d = 0, s = 0, k = 0, nan = 0; // the same 700 x 1400 m, seen from two fields
   for (let j = 60; j < 2048 - 700; j += 5) for (let i = 380; i < 964; i += 5) { const u = a.own.h[j * 1024 + i], v = b.own.h[(j + 640) * 1024 + i - 320]; if (!num(u) || !num(v)) nan++; const e = Math.abs(u - v); d = Math.max(d, e); s += e; k++; } ok(!nan && d < .02, `${id}: two fields that overlap out at ${cx}, ${cz} differ by ${(d * 100).toFixed(2)} cm at most (${k} spots)`);
 }
+{ // a spawn point far out on the mountain is still there when you come back
+  const M = new Map(); globalThis.localStorage = { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, v), removeItem: k => M.delete(k) }; const { work } = await import('../src/store.js'); work.save('a', { added: [], spawns: [{ x: -4220, z: -3620, h: 1, n: 1, on: true }] }); const s = work.load('a').spawns[0]; ok(s.x === -4220 && s.z === -3620, 'a spawn point 5 km from the place is kept where it was set');
+}
 console.log(bad ? `${bad} failed` : 'all good'); process.exit(bad ? 1 : 0);

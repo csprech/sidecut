@@ -29,7 +29,7 @@ export async function decode(code) {
 }
 const num = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d;
 const feats = L => (Array.isArray(L) ? L : []).slice(0, 600).filter(f => f && Object.hasOwn(CATALOG, f.t)).map(f => ({ t: f.t, x: num(f.x, -505, 505, 0), z: num(f.z, -1018, 1018, 0), r: num(f.r, -100, 100, 0), p: Object.fromEntries(CATALOG[f.t].params.map(p => [p.k, num(f.p?.[p.k], p.min, p.max, p.def)])), ...(f.dug ? { dug: 1 } : {}) }));
-const spots = L => (Array.isArray(L) ? L : []).slice(0, 12).filter(s => s && Number.isFinite(s.x) && Number.isFinite(s.z)).map((s, i) => ({ x: clamp(s.x, -500, 500), z: clamp(s.z, -1000, 1010), h: Number.isFinite(s.h) ? s.h : undefined, n: num(s.n, 1, 999, i + 1), on: !!s.on }));
+const spots = (L, X = 500, Z0 = -1000, Z1 = 1010) => (Array.isArray(L) ? L : []).slice(0, 12).filter(s => s && Number.isFinite(s.x) && Number.isFinite(s.z)).map((s, i) => ({ x: clamp(s.x, -X, X), z: clamp(s.z, Z0, Z1), h: Number.isFinite(s.h) ? s.h : undefined, n: num(s.n, 1, 999, i + 1), on: !!s.on }));
 const paints = p => p && typeof p === 'object' ? { a: typeof p.a === 'string' ? p.a : null, t: typeof p.t === 'string' ? p.t : null } : undefined;
 export function clean(s) { // never trust a pasted mountain
   if (!s || typeof s !== 'object' || !s.base) throw new Error('This code does not contain a mountain.'); const B = s.base, E = s.env || {}, Gm = s.groom || {}, Tr = s.trees || {};
@@ -47,7 +47,7 @@ export function clean(s) { // never trust a pasted mountain
 }
 // what someone shovelled, and the spawn points they saved, on a built-in mountain
 export const work = {
-  load(id) { try { const w = JSON.parse(get('sidecut.work.' + id)); return w && { added: feats(w.added), spawns: spots(w.spawns), sculpt: typeof w.sculpt === 'string' ? w.sculpt : undefined, paint: paints(w.paint) }; } catch { return null; } },
+  load(id) { try { const w = JSON.parse(get('sidecut.work.' + id)); return w && { added: feats(w.added), spawns: spots(w.spawns, 12000, -12000, 12000) /* anywhere on the mountain, not only on its first field */, sculpt: typeof w.sculpt === 'string' ? w.sculpt : undefined, paint: paints(w.paint) }; } catch { return null; } },
   save: (id, w) => set('sidecut.work.' + id, JSON.stringify(w)), remove: id => del('sidecut.work.' + id),
 };
 export const mountains = { // newest first

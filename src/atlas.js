@@ -101,6 +101,7 @@ export class Atlas {
     let dl = (this.to.lon - this.lon) % (2 * Math.PI); if (dl > Math.PI) dl -= 2 * Math.PI; if (dl < -Math.PI) dl += 2 * Math.PI; const db = this.to.lat - this.lat; if (Math.abs(dl) + Math.abs(db) > 2e-4) { const k = 1 - Math.exp(-dt * 11); this.lon += dl * k; this.lat += db * k; this.dirty = true; } if (this.dirty) this.draw();
   }
   measure() {
+    for (const w of [this.west, this.east]) { w.classList.remove('snug', 'one'); const e = w.querySelector('.wr'); if (!e) continue; const n = +w.style.getPropertyValue('--rows'), f = parseFloat(getComputedStyle(e).fontSize), r = (w.clientHeight - w.firstChild.offsetHeight) / n; if (r < f * 2.24 + 1) w.classList.add(r < f * 1.8 ? 'one' : 'snug'); } // the more places there are, the closer they stand: smaller letters first, then one line each
     squeeze([...this.el.querySelectorAll('.wr, button.xr')].map(e => e.words)); const b = this.ball.getBoundingClientRect(), L = this.lay = { row: {} }; if (this.view === 'index') return; if (!b.width) { this.lay = null; return; }
     L.cx = b.left + b.width / 2; L.cy = b.top + b.height / 2; L.r = Math.min(b.width, b.height) / 2 - 1; for (const e of this.el.querySelectorAll('.wr')) { const r = e.getBoundingClientRect(), w = this.by[e.dataset.id].west; L.row[e.dataset.id] = [w ? r.right : r.left, r.bottom - .5]; } L.k = zoomed(); L.pad = parseFloat(getComputedStyle(document.documentElement).fontSize) * .45; this.dirty = true;
   }
