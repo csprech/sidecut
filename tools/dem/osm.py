@@ -30,7 +30,7 @@ def sheet(P, x0, z0, x1, z1):
     """What OpenStreetMap has in the box: nodes in metres of the field, ways and relations."""
     a = math.radians(P['bearing']); k = M * math.cos(math.radians(P['lat'])); c = [(math.cos(a) * x - math.sin(a) * z, -math.sin(a) * x - math.cos(a) * z) for x in (x0, x1) for z in (z0, z1)]; lo = [P['lon'] + e / k for e, _ in c]; la = [P['lat'] + n / M for _, n in c]; N, W, R = {}, {}, {}
     def take(r):
-        for q in ET.fromstring(r):
+        for q in ET.fromstring(r.decode('utf8', 'replace')):  # map servers now and then break a letter in two
             t = {v.get('k'): v.get('v') for v in q.findall('tag')}
             if q.tag == 'node' and q.get('lat'): e, n = (float(q.get('lon')) - P['lon']) * k, (float(q.get('lat')) - P['lat']) * M; N[q.get('id')] = (math.cos(a) * e - math.sin(a) * n, -math.sin(a) * e - math.cos(a) * n, t)
             elif q.tag == 'way': W[q.get('id')] = ([v.get('ref') for v in q.findall('nd')], t)
