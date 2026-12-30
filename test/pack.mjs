@@ -52,7 +52,12 @@ test('webbing and hardware stay attached across jacket sizes and quality setting
   });
   for (const fine of [false,true]) for (const fit of [0,1]) {
     mesh.sculpt(wearing({outfit:9, size:{jw:fit,jl:fit}}),fine);
-    const { position, ms, wi, ww, d1, d2, d3 } = mesh.body.geometry.attributes;
+    const { position, normal, ms, wi, ww, d1, d2, d3, n1, n2, n3 } = mesh.body.geometry.attributes;
+    // Without a surface in one of the poses a point has no direction there, and the graphics card draws it white.
+    for (let i = 0; i < ms.count; i++) {
+      const k = ms.getX(i), folds = k < 2 || k === 13 || k === 10 && ms.getY(i) < 42.5 || k === 14 && ms.getW(i) & 1;
+      if (folds) for (const n of [normal,n1,n2,n3]) assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i)) > .5, `part ${k}, kind ${ms.getY(i)}`);
+    }
     const start = ms.array.findIndex((k,i) => i%4 === 0 && k === 10)/4;
     assert.ok(start > 0 && position.array.every(Number.isFinite));
     const z = position.getZ(start) - bag.shape('base')[2];

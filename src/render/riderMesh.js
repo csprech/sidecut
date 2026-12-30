@@ -216,6 +216,7 @@ export class RiderMesh {
       const folds = draped && p.quads0, [NC, dip] = folds ? crisp(p, P, null, N, m, .55) : [N];
       for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) normal[a + c] = NC[i * 3 + c] * nk; ms[a] = id; ms[a + 1] = p.mat ? p.mat[i] : 0; ms[a + 2] = Math.min(255, sky(i, k === 'hood' && w.head === 2 ? 1 : 0) * (dip ? dip[i] : 1)); }
       if (s.D) for (const [j, D] of s.D.entries()) { yield; let M = look(P, D, p, KIT.poses[s.poses[j]], m, Q), dip = null; if (folds) [M, dip] = crisp(p, P, D, M, m, .55); for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) { d[j][a + c] = clamp(D[i * 3 + c], -.33, .33) * S; nn[j][a + c] = M[i * 3 + c] * 32767; } d[j][a + 3] = Math.min(255, draped ? sky(i, j + 1) * (dip ? dip[i] : 1) : ms[a + 2]) / 255 * 32767; } }
+      else for (let a = o * 4; a < (o + m) * 4; a += 4) for (const j of [0, 1, 2]) { for (let c = 0; c < 3; c++) nn[j][a + c] = normal[a + c]; d[j][a + 3] = ms[a + 2] / 255 * 32767; } // a part without shapes for the poses keeps its surface in all of them: webbing on the pack had none once the rider went halfway down, and shone white
       yield;
       if (id === 14) for (let i = 0; i < m; i++) { const a = (o + i) * 4; ms[a + 3] = p.grip[i]; for (let j = 0; j < 3; j++) cl[a + j] = Math.round(32767 * p.pivot[i * 4 + j]); }
       if (id === 10) {
