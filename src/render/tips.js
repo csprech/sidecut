@@ -14,10 +14,10 @@ export class Tips {
   constructor(engine) {
     this.e = engine; const g = this.g = new THREE.InstancedBufferGeometry(), [pos, ix] = lump(); g.setAttribute('position', pos); g.setIndex(ix); this.b = [['iA', 4], ['iB', 4], ['iC', 2]].map(([k, n]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); return b; }); g.instanceCount = 0;
     const m = this.m = new THREE.Mesh(g, material({ vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') })); m.frustumCulled = false; m.renderOrder = -6; m.visible = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; engine.scene.add(m);
-    this.on = true; this.T = null; this.found = new Map(); this.at = ''; engine.early.push(() => this.tick());
+    this.on = true; this.T = null; this.found = new Map(); this.at = NaN; engine.early.push(() => this.tick());
   }
-  setQuality(k) { this.on = k > 0; this.at = ''; }
-  load(T) { this.T = T; this.found.clear(); this.at = ''; }
+  setQuality(k) { this.on = k > 0; this.at = NaN; }
+  load(T) { this.T = T; this.found.clear(); this.at = NaN; }
   // the stones of one square: x, y, z, half its width; turned by, height, how long, snow on it; the slope there
   square(i, j) {
     const T = this.T, o = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const cx = i * N + a, cz = j * N + b, x = (cx + .5) * CELL, z = (cz + .5) * CELL; if (Math.abs(x) > 505 || Math.abs(z) > 1015) continue; if (!hidden(cx, cz, .15)) continue; const d = T.depthAt(x, z); if (T.hit || !hidden(cx, cz, d) || (T.water ?? -1e9) > T.ground(x, z) - .3 || T.surface(x, z, this.s ||= {}).groom > .25 || this.s.rock) continue;
@@ -25,7 +25,7 @@ export class Tips {
     return o;
   }
   tick() {
-    const T = this.T; if (!T?.play || !this.on) { this.m.visible = false; return; } const c = this.e.cam.position, ci = Math.floor(c.x / SIDE), cj = Math.floor(c.z / SIDE), n = Math.ceil(FAR / SIDE), here = ci + ',' + cj; let fresh = 0, left = false; if (here === this.at) return; if (c.y - T.ground(c.x, c.z) > FAR) { this.m.visible = false; return; }
+    const T = this.T; if (!T?.play || !this.on) { this.m.visible = false; return; } const c = this.e.cam.position, ci = Math.floor(c.x / SIDE), cj = Math.floor(c.z / SIDE), n = Math.ceil(FAR / SIDE), here = ci * 4096 + cj; let fresh = 0, left = false; if (here === this.at) return; if (c.y - T.ground(c.x, c.z) > FAR) { this.m.visible = false; return; }
     const L = []; for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) { const k = i * 4096 + j; let q = this.found.get(k); if (!q) { if (fresh >= NEW) { left = true; continue; } fresh++; this.found.set(k, q = this.square(i, j)); } if (q.length) L.push(q); }
     if (left && !fresh) return; const [A, B, C] = this.b; let m = 0; for (const q of L) for (let k = 0; k < q.length && m < MAX; k += 10, m++) { for (let e = 0; e < 4; e++) { A.array[m * 4 + e] = q[k + e]; B.array[m * 4 + e] = q[k + 4 + e]; } C.array[m * 2] = q[k + 8]; C.array[m * 2 + 1] = q[k + 9]; }
     this.g.instanceCount = m; this.m.visible = m > 0; for (const b of this.b) { b.clearUpdateRanges(); b.addUpdateRange(0, m * b.itemSize); b.needsUpdate = true; } if (!left) this.at = here; if (this.found.size > 1500) this.found.clear();
