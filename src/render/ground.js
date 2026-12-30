@@ -146,7 +146,7 @@ export class Ground {
     // height bounds per quadtree node, for culling
     this.tree.clear(); this.tree.bake(T);
   }
-  canopy(made) { this.field.plant(this.T, this.T.district?.blocks || this.T.spec?.blocks, made); if (this.lit) this.relight(true); if (!made) this.contactShadows(); }
+  canopy(made) { this.field.plant(this.T, this.T.district?.blocks || this.T.spec?.blocks, made); if (this.lit) this.relight(true); if (!made) this.contactShadows(); else this.tSurf.needsUpdate = true; /* the shade is in it already */ }
   contactShadows() { this.under(this.T); this.tSurf.needsUpdate = true; }
   under(T) { const s = T.surf, X0 = T.ix, Z0 = T.iz; for (let i = 3; i < s.length; i += 4) s[i] = 0; for (const t of T.trees) { const R = 1.2 + t.s * .16, x0 = Math.max(0, t.x + X0 - R | 0), x1 = Math.min(PW - 1, t.x + X0 + R | 0), z0 = Math.max(0, t.z + Z0 - R | 0), z1 = Math.min(PH - 1, t.z + Z0 + R | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const d = Math.hypot(i + .5 - X0 - t.x, j + .5 - Z0 - t.z) / R, k = (j * PW + i) * 4 + 3; if (d < 1) s[k] = Math.min(255, s[k] + (1 - d) * 210); } } if (T.district || T.spec?.blocks) streetShade(T); if (T.abyss) for (const [k, v] of T.abyss) s[k * 4 + 3] = v; }
   normals(all) { const u = this.nm.uniforms, f = (tx, w, h, c, t) => { u.h.value = tx; u.rk.value = this.tRock; u.on.value = t === this.nPlay && this.T.rock ? 1 : 0; u.fo.value = t === this.nPlay ? 1 : 0; u.s.value.set(w, h); u.c.value = c; pass(this.r, this.nm, t); }; f(this.tPlay, PW, PH, 1, this.nPlay); if (all) { f(this.tFar, FN, FN, 128, this.nFar); } }
