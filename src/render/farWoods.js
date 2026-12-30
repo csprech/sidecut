@@ -2,7 +2,7 @@
 // single trees use, so colour, snow and light agree. Beyond that a tree is smaller than a few pixels and the ground itself takes on the mean colour of the wood.
 import * as THREE from 'three';
 import { G, use, material, COMMON } from './shaders.js';
-import { COLS, LINES, MAXV, LIGHT_V } from './treeLight.js';
+import { COLS, LINES, MAXV, LIGHT_V, THRU } from './treeLight.js';
 import { WN, WMID, WFAR } from '../woods.js'; import { uWide } from './wide.js';
 import { clamp, lerp, rng, noise, smooth } from '../util.js';
 import { around, runs } from './runs.js';
@@ -32,10 +32,10 @@ const CARD_V = `attribute vec4 iA, iB; ${COMMON}${LIGHT_V} uniform vec3 uEye2; u
   if (near*edge <= 0. || fract(iB.w*7.31) > uThin){ gl_Position = vec4(0., 0., 2., 1.); vQ = vS = vI = vV = vec4(0.); vTr = vAm = vec3(0.); return; }
   vec3 P = iA.xyz + vec3(r.x*position.x*W, y*uSize.y*iA.w*mix(.72, 1., edge) - .35 + dot(iB.yz, r)*position.x*W*.9, r.y*position.x*W); vQ = vec4((vec2(mod(t, ${GC}.), floor(t/${GC}. + .01)) + vec2(position.x*.49 + .5, y))/vec2(${GC}., ${GR}.), position.x, y); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.);
   float sv = sunVis(P + vec3(0., 4., 0.)*(1. - y), vec3(0.)); vec4 g = giAt(P); vAm = .86*(uSunCol*max(uSun.y, 0.)/PI*sv + g.rgb)*.56; vec3 I = applyFog(vec3(0.), P); vTr = (applyFog(vec3(1.), P) - I)*mix(vec3(1.), vec3(.28, .36, .28), smoothstep(uClime.x, uClime.x - 520., P.y)); vI = vec4(I, near*edge); vS = vec4(r, sv, mix(.35, 1., g.a)*.88); vV = vec4(normalize(uCam - P), .86 + .28*iB.w); }`;
-const CARD_F = /* glsl */`uniform sampler2D tG, tGN; uniform float uMs; varying vec4 vQ, vS, vI; varying vec3 vTr, vAm; varying vec4 vV; float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }
+const CARD_F = /* glsl */`uniform sampler2D tG, tGN; uniform float uMs; varying vec4 vQ, vS, vI; varying vec3 vTr, vAm; varying vec4 vV; ${THRU}
   void main(){ float g = ign(gl_FragCoord.xy); if (g > vI.w) discard; vec4 a = texture2D(tG, vQ.xy); if (a.a < .05) discard; float lod = log2(max(length(dFdy(vQ.xy))*${(PX * GR).toFixed(1)}, 1e-3)), al = mix(sat((a.a - .45)/.25 + .5), min(1., a.a*1.1), sat(lod*.6)); if (uMs > .5 ? al < .10 : al < mix(.42, g, .55)) discard;
-  vec3 q = texture2D(tGN, vQ.xy).rgb*2. - 1., n = normalize(vec3(vS.x*q.x - vS.y*q.z, q.y, vS.y*q.x + vS.x*q.z)), V = normalize(vV.xyz), alb = a.rgb*a.rgb*vV.w; float h = smoothstep(.04, .86, vQ.w), canAO = mix(.58, 1.08, h), nl = dot(n, uSun), w = sat((nl + .38)/1.38), t = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl)*(.35 + .65*h); vec3 am = shAmb(n)*vS.w*(.66 + .34*n.y)*canAO*vec3(.92, .97, 1.04) + vAm*(.5 - .5*n.y)*mix(.45, 1., h);
-  gl_FragColor = vec4(alb*(uSunCol*vS.z*(w*mix(.72, 1.08, h) + t*.60)*.82/PI + am)*vTr + vI.rgb, al); }`;
+  vec3 q = texture2D(tGN, vQ.xy).rgb*2. - 1., n = normalize(vec3(vS.x*q.x - vS.y*q.z, q.y, vS.y*q.x + vS.x*q.z)), V = normalize(vV.xyz), alb = a.rgb*a.rgb*vV.w; float h = smoothstep(.04, .86, vQ.w), canAO = mix(.58, 1.08, h), nl = dot(n, uSun), w = sat((nl + .38)/1.38), t = glow(dot(V, uSun), nl)*(.35 + .65*h); vec3 am = shAmb(n)*vS.w*(.66 + .34*n.y)*canAO*vec3(.92, .97, 1.04) + vAm*(.5 - .5*n.y)*mix(.45, 1., h);
+  gl_FragColor = vec4((alb*(uSunCol*vS.z*w*side(n)*mix(.72, 1.08, h)*1.04/PI + am) + thru(alb)*uSunCol*(vS.z*t*.40/PI))*vTr + vI.rgb, al); }`;
 
 export class FarWoods {
   constructor(forest) { this.f = forest; this.e = forest.e; this.rings = [[], []]; this.thin = { value: 1 }; const px = PX; this.mk = (o = {}) => new THREE.WebGLRenderTarget(px * GC, px * GR, { count: 2, type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o }); this.sheet = this.mk(); uWoods.uWoodT.value = this.sheet.textures[0];
