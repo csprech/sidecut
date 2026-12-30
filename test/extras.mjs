@@ -57,6 +57,15 @@ test('every accessory sits on every size of clothes', async t => {
   const all = { head: 1, hat: 1, audio: 1, cam: 1, clip: 2, hip: 1, pack: 1, carry: 2, gog: 1 }; for (const fine of [false, true]) assert.ok(sew(mesh, { outfit: 9, wear: all }, fine, 'everything at once')[14] > 5000);
 });
 
+test('stiff gear keeps its shape however the jacket folds', async t => {
+  await load(t); const mesh = rider(); for (const [name, wear, mats] of [['hip pack at the back', { hip: 1, pack: 0 }, [9]], ['hip pack in front', { hip: 1, pack: 1 }, [9]], ['chest camera', { cam: 2 }, [1, 2, 3, 5]]]) {
+    mesh.sculpt(wearing({ outfit: 9, wear: { head: 0, ...wear } }), true); const { position, ms, cl, d1, d2, d3, wi, ww } = mesh.body.geometry.attributes, kinds = new Set(), at = []; let n = 0;
+    for (let i = 0; i < position.count; i++) { if (ms.array[i*4] !== 14 || !mats.includes(ms.array[i*4+1])) continue; n++; const p = [position.getX(i) - cl.getX(i), position.getY(i) - cl.getY(i)]; at.push(p); kinds.add([d1, d2, d3].map(d => [0, 1, 2].map(c => d.array[i*4+c])) + '|' + [wi, ww].map(a => [...a.array.subarray(i*4, i*4 + 4)])); }
+    // the shader picks the fold from this spot: all of the thing has to give the same one, and go with the same bones
+    assert.ok(n > 400, name); assert.equal(kinds.size, 1, name + ' moves as one'); for (const p of at) assert.ok(Math.hypot(p[0] - at[0][0], p[1] - at[0][1]) < 1e-3, name + ' folds as one');
+  }
+});
+
 test('contests keep the helmet and leave the loose things at the start', () => {
   const w = wearing({ outfit: 0, contest: true, wear: { head: 1, pack: 1, helm: 2, audio: 1, hip: 2, carry: 1, clip: 3, num: 12 } });
   assert.deepEqual([w.head, w.pack, w.audio, w.hip, w.carry], [0, 0, 0, 0, 0]); assert.deepEqual([w.helm, w.clip, w.num], [2, 3, 12]);
