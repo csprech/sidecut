@@ -13,7 +13,7 @@ export default place => { const L = lines(park); return {
   name: 'Corvatsch', region: 'Engadin, Switzerland', elev: [2800, 2420], level: 2, lat: 46.4384, lon: 9.8304, tz: 'Europe/Zurich', climate: 'continental', kind: 'contest', lines: L,
   blurb: 'High above the lakes of the Engadin. The slopestyle of the 2025 world championships started at the middle station and finished at the Mandras chair. Off the runs it is granite, old glacier ground and cold dry snow.',
   drops: [{ id: 'murtel', name: 'Murtèl, middle station', x: -200, z: 890, yaw: 0, foot: 1, note: 'Top of the course, 2,700 m' }, { id: 'rock', name: 'Below the rock glacier', x: -10, z: 985, yaw: 25, foot: 1, note: 'Steep ground beside the runs' }, { id: 'east', name: 'Dürrenast', x: 431, z: 984, yaw: 10, foot: 1, note: 'The quiet side' }],
-  card: [-215, 880, 40, -10, 20],
+  card: [-190, 862, 44, -11, 13],
   runs: [
     { name: 'Lejins', sub: 'Black from the middle station down', pts: [[-200, 890], [-206, 777], [-243, 562], [-292, 523], [-312, 415], [-330, 388], [-336, 306], [-375, 113], [-346, -22], [-368, -76], [-368, -132], [-338, -230], [-401, -388]], hits: 4, w: 80 },
     { name: 'Arlas', sub: 'The long red one round the hollow', pts: [[-243, 562], [-151, 376], [-150, 264], [-94, 197], [-83, 76], [-106, 37], [-223, -31], [-240, -187], [-253, -216], [-288, -230], [-338, -230], [-401, -388]], hits: 3, w: 80 },

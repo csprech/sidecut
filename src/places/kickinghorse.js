@@ -8,7 +8,7 @@ export default place => ({
   name: 'Kicking Horse', region: 'Golden, British Columbia', elev: [2406, 1530], level: 4, lat: 51.2802, lon: -117.0646, tz: 'America/Vancouver', climate: 'transitional', kind: 'big',
   blurb: 'Two sharp ridges with a bowl between them, limestone bands, and chutes down both sides of every one. A regular stop of the freeride world tour. Below the bowl nearly a kilometre of steep forest runs down to the valley.',
   drops: [{ id: 't1', name: 'Terminator Peak', x: 290, z: 815, yaw: -90, note: '2,406 m, only from the air' }, { id: 'gondola', name: 'Golden Eagle Express', x: -236, z: 1000, yaw: 20, foot: 1, note: 'The top of the lift' }, { id: 'ridge', name: 'Terminator Ridge', x: 206, z: 565, yaw: -90, foot: 1, note: 'Above the bowl' }],
-  card: [214, 640, -60, -14, 14],
+  card: [-20, 800, 20, 5, 6],
   runs: [
     { name: 'Terminator Ridge', sub: 'Off the ridge at forty degrees into the bowl', pts: [[205, 560], [148, 550], [90, 543], [30, 549], [-30, 558], [-83, 541], ...BOWL, ...OUT.slice(0, 7)], hits: 5, w: 90 },
     { name: 'The bands', sub: 'Through the limestone, two cliffs of twenty metres and more', pts: [[214, 640], [160, 639], [101, 648], [43, 661], [-3, 633], [-45, 591], [-80, 544], ...BOWL, ...OUT.slice(0, 5)], hits: 5, w: 90 },
@@ -26,6 +26,6 @@ export default place => ({
       { pts: [[-240, 62, 30], [-260, 44, 34], [-251, -225, 34], [-197, -581, 34], [-184, -747, 34]] },
       { pts: [[177, 146, 36], [219, -33, 36], [220, -333, 36], [250, -685, 36], [291, -742, 36], [334, -845, 38], [348, -925, 38]] },
       { g: 1, pts: [[-337, -3, 32], [-376, -388, 32], [-382, -554, 32], [-440, -772, 32]] }, { g: 1, pts: [[-461, -49, 20], [-375, 11, 20], [-343, 16, 20], [-337, -3, 20], [-433, -80, 20], [-498, -111, 20]] }, { g: 1, pts: [[-496, -495, 20], [-315, -581, 20], [-133, -582, 20], [-1, -605, 20], [104, -635, 20], [125, -652, 20], [127, -670, 20], [108, -684, 20], [-196, -795, 20], [-271, -964, 20]] }, { pts: [[108, -684, 34], [137, -812, 34], [145, -935, 34]] }],
-    env: { hour: 11.4, dec: -12, cloud: .16, haze: .45, wind: 2.4, snow: 0, seed: .52, temp: -11 }, layout: T => { lips(T, hits); return []; }, hits,
+    env: { hour: 13.9, dec: -12, cloud: .16, haze: .45, wind: 2.4, snow: 0, seed: .52, temp: -11 }, layout: T => { lips(T, hits); return []; }, hits,
   },
 });

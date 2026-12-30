@@ -13,7 +13,7 @@ export default place => { const L = lines(park); return {
   name: 'Cardrona', region: 'Otago, New Zealand', elev: [1824, 1450], level: 1, lat: -44.869, lon: 168.947, tz: 'Pacific/Auckland', climate: 'transitional', kind: 'park', lines: L,
   blurb: 'Winter when the north has summer. Wide open tussock hills under snow, one of the best pipes on earth, and the jump line where new tricks are learned before anybody else sees them.',
   drops: [{ id: 'mcdougall', name: 'McDougall’s Chondola', x: -45, z: 500, yaw: 0, foot: 1, note: 'The top of the park' }, { id: 'arcadia', name: 'Arcadia', x: -172, z: 419, yaw: -75, foot: 1, note: 'Over the edge into the chutes' }, { id: 'pipe', name: 'Top of the pipe', x: 214, z: 78, yaw: -28, foot: 1, note: 'For laps' }],
-  card: [215, 95, -30, -8, 22],
+  card: [-125, 465, -3, -12, 12],
   runs: [
     { name: 'Gravity X', sub: 'The old boardercross line, then down past the pipe', pts: [[-72, 447], [-63, 391], [-62, 361], [-36, 326], [-16, 298], [-21, 275], [-34, 244], [-35, 195], [-32, 178], [31, 57], [-17, -138], [-60, -260], [-102, -342], [-108, -428], [-150, -457]], hits: 4, w: 80 },
     { name: 'Arcadia Chutes', sub: 'The steep side: thirty degrees and more into the valley', pts: [[-145, 422], [-197, 415], [-351, 334], [-450, 203], [-470, 175]], hits: 3, w: 80 },

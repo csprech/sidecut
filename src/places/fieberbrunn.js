@@ -6,8 +6,8 @@ const hits = [[-104, 625, 0, 1.5, 9, 10], [-60, 575, -30, 1.4, 9, 9], [-120, 470
 export default place => ({
   name: 'Fieberbrunn', region: 'Kitzbühel Alps, Austria', elev: [2118, 1576], level: 5, lat: 47.4355, lon: 12.5406, tz: 'Europe/Vienna', climate: 'transitional', kind: 'big',
   blurb: 'The Wildseeloder: five hundred metres of rock bands, spines and open snow from a pointed summit down into the bowl. The freeride world tour rides this face, and half of it is about finding the way in.',
-  drops: [{ id: 'summit', name: 'Wildseeloder', x: 14, z: 796, yaw: 20, note: '2,118 m' }, { id: 'west', name: 'West shoulder', x: -190, z: 728, yaw: 10, note: 'The easier way in' }, { id: 'lake', name: 'Above the lake', x: 210, z: 992, yaw: 25, note: 'The back side' }],
-  card: [60, 726, -40, -12, 14],
+  drops: [{ id: 'summit', name: 'Wildseeloder', x: 14, z: 796, yaw: 20, note: '2,118 m' }, { id: 'west', name: 'West shoulder', x: -185, z: 745, yaw: 10, note: 'The easier way in' }, { id: 'lake', name: 'Above the lake', x: 210, z: 992, yaw: 25, note: 'The back side' }],
+  card: [-150, 60, 168, 20, 20],
   runs: [
     { name: 'East shoulder', sub: 'From the summit along the ridge, then between the bands', pts: [[14, 796], [38, 752], [60, 720], [37, 666], [-7, 626], [-63, 604], [-94, 555], [-112, 498], ...LOW], hits: 6, w: 90 },
     { name: 'Straight off the summit', sub: 'Cliff under cliff', pts: [[10, 796], [-10, 741], [-31, 686], [-74, 645], [-102, 592], [-100, 533], [-118, 477], ...LOW], hits: 6, w: 90 },

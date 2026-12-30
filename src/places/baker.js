@@ -10,7 +10,7 @@ export default place => ({
   name: 'Mt. Baker', kind: 'contest', tz: 'America/Los_Angeles', climate: 'maritime', region: 'Washington, USA', elev: [1540, 1090], level: 2, lat: 48.856, lon: -121.659,
   blurb: 'Home of the Legendary Banked Slalom since 1985, and of more snow in one winter than anywhere else ever measured. Ride the gully bank to bank, then follow the White Salmon to the bottom.',
   drops: [{ id: 'five', name: 'Chair 5', x: -30, z: 742, yaw: 10, foot: 1, note: 'The start of the Banked Slalom' }, { id: 'eight', name: 'Chair 8', x: -30, z: 968, yaw: 0, foot: 1, note: 'Under the Shuksan Arm, above everything' }, { id: 'hemi', name: 'Big Hemi', x: 351, z: 606, yaw: -8, foot: 1, note: 'The east side, facing Mount Shuksan' }],
-  card: [70, 330, -8, 6, 14],
+  card: [44, 600, 8, -14, 16],
   runs: [
     { name: 'Banked Slalom', sub: 'The Natural Halfpipe: a snow bank in every bend, from Chair 5 to the White Salmon', pts: [...PIPE, ...LOW.slice(0, 7)], hits: 3, w: 70 },
     { name: 'White Salmon', sub: 'The wide way round, all the way down to the lodge', pts: [[88, 745], [148, 703], [206, 611], [195, 569], [107, 464], [102, 407], [117, 352], [200, 306], [280, 262], [286, 236], [234, 65], [236, -59], [190, -148], [187, -207], ...OUT], hits: 4, w: 90 },

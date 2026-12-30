@@ -14,7 +14,7 @@ export default place => { const L = lines(park); return {
   name: 'Breckenridge', region: 'Colorado, USA', elev: [3438, 3050], level: 1, lat: 39.4762, lon: -106.0755, tz: 'America/Denver', climate: 'continental', kind: 'park', lines: L,
   blurb: 'Peak 8, one of the first hills in the Rockies that let snowboards on the lift, and long the home of the Dew Tour. Dry snow at 3,400 m, wide cord down the middle, a jump line and a pipe under the chair.',
   drops: [{ id: 'colorado', name: 'Colorado SuperChair', x: 10, z: 1000, yaw: 0, foot: 1, note: 'The top, 3,430 m' }, { id: 'five', name: '5-Chair', x: 300, z: 172, yaw: 0, foot: 1, note: 'For laps in the park' }, { id: 'gate', name: 'Above Boreas', x: -202, z: 391, yaw: 10, foot: 1, note: 'Into the trees' }],
-  card: [420, -120, -14, -8, 26],
+  card: [396, -140, -12, -12, 12],
   runs: [
     { name: 'Springmeier', sub: 'The groomed way from the very top to the base', pts: SPRING, hits: 3, w: 90 },
     { name: 'Spruce', sub: 'Straight down between the trees', pts: [[4, 891], [-25, 810], [-58, 387], [-55, 147], [-32, 65], [-53, -17], [-75, -113], [-64, -222], [-30, -349], [-44, -478]], hits: 4, w: 80 },
