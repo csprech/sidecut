@@ -66,6 +66,8 @@ float hAt(vec2 w, vec2 p, vec2 q, float ru, float fp){ float h = 0.; if (wM > 0.
 vec3 wornAt(vec2 q){ float a = texture2D(uNoise, q*.0091 + .17).r, b = texture2D(uNoise, q*.027 + .61).r; return vec3(sat(smoothstep(.40, .56, a*.65 + b*.35 + .05*smoothstep(26., 4., abs(q.x)))*1.1), a, b); }
 float iceAt(vec2 q, float b, float amount){ return amount < .02 ? 0. : smoothstep(0., .07, b*.45 + texture2D(uNoise, q*.083 + .29).r*.55 + (texture2D(uNoise, q*vec2(.93, .31)).r - .5)*.14 - .80 + amount*1.15); }
 // w: position on the map and M: how a step over the surface moves on it. p: metres over the surface, q: the same measured along the piste. L: the sun over the surface (xy) and above it (z)
+// a slope no steeper than m. Seen from far off and nearly flat, every bank steep enough to turn from the sun is a hard dark dash
+vec2 ease(vec2 s, float m){ return s/sqrt(1. + dot(s, s)/(m*m)); }
 Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   Snow o; float fp = max(length(gX), length(gY)), near = smoothstep(40., 14., d), h0 = 0., deb = k.loose, lm = 0.; o.s = o.g = vec2(0.); o.hard = 0.; o.dim = o.glaze = 1.;
   // marks. Most of the mountain has none: one coarse look settles that
@@ -77,12 +79,12 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   k.sel = k.sel.x >= k.sel.y ? vec2(1., 0.) : vec2(0., 1.); // weak machines: one copy at a time
   #endif
   if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); }
-  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ o.s += l.xy*wS; lt += l.z*wS;
+  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ float full = wS, most = mix(.9, .16, smoothstep(7., 22., d)); wS *= smoothstep(14., 5., d); /* their shadows are for close by as well */ o.s += ease(l.xy, most)*full; lt += l.z*wS; lm += l.z*(full - wS)*.6;
     // broader scrapes and the low swells between them, which is what is left to see from further off
-    if (d > BROAD && SNOW_MARCH > 0){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = wS*smoothstep(BROAD, 26., d); o.s += (l.xy*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
+    if (d > BROAD && SNOW_MARCH > 0){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = full*smoothstep(BROAD, 26., d); o.s += (ease(l.xy, most)*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
   // What a blade or a rake left. On a jump shaped by hand it is all there is to see from close by. On a groomed run the ribs are what counts near the board, but they are too fine to be seen from ten metres away, and from there on
   // the long broken lines the machine leaves take their place: the run keeps its grain, and you see which way it goes
-  float hewn = (1. - k.lane)*(1. - k.pow), rake = left*max(hewn*(1. - .5*k.cord), k.lane*sat(k.cord*.90 + k.skied*.45)*smoothstep(4., 16., d))*(1. - .8*k.ice);
+  float hewn = (1. - k.lane)*(1. - k.pow), rake = left*max(hewn*(1. - .5*k.cord), k.lane*sat(k.cord*.90 + k.skied*.45)*smoothstep(4., 16., d))*(1. - .8*k.ice)*(uSpotN > .5 ? .42 : 1.); // lamps stand low, and light that comes in flat makes a furrow of every scratch
   #if SNOW_MARCH == 0
   rake *= step(.3, hewn); // weak machines: on the shaped jumps only
   #endif
@@ -232,7 +234,7 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
   // A deep cut or wind scoop still gets diffuse light from surrounding snow, losing red as the ice path length grows.
   // Separate sunlit snow (clean white) from shadowed alpine snow (luminous cool sky-blue) without crushing darks.
   float clear = (1. - .55*uCloud)*(uSpotN > .5 ? 0. : 1.);
-  float trench = smoothstep(.012, .15, s.dep), hollow = sat(1. - s.ao);
+  float trench = smoothstep(.012, .15, s.dep)*(1. - .5*uCloud), hollow = sat(1. - s.ao);
   vec3 fill = mix(vec3(1.), vec3(.78, .93, 1.11), max(trench, hollow*.65*clear))*s.ao;
   fill += vec3(.11, .25, .42)*trench*hollow + vec3(.03, .08, .15)*hollow*hollow*clear;
   if (uSpotN <= .5 && uStreet.x <= 0.) fill *= mix(vec3(1.), vec3(.94, .985, 1.055), (1. - .65*uCloud)*(1. - sat(sv.g*max(nl, 0.)*2.5)));
