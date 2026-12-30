@@ -19,12 +19,12 @@ const light = {
   high: { soft: 1, sky: 4096, slices: 2, steps: 6, rest: 6 },
   ultra: { soft: 1, taps: 12, sky: 5120, slices: 3, steps: 8, rest: 4 },
 };
-// snow surface and spray
+// snow surface and spray. plume: how many parcels of fine snow can hang in the air, shade: how finely the light through them is worked out, in pixels (0: the cloud neither shades itself nor the slope)
 const snow = {
-  low: {},
-  medium: {},
-  high: {},
-  ultra: {},
+  low: { plume: 180, shade: 0 },
+  medium: { plume: 380, shade: 96 },
+  high: { plume: 700, shade: 160 },
+  ultra: { plume: 1200, shade: 256 },
 };
 // trees, rocks, lifts, buildings, people
 const world = { // cards: share of the groups of trees far away, crowd: how many of the people are there, crowdNear and liftNear: metres within which people and chairs get the fine body, liftFar: metres beyond which chairs are boxes

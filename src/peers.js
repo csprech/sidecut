@@ -8,7 +8,7 @@ export class Peer {
   constructor(peers, info) {
     const g = this.g = peers.g; this.peers = peers; this.id = info.id; this.s = new Stream((x, z) => g.T.height(x, z)); this.shown = 0; this.d = 1e9; this.hidden = false; this.muted = false; this.head = V(); this.t = 0; this.sf = {}; this.info(info);
     this.P = { mode: 'ground', c: V(), v: V(), f: V(0, 0, -1), r: V(1, 0, 0), n: V(0, 1, 0), p: V(), camF: V(0, 0, -1), u: V(0, 1, 0), sf: this.sf, speed: 0, edge: 0, slip: 0, carveG: 0, landT: 9, landImpact: 0, airH: 0, sw: 1, sup: 0, dive: 0, pit: 0, yawRate: 0, press: 0, setup: this.look };
-    const fx = g.fx, own = this.fx = Object.create(fx); own.acc = {}; own.du = { uSee: { value: V() } }; own.tmp = [V(), V(), V()]; own.add = (...a) => fx.add(...a); own.soft = 0; own.k = fx.k; // the same spray as yours, counted for him alone
+    const fx = g.fx, own = this.fx = Object.create(fx); own.acc = {}; own.du = { uSee: { value: V() } }; own.tmp = [V(), V(), V()]; own.add = (...a) => fx.add(...a); own.soft = 0; own.turn = { f: V(), on: false }; own.k = fx.k; // the same spray as yours, counted for him alone
     this.trk = { ground: { addStamp: (...a) => g.ground.addStamp(...a) }, T: g.T, sink: 0, pitY: 0 }; this.lastP = V(1e9); this.owed = 0; this.dust = 0; this.steps = [0, 0];
   }
   info(r) { this.name = r.name; this.off = !!r.off; this.rtt = r.rtt || 0; const k = JSON.stringify(r.look || {}); if (k !== this.lookK) { this.lookK = k; this.look = { ...defaultSetup, ...cleanLook(r.look) }; if (this.P) this.P.setup = this.look; this.fresh = true; } }
