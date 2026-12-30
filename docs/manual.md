@@ -41,6 +41,8 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 | View | View | Create | V | Replay | |
 | Menu | Menu | Options | Esc | Pause | |
 
+**In the menus** the thing you are on is orange. The D-pad or the left stick moves, A picks, B goes back, LB and RB go through the sections of a page, and the right stick scrolls. On the keyboard: arrows, Enter, Esc, Q and E. The line at the foot of each page says the same with the names on your controller.
+
 **Settings > Controls** shows both sticks live beside their curves. Each stick has its own sensitivity and curve. You can move every button and key, swap the sticks or the whole pad for left-handed use, press once for a grab instead of holding it, measure a worn stick or trigger, and set how strong the vibration is. Button names follow the controller you hold.
 
 **Vibration** is for your balance. The heavy motor is the tail of the board and the light one the nose, so on a rail you feel where your weight sits. You feel each joint in the steel go by, quicker the faster you ride, and a box, wood and a log each have their own grain. When you tip, pulses come on the side you are falling to, and they come quicker the less time is left. Two even beats before the end of a rail count you in, the third would be the moment to pop. In the air there is nothing, so that the landing counts. Xbox pads in Chrome and Edge also use the motors in the triggers for the two sides.
@@ -125,7 +127,37 @@ The rider is a rigged human model, and the jacket, trousers and hood were cut an
 
 **Rider and board** in the main menu has eleven outfits. **Cut** picks regular, baggy or extra baggy, and four sliders set jacket fit, jacket length, trouser fit and trouser length to anything in between. Then change any part: shell, anorak or hoodie with bibs; plain, check, camo or two-tone; helmet, beanie or hood; mitts or gloves; neck warmer up or down; a backpack or none; and the colours and board graphic. In a contest the rider always wears a helmet and leaves the pack at the start. Clothes do not change how the board rides.
 
-Use **Goggles**, **Boots** and **Bindings** for close-ups. The boot view lifts the cuffs so you can see the cable dials. Change the lens tint or boot colour under **Clothes**.
+### Accessories and hardware
+
+**Accessories** come with the outfit, so choosing another outfit takes them off. Rows that cannot be used are hidden: there is no helmet row while you wear a beanie.
+
+| Row | Choices |
+| --- | --- |
+| Helmet | Classic, Visor, Full face |
+| Beanie | Cuffed, Pom-pom, Earflaps with braids that swing |
+| Goggles | Framed, Frameless |
+| Lens | Mirror, Smoke, Prism |
+| Music | Headphones, over a beanie or round the neck |
+| Action camera | On the head or on the chest. Under a hood it always goes on the chest |
+| On the jacket | Lift pass, Radio with a shoulder microphone, Race bib with a number from 0 to 99 |
+| Waist | Hip pack, Pocket chain. With a backpack on, the hip pack moves to the front |
+| On the backpack | Shovel and probe, Rope and ice axe |
+
+**Hardware** belongs to the board and stays when you change outfits.
+
+| Row | Choices |
+| --- | --- |
+| Bindings | Two-strap, Step-in |
+| Highback | Solid, Skeletal, Winged |
+| Metal finish | Steel, Black, Gold, Oil slick |
+| Boot closure | Dual dial, Laces |
+| Stomp pad | Studs, Chevrons, Dots, Paw, None |
+| Nose mount | None, Camera |
+| Leash | None, Coiled |
+
+Accessories, hip pack, race bib, sidewall and stomp pad have their own colours under **Gear colors**. Other riders in a room see all of it. In a contest the headphones, waist and backpack items stay at the start. None of it changes how the board rides, and the cameras do not record.
+
+Use the buttons above the list for close-ups. The boot view lifts the cuffs so you can see the cable dials or laces.
 
 ### Board studio
 

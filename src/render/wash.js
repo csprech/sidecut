@@ -28,7 +28,8 @@ void main(){ vec4 q = uInv*vec4(vUv*2. - 1., 1., 1.); vec3 D = q.xyz/q.w - uCam;
     float h1, r1; vec2 u1; vec3 p1 = p + uSun*1.1; float d1 = form(p1, h1, r1, u1)*smoothstep(.20, .75, grain(p1 - uDrift, f, 0.)), d2 = form(p + uSun*3.4, h1, r1, u1), k = (d*.45 + d1*1.5 + d2*2.6)*uRing.w, shade = .62*exp(-k*1.25) + .38*exp(-k*.30);
     float sv = oneTap(p); vec3 L = sun*sv*shade*(ph*mix(1., .75, shade) + back*.5) + (up*(.42 + .38*sat(h/uForm.y)) + low*.40)*(.72 + .28*exp(-k)); float a = 1. - exp(-d*uRing.w*st); c += T*a*L; tz += T*a*t; tw += T*a; T *= 1. - a; if (T < .02) break; }
   if (tw < .003) return; c = applyFog(c/tw, uCam + D*(tz/tw))*tw; gl_FragColor = vec4(c, 1. - T); }`;
-const LAY = /* glsl */`uniform sampler2D t; uniform highp sampler2D uDepth; uniform vec2 uNF, uRes, uSmall; float lin(float z){ return uNF.x*uNF.y/(uNF.y - z*(uNF.y - uNF.x)); }
+// lays a small picture over the big one: of the points round about, those count that are as far away as what is drawn here
+export const LAY = /* glsl */`uniform sampler2D t; uniform highp sampler2D uDepth; uniform vec2 uNF, uRes, uSmall; float lin(float z){ return uNF.x*uNF.y/(uNF.y - z*(uNF.y - uNF.x)); }
 void main(){ vec2 uv = gl_FragCoord.xy/uRes, p = uv*uSmall - .5, i = floor(p), f = p - i; float z = lin(textureLod(uDepth, uv, 0.).r), w = 0.; vec4 s = vec4(0.);
   for (int k = -1; k < 3; k++) for (int l = -1; l < 3; l++){ vec2 o = vec2(float(l), float(k)), q = clamp(i + o, vec2(0.), uSmall - 1.), e = abs(o - f); float g = max(0., 1. - e.x*.5)*max(0., 1. - e.y*.5), y = lin(textureLod(uDepth, (q + .5)/uSmall, 0.).r); g *= 1./(.03 + abs(y - z)/min(y, z)); s += texelFetch(t, ivec2(q), 0)*g; w += g; }
   s /= w; if (s.a < .002) discard; gl_FragColor = s; }`;

@@ -3,6 +3,8 @@
 import * as T from 'three';
 import { BI } from '../skeleton.js';
 import { smooth } from '../util.js';
+import { Shell } from './extras.js';
+import { box, lathe, tube } from './forms.js';
 
 const up = new T.Vector3(0, 1, 0);
 function turn(profile, axis, center, sides = 20) {
@@ -55,7 +57,8 @@ function detail(part, type, build) {
   part.nor = null;
 }
 
-function boots(add) {
+function boots(add) { reels(add); lugs(add); }
+function reels(add) {
   // Two knurled cable reels, with a recessed cap on a stepped boss.
   for (const [center, normal] of [[[-.044, .206, .050], [0, 0, 1]], [[.013, .224, 0], [1, -.14, 0]]]) {
     add(turn([[.019, -.008], [.019, .002], [.016, .005], [.013, .005], [.013, .007]], normal, center), 5);
@@ -66,6 +69,8 @@ function boots(add) {
     dial.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, new T.Vector3(...normal).normalize()));
     add(dial.translate(...center), 5);
   }
+}
+function lugs(add) {
   // Angled traction blocks break up the outsole silhouette, including the toe rocker.
   for (let i = 0; i < 15; i++) {
     const x = -.135 + .020 * i;
@@ -225,6 +230,35 @@ export function raiseHood(hood, drape) {
   return drape;
 }
 
+const twin = p => Object.assign(Object.create(Object.getPrototypeOf(p)), p, { made: { ...p.made } });
+
+// A shield without a rim: the lens reaches over the whole frame, which steps
+// back behind it, and the gasket follows the new edge.
+function bareGoggles({ frame, lens }) {
+  const P = frame.shape('base'), S = lens.shape('base'), y0 = 1.692, grow = (x, y, z, r) => [x * (1 + .115 * r), y0 + (y - y0) * (1 + .100 * r), z + .0042 + .0010 * (1 - r) - .0035 * r * smooth(.055, .095, Math.abs(x))];
+  const L = lens.bare = S.slice(), F = frame.bare = P.slice(), n = lens.n / 9, start = frame.mat.indexOf(3), edge = i => 3 * (i * 9 + 8);
+  for (let i = 0; i < lens.n; i++) { const r = Math.min(1, (i % 9) / 8), j = i * 3; [L[j], L[j+1], L[j+2]] = grow(S[j], S[j+1], S[j+2], r); }
+  for (let i = 0; i < frame.n; i++) { if (frame.mat[i] !== 0) continue; const j = i * 3, f = smooth(.105, .135, P[j+2]); F[j] *= 1 - .030 * f; F[j+1] = y0 + (P[j+1] - y0) * (1 - .045 * f); F[j+2] -= .0035 * f; }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const j = (start + i * 3 + k) * 3, e = edge(i); for (let c = 0; c < 3; c++) F[j+c] = L[e+c]; if (k) F[j+2] -= .0022; }
+}
+
+// Crossed laces, hooks up the shaft and a bow, in place of the two cable reels.
+function laces(add, boot) {
+  const face = new Shell(boot.shape('L'), boot.quads), rows = 9, spots = [], add_ = f => add(f, 3), geo = f => { const g = new T.BufferGeometry(), ix = []; for (const q of f.f) { ix.push(q[0], q[1], q[2]); if (q.length > 3) ix.push(q[0], q[2], q[3]); } g.setAttribute('position', new T.Float32BufferAttribute(f.p, 3)); return g.setIndex(ix); };
+  // From over the toes to the top of the shaft, square to the tongue.
+  for (let i = 0; i < rows; i++) { const t = i / (rows - 1), y0 = .075 + .150 * t, from = [-.050 + .010 * t, y0, 0], dir = [Math.cos(.9 - .9 * t), Math.sin(.9 - .9 * t), 0], w = .0255 + .003 * Math.sin(t * 3);
+    spots.push([-1, 1].map(s => { const h = face.cast([from[0], from[1], s * w], dir); return h && { p: h.p.addScaledVector(h.n, .0022), n: h.n, s }; })); }
+  const R = spots.filter(r => r[0] && r[1]); for (let i = 0; i < R.length; i++) for (const e of R[i]) {
+    const hook = i > 4; add(geo(hook ? box(.0085, .0050, .0060, .0014).aim(e.n, e.p) : lathe([[.0056, -.002], [.0056, .0008], [.0044, .0020], [.0030, .0014], [.0028, -.001]], 14).aim(e.n, e.p)), hook ? 6 : 5);
+    if (hook) add(geo(lathe([[.0020, 0], [.0020, .0042], [.0046, .0050], [.0046, .0064], [.0036, .0070], [0, .0070]], 12).aim(e.n, e.p)), 5);
+  }
+  const lift = (e, k) => e.p.clone().addScaledVector(e.n, k), cord = (list, sides = 7) => add_(geo(tube(list, .0021, { sides, per: 4 })));
+  cord([lift(R[0][0], .001), R[0][0].p.clone().lerp(R[0][1].p, .5).addScaledVector(R[0][0].n, .0055), lift(R[0][1], .001)]);
+  for (let i = 0; i + 1 < R.length; i++) for (const s of [0, 1]) { const a = R[i][s], b = R[i+1][1-s], m = a.p.clone().lerp(b.p, .5).addScaledVector(a.n, s ? .0068 : .0036); cord([lift(a, .0010), a.p.clone().lerp(b.p, .22).addScaledVector(a.n, .0042), m, a.p.clone().lerp(b.p, .78).addScaledVector(b.n, .0042), lift(b, .0010)]); }
+  const T_ = R.at(-1), c = T_[0].p.clone().lerp(T_[1].p, .5).addScaledVector(T_[0].n, .0085), n = T_[0].n; for (const s of [0, 1]) cord([lift(T_[s], .001), c.clone().lerp(T_[s].p, .45).addScaledVector(n, .001), c]);
+  add_(geo(box(.0075, .0090, .0110, .0032, 3).aim([0, 1, 0], c))); for (const s of [-1, 1]) { const q = (f, u, z) => [c.x + f, c.y + u, c.z + s * z]; cord([q(0, 0, .002), q(.007, .004, .014), q(.011, -.004, .032), q(.009, -.017, .036), q(.007, -.016, .022), q(.002, -.002, .003)]); cord([q(.001, 0, .001), q(.009, -.010, .008), q(.012, -.030, .013), q(.012, -.048, .015 + .004 * s)]); add(geo(tube([q(.012, -.047, .015 + .004 * s), q(.012, -.058, .016 + .004 * s)], .0025, { sides: 8 })), 5); }
+}
+
 export function finishGear(parts) {
   // Let the double-curved shield sit proud of the rubber sealing lip. The
   // original optical normals stay smooth across the fan at the centre.
@@ -237,7 +271,10 @@ export function finishGear(parts) {
   detail(parts.frame, 'frame', add => frame(add, lens, parts.frame.shape('base')));
   fitGoggleStraps(parts);
   detail(parts.strap, 'strap', keeper);
+  const laced = parts.laced = twin(parts.boots);
   detail(parts.boots, 'boots', boots);
+  detail(laced, 'boots', add => { laces(add, laced); lugs(add); });
+  bareGoggles(parts);
   ventStraps(parts.binding);
   detail(parts.binding, 'binding', binding);
 }

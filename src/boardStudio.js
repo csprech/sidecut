@@ -172,6 +172,7 @@ export function boardStudio(ui) {
       e.currentTarget.textContent = guide.hidden ? 'Show bindings' : 'Hide bindings';
       e.currentTarget.setAttribute('aria-pressed', !guide.hidden);
     } }, 'Show bindings'), h('span', {}, '24.8 cm waist'))));
+  screen.firstChild.append(ui.foot(panel));
   screen.beforeBack = () => {
     if (busy) return false;
     if (!dirty) return true;

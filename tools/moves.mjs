@@ -1,7 +1,7 @@
 // Sets up one move in the real game with a camera beside the rider. Used by close.mjs (contact sheets) and reel.mjs (video).
 // Off a big jump: straight backflip frontflip spin5 spin7 cork9, and every grab: nosegrab mute indy crail tailgrab stalefish melon method rocket japan nuclear truck seatbelt roast suitcase taipan.
 // Plain riding: ride. On snow: carve (long turns) slash (full stick, side to side) stop ollie nollie nose tail butterL butterR tbutterL tbutterR butterout over. On rails: 5050 nosepress tailpress noseslide tailslide slide low tip end side bail
-export const ARGS = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'];
+export const ARGS = process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'];
 // Which way the stick goes for each grab; a third number means the other shoulder button
 export const GRAB = { nosegrab: [0, 1], mute: [.7, .7], indy: [1, 0], crail: [.7, -.7], tailgrab: [0, -1], stalefish: [-.7, -.7], melon: [-1, 0], method: [-.7, .7], rocket: [0, 1, 1], japan: [.7, .7, 1], nuclear: [1, 0, 1], truck: [.7, -.7, 1], seatbelt: [0, -1, 1], roast: [-.7, -.7, 1], suitcase: [-1, 0, 1], taipan: [-.7, .7, 1], spin5: [1, 0], spin7: [-1, 0], cork9: [1, 0] };
 export async function stage(p, port, what, { side = -3, as = 'standard', far = 0, q = 'high', hud = false, drop = .12, outfit } = {}) { // afterwards go(dt) in the page moves the game on by dt

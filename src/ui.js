@@ -3,7 +3,7 @@ import { PARKS, parkSpec } from './parks.js';
 import { colorLink, gearEditor } from './gearColors.js';
 import { boardStudio } from './boardStudio.js';
 import { equip } from './boardArt.js';
-import { KINDS } from './weather.js'; import { LOCATIONS, TEMPLATES, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { PRESETS } from './render/engine.js'; import { BOARDS } from './render/riderMesh.js'; import { OUTFITS, BODIES, HAIRS, PACKS, TOPS, HEADS, STRAPS, HANDS, PATS, MASKS, SIZES, CUTS, sizes, wearing } from './render/clothes.js'; import { GRABS, GRABS2, defaultSetup } from './physics.js';
+import { KINDS } from './weather.js'; import { LOCATIONS, TEMPLATES, locSpec } from './world.js'; import { runsOf } from './venues.js'; import { PRESETS } from './render/engine.js'; import { BOARDS } from './render/riderMesh.js'; import { OUTFITS, BODIES, HAIRS, PACKS, TOPS, HEADS, STRAPS, HANDS, PATS, MASKS, HELMS, HATS, GOGS, LENSES, AUDIOS, CAMS, CLIPS, HIPS, CARRIES, KIT, hardware, SIZES, CUTS, sizes, wearing } from './render/clothes.js'; import { GRABS, GRABS2, defaultSetup } from './physics.js';
 import { LESSONS } from './lessons.js'; import { Atlas } from './atlas.js'; import { mountains, decode, copy, saveOpt } from './store.js'; import { controlsPage } from './controls.js'; import { VIEWS, quiet } from './camera.js'; import { advise } from './bench.js'; import { tourPage } from './tourpage.js'; import { STOPS } from './tour.js'; import { WHOLE, LEVELS as LEVEL } from './savings.js';
 
 export function h(tag, props, ...kids) {
@@ -16,8 +16,8 @@ export function h(tag, props, ...kids) {
 }
 export const svg = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
 // "Hold {rt}" becomes text with controller glyphs that follow whichever device is in use
-export function rich(input, text) { return text.split(/(\{\w+\})/).filter(Boolean).map(s => { const m = /^\{(\w+)\}$/.exec(s); return m ? h('kbd', { 'data-g': m[1] }, input.glyph(m[1]) || m[1]) : s; }); }
-export const relabel = input => { for (const k of document.querySelectorAll('[data-g]')) k.textContent = input.glyph(k.dataset.g); };
+export function rich(input, text, plain) { return text.split(/(\{\w+\})/).filter(Boolean).map(s => { const m = /^\{(\w+)\}$/.exec(s); return m ? h('kbd', { 'data-g': m[1], 'data-plain': plain ? '' : null }, input.glyph(m[1], plain) || m[1]) : s; }); }
+export const relabel = input => { for (const k of document.querySelectorAll('[data-g]')) k.textContent = input.glyph(k.dataset.g, 'plain' in k.dataset); };
 // a line of capitals set so its ink runs the exact width of its box, at any window size (see .fit in style.css)
 const cx = document.createElement('canvas').getContext('2d'), TRACK = -.032, ink = t => { cx.font = '700 200px Heros, "Helvetica Neue", Helvetica, Arial, sans-serif'; const u = t.toUpperCase(), m = cx.measureText(u); return { w: (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 200 + TRACK * (u.length - 1), l: m.actualBoundingBoxLeft / 200, r: (m.actualBoundingBoxRight - m.width) / 200 - TRACK }; };
 const size = e => { if (e.halves) { const [a, b] = e.halves.map(q => ink(q.textContent)); e.style.setProperty('--w', (a.w + b.w + e.gap).toFixed(4)); e.halves.forEach((q, i) => { const k = i ? b : a; q.style.setProperty('--l', k.l.toFixed(4)); q.style.setProperty('--r', k.r.toFixed(4)); }); return; } const k = ink(e.textContent); e.style.setProperty('--w', k.w.toFixed(4)); e.style.setProperty('--l', k.l.toFixed(4)); };
@@ -36,20 +36,24 @@ export const pick = (get, set, opts) => {
 };
 const ONOFF = [[false, 'Off'], [true, 'On']], row = (label, small, ctl) => h('.set', { 'data-tip': small || null }, h('b', {}, label), h('small', {}, small || ''), ctl), sec = (t, ...rows) => [h('.rh', {}, t), rows], sw = c => h('i.sw', { style: { background: c } });
 const metres = v => v.toLocaleString('en') + ' m';
+const CAN = 'button:not([disabled]):not([tabindex="-1"]), input, textarea, .pick'; // what can be picked
 
 export class UI {
   constructor(app) {
     this.app = app; this.root = document.getElementById('ui'); this.stack = []; this.modal = null; const inp = app.input;
-    addEventListener('keydown', e => { if ((this.active || app.editor?.uiFocus) && /^Arrow/.test(e.code) && !inp.isTyping(e.target)) e.preventDefault(); if (/^(Arrow|Tab|Enter)/.test(e.code) && (this.active || app.editor?.uiFocus)) document.body.classList.add('nav-on'); });
-    addEventListener('mousedown', () => document.body.classList.remove('nav-on'));
+    addEventListener('keydown', e => { if ((this.active || app.editor?.uiFocus) && /^Arrow/.test(e.code) && !inp.isTyping(e.target)) e.preventDefault(); if (/^(Arrow|Tab|Enter)/.test(e.code) && (this.active || app.editor?.uiFocus)) this.nav(true); if (e.defaultPrevented) return;
+      if (e.code === 'Escape' && this.active && inp.isTyping(e.target)) { if (this.modal) this.back(); else e.target.blur(); return; } const d = { KeyQ: -1, KeyE: 1 }[e.code]; if (d && !e.repeat && !inp.isTyping(e.target)) this.turn(d); });
+    addEventListener('mousedown', () => this.nav(false)); addEventListener('mousemove', e => { if (!document.body.classList.contains('nav-on')) return; const p = this.px ||= [e.screenX, e.screenY]; if (Math.hypot(e.screenX - p[0], e.screenY - p[1]) > 8) this.nav(false); }); // the mark follows the last thing you touched: a mouse that really moves takes over, a knock against the table does not
+    this.root.addEventListener('focusin', e => { const t = e.target.closest('.pick') || e.target; if (t !== this.f && t.matches(CAN)) { this.f?.classList?.remove('f'); this.f = t; t.classList.add('f'); } }); // the tab key and the mouse move it too: there is never more than one
     inp.still = () => { const s = this.stack.at(-1); return s?.name === 'settings' && s.arg === 'Controls'; }; // where the sticks are being tried they do not move the menu
-    inp.onKind = k => { relabel(inp); if (k !== 'key') { document.body.classList.add('nav-on'); if (this.active) this.ensure(); } };
+    inp.onKind = k => { relabel(inp); document.body.classList.toggle('on-pad', k !== 'key'); if (k !== 'key') { this.nav(true); if (this.active) this.ensure(); } };
   }
+  nav(on) { this.px = null; document.body.classList.toggle('nav-on', on); } // is something other than the mouse choosing? Then focus.css marks what it is on
   get active() { return this.modal || this.stack.at(-1)?.el; }
   get solid() { const s = this.stack.at(-1)?.name; return s === 'parks' || s === 'studio' || s === 'locations' || s === 'place'; } // nothing of the mountain can be seen behind these pages, so it is not drawn
 
   // ---- navigation
-  open(name, arg) { const el = this[name](arg); el.classList.add('screen'); if (this.stack.length) this.stack.at(-1).el.hidden = true; this.stack.push({ name, arg, el }); this.root.append(el); this.focus(null); this.app.screen?.(name); return el; }
+  open(name, arg) { const inp = this.app.input; if (inp.kind !== 'key') this.nav(true); inp.take('lb'); inp.take('rb'); const el = this[name](arg); el.classList.add('screen'); if (this.stack.length) this.stack.at(-1).el.hidden = true; this.stack.push({ name, arg, el }); this.root.append(el); this.focus(null); this.app.screen?.(name); return el; }
   refresh() { const s = this.stack.at(-1); if (!s) return; const top = s.el.scrollTop, i = this.items().indexOf(this.f), el = this[s.name](s.arg); el.classList.add('screen'); s.el.replaceWith(el); s.el = el; el.scrollTop = top; const it = this.items(); this.focus(it[Math.min(Math.max(0, i), it.length - 1)] || null, true); }
   back() {
     if (this.modal) { this.modal.remove(); this.modal = null; this.app.audio.tick(); this.focus(this.prevF?.isConnected ? this.prevF : null, true); return; }
@@ -57,42 +61,54 @@ export class UI {
     this.stack.pop(); s.el.remove(); const t = this.stack.at(-1); t.el.hidden = false; this.fpsTick = this.late = null; this.app.audio.tick(); this.refresh(); this.app.screen?.(t.name);
   }
   clear() { for (const s of this.stack) s.el.remove(); this.stack = []; this.modal?.remove(); this.modal = null; this.f = null; this.fpsTick = this.late = null; document.activeElement?.blur?.(); }
-  items(root = this.active) { return root ? [...root.querySelectorAll('button:not([disabled]):not([tabindex="-1"]), input, textarea, .pick')].filter(e => e.getClientRects().length) : []; }
-  focus(el, quiet) { this.f?.classList?.remove('f'); this.f = el; if (!el) { if (document.body.classList.contains('nav-on') && this.active) this.ensure(); return; } el.classList.add('f'); el.focus({ preventScroll: true }); if (document.body.classList.contains('nav-on')) el.scrollIntoView({ block: 'nearest' }); if (!quiet) this.app.audio.tick(); }
-  ensure() { if (this.f?.isConnected && this.active?.contains(this.f)) return; const el = this.active?.querySelector('[data-first]') || this.items()[0]; if (el) this.focus(el, true); }
+  items(root = this.active) { return root ? [...root.querySelectorAll(CAN)].filter(e => e.getClientRects().length) : []; }
+  focus(el, quiet) { this.f?.classList?.remove('f'); this.f = el; if (!el) { if (document.body.classList.contains('nav-on') && this.active) this.ensure(); return; } el.classList.add('f'); el.focus({ preventScroll: true }); if (document.body.classList.contains('nav-on')) this.reveal(el); if (!quiet) this.app.audio.tick(); }
+  ensure() { if (this.f?.isConnected && this.active?.contains(this.f)) return; const L = this.items(), el = this.active?.querySelector('[data-first]') || L.find(e => !e.closest('.bar, .bsHeader, [role=tablist]')) || L.find(e => e.getAttribute('aria-selected') === 'true') || L[0]; if (el) this.focus(el, true); }
+  // what scrolls: the page, the dialog, or the column beside the mountain
+  get sheet() { const a = this.modal ? this.modal.firstChild : this.active; return !a ? null : a.scrollHeight > a.clientHeight + 1 ? a : a.querySelector('.index, .boardStudio > section'); }
+  reveal(el) { el.scrollIntoView({ block: 'nearest' }); const s = this.sheet; if (s?.contains(el) && s.scrollTop > 0 && el.getBoundingClientRect().bottom - s.getBoundingClientRect().top + s.scrollTop < s.clientHeight * .45) s.scrollTop = 0; } // near the top the title comes back too
+  scroll(d) { this.sheet?.scrollBy({ top: d * this.sheet.clientHeight * .5, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  // the bumpers, or Q and E, go through the tabs of a page
+  turn(d) { const T = this.modal ? [] : [...this.active?.querySelectorAll('[role=tab]') || []], i = T.findIndex(t => t.getAttribute('aria-selected') === 'true'); if (i < 0) return; this.nav(true); T[(i + d + T.length) % T.length].click(); this.active.scrollTop = 0; this.f?.classList?.remove('f'); this.f = null; this.ensure(); this.app.audio.tick(); }
   move(dir, root) {
     const L = this.items(root); if (!L.length) return; const cur = L.includes(document.activeElement) ? document.activeElement : this.f; if (!L.includes(cur)) { this.focus(L[0]); return; } if (this.f !== cur) { this.f?.classList.remove('f'); this.f = cur; } const horiz = dir === 'left' || dir === 'right', sg = dir === 'right' || dir === 'down' ? 1 : -1;
     if (horiz && cur.classList.contains('pick')) { cur.go(sg); this.app.audio.tick(); return; }
     if (horiz && cur.type === 'range') { const st = +cur.step || 1, n = Math.max(1, Math.round((cur.max - cur.min) / st / 24)); cur.value = +cur.value + sg * st * n; cur.dispatchEvent(new Event('input')); cur.dispatchEvent(new Event('change')); return; }
-    const a = cur.getBoundingClientRect(); let best = null, bs = 1e9;
+    const a = cur.getBoundingClientRect(), S = root || horiz ? null : this.sheet; let best = null, bs = 1e9;
+    if (S?.contains(cur)) { // it was scrolled out of sight: go on from what can be seen
+      const w = S.getBoundingClientRect(), out = r => r.bottom <= w.top + 1 || r.top >= w.bottom - 1; if (out(a)) { const V = L.filter(e => S.contains(e) && !out(e.getBoundingClientRect())); if (V.length) this.focus(sg > 0 ? V[0] : V.at(-1)); else this.scroll(sg); return; }
+    }
     for (const e of L) {
       if (e === cur) continue; const b = e.getBoundingClientRect(), d = horiz ? (sg > 0 ? b.left - a.right : a.left - b.right) : (sg > 0 ? b.top - a.bottom : a.top - b.bottom); if (d < -8) continue;
       const o = horiz ? Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)) : Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)), c = horiz ? Math.abs(a.top - b.top) : Math.abs(a.left - b.left), s = Math.max(0, d) + o * (horiz ? 4 : 1.6) + c * .08; if (s < bs) { bs = s; best = e; }
     }
-    if (best) this.focus(best);
+    if (best) this.focus(best); else if (S) this.scroll(sg); // text with nothing to pick in it can still be read to its end
   }
   update(dt) { // every frame while a screen or dialog is open
-    const inp = this.app.input, N = inp.navv; for (const d of ['up', 'down', 'left', 'right']) if (N[d] && (inp.kind !== 'key' || !inp.isTyping(document.activeElement))) { document.body.classList.add('nav-on'); this.move(d); }
-    const a = inp.take('a'), b = inp.take('b'), m = inp.take('menu'); if (a && inp.kind !== 'key') { const e = document.activeElement; if (this.active?.contains(e) && e !== this.active) { if (e.classList.contains('pick')) e.go(1); else e.click(); } else this.ensure(); }
+    const inp = this.app.input, N = inp.navv; for (const d of ['up', 'down', 'left', 'right']) if (N[d] && (inp.kind !== 'key' || !inp.isTyping(document.activeElement))) { this.nav(true); this.move(d); }
+    if (inp.kind !== 'key' && !this.atl?.live) { const d = (inp.take('rb') ? 1 : 0) - (inp.take('lb') ? 1 : 0); if (d) this.turn(d); const y = inp.I.ry; if (Math.abs(y) > .15 && !inp.still()) { const s = this.sheet; if (s) s.scrollTop -= y * Math.min(dt, .05) * 1500; } }
+    const a = inp.take('a'), b = inp.take('b'), m = inp.take('menu'); if (a && inp.kind !== 'key') { this.nav(true); const e = document.activeElement; if (this.active?.contains(e) && e !== this.active) { if (e.classList.contains('pick')) e.go(1); else e.click(); } else this.ensure(); }
     if (b || m) { if (this.stack.at(-1)?.name === 'home' && !this.modal) return; this.back(); } this.fpsTick?.(dt);
   }
 
   // ---- small pieces
   toast(t, ms = 2800) { this.tst?.remove(); this.tst = h('.toast', { role: 'status' }, t); this.root.append(this.tst); clearTimeout(this.tt); this.tt = setTimeout(() => this.tst.remove(), ms); }
   dialog(title, body, buttons) {
-    if (this.modal) this.modal.remove(); else this.prevF = this.f; let m; const d = h('div', {}, h('h3', {}, title), body, h('.row', {}, buttons.map(([t, f, c], i) => h('button.btn' + (c ? '.' + c : ''), { onclick: async () => { if (await f?.() !== false && this.modal === m) this.back(); }, 'data-first': i ? null : '' }, t))));
+    if (this.app.input.kind !== 'key') this.nav(true); if (this.modal) this.modal.remove(); else this.prevF = this.f; this.f?.classList?.remove('f'); let m; const d = h('div', {}, h('h3', {}, title), body, h('.row', {}, buttons.map(([t, f, c], i) => h('button.btn' + (c ? '.' + c : ''), { onclick: async () => { if (await f?.() !== false && this.modal === m) this.back(); }, 'data-first': i ? null : '' }, t))), this.hint([['a', 'Select'], ['back', 'Close']], true));
     m = h('.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, d); this.modal = m; this.root.append(m); this.f = null; this.focus(body?.querySelector?.('input,textarea') || d.querySelector('[data-first]'), true); return m;
   }
-  hint(list) { return h('.hint', {}, list.map(([g, t]) => h('span', {}, rich(this.app.input, `{${g}} `), t))); }
+  hint(list, plain) { return h('.hint', {}, list.map(([g, t]) => h('span', { 'data-pad': plain && g === 'rs' ? '' : null }, rich(this.app.input, `{${g}} `, plain), t))); } // plain: in a menu, where every button does what is printed on it
+  // the line at the foot of a page: which button does what here
+  foot(el) { const has = q => el.querySelector(q), long = !has('.stx'); return h('.foot', {}, this.hint([['a', 'Select'], has('.pick, input[type=range]') && ['lr', 'Change'], has('[role=tablist]') && ['lb} {rb', 'Section'], long && ['rs', 'Scroll'], ['back', 'Back']].filter(Boolean), true)); }
   header(title, sub) { return [big(title), h('.bar', {}, h('div', {}, sub && (typeof sub === 'string' ? h('p', {}, sub) : sub)), h('button.btn', { onclick: () => this.back() }, 'Back'))]; }
   list(items) { return h('.menu', {}, items.filter(Boolean).map(([t, s, f], i) => h('button', { onclick: () => { this.app.audio.start(); f(); }, 'data-first': i ? null : '', 'data-n': i + 1, 'data-tip': s || null }, t, s && h('small', {}, s)))); }
-  page(...kids) { return h('.page', {}, h('.in', {}, kids)); }
+  page(...kids) { const el = h('.page', {}, h('.in', {}, kids)); el.append(this.foot(el)); return el; }
   tabs(names, cur) { return h('.tabs', { role: 'tablist' }, names.map(t => h('button', { role: 'tab', className: t === cur ? 'on' : '', 'aria-selected': String(t === cur), onclick: () => this.swap(t) }, t))); }
   swap(arg) { const s = this.stack.at(-1); s.arg = arg; const tab = this.f?.getAttribute?.('role') === 'tab' || document.activeElement?.getAttribute('role') === 'tab'; this.refresh(); if (tab) this.focus(this.active.querySelector('[role=tab][aria-selected=true]'), true); }
 
   // ---- screens
   // a line at the foot of the column that explains whatever is in focus or under the pointer
-  tip(root, rest = '') { const p = h('p', { 'aria-live': 'polite' }, rest), on = e => { const t = e.target.closest?.('[data-tip]')?.dataset.tip; p.textContent = t || rest; }; root.addEventListener('focusin', on); root.addEventListener('mouseover', on); return p; }
+  tip(root, rest = '') { const p = h('p', { 'aria-live': 'polite' }, rest), on = e => { const t = e.target.closest?.('[data-tip]')?.dataset.tip; if (e.type === 'mouseover' && document.body.classList.contains('nav-on')) return; p.textContent = t || rest; }; root.addEventListener('focusin', on); root.addEventListener('mouseover', on); return p; }
   home() {
     this.atlas.soon(); const A = this.app, S = A.game.spec, cur = S?.custom || S?.park ? null : A.opt.last, n = Object.values(A.opt.lessons).filter(Boolean).length, cap = h('.cap'), index = h('.index');
     const say = id => { const L = LOCATIONS[id]; cap.replaceChildren(...L ? [h('b', {}, L.name), h('span', {}, L.region), h('span.num', {}, `${metres(L.elev[0])} to ${metres(L.elev[1])}`)] : [h('b', {}, S.name), h('span', {}, S.park ? S.env.night ? 'Night' : 'Day' : 'Your mountain')]); }; say(cur);
@@ -103,7 +119,7 @@ export class UI {
       A.room.entry(), ['Freeride tour', `${A.tour.over ? 'The season is over' : `Stop ${A.tour.at + 1} of ${STOPS.length}`}. Six big faces, seven others, one table`, () => this.open('tour')],
       ['Build a mountain', 'Build a mountain or a street line and share it', () => this.open('build')],
       ['Learn to ride', n ? `${n} of ${LESSONS.length} lessons done` : `${LESSONS.length} short lessons, the controls and the trick book`, () => this.open('learn')],
-      ['Rider and board', 'Clothes, fit, stance and how the board feels', () => this.open('rider')], ['Settings', 'Graphics, weather, controls and sound', () => this.open('settings')]]), h('.note', {}, this.tip(index, 'Real mountains, real weight. Two sticks: one leans, one winds up the spin.'), this.hint([['a', 'Select']])));
+      ['Rider and board', 'Clothes, fit, stance and how the board feels', () => this.open('rider')], ['Settings', 'Graphics, weather, controls and sound', () => this.open('settings')]]), h('.note', {}, this.tip(index, 'Real mountains, real weight. Two sticks: one leans, one winds up the spin.'), this.hint([['a', 'Select']], true)));
     const stage = h('.stage', {}, split('Side', cap, 'cut', 1.55), h('.thumbs', {}, Object.entries(LOCATIONS).map(([id, L]) => h('button' + (id === cur ? '.on' : ''), { 'aria-label': L.name, style: { backgroundImage: `url("./assets/img/${id}.webp")` }, onclick: () => this.atlas.open(id), onfocus: () => say(id), onmouseenter: () => say(id), onblur: () => say(cur), onmouseleave: () => say(cur) }))));
     // the title is white on a dark sky and black on a bright one, so look at the picture now and then
     let next = 0; this.late = () => { const t = performance.now(); if (t < next || !stage.isConnected || !stage.clientWidth) return; next = t + 300; const s = A.game.e.luma(stage.getBoundingClientRect().left / innerWidth, 0, 1, stage.firstChild.offsetHeight * 1.2 / innerHeight); if (s >= 0) stage.classList.toggle('day', s > (stage.classList.contains('day') ? .5 : .57)); };
@@ -123,11 +139,11 @@ export class UI {
   parkLines() {
     const A = this.app, g = A.game, s = g.spec;
     const lines = (s.spots || []).map(q => [q.name, q.x, q.z ?? s.spawn.z, q.h ?? 0]);
-    this.dialog('Start a line', h('p', {}, s.name), [...lines.map(([name, x, z = s.spawn.z, h = s.spawn.h]) => [name, () => {
-      g.spawn = { ...s.spawn, x, z, h };
+    this.dialog('Start a line', h('.evl', {}, lines.map(([name, x, z, face], i) => h('button.ev', { 'data-first': i ? null : '', onclick: () => {
+      this.back(); g.spawn = { ...s.spawn, x, z, h: face };
       g.activate(null);
       A.resume(); g.drop();
-    }]), ['Cancel']]);
+    } }, h('b', {}, name)))), [['Cancel']]);
   }
   // the mountain pages are in atlas.js
   get atlas() { return this.atl ||= new Atlas(this); }
@@ -156,13 +172,16 @@ export class UI {
   studio() { return boardStudio(this); }
   colors() { return gearEditor(this); }
   rider() {
-    const A = this.app, o = A.opt.setup, sync = () => { strapRow.hidden = wearing(o).head !== 0; hairRow.hidden = wearing(o).body !== 1; colors.sync(); A.game.setup(); saveOpt(A.opt); }, set = k => v => { o[k] = v; sync(); }, S = (k, label, small, min, max, step, fmt) => row(label, small, slider(() => o[k] ?? defaultSetup[k], set(k), min, max, step, fmt)), pct = v => Math.round(v * 100) + '%';
+    const A = this.app, o = A.opt.setup, sync = () => { show(); colors.sync(); A.game.setup(); saveOpt(A.opt); }, set = k => v => { o[k] = v; sync(); }, S = (k, label, small, min, max, step, fmt) => row(label, small, slider(() => o[k] ?? defaultSetup[k], set(k), min, max, step, fmt)), pct = v => Math.round(v * 100) + '%';
     const colors = colorLink(this), body = pick(() => wearing(o).body, v => { o.body = v; sync(); }, BODIES.map((n, i) => [i, n])), part = (k, names) => pick(() => wearing(o)[k], v => { o.wear = { ...(o.wear || {}), [k]: v }; sync(); }, names.map((n, i) => [i, n])), top = part('top', TOPS), head = part('head', HEADS), hair = part('hair', HAIRS), hands = part('hands', HANDS), pat = part('pat', PATS), pack = part('pack', PACKS), mask = part('mask', MASKS);
     const strap = part('strap', STRAPS), strapRow = row('Goggle strap', null, strap), hairRow = row('Hair', null, hair);
-    strapRow.hidden = wearing(o).head !== 0;
-    hairRow.hidden = wearing(o).body !== 1;
+    const more = { helm: HELMS, hat: HATS, gog: GOGS, lens: LENSES, audio: AUDIOS, cam: CAMS, clip: CLIPS, hip: HIPS, carry: CARRIES }, extra = Object.fromEntries(Object.entries(more).map(([k, names]) => [k, part(k, names)])), num = slider(() => wearing(o).num, v => { o.wear = { ...(o.wear || {}), num: v }; sync(); }, 0, 99, 1, String);
+    const R = { helm: row('Helmet', null, extra.helm), hat: row('Beanie', null, extra.hat), gog: row('Goggles', null, extra.gog), lens: row('Lens', null, extra.lens), audio: row('Music', 'Over a beanie, or round the neck. Off in contests', extra.audio), cam: row('Action camera', null, extra.cam), clip: row('On the jacket', null, extra.clip), num: row('Bib number', null, num), hip: row('Waist', 'Off in contests', extra.hip), carry: row('On the backpack', null, extra.carry) };
+    const kit = (k, label, small) => row(label, small, pick(() => hardware(o)[k], v => { o.kit = { ...(o.kit || {}), [k]: v }; sync(); }, KIT[k].map((n, i) => [i, n])));
+    const show = () => { const w = wearing(o); strapRow.hidden = w.head !== 0; hairRow.hidden = w.body !== 1; R.helm.hidden = w.head !== 0; R.hat.hidden = w.head !== 1; R.num.hidden = w.clip !== 3; R.carry.hidden = !w.pack; };
+    show();
     const same = c => SIZES.every(([k]) => Math.abs(sizes(o)[k] - c[k]) < .005), cut = pick(() => CUTS.findIndex(c => same(c[1])), i => { o.size = { ...CUTS[i][1] }; sync(); for (const b of bars) b.sync(); }, CUTS.map((c, i) => [i, c[0]])), bars = SIZES.map(([k, , a, b]) => slider(() => sizes(o)[k], v => { o.size = { ...sizes(o), [k]: v }; cut.sync(); clearTimeout(this.szT); this.szT = setTimeout(sync, 40); }, 0, 1, .01, v => v < .04 ? a : v > .96 ? b : Math.round(v * 100) + '%'));
-    const views = h('.row.gearViews', {}, ['Full rider', 'Goggles', 'Boots', 'Bindings'].map((name, i) =>
+    const views = h('.row.gearViews', {}, ['Full rider', 'Goggles', 'Chest', 'Hips', 'Backpack', 'Boots', 'Bindings', 'Board'].map((name, i) =>
       h('button.btn.sm', { 'aria-pressed': String(i === 0), onclick: e => {
         A.game.inspectGear = i ? name : null;
         for (const b of views.children) b.setAttribute('aria-pressed', b === e.currentTarget);
@@ -173,9 +192,11 @@ export class UI {
       set('boardGfx')(v);
     };
     const box = h('.index'); box.append(...this.header('Rider', null), h('button.studioLink', { onclick: () => this.open('studio') }, 'Board studio', artLabel, '↗'), colors, views, h('div', {},
-      sec('Fit', row('Rider', null, body), row('Outfit', null, pick(() => o.outfit, v => { o.colors = null; o.tint = null; o.wear = null; o.outfit = v; sync(); for (const c of [colors, top, head, hair, strap, hands, pat, pack, mask]) c.sync(); }, OUTFITS.map((f, i) => [i, [sw(f.c[0]), sw(f.c[1]), ' ' + f.name]]))), row('Cut', 'Sets the four sliders below', cut), ...SIZES.map(([, name], i) => row(name, null, bars[i]))), sec('Clothes', row('Top', null, top), row('Pattern', null, pat), row('Head', 'Contests always use a helmet', head), hairRow, row('Neck warmer', null, mask), strapRow, row('Hands', null, hands), row('Pack', 'Left at the start in contests', pack)),
+      sec('Fit', row('Rider', null, body), row('Outfit', null, pick(() => o.outfit, v => { o.colors = null; o.tint = null; o.wear = null; o.outfit = v; sync(); for (const c of [colors, top, head, hair, strap, hands, pat, pack, mask, num, ...Object.values(extra)]) c.sync(); }, OUTFITS.map((f, i) => [i, [sw(f.c[0]), sw(f.c[1]), ' ' + f.name]]))), row('Cut', 'Sets the four sliders below', cut), ...SIZES.map(([, name], i) => row(name, null, bars[i]))), sec('Clothes', row('Top', null, top), row('Pattern', null, pat), row('Head', 'Contests always use a helmet', head), hairRow, row('Neck warmer', null, mask), strapRow, row('Hands', null, hands), row('Pack', 'Left at the start in contests', pack)),
+      sec('Accessories', ...Object.values(R)),
+      sec('Hardware', kit('bind', 'Bindings'), kit('back', 'Highback'), kit('metal', 'Metal finish', 'Buckles, clips and hoops'), kit('lace', 'Boot closure'), kit('stomp', 'Stomp pad'), kit('nose', 'Nose mount'), kit('leash', 'Leash')),
       sec('Board', row('Stance', 'Regular leads with the left foot, goofy with the right', pick(() => o.goofy, set('goofy'), [[false, 'Regular'], [true, 'Goofy']])), row('Style', 'How the rider stands. Rides the same', pick(() => o.style || 0, set('style'), [[0, 'Relaxed'], [1, 'Aggressive'], [2, 'Technical']])), row('Graphic', null, pick(() => A.game.mesh.design ? -1 : o.boardGfx, stock, BOARDS.map((b, i) => [i, [sw(b.a), sw(b.b), ' ' + b.name]]))),
-      S('flex', 'Flex', 'Soft presses easily. Stiff pops harder.', 0, 1, .05, v => v < .3 ? 'Soft' : v < .65 ? 'Medium' : 'Stiff'), S('sidecut', 'Sidecut radius', 'Shorter turns tighter', 6, 11, .1, v => v.toFixed(1) + ' m'), S('edge', 'Edge sharpness', 'Holds better on ice', 0, 1, .05, pct), S('wax', 'Wax', 'More glide', 0, 1, .05, pct), S('angF', 'Front binding', null, -6, 30, 1, v => v + '°'), S('angB', 'Back binding', null, -24, 15, 1, v => v + '°')))); box.querySelector('.bar > div').append(this.tip(box, 'Clothes do not change how the board rides.')); return h('.home.rd', {}, box, h('.stage'));
+      S('flex', 'Flex', 'Soft presses easily. Stiff pops harder.', 0, 1, .05, v => v < .3 ? 'Soft' : v < .65 ? 'Medium' : 'Stiff'), S('sidecut', 'Sidecut radius', 'Shorter turns tighter', 6, 11, .1, v => v.toFixed(1) + ' m'), S('edge', 'Edge sharpness', 'Holds better on ice', 0, 1, .05, pct), S('wax', 'Wax', 'More glide', 0, 1, .05, pct), S('angF', 'Front binding', null, -6, 30, 1, v => v + '°'), S('angB', 'Back binding', null, -24, 15, 1, v => v + '°')))); box.querySelector('.bar > div').append(this.tip(box, 'Clothes, accessories and hardware do not change how the board rides.')); box.append(this.foot(box)); return h('.home.rd', {}, box, h('.stage'));
   }
   weather(done) {
     const A = this.app, g = A.game, o = A.opt, now = h('p.dim.num', { style: { padding: '0 0 .5em' } }), tell = () => { now.textContent = `Now: ${g.wx.text}.`; };
@@ -250,6 +271,6 @@ export class UI {
       A.scout.can && !g.T.ox && !g.T.oz && !A.les && ['Look at the face', 'From below or from the air. Mark your line, see the ones you rode', () => { A.resume(); A.scout.open(); }], A.scout.tr && ['Freeride tour', 'The stops and the table', () => this.open('tour')], !A.les && ['Save spawn point here', null, () => { A.resume(); A.spawnHere(); }], !A.les && !A.testing && g.runs.length > 1 && ['Switch event', g.run.name, () => this.events(g.spec.base.loc, true)], [g.run ? 'Go to the start' : 'Go to the top', null, () => { A.resume(); g.drop(g.spawn); }], g.repLen > .6 && ['Watch replay', null, () => A.replay()],
       g.spec.park && ['Start a line', 'Pick a spot or rail line', () => this.parkLines()],
       g.spec.park && (!A.room.on || A.room.hosting) && ['Famous spots', 'Change spot or time of day', () => this.open('parks')],
-      !A.testing && !g.spec.park && ['Edit this mountain', null, () => A.edit(g.spec.custom ? g.spec : A.fork(g.spec))], A.worked && ['Clear my digging', null, () => this.dialog('Remove everything you shovelled here?', h('p', {}, 'The snow goes back to how it was. Your spawn points stay.'), [['Keep it'], ['Remove', () => { A.clearWork(); }, 'danger']])], ['Weather', g.wx.text, () => this.dialog('Weather', this.weather(), [['Done']])], ['Learn to ride', null, () => this.open('learn')], ['Rider and board', null, () => this.open('rider')], ['Settings', null, () => this.open('settings')], ['Quit to menu', null, () => A.quit()]]), h('.facts', {}, L && fact('Region', L.region.split(',')[0]), g.run && fact('Event', g.run.name), fact('Height', metres(Math.round(g.T.height(at.x, at.z)))), L && fact('Below you', metres(Math.max(0, Math.round(g.T.height(at.x, at.z) - L.elev[1])))), g.spawns.length > 0 && fact('Spawn points', String(g.spawns.length)), A.scout.facts(fact))));
+      !A.testing && !g.spec.park && ['Edit this mountain', null, () => A.edit(g.spec.custom ? g.spec : A.fork(g.spec))], A.worked && ['Clear my digging', null, () => this.dialog('Remove everything you shovelled here?', h('p', {}, 'The snow goes back to how it was. Your spawn points stay.'), [['Keep it'], ['Remove', () => { A.clearWork(); }, 'danger']])], ['Weather', g.wx.text, () => this.dialog('Weather', this.weather(), [['Done']])], ['Learn to ride', null, () => this.open('learn')], ['Rider and board', null, () => this.open('rider')], ['Settings', null, () => this.open('settings')], ['Quit to menu', null, () => A.quit()]]), h('.facts', {}, L && fact('Region', L.region.split(',')[0]), g.run && fact('Event', g.run.name), fact('Height', metres(Math.round(g.T.height(at.x, at.z)))), L && fact('Below you', metres(Math.max(0, Math.round(g.T.height(at.x, at.z) - L.elev[1])))), g.spawns.length > 0 && fact('Spawn points', String(g.spawns.length)), A.scout.facts(fact))), h('.foot', {}, this.hint([['a', 'Select'], ['back', 'Resume']], true)));
   }
 }

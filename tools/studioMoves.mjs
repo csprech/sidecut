@@ -1,0 +1,26 @@
+// What the hands do for each move in studio.mjs, and the slope it is done on. ctl(I, R, s, m): I the sticks, R the rider, s seconds since the start, m a note pad of its own
+const cl = (x, a, b) => Math.max(a, Math.min(b, x)), D = Math.PI / 180;
+const turns = (amp, rate) => (I, R, s) => { I.lx = amp * Math.sin(s * rate); };
+export const GRAB = { nose: [0, 1], mute: [.7, .7], indy: [1, 0], crail: [.7, -.7], tailgrab: [0, -1], stalefish: [-.7, -.7], melon: [-1, 0], method: [-.7, .7], rocket: [0, 1, 1], japan: [.7, .7, 1], nuclear: [1, 0, 1], truck: [.7, -.7, 1], seatbelt: [0, -1, 1], roast: [-.7, -.7, 1], suitcase: [-1, 0, 1], taipan: [-.7, .7, 1] };
+const KICK = { t: 'kicker', x: 0, z: 0, r: 0, p: { h: 3.2, ang: 32, w: 6, gap: 16, land: 20 } };
+// off a big jump: spin and flip are how far the right stick is thrown, grab where it goes afterwards, bone what it does once the hand is on
+const jump = ({ spin = 0, flip = 0, grab, bone, off = .45, tuck = 0, v = 13.5 } = {}) => ({ deg: 18, features: [KICK], z: 60, v, wait: 'air', back: 34, ctl(I, R, s, m) {
+  const L = R.ter.features[0].d.lip(R.ter.features[0].p).v, t = (L + R.p.z) / Math.max(3, R.speed);
+  if (R.mode === 'ground' && !m.up) { I.rt = t < 1 && t > .16 ? 1 : 0; if (t < 1) { const k = t > .22 ? 1 : -1; I.rx = spin * k; I.ry = flip * k; } }
+  if (R.mode === 'air') { m.up = 1; if (R.airT < .1) { I.rx = -spin; I.ry = -flip; } else { I.rt = R.airT > .15 && R.tLand > .5 ? tuck : 0; if (grab && R.tLand > off) { const g = GRAB[grab]; I[g[2] ? 'alt' : 'grab'] = true; [I.rx, I.ry] = bone && R.grabAmt > .9 ? bone : g; } } } } });
+// onto a rail or a box: turn is how the left stick turns the board before it touches (+1 or -1), press the nose (+) or tail (-)
+const rail = ({ kind = 'rail', across = 0, press = 0, len = 14, out = 0, h = .5 } = {}) => ({ deg: 12, features: [{ t: kind, x: 0, z: 0, r: 0, p: { len, h0: h, h1: h, ramp: 0 } }], z: 60, v: 8.5, wait: 'rail', back: 26, ctl(I, R, s, m) {
+  if (!m.a) { const q = R.ter.features[0].rails[0].pts, a = q[0][2] > q[q.length - 1][2] ? q[0] : q[q.length - 1]; m.a = a; } const t = (R.p.z - m.a[2]) / Math.max(3, R.speed);
+  if (R.mode === 'ground' && !m.on) { I.rt = t < 1 && t > .40 ? 1 : 0; I.lx = cl(-R.p.x * .5 - R.v.x * .5, -.3, .3) * (t > 1 ? 1 : 0); }
+  if (R.mode === 'air' && !m.on && across) I.lx = across; if (R.mode === 'rail') { m.on = 1; const go = (R.rv > 0 ? R.rail.len - R.rs : R.rs) / Math.max(1, Math.abs(R.rv)); I.lx = across && Math.abs(R.ryw) < 1 && go > .35 ? across : cl(-R.bal * 1.2 - R.balV * .3, -.5, .5); if (press && R.railT > .15 && go > .2) I.ly = .85 * press; if (out) { I.rt = go < .7 && go > .12 ? .8 : 0; I.rx = go < .7 && go > .16 ? out : go <= .16 ? -out : 0; } } } });
+// skip: frames to leave out, for the soft snow begins some way down
+const flat = (o, ctl) => ({ deg: 14, features: [], z: 300, v: 12, ctl, ...o }), POW = { powder: 1, groom: null, deg: 24 };
+export const MOVES = {
+  ride: flat({}, () => {}), carve: flat({ deg: 17, v: 14 }, turns(.62, 1.9)), hard: flat({ deg: 19, v: 15 }, turns(.8, 1.9)), easy: flat({ v: 10 }, turns(.35, 2.2)), slash: flat({ deg: 17, v: 13 }, (I, R, s) => { I.lx = Math.sin(s * 2.4) > 0 ? 1 : -1; }), stop: flat({}, (I, R, s) => { I.lt = s > .8 ? 1 : 0; }),
+  powder: flat({ ...POW, v: 13, skip: 200 }, turns(.55, 1.6)), powhard: flat({ ...POW, v: 14, skip: 200 }, turns(.8, 1.7)), powride: flat({ ...POW, v: 12, skip: 200 }, () => {}), powslash: flat({ ...POW, v: 14, skip: 180 }, (I, R, s) => { I.lx = s % 3 < 1.5 ? (s % 1.5 < .9 ? 1 : 0) : (s % 1.5 < .9 ? -1 : 0); }),
+  ollie: flat({ v: 9 }, (I, R, s) => { I.rt = s > .3 && s < .85 ? 1 : 0; }), nollie: flat({ v: 9 }, (I, R, s) => { I.rt = s > .3 && s < .85 ? 1 : 0; I.ly = s > .3 && s < .9 ? .85 : 0; }), nosepress: flat({ v: 8 }, (I, R, s) => { I.ly = s > .4 && s < 2.4 ? .85 : 0; }), tailpress: flat({ v: 8 }, (I, R, s) => { I.ly = s > .4 && s < 2.4 ? -.85 : 0; }),
+  butter: flat({ v: 8 }, (I, R, s) => { I.rx = s < .4 ? 0 : s < .95 ? -.85 : s < 2.6 ? .85 : 0; I.ly = s > .8 && s < 2.8 ? .85 : 0; }), tbutter: flat({ v: 8 }, (I, R, s) => { I.rx = s < .4 ? 0 : s < .95 ? .85 : s < 2.6 ? -.85 : 0; I.ly = s > .8 && s < 2.8 ? -.85 : 0; }),
+  straight: jump(), fs5: jump({ spin: .75, grab: 'indy' }), fs3: jump({ spin: .45 }), bs5: jump({ spin: -.75, grab: 'melon' }), fs7: jump({ spin: 1, grab: 'indy' }), backflip: jump({ flip: .86, tuck: .8 }), frontflip: jump({ flip: -1, tuck: 1 }), cork: jump({ spin: .9, flip: .6, grab: 'indy', v: 14.5 }), rodeo: jump({ spin: -.6, flip: .9, grab: 'melon', v: 14.5 }),
+  ...Object.fromEntries(Object.keys(GRAB).map(k => [k, jump({ grab: k })])), indybone: jump({ grab: 'indy', bone: [0, 1] }), methodbone: jump({ grab: 'method', bone: [-.7, .7] }), mutebone: jump({ grab: 'mute', bone: [0, 1] }), stalebone: jump({ grab: 'stalefish', bone: [0, -1] }), tailbone: jump({ grab: 'tailgrab', bone: [0, 1] }), melonshift: jump({ grab: 'melon', bone: [-1, 0] }),
+  fifty: rail(), box: rail({ kind: 'box' }), board: rail({ across: 1 }), lip: rail({ across: -1 }), noseslide: rail({ across: 1, press: 1 }), tailslide: rail({ across: 1, press: -1 }), railnose: rail({ press: 1, kind: 'box' }), railtail: rail({ press: -1, kind: 'box' }), board270: rail({ across: 1, out: .8 }) };
+export { D };

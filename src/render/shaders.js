@@ -4,12 +4,15 @@ import * as THREE from 'three';
 import { PCSS } from './shadow.js'; import { BLOCKS, DRAWN } from '../blocks.js';
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
-const MAX_SPOTS = 10; // six plaza lights and up to four drop-in decks
+export const MAX_LAMPS = 8, MAX_SPOTS = 16; // street lamps at a time (lamps.js picks them), and room for them after the work lights and the lamps of up to four drop-ins
+export const MAX_BEAMS = 8; // how many of them throw shadows
 export const G = {
   uAt: { value: V2() }, // where the middle of the field lies on the mountain (T.ox, T.oz). Every place in every shader is in metres from the middle of the place, and pictures of the field are looked up less this
   uStreet: { value: V3() }, // avenue half-width, night, Orbit lights
   uSpotP: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
   uSpotC: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
+  uSpotD: { value: Array.from({ length: MAX_SPOTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // where a lamp is aimed (nothing: it shines all round), and 1 + the place of its shadow map (0: none)
+  uSpotM: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Matrix4()) }, uSpotT: { value: .005 }, // into the shadow map of a lamp, and how wide one point of that map is a metre away
   uSpotN: { value: 0 },
   uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(17, 16, 14) }, uTime: { value: 0 }, uCam: { value: V3() }, uPix: { value: .001 }, uWind: { value: V2(2, 0) }, uWindM: { value: null }, uGust: { value: V4() }, uGustT: { value: null }, uBlow: { value: 0 }, // the wind: see wind.js
   uSky: { value: null }, uSH: { value: Array.from({ length: 9 }, () => V3()) },
@@ -38,7 +41,14 @@ export const COMMON = AT + /* glsl */`
 #define PI 3.14159265
 #define sat(x) clamp(x, 0., 1.)
 #define MAX_SPOTS ${MAX_SPOTS}
-uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[MAX_SPOTS], uSpotC[MAX_SPOTS]; uniform float uTime, uCloud, uSpotN, uValleyY; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+#define MAX_BEAMS ${MAX_BEAMS}
+uniform vec3 uStreet, uSun, uSunCol, uCam, uFogTint, uSH[9], uUp; uniform vec4 uFog, uSpotP[MAX_SPOTS], uSpotC[MAX_SPOTS], uSpotD[MAX_SPOTS]; uniform float uTime, uCloud, uSpotN, uValleyY; uniform vec3 uCloudO; uniform vec2 uWindO; uniform vec4 uWx; // uWx: new snow, snow blowing along the ground, uneven fog, sunlight the fog has spread out
+// Light of lamp i at P, and the way L to it. A work light throws a wide beam forward: bright in the middle, soft at the rim, and hardly anything behind the housing.
+vec3 spotAt(int i, vec3 P, out vec3 L){
+  vec4 lp = uSpotP[i], ld = uSpotD[i]; L = lp.xyz - P; float d2 = dot(L, L), r2 = d2*lp.w; L *= inversesqrt(max(d2, .01)); if (r2 > 1.6) return vec3(0.);
+  float beam = dot(ld.xyz, ld.xyz) < .5 ? 1. : mix(.03, 1.2, smoothstep(.02, .82, -dot(L, ld.xyz)));
+  return uSpotC[i].rgb*beam*(1. - smoothstep(.08, 1.6, r2))/(2.2 + d2*.14);
+}
 // Only the nearest arch reaches the snow here. Its two feet are brightest.
 vec3 ringLight(vec3 P){
   float i = clamp(floor((940.-P.z)/82.+.5),0.,23.);
@@ -104,6 +114,16 @@ uniform highp sampler2DShadow uShadow; uniform mat4 uShM[4]; uniform int uShN; u
 uniform sampler2D uGI, uMidN; uniform float uGlint;
 float tap(vec3 s){ return texture(uShadow, s); }
 float ign(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uJit); }
+// How much of lamp i gets to P: the lamp's own shadow map, in the half of the atlas that the wide cascades leave free at night. The lens of a work light is a hand wide, so an edge is a little soft
+uniform mat4 uSpotM[MAX_BEAMS]; uniform float uSpotT;
+float beamShade(int i, vec3 P, vec3 N, vec3 L){
+  int k = int(uSpotD[i].w + .5) - 1; if (k < 0) return 1.;
+  float t = distance(P, uSpotP[i].xyz)*uSpotT; vec4 q = uSpotM[k]*vec4(P + N*t*1.9 + L*(.015 + t*.8), 1.); if (q.w <= 0.) return 1.;
+  vec3 s = q.xyz/q.w; if (any(greaterThan(abs(s.xy - .5), vec2(.485))) || s.z >= 1.) return 1.;
+  vec2 uv = (s.xy + vec2(float(k & 3), float(k >> 2)))*.25 + vec2(0., .5); float a = ign()*6.2831853, v = 0.;
+  for (int j = 0; j < 6; j++){ float r = sqrt((float(j) + .5)/6.)*uShRes*2.4, w = float(j)*2.3999632 + a; v += tap(vec3(uv + r*vec2(cos(w), sin(w)), s.z)); }
+  return v/6.;
+}
 #ifdef SOFT
 ${PCSS}
 #endif
@@ -192,19 +212,15 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 alb, float rough, vec3 f0, float ao, float
   if (uSpotN > .5) {
     for (int i = 0; i < MAX_SPOTS; i++) {
       if (float(i) >= uSpotN) break;
-      vec4 lp = uSpotP[i], lc = uSpotC[i];
-      vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
-      if (r2 > 1.6) continue;
-      L *= inversesqrt(max(d2, .01));
-      float att = (1. / (2.2 + d2 * .14)) * smoothstep(1.6, .08, r2);
-      float nl2 = dot(N, L), dl2 = sat((nl2 + wrap) / (1. + wrap)), l2 = sat(nl2);
+      vec3 L, E = spotAt(i, P, L); if (E.g < 1e-3) continue; float flood = uSpotC[i].w;
+      float nl2 = dot(N, L), dl2 = sat((nl2 + wrap) / (1. + wrap)), l2 = sat(nl2), sh = dl2 > 0. ? beamShade(i, P, N, L) : 0.;
       vec3 H2 = normalize(V + L); float nh2 = sat(dot(N, H2)), vh2 = sat(dot(V, H2));
       vec3 F2 = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - vh2, 5.);
       vec3 sp2 = F2 * D_ggx(nh2, max(a, .025)) * .25 / max((l2 * (1. - k) + k) * (nv * (1. - k) + k), .02);
-      // Diffuse bounce from lit snow reaches the underside and back of
-      // the rider even when the work light is in front of the board.
-      float bounce = .105 * (1. - .75 * sat(N.y)) * lc.w;
-      c += lc.rgb * att * (alb / PI * (dl2 + bounce) + sp2 * l2 * mix(.65, 1.35, lc.w));
+      // Lit snow all round sends light back: it reaches the underside and
+      // the back of the rider, and what stands in somebody's shadow.
+      float bounce = .16 * (1. - .75 * sat(N.y)) * mix(.4, 1., flood);
+      c += E * (alb / PI * (dl2 * sh + bounce) + sp2 * l2 * sh * mix(.65, 1.35, flood));
     }
   }
   vec3 R = reflect(-V, N); vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0)*pow(1. - nv, 5.);
@@ -228,13 +244,9 @@ vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float
   if (uSpotN > .5) {
     for (int i = 0; i < MAX_SPOTS; i++) {
       if (float(i) >= uSpotN) break;
-      vec4 lp = uSpotP[i], lc = uSpotC[i];
-      vec3 L = lp.xyz - P; float d2 = dot(L, L), r2 = d2 * lp.w;
-      if (r2 > 1.6) continue;
-      L *= inversesqrt(max(d2, .01));
-      float att = (1. / (2.2 + d2 * .14)) * smoothstep(1.6, .08, r2);
+      vec3 L, E = spotAt(i, P, L); if (E.g < 1e-3) continue; E *= beamShade(i, P, Nm, L);
       float nl2 = dot(N, L); vec3 H2 = normalize(V + L); float nh2 = sat(dot(N, H2)), fr2 = .02 + .98 * pow(1. - sat(dot(V, H2)), 5.);
-      c += lc.rgb * att * (alb / PI * sat((nl2 + .14) / 1.14) + fr2 * D_ggx(nh2, .30) * .28 * sat(nl2 * 4.)) * ao;
+      c += E * (alb / PI * sat((nl2 + .14) / 1.14) + fr2 * D_ggx(nh2, .30) * .28 * sat(nl2 * 4.)) * ao;
     }
   }
   c += amb*alb*ao; vec3 R = reflect(-V, N); c += skyLod(vec3(R.x, abs(R.y), R.z), 6.)*.05*pow(1. - sat(dot(N, V)), 4.)*ao*(uSpotN > .5 ? .25 : 1.); return c; }
@@ -347,7 +359,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){
 export const FRAG_HEAD = 'precision highp float; precision highp int;\n';
 // frames that are added up may each be sharper than one frame could be: textures are read a little finer
 const FINE = '#ifdef MIP\nvec4 fine(sampler2D s, vec2 u){ return texture(s, u, MIP); }\nvec4 fine(sampler2D s, vec2 u, float b){ return texture(s, u, b + (MIP)); }\n#undef texture2D\n#define texture2D fine\n#endif\n';
-export const lightUniforms = () => use('uStreet', 'uSpotP', 'uSpotC', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uValleyY', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
+export const lightUniforms = () => use('uStreet', 'uSpotP', 'uSpotC', 'uSpotD', 'uSpotM', 'uSpotT', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uFog', 'uValleyY', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uShadow', 'uShM', 'uShN', 'uShTexel', 'uShRes', 'uBlk', 'uShK', 'uShG', 'uJit', 'uLow', 'uUp', 'uGI', 'uMidN', 'uGlint');
 
 let DEF = { SHADOW_TAPS: 8, SNOW_MARCH: 0, SAMPLES: 4 }; const all = new Set();
 export function setDefines(d) { DEF = d; for (const m of all) { m.defines = { ...m.userData.own, ...DEF }; m.needsUpdate = true; } }

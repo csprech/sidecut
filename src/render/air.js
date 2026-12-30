@@ -40,7 +40,7 @@ export class Air {
       gl_FragColor = vec4(L2/64./(1. - min(f/64., vec3(.98))), 1.); }`, u);
     this.mMap = fsq(BASE + LOOK + UP + `uniform vec3 uSun; uniform float uAlt, uNight, uGain; void main(){ vec3 d = upDir(vUv); float r = Re + uAlt, L = far(r, d.y), mu = dot(d, uSun), g = .8 - .12*uDust, pR = .0596831*(1. + mu*mu), pM = .1193662*((1. - g*g)*(1. + mu*mu))/((2. + g*g)*pow(1. + g*g - 2.*g*mu, 1.5)), t = 0.; vec3 S = vec3(0.), T = vec3(1.);
       for (int i = 0; i < 32; i++){ float t1 = L*pow((float(i) + 1.)/32., 1.8), s = t1 - t; vec3 P = vec3(0., r, 0.) + d*(t + s*.4); t = t1; float R = length(P), h = max(0., R - Re), ms = dot(P/R, uSun); vec3 k = dens(h), e = ext(k), st = exp(-e*s), a = bR*k.x, m = toSun(h, ms)*(a*pR + bS*k.y*pM) + textureLod(uMs, (vec2(ms*.5 + .5, h/(Ra - Re))*31. + .5)/32., 0.).rgb*(a + bS*k.y); S += T*m*(1. - st)/max(e, vec3(1e-12)); T *= st; }
-      gl_FragColor = vec4(S*${SUN}.*uGain*mix(vec3(1.), vec3(.50, .92, 1.16), smoothstep(0., .08, -uSun.y)) + uNight*vec3(.004, .007, .016)*(.5 + .5*(1. - d.y)), 1.); }`, u);
+      gl_FragColor = vec4(S*${SUN}.*uGain*mix(vec3(1.), vec3(.50, .92, 1.16), smoothstep(0., .08, -uSun.y)) + uNight*vec3(.004, .007, .016)*(1. - .5*d.y + 1.6*pow(1. - d.y, 7.)) /* moonlight in the thick air over the horizon */, 1.); }`, u);
   }
   draw() { pass(this.r, this.mTr, this.tr); pass(this.r, this.mMs, this.ms); pass(this.r, this.mMap, this.map); }
 }

@@ -12,7 +12,7 @@ const V = () => new THREE.Vector3(), R = 24, NEAR = 50, FAR = 90;
 export class Snowfall {
   constructor(engine, uDepth, uNF) {
     this.e = engine; this.off = V(); this.vel = V(); this.air = V(); this.cv = V(); this.last = V(); this.n = 0; this.max = 0; this.roofAt = V().set(1e9, 0, 0); this.age = 1e9; this.shut = 1 / 120;
-    const u = this.u = { uDepth, uNF, uRes: { value: new THREE.Vector2() }, uOff: { value: this.off }, uVel: { value: this.vel }, uFwd: { value: V() }, uGale: { value: 0 }, uShut: { value: 1 / 120 }, uBig: { value: 1 }, uRoof: { value: null }, uRoofM: { value: new THREE.Matrix4() }, uRoofD: { value: 0 }, ...use('uStreet', 'uSpotP', 'uSpotC', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uUp', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uWind', 'uWindM', 'uGust', 'uGustT') };
+    const u = this.u = { uDepth, uNF, uRes: { value: new THREE.Vector2() }, uOff: { value: this.off }, uVel: { value: this.vel }, uFwd: { value: V() }, uGale: { value: 0 }, uShut: { value: 1 / 120 }, uBig: { value: 1 }, uRoof: { value: null }, uRoofM: { value: new THREE.Matrix4() }, uRoofD: { value: 0 }, ...use('uStreet', 'uSpotP', 'uSpotC', 'uSpotD', 'uSpotN', 'uSun', 'uSunCol', 'uCam', 'uFogTint', 'uSH', 'uUp', 'uFog', 'uTime', 'uCloud', 'uCloudO', 'uWindO', 'uWx', 'uSky', 'uNoise', 'uWind', 'uWindM', 'uGust', 'uGustT') };
     this.mat = material({ light: false, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u,
       vert: `attribute vec4 iO; uniform vec2 uWind; ${COMMON}${CLOUDSHADE}${WIND} uniform vec3 uOff, uVel, uFwd; uniform vec2 uRes; uniform float uGale, uShut, uBig, uRoofD; uniform highp sampler2D uRoof; uniform mat4 uRoofM; varying vec2 q; varying vec3 vC; varying vec4 vS;
       void main(){ gl_Position = vec4(2., 2., 2., 1.); q = position.xy; vC = vec3(0.); vS = vec4(1., 1., 0., 1.); float k = fract(iO.w*37.), S = k < .20 ? 5. : k < .60 ? 14. : 40., h = fract(iO.w*911.), h2 = fract(iO.w*5471.); vec3 X = iO.xyz*S, C = uCam + uFwd*S*.30;
@@ -30,9 +30,7 @@ export class Snowfall {
           col *= .16;
           for (int i = 0; i < MAX_SPOTS; i++) {
             if (float(i) >= uSpotN) break;
-            vec4 lp = uSpotP[i], lc = uSpotC[i];
-            vec3 L = lp.xyz - w; float d2 = dot(L, L), r2 = d2 * lp.w;
-            if (r2 < 1.5) col += lc.rgb * (.14 / (2.2 + d2 * .14)) * smoothstep(1.5, .08, r2);
+            vec3 L, E = spotAt(i, w, L); col += E*(.10 + .55*pow(max(dot(v/d, L), 0.), 5.)); // a flake between you and the lamp flares up
           }
         } else if (uStreet.y > .5) {
           col += vec3(.115,.15,.22);
