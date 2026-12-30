@@ -17,7 +17,7 @@ void main(){ vec3 V = normalize(uCam - vP), Ns = normalize(vN);
   // Blend chiseled cleavage facets into boulder normals so talus reads as fractured alpine stone rather than smooth blobs
   vec3 Gf = cross(dFdx(vP), dFdy(vP)); float ga = length(Gf);
   if (ga > 1e-12){ Gf /= ga; if (dot(Gf, V) < 0.) Gf = -Gf; } else Gf = Ns;
-  vec3 N = normalize(mix(Ns, Gf, vKind > .5 ? .38 : .25));
+  vec3 N = normalize(mix(Ns, Gf, vKind > .5 ? .52 : .38));
   if (N.y < -.15) N = normalize(vec3(N.x, -.15, N.z));
   float d = distance(uCam, vP), sv = sunVis(vP, N);
   // Crisp snow-apron seating: steep boulder flanks get dark contact contrast while flat upper shelves catch bright sky & snow caps

@@ -74,6 +74,12 @@ function sized(k, w, l, fine) {
   const p = KIT.parts[k], [w0, l0] = USUAL[k], o = new Float32Array(p.n0 * 3), add = (a, t) => { if (t > .002) { const s = p.shape(a); for (let i = 0; i < o.length; i++) o[i] += s[i] * t; } }; w = clamp(w); l = clamp(l); add('slim', (w0 - w) / w0); add('wide', (w - w0) / (1 - w0)); add('short', (l0 - l) / l0); add('long', (l - l0) / (1 - l0));
   const d = fine ? p.spread(o) : o, b = p.shape('base'); for (let i = 0; i < d.length; i++) d[i] += b[i]; return d;
 }
+// The net is too wide for the sharp back of a fold in stiff cloth. Lean every normal away from the average round it, and put a little shade in the valleys: how far a point lies under that average. Worked out on the coarse net, once per outfit.
+function crisp(p, P, D, N, m, k) {
+  const n0 = p.n0, A = new Float32Array(n0 * 6), o = new Float32Array(n0 * 4), out = new Float32Array(m * 3), shade = new Float32Array(m), at = (i, c) => P[i * 3 + c] + (D ? D[i * 3 + c] : 0); for (let i = 0; i < n0; i++) for (let c = 0; c < 3; c++) { A[i * 6 + c] = N[i * 3 + c]; A[i * 6 + 3 + c] = at(i, c); } p.even(A, p.quads0, 6, 3);
+  for (let i = 0; i < n0; i++) { let h = 0; for (let c = 0; c < 3; c++) { o[i * 4 + c] = (N[i * 3 + c] - A[i * 6 + c]) * k; h += (at(i, c) - A[i * 6 + 3 + c]) * N[i * 3 + c]; } o[i * 4 + 3] = 1 + clamp(h / .005, -1, .3) * .28; } const f = m > n0 ? p.spread(o, 4) : o;
+  for (let i = 0; i < m; i++) { let l = 0; for (let c = 0; c < 3; c++) { const v = out[i * 3 + c] = N[i * 3 + c] + f[i * 4 + c]; l += v * v; } l = 1 / (Math.sqrt(l) || 1); for (let c = 0; c < 3; c++) out[i * 3 + c] *= l; shade[i] = f[i * 4 + 3]; } return [out, shade];
+}
 const lin = h => { const c = new THREE.Color(h); return V(c.r, c.g, c.b); };
 
 function wordmark() { // the game's own name, for the helmet, jacket, goggle strap and base
@@ -103,6 +109,10 @@ function bibPiece(p, fine) {
   for (let i = 0; i < Q.length; i += 4) { const q = Q.subarray(i, i + 4); if (!q.every(in_)) continue; for (const j of q) { let k = to.get(j); if (k === undefined) { to.set(j, k = from.length); from.push(j); } quads.push(k); } }
   const low = []; for (let i = 0; i < p.quads0.length; i += 4) { const q = Array.from(p.quads0.subarray(i, i + 4), j => to.get(j)); if (!q.includes(undefined)) low.push(...q); } // what shadows and riders far away are drawn from
   return { n: from.length, n0: from.length, from, quads: new Uint16Array(quads), quads0: new Uint16Array(low) };
+}
+// A hood that is down lies on the lid of the pack, instead of inside it: what would hang behind the lid is gathered on top of it.
+function hoodOver({ P, D }, dy) {
+  const lid = 1.522 + dy; for (let i = 0; i < P.length; i += 3) { const t = smooth(-.085, -.125, P[i + 2]) * smooth(.165, .13, Math.abs(P[i])); if (!t) continue; const low = Math.max(0, lid - P[i + 1]); P[i + 1] += t * low * .84; for (const d of D) { d[i] *= 1 - t; d[i + 1] *= 1 - t; d[i + 2] *= 1 - t; } }
 }
 const loosened = (B, d) => { const P = new Float32Array(B); for (let i = 0; i < P.length; i += 3) { const x = P[i], z = P[i + 2] - .005, r = Math.hypot(x, z) || 1; P[i] += x / r * d; P[i + 2] += z / r * d; } return P; }; // the neck warmer sits outside the collar, and inside a hood that is up
 export class RiderMesh {
@@ -186,12 +196,10 @@ export class RiderMesh {
     const ride = (k, base, soft) => { const p = K[k], n = cnt(p), P = new Float32Array(base.subarray(0, n * 3)), D = JK.map(() => new Float32Array(n * 3)), m = [0, 0, 0]; if (soft < 1) for (let i = 0; i < p.n; i++) for (let c = 0; c < 3; c++) m[c] += (jp[p.near[i] * 3 + c] - jb[p.near[i] * 3 + c]) / p.n; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { const j = p.near[i] * 3 + c, o = i * 3 + c; P[o] += soft < 1 ? m[c] : jp[j] - jb[j]; for (let q = 0; q < 3; q++) D[q][o] = jd[q][j] * soft; } if (k === 'straps') { for (let i = 0; i < P.length; i++) P[i] -= base[i]; for (const a of [P, ...D]) p.even(a, net(p), 3, 8); for (let i = 0; i < P.length; i++) P[i] += base[i]; const J = K.jacket, B = J.nb ||= faced(jb, null, J, KIT.poses.ride, J.n0, J.quads0), on = new Float32Array(J.n0), dot = (u, i, v, j, N) => (u[i] - v[j]) * N[j] + (u[i + 1] - v[j + 1]) * N[j + 1] + (u[i + 2] - v[j + 2]) * N[j + 2]; for (let i = 0; i < n; i++) on[p.near[i]] = 1; J.even(on, J.quads0, 1, 4);
       JK.forEach((q, z) => { const N = look(jp, jd[z], J, KIT.poses[q], cnt(J), net(J)), up = new Float32Array(J.n0), d = D[z], g = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const o = i * 3, j = p.near[i] * 3, s = clamp(dot(base, o, jb, j, B), .002, .02), t = (P[o] - jp[j]) * N[j] + (P[o + 1] - jp[j + 1]) * N[j + 1] + (P[o + 2] - jp[j + 2]) * N[j + 2] + dot(d, o, jd[z], j, N); up[j / 3] = Math.max(up[j / 3], Math.min(s - t, .03)); } J.even(up, J.quads0, 1, 4); for (let i = 0; i < n; i++) { const j = p.near[i], u = up[j] / Math.max(on[j], .05); for (let c = 0; c < 3; c++) g[i * 3 + c] = N[j * 3 + c] * u; } p.even(g, net(p), 3, 8); for (let i = 0; i < g.length; i++) d[i] += g[i]; }); } /* webbing does not follow every crease under it, and stays on top */ return { P, D, poses: JK }; };
     yield; if (w.pack) for (let i = 0; i < 3; i++) { look(jp, jd[i], K.jacket, KIT.poses[JK[i]], cnt(K.jacket), net(K.jacket)); yield; }
-    if (w.head === 2 || !w.pack) {
-      const hood = ride('hood', K.hood.shape(w.head === 2 ? 'up' : 'base'), 1);
-      list.push(['hood', 13, w.head === 2 ? raiseHood(K.hood, hood) : hood]);
-    }
+    const hood = ride('hood', K.hood.shape(w.head === 2 ? 'up' : 'base'), 1); list.push(['hood', 13, w.head === 2 ? raiseHood(K.hood, hood) : hood]);
     if (w.pack) {
       const bag = ride('bag', K.bag.shape('base'), 0), straps = ride('straps', K.straps.shape('base'), 1);
+      if (w.head !== 2) hoodOver(hood, bag.P[1] - K.bag.shape('base')[1]);
       list.push(['bag', 10, bag], ['straps', 10, straps], ['pulls', 10, fitPack(K, bag, straps)]);
     }
     if (w.clip === 3) list.push(['bib', 9, { piece: bibPiece(K.jacket, fine) }]);
@@ -205,8 +213,9 @@ export class RiderMesh {
       }
       const p = s.piece || K[k], m = cnt(p), P = s.P || p.shape('base'), Q = net(p), L = p.keys.L !== undefined ? p.shape('L') : p.shape('base'), own = p.nor && !s.D && !s.P, N = own ? p.nor : s.D ? look(P, null, p, KIT.poses.ride, m, Q) : normals(P, Q, id === 11), nk = own ? 1 : 32767, bare = id === 1 && hem > hem0 + .01, sky = (i, c) => { const a = (s.ao || p.ao)[c * p.n + i]; if (id === 0 && held) return a * (.62 + .38 * held[i]); // shade under the webbing and pack
         if (!bare) return a; const y = P[i * 3 + 1], x = P[i * 3], open = 222 - 130 * Math.max(0, -N[i * 3] * Math.sign(x)); return Math.max(a, lerp(a, open, smooth(hem + .01, hem - .05, y) * smooth(hem0 - .18, hem0 - .06, y))); } /* the shade was worked out under a jacket of the usual length */, draped = k === 'jacket' || k === 'pants'; pos.set(P.subarray(0, m * 3), o * 3); L0.set(L.subarray(0, m * 3), o * 3); wi.set(p.wi.subarray(0, m * 4), o * 4); ww.set(p.ww.subarray(0, m * 4), o * 4);
-      for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) normal[a + c] = N[i * 3 + c] * nk; ms[a] = id; ms[a + 1] = p.mat ? p.mat[i] : 0; ms[a + 2] = sky(i, k === 'hood' && w.head === 2 ? 1 : 0); }
-      if (s.D) for (const [j, D] of s.D.entries()) { yield; const M = look(P, D, p, KIT.poses[s.poses[j]], m, Q); for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) { d[j][a + c] = clamp(D[i * 3 + c], -.33, .33) * S; nn[j][a + c] = M[i * 3 + c] * 32767; } d[j][a + 3] = (draped ? sky(i, j + 1) : ms[a + 2]) / 255 * 32767; } }
+      const folds = draped && p.quads0, [NC, dip] = folds ? crisp(p, P, null, N, m, .55) : [N];
+      for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) normal[a + c] = NC[i * 3 + c] * nk; ms[a] = id; ms[a + 1] = p.mat ? p.mat[i] : 0; ms[a + 2] = Math.min(255, sky(i, k === 'hood' && w.head === 2 ? 1 : 0) * (dip ? dip[i] : 1)); }
+      if (s.D) for (const [j, D] of s.D.entries()) { yield; let M = look(P, D, p, KIT.poses[s.poses[j]], m, Q), dip = null; if (folds) [M, dip] = crisp(p, P, D, M, m, .55); for (let i = 0; i < m; i++) { const a = (o + i) * 4; for (let c = 0; c < 3; c++) { d[j][a + c] = clamp(D[i * 3 + c], -.33, .33) * S; nn[j][a + c] = M[i * 3 + c] * 32767; } d[j][a + 3] = Math.min(255, draped ? sky(i, j + 1) * (dip ? dip[i] : 1) : ms[a + 2]) / 255 * 32767; } }
       yield;
       if (id === 14) for (let i = 0; i < m; i++) { const a = (o + i) * 4; ms[a + 3] = p.grip[i]; for (let j = 0; j < 3; j++) cl[a + j] = Math.round(32767 * p.pivot[i * 4 + j]); }
       if (id === 10) {
@@ -219,7 +228,7 @@ export class RiderMesh {
       if (id === 0 || id === 1 || id === 13) { // where it sits on the net of loose cloth, and how much room it has there
         const wide = id === 1 ? w.pw : w.jw, gap = new Float32Array(m), mix = new Float32Array(m), C = new Float32Array(m * 4), W = new Float32Array(m * 4); for (let i = 0; i < m; i++) {
           const a = (o + i) * 4, x0 = L[i * 3], y0 = L[i * 3 + 1], z0 = L[i * 3 + 2]; let u, v, t = 0; if (id === 1) { u = spot('legL', x0, y0, z0); v = spot('legR', x0, y0, z0); t = smooth(.03, -.03, x0); } else if (id === 13) u = v = spot('hood', x0, y0, z0); else { let arm = 0; for (let c = 0; c < 4; c++) arm += ARM[p.wi[i * 4 + c]] * p.ww[i * 4 + c] / 255; u = spot('torso', x0, y0, z0); v = spot(x0 > 0 ? 'armL' : 'armR', x0, y0, z0); t = smooth(.25, .75, arm); }
-          C[i * 4] = u[0]; C[i * 4 + 1] = u[1]; C[i * 4 + 2] = v[0]; C[i * 4 + 3] = v[1]; mix[i] = t; let g = p.gap ? p.gap[i] / 255 * .15 * lerp(.45, 1.15, wide) : 0; if (id === 0) { g *= smooth(1.50, 1.41, y0); if (held) g *= held[i]; } if (id === 13) g = w.head === 2 ? .012 : .036 * smooth(.02, .12, y0 - 1.50); if (id === 1) g *= smooth(1., .86, y0); gap[i] = clamp(g - .006, 0, .149); for (let c = 0; c < 4; c++) { cl[a + c] = C[i * 4 + c] * 32767; W[i * 4 + c] = p.ww[i * 4 + c] / 255; } nn[0][a + 3] = gap[i] / .15 * 32767; nn[1][a + 3] = t * 32767;
+          C[i * 4] = u[0]; C[i * 4 + 1] = u[1]; C[i * 4 + 2] = v[0]; C[i * 4 + 3] = v[1]; mix[i] = t; let g = p.gap ? p.gap[i] / 255 * .15 * lerp(.45, 1.15, wide) : 0; if (id === 0) { g *= smooth(1.50, 1.41, y0); if (held) g *= held[i]; } if (id === 13) g = w.head === 2 ? .012 : (w.pack ? .014 : .036) * smooth(.02, .12, y0 - 1.50); if (id === 1) g *= smooth(1., .86, y0); gap[i] = clamp(g - .006, 0, .149); for (let c = 0; c < 4; c++) { cl[a + c] = C[i * 4 + c] * 32767; W[i * 4 + c] = p.ww[i * 4 + c] / 255; } nn[0][a + 3] = gap[i] / .15 * 32767; nn[1][a + 3] = t * 32767;
         } yield; dress.push({ P, NN: N, gap, cl: C, mix, wi: p.wi, ww: W, from: 0, to: m });
         if (id === 1) { const H = []; for (const [j, q] of ['ride', ...PK].entries()) { yield; const M = KIT.poses[q], A = posed(P, j ? s.D[j - 1] : null, p, M, m)[0]; H.push(...['thighL', 'thighR'].map((b, leg) => { const B = BI[b], T = M.slice(B * 12, B * 12 + 12), at = new Float32Array(m * 3), w = new Float32Array(m); for (let i = 0; i < m; i++) { const x = A[i * 3] - T[3], y = A[i * 3 + 1] - T[7], z = A[i * 3 + 2] - T[11]; for (let c = 0; c < 3; c++) at[i * 3 + c] = T[c] * x + T[c + 4] * y + T[c + 8] * z; for (let c = 0; c < 4; c++) if (p.wi[i * 4 + c] === B) w[i] += W[i * 4 + c]; } return { leg, pose: j, at, w }; })); } yield; this.cloth.hulls(H); }
       }

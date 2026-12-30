@@ -70,14 +70,15 @@ void main(){ vec2 O, A, p; float c, t; p = wideP(vUv, O, A, c, t); ivec2 q = ive
   float nearCrev = max(m.z, max(max(crevAt(q + ivec2(1, 0)), crevAt(q - ivec2(1, 0))), max(crevAt(q + ivec2(0, 1)), crevAt(q - ivec2(0, 1)))));
   // too steep for snow. Convex ribs & arêtes strip cleanly; concave couloirs & gullies trap deeper wind-loaded snow
   float thr = mix(1.04, .80, smoothstep(8., 110., res)) + uHold;
-  float ribBias = (m.x*.34 + curv*.38*smoothstep(.26, .72, sl))*(1. - glac*.85) + smoothstep(.08, .65, m.x)*.08*(1. - glac) - smoothstep(.08, .65, -m.x)*.14 - smoothstep(.06, .45, -curv)*.18;
-  float st = sl + ribBias + m.y*.38*(1. - glac) + n*.26 + n2*.32 + n3*.18 + cov.g*.22 - cov.b*.34 + dot(g, -uSouth)*.10, rk = clamp(.5 + (st - thr)*.84, 0., 1.)*(1. - cov.a)*(1. - smoothstep(.04, .32, nearCrev));
+  float ribBias = (m.x*.46 + curv*.46*smoothstep(.26, .72, sl))*(1. - glac*.85) + smoothstep(.08, .65, m.x)*.08*(1. - glac) - smoothstep(.08, .65, -m.x)*.14 - smoothstep(.06, .45, -curv)*.18;
+  float st = sl + ribBias + m.y*.38*(1. - glac) + n*.26 + n2*.32 + n3*.18 + cov.g*.28 - cov.b*.34 + dot(g, -uSouth)*.10, rk = clamp(.5 + (st - thr)*1.15, 0., 1.)*(1. - cov.a)*(1. - smoothstep(.04, .32, nearCrev));
   if (uBelt > .5){ float e = max(abs(p.x) - 512., abs(p.y) - 1024.); if (e < 380.) rk = mix(smoothstep(.30, .06, textureLod(uSkirt, p/vec2(1792., 2816.) + .5, 0.).g + n3*.12)*(1. - cov.a), rk, smoothstep(300., 380., e)); } // beside the field the depth of the snow is known
-  // woods: organic treeline following ridges/ribs, cleared cleanly in steep concave avalanche gullies and alpine meadows
-  float wd = cov.r, k = wd + (n*.35 + n2*.72 + n3*.90 + (m.x*.62 + curv*.30)*smoothstep(.26, .58, sl))*(.18 + 2.6*wd*(1. - wd))*step(.02, wd) - smoothstep(.12, .75, -m.x)*smoothstep(.42, .76, sl)*.65 - smoothstep(.08, .40, -curv)*smoothstep(.36, .72, sl)*.42; wd = clamp(k, 0., 1.)*smoothstep(1.35, .95, sl);
+  // woods: stands of different age and thickness with glades and old cuttings between them, thicker on the ribs, swept clean in the gullies avalanches run down: in some valleys many, in the next hardly one, or the hill turns into a zebra. The noises are turned against each other and their spans have no common measure, so that nothing comes round again within sight
+  vec2 r1 = mat2(.80, .60, -.60, .80)*p, r2 = mat2(.34, -.94, .94, .34)*p; float s1 = ns(r1*.00071 + .11), s2 = ns(r2*.00163 + .37), s3 = ns(r1*.0047 + .23), s4 = ns(r2*.0121 + .51), stand = s1*.80 + s2*.95 + s3*.70, wd = cov.r;
+  float k = wd + (stand + s4*.55 + (m.x*.62 + curv*.30)*smoothstep(.20, .52, sl))*(.16 + 2.5*wd*(1. - wd))*step(.02, wd) - smoothstep(.17, .36, -stand - s4*.35)*.62*wd - (smoothstep(.10, .60, -m.x)*smoothstep(.30, .62, sl)*.72 + smoothstep(.08, .40, -curv)*smoothstep(.32, .66, sl)*.45)*smoothstep(-.06, .26, s2 + s1*.6); wd = clamp(k, 0., 1.)*smoothstep(1.35, .95, sl);
   // glaciers, broken where they pour over a step
   float ice = cov.b*smoothstep(1.05, .6, sl), wat = cov.a;
-  gl_FragColor = vec4(rk, wd, .5 + .5*ice - .5*wat, clamp(mix(.5 + m.x*.28 + curv*.20 + n2*.38 + n3*.30, .55 + n2*.3, ice)*(1. - m.z), 0., 1.)); }`;
+  gl_FragColor = vec4(rk, wd, .5 + .5*ice - .5*wat, clamp(mix(.5 + m.x*.28 + curv*.20 + mix(n2*.38 + n3*.30, s2*.75 + s3*.45 - s1*.35, min(wd*1.6, 1.)), .55 + n2*.3, ice)*(1. - m.z), 0., 1.)); }`;
 
 // 4. sun and shade, thrown by everything between here and the horizon, woods with their height
 const SUN = WIDE + BACK + /* glsl */`uniform highp sampler2D uH; uniform vec3 uSun; uniform float uCell, uTop; float H(vec2 p){ vec2 a = textureLod(uH, wideUV(p), 0.).rg; return a.r + a.g; }
@@ -116,11 +117,11 @@ vec3 wideLit(Wide w, vec3 P, vec3 V, float d, vec3 fir){
   vec3 Ns = normalize(N0 + tU*snG.x + tV*snG.y);
   float nl0 = dot(N0, uSun), nlS = dot(Ns, uSun), nv0 = max(dot(N0, V), .1), nvS = max(dot(Ns, V), .08);
   float term = smoothstep(-.12, .16, nl0);
-  // woods: organic feathery treeline & snow-clearing edge (ridges hold trees, concave pockets hold snow)
-  float wd = 0.;
+  // woods: organic feathery treeline & snow-clearing edge (ridges hold trees, concave pockets hold snow). Single crowns show only while one is wider than a pixel or two (single: 1). Drawn further off than that they were trees a hundred metres wide, an even speckle over every hill
+  float wd = 0., single = smoothstep(6.5, 1.6, px), grain = .16 + .84*single;
   if (w.wood > .02){
     float edge = .12 + 2.5*w.wood*(1. - w.wood);
-    float wMask = sat(w.wood*1.05 + (n4.x*.78 + n4.w*.46 + (n4.y - n4.z)*.28 + (w.tone - .5)*.32)*edge);
+    float wMask = sat(w.wood*1.05 + (n4.x*.80 + n4.w*.46*grain + (n4.y - n4.z)*.28*grain + (w.tone - .5)*.32)*edge);
     wd = 1. - pow(1. - min(wMask*wMask*(3. - 2.*wMask), .98), min(.64/nv0, 4.));
   }
   // Light in the shade: open azure sky (shAmb) + restrained cool-tinted sunlit-snow bounce from surrounding ridges
@@ -162,14 +163,14 @@ vec3 wideLit(Wide w, vec3 P, vec3 V, float d, vec3 fir){
     }
     float rk = smoothstep(.46, .55, w.rock*1.06 + n4.x*.62 + r2.x*.44 + bed*bedW*1.15 + (w.tone - .5)*.22 - uWx.x*.18);
     if (rk > .005){
-      vec2 rkG = (n4.yz*2.4 + r2.yz*3.4 + vec2(r2.x*.35, bed*bedW*.95))*mix(.55, 1., smoothstep(45000., 3500., d));
+      vec2 rkG = (n4.yz*1.7 + r2.yz*3.0 + vec2(r2.x*.55, bed*bedW*1.25))*mix(.55, 1., smoothstep(45000., 3500., d));
       vec3 Nr = normalize(N0 + tU*rkG.x + tV*rkG.y);
-      float nlR = dot(Nr, uSun), crevAO = sat(.62 + r2.x*1.1 + n4.x*.65 + bed*bedW*.65 + (w.tone - .5)*.55);
-      vec3 st = mix(uStone2, uStone, sat(.48 + n4.x*1.1 + r2.x*.85 + bed*.75 + (w.tone - .5)*1.1));
+      float nlR = dot(Nr, uSun), crevAO = sat(.60 + r2.x*1.2 + n4.x*.60 + bed*bedW*.75 + (w.tone - .5)*1.05);
+      vec3 st = mix(uStone2, uStone, sat(.44 + n4.x*1.1 + r2.x*.95 + bed*.75 + (w.tone - .5)*1.3));
       st *= mix(vec3(.92, .96, 1.04), vec3(1.08, 1.01, .92), sat(.5 + n4.x*.9 + r2.x*.7));
       vec3 ambR = shAmb(Nr)*skyOpen*mix(.58, 1., crevAO) + land*((.5 - .5*Nr.y)*.65 + (1. - skyOpen)*.55)*mix(.65, 1., crevAO);
       float back = 1. + .22*sat(dot(V, uSun));
-      vec3 rkC = st*(sun*sat((nlR + .06)/1.06)*smoothstep(-.16, .14, nl0)*back*mix(.45, 1.15, crevAO) + ambR);
+      vec3 rkC = st*(sun*sat((nlR + .06)/1.06)*smoothstep(-.16, .14, nl0)*back*mix(.30, 1.15, crevAO) + ambR);
       // Faint wind-blown snow dusting clinging to gentler rock ledges
       float dust = smoothstep(.56, .84, Nr.y + bed*bedW*.35 + r2.x*.25)*smoothstep(.15, .55, 1. - w.rock + uWx.x*.4)*.38;
       if (dust > .01) rkC = mix(rkC, snAlb*(sun*sat((nlR + .09)/1.09)*term + ambS), dust);
@@ -178,9 +179,8 @@ vec3 wideLit(Wide w, vec3 P, vec3 V, float d, vec3 fir){
   }
   if (wd > .01){ // distant conifer canopy: deep blue-green under-canopy gaps, sunlit frosted crowns, & forward-scatter rim glow matching farWoods cards
     float e = px*1.3; vec2 s = normalize(uSun.xz + 1e-4)*e;
-    float gCrown = fitA(q + s, qx, qy, l), low = smoothstep(uClime.x, uClime.x - 520., P.y);
-    float cr = (n4.w - gCrown)*smoothstep(32000., 4500., d);
-    float crownTop = smoothstep(-.18, .26, n4.w), gapAO = mix(.48, 1.12, crownTop);
+    float low = smoothstep(uClime.x, uClime.x - 520., P.y), cr = single > .01 ? (n4.w - fitA(q + s, qx, qy, l))*single : 0.;
+    float crownTop = mix(.26, smoothstep(-.18, .26, n4.w), grain), gapAO = mix(.48, 1.12, crownTop);
     vec3 baseFir = fir*mix(vec3(1.), vec3(.28, .36, .28), low);
     vec3 f = mix(baseFir*vec3(.76, .88, .92), baseFir*mix(vec3(1.16, 1.18, 1.20), vec3(1.06, 1.08, 1.02), low), crownTop)*(.72 + .52*w.tone + n4.x*.75);
     float fwdT = pow(sat(dot(-V, uSun)), 4.)*sat(1. - nl0)*(.45 + .55*crownTop);
@@ -239,7 +239,7 @@ export class Wide {
   hAt(x, z) { const T = this.T, R = T.spec?.base.type === 'real' && T.ring, c = Math.max(Math.abs(x), Math.abs(z)); if (!R || c < 3900) return c < 32600 ? T.wide(x + T.ox, z + T.oz) : T.farAt(clamp(x, -32600, 32600) + T.ox, clamp(z, -32600, 32600) + T.oz); const s = z >= c ? 0 : x >= c ? 1 : z <= -c ? 2 : 3, t = [x, -z, -x, z][s] / c, i = Math.min(R.NU - 1, Math.floor((s + t * .5 + .5) / 4 * R.NU)), j = Math.min(R.NV - 1, Math.max(0, Math.floor(Math.log(c / R.C0) / Math.log(R.C1 / R.C0) * R.NV))); return R.h[j * R.NU + i]; }
   // the patches in view, furthest first. Where two of them meet a line of sight runs away from the side the viewer stands on, so in one ring those on the other side come first
   update(frustum, eye) {
-    if (!this.T || !this.n) return; const [nu, nv, k] = this.uNet.value.toArray(), S = 32; if (!this.boxes) { this.boxes = []; for (let j = nv - S; j >= 0; j -= S) for (let i = 0; i < nu; i += S) { const b = new THREE.Box3(), v = new THREE.Vector3(), pad = 40 + IN * Math.exp(j * k) * .03; for (let a = 0; a <= S; a += 4) for (let e = 0; e <= S; e += 4) { const c = IN * Math.exp(Math.min(j + e, nv) * k), q = (i + a) / nu * 4 % 4, s = Math.floor(q), t = (q - s) * 2 - 1, [x, z] = [[t * c, c], [c, -t * c], [-t * c, -c], [-c, t * c]][s], h = this.hAt(x, z), g = j + e >= nv ? 2.2 : 1, f = Math.max(Math.hypot(x, z) * g - 30000, 0) ** 2 / 1.486e7; b.expandByPoint(v.set(x * g, h - f, z * g)); if (g > 1) b.expandByPoint(v.set(x * g, h * .4 - f, z * g)); } b.min.y -= pad; b.max.y += pad; this.boxes.push({ i, j, b, a: Math.atan2(b.min.z + b.max.z, b.min.x + b.max.x), k: 0 }); } }
+    if (!this.T || !this.n) return; const U = this.uNet.value, nu = U.x, nv = U.y, k = U.z, S = 32; if (!this.boxes) { this.boxes = []; for (let j = nv - S; j >= 0; j -= S) for (let i = 0; i < nu; i += S) { const b = new THREE.Box3(), v = new THREE.Vector3(), pad = 40 + IN * Math.exp(j * k) * .03; for (let a = 0; a <= S; a += 4) for (let e = 0; e <= S; e += 4) { const c = IN * Math.exp(Math.min(j + e, nv) * k), q = (i + a) / nu * 4 % 4, s = Math.floor(q), t = (q - s) * 2 - 1, [x, z] = [[t * c, c], [c, -t * c], [-t * c, -c], [-c, t * c]][s], h = this.hAt(x, z), g = j + e >= nv ? 2.2 : 1, f = Math.max(Math.hypot(x, z) * g - 30000, 0) ** 2 / 1.486e7; b.expandByPoint(v.set(x * g, h - f, z * g)); if (g > 1) b.expandByPoint(v.set(x * g, h * .4 - f, z * g)); } b.min.y -= pad; b.max.y += pad; this.boxes.push({ i, j, b, a: Math.atan2(b.min.z + b.max.z, b.min.x + b.max.x), k: 0 }); } }
     const a = this.at.array, P = frustum.planes, v = this.v ||= new THREE.Vector3(), see = this.see ||= [], X = this.T.ox, Z = this.T.oz, me = Math.atan2(eye.z - Z, eye.x - X); let n = 0; for (const p of this.boxes) { let ok = true; for (let q = 0; q < 4 && ok; q++) { const N = P[q].normal, b = p.b; ok = P[q].distanceToPoint(v.set((N.x > 0 ? b.max.x : b.min.x) + X, N.y > 0 ? b.max.y : b.min.y, (N.z > 0 ? b.max.z : b.min.z) + Z)) >= 0; } if (!ok) continue; const w = Math.abs(p.a - me); p.k = p.j * 16 + Math.min(w, Math.PI * 2 - w); see[n++] = p; } see.length = n; see.sort(FURTHER); for (let s = 0; s < n; s++) { a[s * 2] = see[s].i; a[s * 2 + 1] = see[s].j; } this.geo.instanceCount = n; this.at.clearUpdateRanges(); this.at.addUpdateRange(0, n * 2); this.at.needsUpdate = true;
   }
 }
