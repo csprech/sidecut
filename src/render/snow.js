@@ -38,8 +38,10 @@ export const SNOWMAP = TRACKS + PK + /* glsl */`
 #endif
 #if SNOW_MARCH > 0
 #define BROAD 4.
+#define SWELLS 210.
 #else
 #define BROAD 14.
+#define SWELLS 85.
 #endif
 uniform highp sampler2DArray uSnowT; vec2 gX, gY; // how the place on the surface changes from one pixel to the next: set these first
 vec4 trk(vec2 p, vec2 gx, vec2 gy){ float f = inMap(p, uFineO); vec4 c = vec4(0.); if (f > 0.) c = textureGrad(uFine, p/uFineO.z, gx/uFineO.z, gy/uFineO.z)*f;
@@ -56,10 +58,10 @@ const float RIB = .025, PASS = 5.4;
 float ribH(float u){ float t = abs(fract(u/RIB)*2. - 1.); return .0072*(.76 - t*t*t); }
 float ribS(float u, float f){ f = max(f, .0015); return (ribH(u + f*.5) - ribH(u - f*.5))/f; }
 // weights of the layers at this pixel, shared with the walk toward the sun
-float wM, wT, wS, wW, wP, wC, wR, wV, wD, wU; vec2 wSel;
+float wM, wT, wS, wW, wP, wC, wR, wV, wD, wU, wK; vec2 wSel;
 float hAt(vec2 w, vec2 p, vec2 q, float ru, float fp){ float h = 0.; if (wM > 0.) h += trkH(trkL(w, fp)); if (wT > .02) h += (wSel.x >= wSel.y ? tileH(q, fp, T_tracks, L_tracks).x*wSel.x : tileH(RB*q*1.21 + 5.3, fp, T_tracks, L_tracks).x*wSel.y)*wT;
   if (wS > .02) h += tileH(q, fp, T_skied, L_skied).x*wS; if (wW > .02) h += tileH(RW*p, fp, T_wind, L_wind).x*wW; if (wC > .02) h += tileH(RW*p, fp, T_crust, L_crust).x*wC; if (wR > .02) h += ribH(ru)*wR;
-  if (wU > .02) h += tileH(p, fp, T_sluff, L_sluff).x*wU; if (wV > .02){ vec2 c = tileH(RA*p, fp, T_crumb, L_crumb); h += c.x*smoothstep(c.y - .05, c.y + .05, wD)*wV; } return h; }
+  if (wU > .02) h += tileH(p, fp, T_sluff, L_sluff).x*wU; if (wK > .02) h += tileH(q, fp, T_raked, L_raked).x*wK; if (wV > .02){ vec2 c = tileH(RA*p, fp, T_crumb, L_crumb); h += c.x*smoothstep(c.y - .05, c.y + .05, wD)*wV; } return h; }
 // how worn a run is at a place measured along the piste, and where the base is bare ice; both kinds of ground ask the same question so that no seam shows
 vec3 wornAt(vec2 q){ float a = texture2D(uNoise, q*.0091 + .17).r, b = texture2D(uNoise, q*.027 + .61).r; return vec3(sat(smoothstep(.40, .56, a*.65 + b*.35 + .05*smoothstep(26., 4., abs(q.x)))*1.1), a, b); }
 float iceAt(vec2 q, float b, float amount){ return amount < .02 ? 0. : smoothstep(0., .07, b*.45 + texture2D(uNoise, q*.083 + .29).r*.55 + (texture2D(uNoise, q*vec2(.93, .31)).r - .5)*.14 - .80 + amount*1.15); }
@@ -75,12 +77,25 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   k.sel = k.sel.x >= k.sel.y ? vec2(1., 0.) : vec2(0., 1.); // weak machines: one copy at a time
   #endif
   if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); }
-  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); o.s += l.xy*wS; lt += l.z*wS; deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS;
+  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ o.s += l.xy*wS; lt += l.z*wS;
     // broader scrapes and the low swells between them, which is what is left to see from further off
     if (d > BROAD && SNOW_MARCH > 0){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = wS*smoothstep(BROAD, 26., d); o.s += (l.xy*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
-  if (wW > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW; lt += l.z*wW; o.hard = max(o.hard, wW*.45*smoothstep(.35, .8, l.w));
+  // What a blade or a rake left. On a jump shaped by hand it is all there is to see from close by. On a groomed run the ribs are what counts near the board, but they are too fine to be seen from ten metres away, and from there on
+  // the long broken lines the machine leaves take their place: the run keeps its grain, and you see which way it goes
+  float hewn = (1. - k.lane)*(1. - k.pow), rake = left*max(hewn*(1. - .5*k.cord), k.lane*sat(k.cord*.90 + k.skied*.45)*smoothstep(4., 16., d))*(1. - .8*k.ice);
+  #if SNOW_MARCH == 0
+  rake *= step(.3, hewn); // weak machines: on the shaped jumps only
+  #endif
+  wK = 0.;
+  if (rake > .02){
+    float wide = length(vec2(gX.x, gY.x)); /* across the lines: once they are finer than a pixel they would only flicker */ if (wide < .15){ vec4 l = tile(q, gX, gY, T_raked, L_raked); float a = rake*smoothstep(.15, .05, wide); wK = a*hewn*smoothstep(34., 20., d); o.s += l.xy*a; lt += l.z*wK; lm += l.z*(a - wK)*.6*smoothstep(50., 15., d); deb = max(deb, smoothstep(.62, 1., l.w)*.8*a*smoothstep(40., 14., d)); o.hard = max(o.hard, smoothstep(.42, .10, l.w)*a*.8); }
+    #if SNOW_MARCH > 0
+    if (d > 7.){ const float R = .27; vec4 l = tile(q*R + .41, gX*R, gY*R, T_raked, L_raked); float a = rake*smoothstep(7., 26., d); o.s += l.xy*a*(1. + .8*k.lane); lm += l.z*a*.8; o.hard = max(o.hard, smoothstep(.42, .10, l.w)*a*.6); }
+    #endif
+  }
+  if (wW > .02){ vec4 l; if (d < 200.){ l = tile(RW*p, RW*gX, RW*gY, T_wind, L_wind); float a = wW*smoothstep(200., 130., d); o.s += (l.xy*RW)*a; lt += l.z*a; o.hard = max(o.hard, a*.45*smoothstep(.35, .8, l.w)); }
     // the same shapes again five times larger, for what you see from further off: wind carves at every size
-    if (d > 9.){ mat2 R5 = RW*.21; l = tile(R5*p + .37, R5*gX, R5*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW*.55*smoothstep(9., 34., d); } }
+    if (d > 9.){ mat2 R5 = RW*.21; l = tile(R5*p + .37, R5*gX, R5*gY, T_wind, L_wind); o.s += (l.xy*RW)*wW*.85*smoothstep(9., 34., d); lm += l.z*wW*.5*smoothstep(9., 34., d); o.hard = max(o.hard, wW*.45*smoothstep(.35, .8, l.w)*smoothstep(9., 34., d)); } }
   if (wC > .02){ vec4 l = tile(RW*p, RW*gX, RW*gY, T_crust, L_crust); o.s += (l.xy*RW)*wC; lt += l.z*wC; o.hard = max(o.hard, wC*l.w*.9); }
   #if SNOW_MARCH > 0
   vec2 di = vec2(dFdx(k.ice), dFdy(k.ice)); if (k.ice > .01){ // bare ice: cloudy where a little snow is frozen on, scratched by edges, and lying a finger lower than the snow around it
@@ -89,17 +104,17 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   #else
   o.hard = max(o.hard, k.ice);
   #endif
-  if (wP > .02 && d < 85.){
-    float pf = wP*(1. - smoothstep(16., 85., d));
-    vec4 l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder);
+  if (wP > .02 && d < SWELLS){
+    float far = wP*(1. - smoothstep(70., 210., d)), pf = wP*(1. - smoothstep(16., 85., d));
+    vec4 l = vec4(0.); if (pf > .01) l = tile(RW*p, RW*gX, RW*gY, T_powder, L_powder);
     #if SNOW_MARCH > 0
     // Keep just the swells of a second, broader layer. Its lee pockets
     // shelter the small ripples, breaking up their repeat across a field.
     mat2 R = mat2(.94, .342, -.342, .94)*RW;
     float lod = log2(max(fp*.27, .26)*float(textureSize(uSnowT, 0).x)/T_powder.w);
     vec4 bank = textureLod(uSnowT, vec3((R*p*.27 + .63)/T_powder.w, L_powder), lod);
-    o.s += ((bank.xy*2. - 1.)*R)*(T_powder.x*pf*1.15);
-    lm += (bank.z - T_powder.z)*T_powder.y*pf*1.35;
+    o.s += ((bank.xy*2. - 1.)*R)*(T_powder.x*far*1.25);
+    lm += (bank.z - T_powder.z)*T_powder.y*far*1.35;
     pf *= .35 + .54*bank.w + .56*smoothstep(.39, .62, bank.z);
     #else
     // Without the shelter mask the same ripple train would stand out at every repeat.
@@ -120,7 +135,8 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
   float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03; wR = 0.;
   if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.13, .42, n)*(1. - .85*seam);
-    ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a - sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55, k.lane*way*.045*c*smoothstep(8., 30., d)); h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
+    ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a + sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55*smoothstep(.12, .03, fu), k.lane*way*.055*c*smoothstep(8., 30., d));
+    o.s.x += sign(x)*k.lane*jn/.0289*.030*exp(-jn*jn/.0289)*2.*(k.cord*.8 + k.skied*.35)*left*(.35 + 1.1*n)*smoothstep(9., 24., d)*smoothstep(.30, .10, fu); /* the join, as a low bank a hand high at most, is what is left to see of the passes from further off */ h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
     o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
   if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v*wall; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
@@ -134,7 +150,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   o.pack = T0.a; o.dep = T0.r; o.ao = clamp(1. + (clamp(lt, -.05, .04)*5. + clamp(lm, -.07, .03)*8.)*(1. + uCloud)*smoothstep(90., 20., d) - cav*.35, mix(.5, .72, smoothstep(.5, .8, uCloud)), 1.12)*(1. - sat(T0.r*3.)*.22); o.sh = vec3(1.);
   #if SNOW_MARCH > 0
   // a short walk toward the sun. What counts is how much snow the light has to come through: a thin lip glows, a thick bank throws a shadow
-  float hl = length(L.xy); if (d < 34. && hl > .02 && wM + wT + wS + wW + wC + wR + wV + wU > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, thick = 0., j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t0 = 0., t = .005 + d*.0011;
+  float hl = length(L.xy); if (d < 34. && hl > .02 && wM + wT + wS + wW + wC + wR + wV + wU + wK > .02){ vec2 dv = L.xy/hl; float tn = max(L.z, .05)/hl, thick = 0., j = ign() /* another grain every frame, so that added-up frames smooth it out: one that stood still lay over the far ribs as rows of dots */, t0 = 0., t = .005 + d*.0011;
     for (int i = 0; i < SNOW_MARCH; i++){ float r = mix(t0, t, .35 + .65*j); vec2 e = dv*r; float h = hAt(w + M*e, p + e, q + e, ru + e.x, max(fp*.8, r*.10)); thick += (t - t0)*sat((h - h0 - r*tn)/(.0015 + .10*r)); t0 = t; t *= SNOW_STEP; }
     // new snow is mostly air and lets light through three times as far; light passing through thin lips and ridges shifts toward ice-blue
     float T = 1./(1. + max(0., thick - .001)/mix(.0075, .024, k.pow*(1. - .7*T0.a))); T = mix(1., T, smoothstep(34., 16., d)); o.sh = T + (1. - T)*mix(vec3(.21, .245, .285), vec3(.13, .185, .245), sat(T0.r*9.)); }
@@ -152,7 +168,7 @@ vec3 rnd3(ivec2 c, int s){ return vec3(pcg3(uvec3(c.x, c.y, s)))/4294967295.; }
 // Crystal faces as points that stay where they are on the snow. Cells grow with distance, each cell stands for all the faces in it, and a face shines only while the half-way
 // direction h (in the frame of the surface) is inside its own small cone. Tight specular microfacet cone, sparse high-contrast flashes, and subtle prismatic dispersion on the brightest nearby facets. In the spirit of Zirr and Kaplanyan 2016 and Deliot and Belcour 2023
 vec3 glints(vec2 p, vec3 h, float many){ float det = gX.x*gY.y - gX.y*gY.x, a = max(dot(gX, gX), dot(gY, gY)), c = max(2.8*sqrt(a), .004), lv = log2(c/.004), f0 = floor(lv), fr = lv - f0; vec3 sum = vec3(0.); vec2 hs = h.xy/max(h.z, .15); float D = exp(-dot(hs, hs)*5.0); if (D < .008 || abs(det) < 1e-12) return sum;
-  float cap = .034*(.18 + .82*D);
+  float cap = .025*(.18 + .82*D);
   for (int i = 0; i < 2; i++){ float s = .004*exp2(f0 + float(i)); vec2 cp = p/s; ivec2 id = ivec2(floor(cp)); vec3 r = rnd3(id, int(f0) + i); vec2 off = (vec2(id) + .22 + .56*r.xy)*s - p, px = vec2(gY.y*off.x - gY.x*off.y, gX.x*off.y - gX.y*off.x)/det; float disc = exp(-dot(px, px)*2.6); if (disc < .02) continue;
     vec2 an = hs/.072 + r.yz*17.; ivec2 ai = ivec2(floor(an)); vec2 af = an - vec2(ai); vec3 u = rnd3(id*7 + ai, 91 + i); float lobe = 16.*af.x*(1. - af.x)*af.y*(1. - af.y), n = many*s*s*D;
     float flash = step(u.x, cap*(1. - exp(-n/max(cap, 1e-4))))*lobe*disc*(.015 + 3.4*pow(u.y, 10.))*(i == 0 ? 1. - fr : fr)*min(1., .009/s);
@@ -164,10 +180,11 @@ vec3 glints(vec2 p, vec3 h, float many){ float det = gX.x*gY.y - gX.y*gY.x, a = 
 vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3 amb, Snow s, vec3 tint, float ice, vec2 gp, vec3 gh){
   vec3 sv = sun*s.sh, alb = vec3(.930, .945, .958)*tint; vec3 Nd = normalize(mix(N, G, .30)); float nl = dot(Nd, uSun), nv = max(dot(Nd, V), .06); vec3 m0 = sat((nl + vec3(.10, .115, .14))/vec3(1.10, 1.115, 1.14)); m0 *= smoothstep(-.12, .18, dot(Nm, uSun)); float mu = max(nl, .08);
   // Preserve the blue in compacted grooves and the warm ridge beside each
-  // one in flat light. The footprint fades before the grooves turn subpixel.
+  // one in flat light. Close by it counts in full; further out most
+  // of it stays, so that swells and rakings keep a warm and a cool side.
   float relief = clamp(dot(N-Nm,normalize(vec3(uSun.x,.36,uSun.z))),-.28,.28);
-  float detail = (1.-smoothstep(6.,32.,d))*(.45+.55*uCloud);
-  alb *= 1. + detail * (relief*vec3(.24,.18,.12) - (1.-s.ao)*vec3(.14,.08,.03));
+  float detail = mix(.80, 1., smoothstep(32., 6., d))*smoothstep(420., 90., d)*(.45+.55*uCloud);
+  alb *= 1. + detail * (relief*vec3(.30,.22,.13) - (1.-s.ao)*vec3(.14,.08,.03));
   float th = degrees(acos(clamp(dot(uSun, -V), -1., 1.))), ph = 11.1*exp(-.087*th) + 1.1*exp(-.014*th), R0 = min((1.247 + 1.186*(mu + nv) + 5.157*mu*nv + ph)/(4.*(mu + nv)), 2.2), K = (3./7.)*(1. + 2.*mu)*(3./7.)*(1. + 2.*nv); vec3 R = R0*pow(alb, vec3(K/R0*1.7));
   vec3 H = normalize(V + uSun); float vh = sat(dot(V, H)), fr = .02 + .98*pow(1. - vh, 5.), nh = sat(dot(normalize(mix(N, G, .5)), H)), hd = sat(s.hard + ice);
   vec3 sunC = uSunCol*gRed, c = sunC*sv*(R/PI*m0*vec3(1.006, 1., .988)*(1. + (s.grain - .5)*.42*smoothstep(16., 3., d)) + fr*(D_ggx(nh, mix(.42, .16, hd))*mix(.10, .16, hd))*sat(nl*4.));
@@ -178,7 +195,7 @@ vec3 snowShade(vec3 P, vec3 N, vec3 G, vec3 Nm, vec3 V, float d, float sun, vec3
     c += sunC*sv*vec3(1.03, .99, .92)*(pow(fwd, 4.5)*.22 + pow(fwd, 10.)*.26)*rim*litEdge*softPow*(1. - .55*uCloud);
   }
   #ifdef GLINTS
-  if (d < 60. && uGlint > 0. && nl > 0. && sv.g > .08){ vec3 gl = glints(gp, gh, mix(420., 80., hd)*(.35 + .65*s.fluff)); c += sunC*sv*gl*28.*min(fr/.02, 12.)*uGlint*smoothstep(60., 22., d)*sat(nl*4.); }
+  if (d < 60. && uGlint > 0. && nl > 0. && sv.g > .08){ vec3 gl = glints(gp, gh, mix(420., 80., hd)*(.35 + .65*s.fluff)); c += sunC*sv*gl*46.*min(fr/.02, 12.)*uGlint*smoothstep(60., 22., d)*sat(nl*4.); }
   #endif
   // whatever leans away from the slope faces the bright snow around it, so walls and hollows fill with light instead of going dark
   c += sunC*sun*max(dot(Nm, uSun), 0.)/PI*alb*alb*mix(vec3(.96, .985, 1.), vec3(.70, .88, 1.04), sat(s.dep*6.))*(sat(.5 - .5*dot(N, Nm))*.85 + sat(s.dep*3.)*.13);
