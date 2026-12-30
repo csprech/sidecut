@@ -73,13 +73,14 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   // marks. Most of the mountain has none: one coarse look settles that
   vec4 T0 = vec4(0.), Tm = trkL(w, .18); wM = Tm.r + Tm.g + Tm.b > 1e-5 ? 1. : 0.;
   if (wM > 0.){ vec2 a = M*gX, b = M*gY; float e = max(mix(uTrackO.w*uTrackO.z, uFineO.w*uFineO.z, inMap(w, uFineO)), .5*fp); T0 = trk(w, a, b); o.s = (vec2(trkH(trk(w + vec2(e, 0.), a, b)) - trkH(trk(w - vec2(e, 0.), a, b)), trkH(trk(w + vec2(0., e), a, b)) - trkH(trk(w - vec2(0., e), a, b)))/(2.*e))*M; h0 = trkH(T0); lm = h0 - trkH(Tm); deb = max(deb*(1. - T0.a*.75), T0.b*mix(1., .15, smoothstep(.002, .010, T0.r)*smoothstep(.09, .05, T0.r))); } // pieces lie beside a mark, not on the floor that was just scraped
-  float wall = 1./(1. + 1.6*dot(o.s, o.s)); /* on the steep side of a trench the small shapes, laid out from above, would be drawn out into teeth */ float left = 1. - sat(T0.a*.9 + T0.r*22.), lt = 0.; wT = k.tracks*left; wS = k.skied*left; wW = k.wind*left; wP = k.pow*left; wC = k.crust*left; wSel = k.sel; o.fluff = 1. - .7*T0.a;
+  float wall = 1./(1. + 1.6*dot(o.s, o.s)); /* on the steep side of a trench the small shapes, laid out from above, would be drawn out into teeth */ float left = 1. - sat(T0.a*.9 + T0.r*22.), lt = 0., ribs = 1.; wT = k.tracks*left; wS = k.skied*left; wW = k.wind*left; wP = k.pow*left; wC = k.crust*left; wSel = k.sel; o.fluff = 1. - .7*T0.a;
   // (the walk toward the sun below follows the stronger of the two copies only)
+  // ribs: how much of the corduroy is left here. Skis press it flat, a scrape planes it off and a bank buries it. Where it showed through a scrape, its lines and those of the edge crossed like the threads of a cloth
   #if SNOW_MARCH == 0
   k.sel = k.sel.x >= k.sel.y ? vec2(1., 0.) : vec2(0., 1.); // weak machines: one copy at a time
   #endif
-  if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); }
-  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ float full = wS, most = mix(.9, .16, smoothstep(7., 22., d)); wS *= smoothstep(14., 5., d); /* their shadows are for close by as well */ o.s += ease(l.xy, most)*full; lt += l.z*wS; lm += l.z*(full - wS)*.6;
+  if (wT > .02){ vec4 l = vec4(0.); if (k.sel.x > .01) l += tile(q, gX, gY, T_tracks, L_tracks)*k.sel.x; float one = l.z; if (k.sel.y > .01){ mat2 R = RB*1.21; vec4 b = tile(R*q + 5.3, R*gX, R*gY, T_tracks, L_tracks); b.xy = b.xy*R; if (k.sel.y > k.sel.x || k.sel.x <= .01) one = b.z*k.sel.y; l += b*k.sel.y; } o.s += l.xy*wT; lt += l.z*wT; h0 += (one - l.z)*wT; deb = max(deb, l.w*wT); ribs -= smoothstep(.002, .006, -l.z)*smoothstep(.05, .20, wT); }
+  if (wS > .02){ vec4 l = tile(q, gX, gY, T_skied, L_skied); ribs *= 1. - max(smoothstep(.42, .28, l.w), smoothstep(.58, .74, l.w))*smoothstep(.03, .25, wS); deb = max(deb, smoothstep(.52, 1., l.w)*.85*wS); o.hard = smoothstep(.46, .10, l.w)*wS; wS *= mix(.66, 1., smoothstep(5., 18., d)); /* underfoot the grain counts more than the mounds, which looked poured there. The walk toward the sun reads this weight too: heights that differ would throw shadows of nothing */ float full = wS, most = mix(.9, .16, smoothstep(7., 22., d)); wS *= smoothstep(14., 5., d); /* their shadows are for close by as well */ o.s += ease(l.xy, most)*full; lt += l.z*wS; lm += l.z*(full - wS)*.6;
     // broader scrapes and the low swells between them, which is what is left to see from further off
     if (d > BROAD && SNOW_MARCH > 0){ const mat2 R4 = RB*.42; l = tile(R4*q + .63, R4*gX, R4*gY, T_skied, L_skied); float a = full*smoothstep(BROAD, 26., d); o.s += (ease(l.xy, most)*RB)*a*mix(1.2, .8, smoothstep(20., 70., d)); o.hard = max(o.hard, smoothstep(.46, .10, l.w)*a*.8); } }
   // What a blade or a rake left. On a jump shaped by hand it is all there is to see from close by. On a groomed run the ribs are what counts near the board, but they are too fine to be seen from ten metres away, and from there on
@@ -92,7 +93,7 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
   if (rake > .02){
     float wide = length(vec2(gX.x, gY.x)); /* across the lines: once they are finer than a pixel they would only flicker */ if (wide < .15){ vec4 l = tile(q, gX, gY, T_raked, L_raked); float a = rake*smoothstep(.15, .05, wide); wK = a*hewn*smoothstep(34., 20., d); o.s += l.xy*a; lt += l.z*wK; lm += l.z*(a - wK)*.6*smoothstep(50., 15., d); deb = max(deb, smoothstep(.62, 1., l.w)*.8*a*smoothstep(40., 14., d)); o.hard = max(o.hard, smoothstep(.42, .10, l.w)*a*.8); }
     #if SNOW_MARCH > 0
-    if (d > 7.){ const float R = .27; vec4 l = tile(q*R + .41, gX*R, gY*R, T_raked, L_raked); float a = rake*smoothstep(7., 26., d); o.s += l.xy*a*(1. + .8*k.lane); lm += l.z*a*.8; o.hard = max(o.hard, smoothstep(.42, .10, l.w)*a*.6); }
+    if (d > 7.){ const float R = .27; vec4 l = tile(q*R + .41, gX*R, gY*R, T_raked, L_raked); float a = rake*smoothstep(7., 26., d); o.s += ease(l.xy, mix(1., .22, k.lane))*a*mix(1., .55, k.lane); lm += l.z*a*mix(.8, .4, k.lane); o.hard = max(o.hard, smoothstep(.42, .10, l.w)*a*.6); }
     #endif
   }
   if (wW > .02){ vec4 l; if (d < 200.){ l = tile(RW*p, RW*gX, RW*gY, T_wind, L_wind); float a = wW*smoothstep(200., 130., d); o.s += (l.xy*RW)*a; lt += l.z*a; o.hard = max(o.hard, a*.45*smoothstep(.35, .8, l.w)); }
@@ -135,11 +136,11 @@ Snow snowAt(vec2 w, mat2 M, vec2 p, vec2 q, Kind k, vec3 L, float d){
     #endif
   }
   // corduroy. Passes overlap: a low ridge of crumbs marks each join, and neighbouring passes lean opposite ways because the machine came back up
-  float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03; wR = 0.;
+  float bend = texture2D(uNoise, vec2(q.y*.0061, .37)).r*.5, ru = q.x + bend, fu = abs(gX.x) + abs(gY.x) + abs(gX.y + gY.y)*.03, fm = max(abs(gX.x), abs(gY.x)); wR = 0.;
   if (k.cord > .02){ float id = floor(ru/PASS), x = ru - (id + .5)*PASS, jn = PASS*.5 - abs(x), way = mod(id, 2.)*2. - 1., n = textureLod(uNoise, q*vec2(.9, .21), max(4.6, log2(fp*512.))).r, c = k.cord*left; float seam = k.lane*exp(-jn*jn/.0045), whole = smoothstep(.13, .42, n)*(1. - .85*seam);
-    ru += k.lane*id*.0171; wR = c*whole; float a = smoothstep(RIB*.95, RIB*.35, fu); o.s += vec2(ribS(ru, fu)*wR*a + sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55*smoothstep(.12, .03, fu), k.lane*way*.055*c*smoothstep(8., 30., d));
+    ru += k.lane*id*.0171; /* four pixels to a rib show it in full, with two it is gone, whichever way it runs in the picture */ float a = smoothstep(RIB*.48, RIB*.26, fm), all = c*whole*ribs; wR = all*a; o.s += vec2(ribS(ru, fu*1.3)*wR + sign(x)*k.lane*jn/.0045*.018*seam*2.*c*.55*smoothstep(.12, .03, fu), k.lane*way*.055*c*smoothstep(8., 30., d));
     o.s.x += sign(x)*k.lane*jn/.0289*.030*exp(-jn*jn/.0289)*2.*(k.cord*.8 + k.skied*.35)*left*(.35 + 1.1*n)*smoothstep(9., 24., d)*smoothstep(.30, .10, fu); /* the join, as a low bank a hand high at most, is what is left to see of the passes from further off */ h0 += ribH(ru)*wR; lt += seam*.012*c; deb = max(deb, c*(seam*.62 + (1. - whole)*.20));
-    o.dim = 1. - wR*(1. - a)*.13*abs(L.x)/(abs(L.x) + L.z + .05); }
+    o.dim = 1. - (all - wR)*.16*abs(L.x)/(abs(L.x) + L.z + .05); }
   h0 += lt; wD = deb*.92; wV = near*step(.03, deb); float cav = 0.;
   if (wV > 0.){ vec4 c = tile(RA*p, RA*gX, RA*gY, T_crumb, L_crumb); float v = smoothstep(c.w - .05, c.w + .05, wD)*wV; o.s += (c.xy*RA)*v*wall; h0 += c.z*v; cav = deb*(1. - v)*.5; o.hard *= 1. - v; }
   // grains, twice: as they are, and as the clumps you see from a few steps away

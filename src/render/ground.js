@@ -99,11 +99,11 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   if (uWx.y > .01 && d < 520.){ // snow running along the ground where the wind is strong enough to lift it: thin snakes at first, in a gust a closed sheet. By them you see the gust coming
     vec2 q = WIND*P.xz, go = WIND*uWindO, gq = q/640.; vec4 wm = textureLod(uWindM, P.xz/vec2(1536., 2560.) + .5, 0.); float wx = max(0., (wm.r*2.4 - .2)*(1. - .82*wm.a)*(1. + clamp(-lap*15. + .25*pn.a, -.5, .8))*(1. - .85*smoothstep(.24, .5, -dot(g, vec2(.8, .6)))));
     float gu = textureLod(uGustT, gq - uGust.xy, 0.).r + .35*textureLod(uGustT, gq*3.7 - uGust.zw, 0.).r, k = smoothstep(0., 5.5, length(uWind)*wx*(1. + .23*gu) - mix(7., 8.6, groom*(1. - fresh)))*(1. - rk*.6)*uWx.y*smoothstep(520., 160., d);
-    if (k > .004){ vec2 w = vec2((ns((q - go*.8)*vec2(.003, .006)) - .5)*6., (ns((q - go*1.15)*vec2(.008, .014) + .4) - .5)*1.8); float lo = .78 - .78*k, hi = lo + .42 + .5*k, m = smoothstep(lo, hi, strands(q, go, w)), sh = m, wide = smoothstep(60., 240., d), tau = .08 + .32*k, mu = sat(dot(-V, uSun)), sl = sat(dot(Nm, uSun));
+    if (k > .004){ vec2 w = vec2((ns((q - go*.8)*vec2(.003, .006)) - .5)*6., (ns((q - go*1.15)*vec2(.008, .014) + .4) - .5)*1.8); float lo = .78 - .78*k, hi = lo + .42 + .5*k, m = smoothstep(lo, hi, strands(q, go, w)), sh = m, wide = smoothstep(60., 240., d), off = smoothstep(8., 45., d), tau = (.08 + .32*k)*mix(.4, 1., off), mu = sat(dot(-V, uSun)), sl = sat(dot(Nm, uSun));
 #if SNOW_MARCH > 0
       if (d < 130.){ sh = smoothstep(lo, hi, strands(q + WIND*uSun.xz/max(uSun.y, .22)*.35, go, w)); if (d < 40.) m *= mix(1., .4 + 1.2*ns(vec2((q.x - go.x*1.25)*.05, (q.y - go.y*1.25 + w.y)*.9)), smoothstep(40., 14., d)); } // its shadow lies beside it. Close by you see the threads it is made of
 #endif
-      m = mix(m, k*.8, wide); sh = mix(sh, k*.8, wide); c = mix(c*(1. - .62*sh*tau*sv*smoothstep(0., .2, sl)), uSunCol*sv*(.085 + .24*sl + .62*pow(mu, 5.)) + amb*1.05, .92*(1. - exp(-m*tau/max(dot(V, Nm), .07)))); } }
+      m = mix(m, k*.8, wide); sh = mix(sh, k*.8, wide); c = mix(c*(1. - mix(.14, .36, off)*sh*tau*sv*smoothstep(0., .2, sl)), uSunCol*sv*(.085 + .24*sl + .62*pow(mu, 5.)) + amb*1.05, .92*(1. - exp(-m*tau/max(dot(V, Nm), .07)))); } }
   if (away > 1400. && !play) c = mix(c, wideLit(wl, P, V, d, vWood.rgb), smoothstep(1400., 1900., away));
   c = applyFog(c, P); if (uBrushOn > .5){ float bd = length(P.xz - uBrush.xy)/uBrush.z; float ring = smoothstep(.035, .0, abs(bd - 1.)) + smoothstep(1., 0., bd)*.12; c = mix(c, vec3(9., 2.4, .3), ring*.75); }
   gl_FragColor = vec4(c, 1.); }`;

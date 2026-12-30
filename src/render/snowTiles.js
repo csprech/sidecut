@@ -24,6 +24,8 @@ vec2 rnd(ivec2 c, int per, int s){ return rnd(c, ivec2(per), s); }
 float gr(ivec2 c, vec2 f, ivec2 per, int s){ float a = rnd(c, per, s).x*6.2831853; return dot(vec2(cos(a), sin(a)), f); }
 float gn(vec2 p, ivec2 per, int s){ p *= vec2(per); ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i), u = f*f*f*(f*(f*6. - 15.) + 10.); return 1.5*mix(mix(gr(i, f, per, s), gr(i + ivec2(1, 0), f - vec2(1., 0.), per, s), u.x), mix(gr(i + ivec2(0, 1), f - vec2(0., 1.), per, s), gr(i + ivec2(1, 1), f - 1., per, s), u.x), u.y); }
 float gn(vec2 p, int per, int s){ return gn(p, ivec2(per), s); }
+// low mounds with hollows between them. r rounds the hollows: where they were sharp creases, every mound had an outline and the snow looked stained
+float mounds(vec2 p, int per, float r, int s){ float n = gn(p, per, s); return sqrt(n*n + r) - .30 - .5*r; }
 // round grains packed side by side: x height, y a number that belongs to the grain
 vec2 grains(vec2 p, int per, float R, int s){ vec2 q = p*float(per); ivec2 i = ivec2(floor(q)); vec2 f = q - vec2(i), best = vec2(0.); float cell = TS/float(per); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ ivec2 c = i + ivec2(x, y); vec2 r = rnd(c, per, s), r2 = rnd(c, per, s + 5); vec2 d = (f - vec2(x, y) - r)*cell; float k = R*(.55 + .6*r2.x), h = k*k - dot(d, d); if (h > 0.){ h = sqrt(h) + (r2.y - .5)*R*.5; if (h > best.x) best = vec2(h, rnd(c, per, s + 9).x); } } return best; }
 // broken pieces: worn blocks of many sizes, tallest wins. y carries how much loose snow it takes before this one shows
@@ -49,8 +51,8 @@ const HEIGHTS = {
       else { float wd = .022 + .035*b.y, u = s/wd, sg = dx/sqrt(dx*dx + .10), dp = (.014 + .016*a.x)*on, in_ = smoothstep(1.15, .85, abs(u) + n*.12)*on; h = mix(h, min(h, -dp*(.55 + .45*clamp(u, -1., 1.)*sg)), in_); float o = abs(s) - wd, sd = .5 + .5*sg*sign(s); h += dp*.60*sd*smoothstep(-.004, .012, o)*exp(-max(o, 0.)/.035)*(.7 + 1.1*n); deb = max(deb*(1. - in_), .60*on*sd*smoothstep(-.005, .01, o)*exp(-max(o, 0.)/.08)); } }
     return vec4(h, clamp(deb, 0., 1.), 0., 1.);`,
   // skidded turns are crescents: the snow is scraped off the inside and lies in a bank along the outside, combed the way the edge went
-  // Between the scrapes lie low mounds, round on top with a crease between them: what is left of cut-up snow once it has been ridden all day
-  skied: `float n0 = gn(p, 5, 20)*.6 + gn(p, 11, 21)*.4, h = n0*.050 + gn(p, 27, 22)*.008; { vec2 m = p + vec2(gn(p, 9, 24), gn(p, 9, 25))*.020; h += (abs(gn(m, 13, 26)) - .30)*.135 + (abs(gn(m, 29, 27)) - .30)*.030; } float al = .5 + n0*.10; vec2 P0 = p*TS; float n = gn(p, 7, 53)*.7 + gn(p, 23, 55)*.3, n2 = gn(p, 61, 56)*.6 + gn(p, 140, 54)*.4;
+  // Between the scrapes lie low mounds of three sizes with soft hollows between them: what is left of cut-up snow once it has been ridden all day
+  skied: `float n0 = gn(p, 5, 20)*.6 + gn(p, 11, 21)*.4, h = n0*.050 + gn(p, 27, 22)*.008; { vec2 m = p + vec2(gn(p, 9, 24), gn(p, 9, 25))*.020; h += mounds(m, 13, .045, 26)*.070 + mounds(m, 29, .012, 27)*.017 + mounds(m, 61, .012, 28)*.0055 + gn(p, 131, 29)*.0024; } float al = .5 + n0*.10; vec2 P0 = p*TS; float n = gn(p, 7, 53)*.7 + gn(p, 23, 55)*.3, n2 = gn(p, 61, 56)*.6 + gn(p, 140, 54)*.4;
     for (int i = 0; i < 40; i++){ vec2 a = rnd(ivec2(i, 1), 997, 160), b = rnd(ivec2(i, 2), 997, 161), c = rnd(ivec2(i, 3), 997, 162); float R = 4. + 9.*b.x, sg = c.x < .5 ? -1. : 1., half_ = (1.2 + 2.6*c.y)/R, wd = .08 + .36*b.y*b.y; float tl = (fract(c.x*17.3) - .5)*1.3; vec2 ax = vec2(cos(tl), sin(tl))*sg, d = P0 - a*TS; d -= TS*floor(d/TS + .5); d += ax*R; float l = length(d), an = atan(d.y*ax.x - d.x*ax.y, dot(d, ax)); if (abs(an) > half_*1.1 || abs(l - R) > 1.4) continue;
       float t = an/half_, env = smoothstep(1., .35, abs(t))*(.6 + .4*fract(a.x*31.)), w = wd*env*(1. + .35*n), s = l - R; float in_ = smoothstep(.022, -.030, abs(s) - w + n2*.012)*smoothstep(.03, .30, env); float comb = gn(vec2(fract(l*.23), p.y + a.x), ivec2(64, 3), 90)*.0032 + gn(vec2(fract(l*.23), p.y), ivec2(190, 7), 91)*.0018; h = mix(h, h - .020*env + comb, in_*.94); al = mix(al, .02, in_*env);
       float q = s - w; float bank = env*smoothstep(-.02, .045, q + n2*.012)*exp(-max(q, 0.)/(.07 + .11*b.y)); h += .042*bank*(.6 + .9*n + .55*n2); al = mix(al, 1., clamp(bank*1.1, 0., 1.)); }
@@ -97,7 +99,7 @@ const HEIGHTS = {
   // The teeth never run far: every ridge wavers, breaks off and starts again beside itself, and where the tool was lifted or a board slid over it there is a smooth patch
   raked: `vec2 q = p + vec2(gn(p, ivec2(6, 4), 190)*.0085 + gn(p, ivec2(17, 9), 191)*.0024, 0.); float on = smoothstep(-.32, .30, gn(p, 6, 192) + .55*gn(p, 15, 193)), hard = smoothstep(.10, .46, gn(p, ivec2(9, 5), 189) + .35*gn(p, 26, 188));
     float a = gn(q, ivec2(72, 6), 194), b = gn(q + .31, ivec2(158, 17), 195), c = gn(q, ivec2(370, 46), 196), n = gn(p, 90, 187), n2 = gn(p, 210, 186);
-    float line = ((.42 - abs(a))*.0215 + (.36 - abs(b))*.0095)*(1. + n*.55) + c*.0020, swell = gn(p, 4, 197)*.030 + gn(p, 9, 198)*.040 + (abs(gn(p, 21, 199)) - .3)*.042;
+    float line = ((.42 - abs(a))*.0215 + (.36 - abs(b))*.0095)*(1. + n*.55) + c*.0020, swell = gn(p, 4, 197)*.030 + gn(p, 9, 198)*.040 + mounds(p, 21, .030, 199)*.034;
     float h = swell + line*(.22 + .78*on)*(1. - .85*hard) + (n*.0016 + n2*.0009)*(1. - .7*hard) - hard*.0040;
     float much = smoothstep(.02, .52, gn(p, 8, 185) + .5*gn(p, 19, 184))*(1. - hard); vec2 k = chunks(p, 67, .036, .30, 200), k2 = chunks(p + .5, 139, .019, .10, 201); float k1 = k.x*step(k.y, much*.62), kk = k2.x*step(k2.y, much*1.15); h += max(k1, kk)*.62;
     return vec4(h, clamp(.5 - .42*hard + .5*much*(.6 + .8*n), 0., 1.), 0., 1.);`,
