@@ -6,7 +6,7 @@ import { LOCATIONS, TEMPLATES } from '../src/world.js';
 import { parkKeys } from '../src/parks.js';
 
 try {
-  await begin();
+  await begin({ rate: 100 }); // all files of all mountains at once: more than a visitor ever asks for, or gets
   const p = await page('ASSETS', { q: 'high', size: [1024, 576] });
   const files = readdirSync('assets', { recursive: true, withFileTypes: true })
     .filter(f => f.isFile()).map(f => (f.parentPath + '/' + f.name).replaceAll('\\','/'));

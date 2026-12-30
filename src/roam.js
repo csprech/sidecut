@@ -3,6 +3,7 @@
 // so nothing that stands, lies or moves on the mountain has to be told: only the pictures of the field are looked up from another corner (Terrain ox, oz and uAt in render/shaders.js).
 import { LOCATIONS, loadBase } from './world.js'; import { builtOn, partOf, cutOf } from './field.js'; import { OWN, open } from './roamField.js'; import { clamp, bspline } from './util.js';
 const RIMX = 230, RIMZ = 330, INX = 300, INZ = 420, STEP = 16; // so near the rim the next field is asked for; so deep inside the first field it is taken on again; fields lie on a net of 16 m
+const END = 8, AHEAD = 20; // the first field is left later than the others: at its very end, or by those who ride out of it so many seconds ahead
 let lands = null; export const landsOf = () => lands ||= fetch('./assets/land/lands.json').then(r => r.ok ? r.json() : []).catch(() => []);
 const nextFrame = () => new Promise(r => requestAnimationFrame(r));
 
@@ -14,7 +15,7 @@ class Helper {
 }
 
 export class Roam {
-  constructor(game) { this.g = game; this.on = false; this.no = 0; }
+  constructor(game) { this.g = game; this.on = false; this.no = this.turn = 0; }
   get away() { return !!this.kept; }
   // a new place: whatever was open is let go. The place can be ridden while its mountain is still being unpacked
   close() { this.no++; this.on = false; this.g.then = null; this.g.props?.built.clear(); this.next = this.J = this.B = this.box = null; this.help?.end(); this.help = this.busy = this.opening = null; const T = this.g.T; if (T) { if (this.kept) Object.assign(T, this.kept); T.region = T.kept = null; } this.kept = null; }
@@ -40,17 +41,22 @@ export class Roam {
   room(x, z) { const b = this.box; return Math.min(x - b[0], b[2] - x, z - b[1], b[3] - z); }
   inside(x, z, m = 0) { const T = this.g.T; return Math.abs(x - T.ox) < 512 - m && Math.abs(z - T.oz) < 1024 - m; }
   inside0(p) { return Math.abs(p.x) < 512 && Math.abs(p.z) < 1024; } // on the field of the place itself
+  // The first field is the one that counts: only there the snow you shovel is kept and sent to your friends, and only from there a face can be looked at. Many places start at its very rim, so whoever is put down on it stands on it, however near its end
+  own(p) { return Math.abs(p.x) < 502 && Math.abs(p.z) < 1014; }
+  fits(p, m) { return this.own(p) ? !this.away : this.inside(p.x, p.z, m); } // whether the field that lies there now will do for p
+  seat(p) { if (!this.on || !this.own(p)) return; this.turn++; this.next = null; if (this.away) this.take({ home: true }); } // at once, and what was on its way is forgotten
   // where the next field should lie: ahead of whoever comes, on the first field whenever that will do
   plan(x, z, vx = 0, vz = 0) {
     if (Math.abs(x) < 512 - INX && Math.abs(z) < 1024 - INZ) return [0, 0]; const b = this.box, q = (v, lo, hi) => Math.round(clamp(v, lo, hi) / STEP) * STEP; return [q(x + clamp(vx * 9, -190, 190), b[0] + 512, b[2] - 512), q(z + clamp(vz * 12, -420, 420), b[1] + 1024, b[3] - 1024)];
   }
-  // called once a frame with who is looked at
-  step(p, v) {
-    if (!this.on || !this.g.ready) return; const T = this.g.T, dx = 512 - Math.abs(p.x - T.ox), dz = 1024 - Math.abs(p.z - T.oz), rim = dx < RIMX || dz < RIMZ;
+  // called once a frame with who is looked at and how fast they go. film: a replay. It jumps back, so the next field lies round them and not ahead
+  step(p, v, film) {
+    if (!this.on || !this.g.ready) return; const T = this.g.T, foot = this.g.on === 'foot' && !film, dx = 512 - Math.abs(p.x - T.ox), dz = 1024 - Math.abs(p.z - T.oz), lead = (out, rim) => this.away ? rim : foot ? END : clamp((out - 2) * AHEAD, END, rim), rim = dx < lead(v.x * Math.sign(p.x), RIMX) || dz < lead(v.z * Math.sign(p.z), RIMZ);
     if (this.next && !this.busy) { // it is ready: taken on between two jumps and not in the middle of a slide, unless it is time
-      const n = this.next, late = dx < 60 || dz < 60, S = T.slides, calm = this.g.on !== 'board' || this.g.rider.mode === 'ground'; if (Math.abs(p.x - n.ox) > 512 - 120 || Math.abs(p.z - n.oz) > 1024 - 160) { this.next = null; return; } if (!late && (!calm || S?.n || S?.plates?.moving)) return; this.next = null; this.take(n, true); return; }
-    if (this.busy) return; const home = this.away && Math.abs(p.x) < 512 - INX && Math.abs(p.z) < 1024 - INZ; if (!rim && !home) return;
-    const c = this.plan(p.x, p.z, v?.x, v?.z); if (c[0] === T.ox && c[1] === T.oz) return; if (!home && Math.abs(c[0] - T.ox) < 96 && Math.abs(c[1] - T.oz) < 128) return; // at the end of the land there is no next one
+      const n = this.next, late = dx < 60 || dz < 60, S = T.slides, calm = this.g.on !== 'board' || this.g.rider.mode === 'ground'; if (n.home && !this.away || (n.home && foot ? !this.own(p) : Math.abs(p.x - n.ox) > 512 - 120 || Math.abs(p.z - n.oz) > 1024 - 160)) { this.next = null; return; }
+      if (!this.away && !rim) { if (foot) this.next = null; return; } /* turned back on the way out: it waits for the next try. On foot somebody may dig, and it would still show the old snow */ if (!late && (!calm || S?.n || S?.plates?.moving)) return; this.next = null; this.take(n, true); return; }
+    if (this.busy) return; const home = this.away && (foot ? this.own(p) /* you dig on foot */ : Math.abs(p.x) < 512 - INX && Math.abs(p.z) < 1024 - INZ); if (!rim && !home) return;
+    const c = home ? [0, 0] : film ? this.plan(p.x, p.z) : this.plan(p.x, p.z, v.x, v.z); if (c[0] === T.ox && c[1] === T.oz) return; if (!home && Math.abs(c[0] - T.ox) < 96 && Math.abs(c[1] - T.oz) < 128) return; // at the end of the land there is no next one
     this.build(c).then(n => { this.next = n; }, e => { console.warn('the next field: ' + (e.message || e)); this.wait = 1; });
   }
   // a few thousandths of a second of each frame, until it is done
@@ -66,6 +72,6 @@ export class Roam {
     const g = this.g, T = g.T; if (!this.kept) T.slides.hide(true); T.slides.reset(); if (!this.kept) { this.kept = {}; for (const k of OWN) this.kept[k] = T[k]; this.kept.cornices = T.cornices; } const was = [T.ox, T.oz]; if (n.home) { Object.assign(T, this.kept); this.kept = null; } else { for (const k of OWN) T[k] = n[k]; T.cornices = []; } T.kept = this.kept;
     g.field(was, n.made, riding); g.hooks.field?.(T);
   }
-  // to a spot at once, for a start, a landing or a click on the map
-  async go(x, z) { for (let i = 0; i < 400 && this.busy; i++) await nextFrame(); this.next = null; if (this.inside(x, z, 120)) return true; const n = await this.build(this.plan(x, z)); this.take(n); return true; }
+  // to a spot at once, for a start, a landing or a click on the map. False if somebody was put down on the first field in the meantime
+  async go(x, z) { const k = this.turn, p = { x, z }; for (let i = 0; i < 400 && this.busy; i++) await nextFrame(); if (k !== this.turn) return false; this.next = null; if (this.fits(p, 120)) return true; const n = await this.build(this.own(p) ? [0, 0] : this.plan(x, z)); if (k !== this.turn) return false; this.take(n); return true; }
 }

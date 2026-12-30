@@ -51,7 +51,7 @@ export class MapView {
   back() { this.dive(this.you.x, this.you.z); }
   // somewhere the field does not reach yet: it goes there first, and the map waits
   async reach(x, z, f) {
-    const g = this.g, L = this.L, no = L.no; this.busy = true; this.el.classList.add('wait'); this.set(this.tA, 'On the way'); this.bA.disabled = true; try { await L.go(x, z); if (no !== L.no || !this.on) return; this.ink.load(g.ground); this.busy = false; f(); } catch (e) { console.warn('the way there: ' + (e.message || e)); this.app.ui.toast('That part of the mountain could not be loaded. Try again.'); } finally { this.busy = false; this.el?.classList.remove('wait'); }
+    const g = this.g, L = this.L, no = L.no; this.busy = true; this.el.classList.add('wait'); this.set(this.tA, 'On the way'); this.bA.disabled = true; try { if (!await L.go(x, z) || no !== L.no || !this.on) return; this.ink.load(g.ground); this.busy = false; f(); } catch (e) { console.warn('the way there: ' + (e.message || e)); this.app.ui.toast('That part of the mountain could not be loaded. Try again.'); } finally { this.busy = false; this.el?.classList.remove('wait'); }
   }
   set(n, t) { if (n.textContent !== t) n.textContent = t; }
   // where you start at a lift, on a run, or below a name
@@ -60,7 +60,7 @@ export class MapView {
     if (s.k === 'piste') { const [a, b] = [s.run.pts[0], s.run.pts[1]]; return { ...g.clearSpot(a[0], a[1], .8), h: Math.atan2(b[0] - a[0], -(b[1] - a[1])) }; } return g.clearSpot(this.x, this.z, this.how === 2 ? 1.6 : .8);
   }
   start() { // go to the crosshair, or to the pin under it
-    if (this.busy) return; { const s = this.sel, l = this.L, home = s && !FAR.includes(s.k), p = home ? s.k === 'you' ? this.you : s.k === 'sled' ? null : s.o : s ? s.o : this; if (l && p && this.info?.ok && !l.inside(p.x, p.z, 60)) { this.want = s; this.reach(p.x, p.z, () => this.start()); return; } }
+    if (this.busy) return; { const s = this.sel, l = this.L, home = s && !FAR.includes(s.k), p = home ? s.k === 'you' ? this.you : s.k === 'sled' ? null : s.o : s ? s.o : this; if (l && p && this.info?.ok && !l.fits(p, 60)) { this.want = s; this.reach(p.x, p.z, () => this.start()); return; } }
     const g = this.g, A = this.app, s = this.sel, how = ARRIVE[this.how][0], drive = s?.k === 'sled' && (!this.chose || how === 'sled'); /* beside the snowmobile, but you chose to arrive another way: that counts */ if (s?.k === 'you' && !this.chose) { this.back(); return; } if (!this.info?.ok) { A.ui.toast(this.info?.why || 'Pick a place inside the run.'); return; }
     if (s?.k === 'drop' && how === 'board') { g.activeDrop = s.d; g.spawn = { x: s.d.x, z: s.d.z, h: s.d.h }; g.activate(null); g.drop(g.spawn); g.mode = 'map'; this.dive(s.d.x, s.d.z, () => { g.heli.startDrop(s.d); A.hud.msg('', g.heli.phase === 'hover' ? '{a} jumps out' : '{a} drops in', 3.5); }); return; }
     if (s?.k === 'run') A.setRun(s.i); const at = s?.k === 'drop' ? { x: s.d.x, z: s.d.z, h: s.d.h } : s?.k === 'run' ? g.spawn : s?.k === 'top' ? g.spawn : s?.k === 'spawn' ? s.o : drive ? null : s?.k === 'you' ? g.clearSpot(this.you.x, this.you.z, how === 'sled' ? 1.6 : .8) : s?.k === 'feat' || s?.k === 'built' ? this.above(s.o) : FAR.includes(s?.k) ? this.spotOf(s) : g.clearSpot(this.x, this.z, how === 'sled' ? 1.6 : .8); if (drive) { g.toSled(); } else { if (s?.k === 'spawn') g.activate(s.o); g.arrive(at, how); A.testing || A.saveSoon(); }

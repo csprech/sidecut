@@ -40,7 +40,7 @@ export class HeliOps {
   // start a heli drop opening at pad `d` (from T.pads)
   startDrop(d) {
     const g = this.g, T = g.T, h = this.h; if (!d) return false;
-    this.load(); g.park(); g.setup(true); g.rag.on = false; g.bailT = 0; g.body.reset(); g.ground.clearTracks(); g.repN = 0; g.log.line = []; g.log.butter = null; g.out.trick = null;
+    g.land.seat(d); this.load(); g.park(); g.setup(true); g.rag.on = false; g.bailT = 0; g.body.reset(); g.ground.clearTracks(); g.repN = 0; g.log.line = []; g.log.butter = null; g.out.trick = null;
     g.spawn = { x: d.x, z: d.z, h: d.h }; g.activeDrop = d; g.fromTop = true; g.rider.reset(d.x, d.z, d.h); g.rider.v.set(0, 0, 0); g.on = 'heli'; g.mesh.visible = true;
     this.drop = d; this.t = 0; this.awayT = 0; this.lifted = false; this.jumping = false; this.jumpT = 0; this.done = null;
     const P = d.pad, F = [Math.sin(d.h), -Math.cos(d.h)], R = [-F[1], F[0]], hover = !!P.hover;

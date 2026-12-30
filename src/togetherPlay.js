@@ -20,7 +20,7 @@ export class Play {
     this.n = p?.n; this.gates.clear(); this.g0 = 0; this.t0 = null; this.mine = null; this.shown = 0; this.hold(null); if (!p || p.over || this.now > p.start + 2) return; const A = this.app, g = A.game; if (!g.ready || A.loading) return; if (g.mode === 'replay') A.endReplay(); if (g.mode === 'map') A.map.close?.(); if (g.mode !== 'ride' && g.mode !== 'pause') return; this.place(p, true);
   }
   place(p, wait) { // side by side at the start of the line
-    const A = this.app, g = A.game, r = this.line(p.run), T = g.T; if (!r.whole) A.setRun(p.run); g.activate(null); const [ax, az] = r.along(0), [bx, bz] = r.along(.03), s = r.start, h = s.h ?? Math.atan2(bx - ax, az - bz), L = [...this.r.R.keys()].sort((a, b) => a - b), i = L.indexOf(this.r.me) - (L.length - 1) / 2, q = g.clearSpot(s.x + Math.cos(h) * i * 1.7, s.z + Math.sin(h) * i * 1.7, .8, true); this.r.watch(0); A.ride({ x: q.x, z: q.z, h: s.h, v: 0 }); g.fromTop = true; if (wait) this.hold({ x: q.x, z: q.z });
+    const A = this.app, g = A.game, r = this.line(p.run), T = g.T; if (!r.whole) A.setRun(p.run); g.activate(null); g.land.seat(r.start); /* whoever comes from far down the mountain */ const [ax, az] = r.along(0), [bx, bz] = r.along(.03), s = r.start, h = s.h ?? Math.atan2(bx - ax, az - bz), L = [...this.r.R.keys()].sort((a, b) => a - b), i = L.indexOf(this.r.me) - (L.length - 1) / 2, q = g.clearSpot(s.x + Math.cos(h) * i * 1.7, s.z + Math.sin(h) * i * 1.7, .8, true); this.r.watch(0); A.ride({ x: q.x, z: q.z, h: s.h, v: 0 }); g.fromTop = true; if (wait) this.hold({ x: q.x, z: q.z });
   }
   hold(at) { this.r.hold = at ? 1 : 0; this.at = at; if (at) { const p = this.app.game.rider.p; at.p = p.clone(); } }
   get waiting() { return this.r.hold; }
