@@ -41,11 +41,12 @@ export class Temporal {
     // Each step the old picture is moved it loses some detail, so the faster it moves the less of it is kept. Drawn smaller, the fresh samples are spread with a Lanczos filter, which keeps detail (after FSR 2). The rider moves too fast to add up many of them, so there the filter is soft and hides the steps
     this.mRes = fsq(SPACE + `const float RING = .2; uniform sampler2D c, a, h, w; uniform vec4 uIn, uOut, uK, uJ; uniform vec2 uS; // uS: memory for a rider who moves fast across the picture, and how wide a fresh pixel looks around.
       // uJ: where in the pixel this frame and the last one looked. uIn, uOut: size and one pixel. uK: longest memory of what moves, 1 to forget everything, 1 if last frame's distances are known, how much larger the picture is than what was drawn
-      vec3 at(ivec2 p){ vec3 k = texelFetch(c, clamp(p, ivec2(0), ivec2(uIn.xy) - 1), 0).rgb;
+      // VEIL: two samples show a twig as nothing, half or all of a pixel, with noise to make up for the rest. Riding, too few frames are added up to hide it, but any nine pixels side by side even it out: where trees left their mark that much of their mean is taken
+      vec4 at(ivec2 p){ vec4 k = texelFetch(c, clamp(p, ivec2(0), ivec2(uIn.xy) - 1), 0);
       #ifdef DONE
         return k;
       #else
-        return enc(k);
+        return vec4(enc(k.rgb), k.a);
       #endif
       }
       vec4 old(vec2 uv){ vec2 s = uv*uOut.xy, i = floor(s - .5) + .5, f = s - i, w0 = f*(-.75 + f*(1.5 - .75*f)), w1 = 1. + f*f*(-2.25 + 1.25*f), w2 = f*(.75 + f*(1.5 - 1.25*f)), w3 = f*f*(-.75 + .75*f), w12 = w1 + w2, t0 = (i - 1.)*uOut.zw, t3 = (i + 2.)*uOut.zw, t12 = (i + w2/w12)*uOut.zw;
@@ -53,14 +54,18 @@ export class Temporal {
         vec3 lo = min(m, min(min(a, b), min(c, d))), hi = max(m, max(max(a, b), max(c, d))), g = (hi - lo)*RING; return vec4(clamp(r/(w12.x*w12.y + w12.x*(w0.y + w3.y) + w12.y*(w0.x + w3.x)), lo - g, hi + g), abs(texelFetch(h, ivec2(uv*uOut.xy), 0).a)); }
       void main(){ vec2 rp = vUv*uIn.xy + uJ.xy; ivec2 i = ivec2(floor(rp)); vec2 f = rp - vec2(i) - .5; vec4 A = texelFetch(a, clamp(i, ivec2(0), ivec2(uIn.xy) - 1), 0); bool wet = A.w < 0.; A.w = abs(A.w); vec2 hu = vUv - A.xy; float mv = length(A.xy*uOut.xy), rider = step(A.z, 0.);
         bool gone = uK.y > .5 || A.w <= 0. || any(greaterThan(abs(hu - .5), vec2(.5))); float seen = 1.; if (!gone && uK.z > .5){ vec2 g = hu*uIn.xy + uJ.zw - .5, q = fract(g); ivec2 b = ivec2(floor(g)), m = ivec2(uIn.xy) - 1; seen = 0.; for (int k = 0; k < 4; k++){ ivec2 o = ivec2(k & 1, k >> 1); if (abs(texelFetch(w, clamp(b + o, ivec2(0), m), 0).z) > A.w*.94 - .05) seen += (o.x == 1 ? q.x : 1. - q.x)*(o.y == 1 ? q.y : 1. - q.y); } gone = seen < .04; } // what stood nearer a frame ago hid this place
-        vec4 H = gone ? vec4(0.) : old(hu); float N = gone ? 0. : seen*min(H.a, mix(mix(16., uK.x, smoothstep(.02, .6, mv)), 2., smoothstep(2., 8., mv))), kn = mix(uS.y, 5.*uK.w, smoothstep(1., 6., N)), sw = 0., sb = 0.; bool fine = uK.w > 1.15 && rider < .5 && N > .9; if (uK.w > 1.15 && rider > .5) kn = mix(kn, 1.7, smoothstep(.4, 2.5, mv)); vec3 s = vec3(0.), m1 = s, m2 = s, lo = vec3(1e3), hi = -lo;
+        vec4 H = gone ? vec4(0.) : old(hu); float N = gone ? 0. : seen*min(H.a, mix(mix(16., uK.x, smoothstep(.02, .6, mv)), 2., smoothstep(2., 8., mv))), kn = mix(uS.y, 5.*uK.w, smoothstep(1., 6., N)), sw = 0., sb = 0., tw = 0.; bool fine = uK.w > 1.15 && rider < .5 && N > .9; if (uK.w > 1.15 && rider > .5) kn = mix(kn, 1.7, smoothstep(.4, 2.5, mv)); vec3 s = vec3(0.), m1 = s, m2 = s, lo = vec3(1e3), hi = -lo;
         vec3 ox = vec3(-1., 0., 1.) - f.x, oy = vec3(-1., 0., 1.) - f.y, gx = exp(-kn*ox*ox), gy = exp(-kn*oy*oy), bx = exp(-.6*ox*ox), by = exp(-.6*oy*oy);
-        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++){ vec3 k = at(i + ivec2(x, y) - 1); float g = gx[x]*gy[y], b = bx[x]*by[y]; if (fine){ float q = min(ox[x]*ox[x] + oy[y]*oy[y], 4.), u = .4*q - 1., v = .25*q - 1.; g = (1.5625*u*u - .5625)*v*v; } s += k*g; sw += g; m1 += k*b; m2 += k*k*b; sb += b; lo = min(lo, k); hi = max(hi, k); }
-        s = clamp(s/sw, lo, hi); m1 /= sb; vec3 sd = sqrt(max(m2/sb - m1*m1, 0.)); float ga = mix(1.35, 1., clamp(mv*.5, 0., 1.)); vec3 e = max(sd*ga, vec3(.0015)), bl = max(lo, m1 - e), bh = min(hi, m1 + e); float conf = exp(-1.6*uK.w*uK.w*dot(f, f));
+        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++){ vec4 ka = at(i + ivec2(x, y) - 1); vec3 k = ka.rgb; tw += ka.a - 1.; float g = gx[x]*gy[y], b = bx[x]*by[y]; if (fine){ float q = min(ox[x]*ox[x] + oy[y]*oy[y], 4.), u = .4*q - 1., v = .25*q - 1.; g = (1.5625*u*u - .5625)*v*v; } s += k*g; sw += g; m1 += k*b; m2 += k*k*b; sb += b; lo = min(lo, k); hi = max(hi, k); }
+        s = clamp(s/sw, lo, hi); m1 /= sb;
+        #ifdef VEIL
+        s = mix(s, m1, VEIL*smoothstep(.18, .54, tw)*(1. - smoothstep(4., 12., N)));
+        #endif
+        vec3 sd = sqrt(max(m2/sb - m1*m1, 0.)); float ga = mix(1.35, 1., clamp(mv*.5, 0., 1.)); vec3 e = max(sd*ga, vec3(.0015)), bl = max(lo, m1 - e), bh = min(hi, m1 + e); float conf = exp(-1.6*uK.w*uK.w*dot(f, f));
         if (wet) N = min(N, 3.5); if (!gone){ vec3 ce = (bl + bh)*.5, ex = (bh - bl)*.5 + 1e-4, d = H.rgb - ce, u = abs(d/ex); float k = max(u.x, max(u.y, u.z)); if (k > 1.) H.rgb = ce + d/k; if (rider > .5) N = min(N, mix(5., uS.x, smoothstep(.4, 2.5, mv))); }
         float al = conf/(N + conf); vec3 r = mix(H.rgb, s, gone ? 1. : al); if (!(r.x >= 0.)) r = vec3(0.); N = min(N + conf, 16.); gl_FragColor = vec4(r, max(N, .01)*(rider > .5 ? -1. : 1.)); }`,
       { c: T(), a: T(), h: T(), w: T(), uIn: V4(), uOut: V4(), uK: V4(), uJ: V4(), uS: V2() });
-    this.mEnc = fsq(SPACE + 'uniform sampler2D t; void main(){ gl_FragColor = vec4(enc(texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb), 1.); }', { t: T() }); // where nothing is laid over the frame, its colours are turned once instead of nine times
+    this.mEnc = fsq(SPACE + 'uniform sampler2D t; void main(){ vec4 k = texelFetch(t, ivec2(gl_FragCoord.xy), 0); gl_FragColor = vec4(enc(k.rgb), k.a); }', { t: T() }); // where nothing is laid over the frame, its colours are turned once instead of nine times
     // back to light, with the smear a shutter leaves. The rider is held by the camera, so nothing of them is smeared and nothing of them bleeds into the snow behind
     this.mOut = fsq(SPACE + `uniform sampler2D t, a; uniform float uBlur; uniform vec4 uOut; void main(){ vec4 c = textureLod(t, vUv, 0.); vec3 s = c.rgb;
       #ifdef EDGE
