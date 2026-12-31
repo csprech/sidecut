@@ -53,7 +53,10 @@ function stands(T, z, reach) {
 function structures(T, S) {
   const L = [], put = (b, far) => L.push({ ...b, mx: b.x + b.vx / 2, mz: b.z + b.vz / 2, far });
   const lifts = S.lift ? [theLift(T, S), ...liftsOf(S)] : liftsOf(S);
-  for (const q of lifts) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], .36, 'tower'), .4); } }
+  for (const q of lifts) for (const { x, z, H } of q.at) { const y = T.ground(x, z); if (q.kind === 'tram') { const b = 1.8 + H * .058, u = q.f[0] * b, v = q.f[1] * b; put(slab([x - u, y + 6, z - v], [x + u, y + 6, z + v], b, 8, 'tower'), b * 1.42); put(bar([x, y + 6, z], [x, y + H, z], 1.1, 'tower'), 1.2); } // four legs and what crosses between them
+    else if (q.look === 'portal') for (const k of [-1, 1]) { const a = k * 3.4, b = k * .5, X = x + q.r[0] * a, Z = z + q.r[1] * a; put(bar([X, T.ground(X, Z) - .5, Z], [x + q.r[0] * b, y + H, z + q.r[1] * b], .3, 'tower'), 2.2); } else { put(bar([x, y - .5, z], [x, y + 2.3, z], .56, 'tower'), .6); put(bar([x, y + 2.3, z], [x, y + H, z], q.kind === 'drag' ? .18 : .36, 'tower'), .4); } }
+  // the halls of the cable cars (render/ropeway.js): 14 m deep, open at the front, but their floor is higher than anybody rides
+  for (const q of lifts) if (q.kind === 'tram') for (const [x, z, k] of [[q.ax, q.az, -1], [q.bx, q.bz, 1]]) { const y = T.ground(x, z) + 14.5, P = v => [x + q.f[0] * k * v, y, z + q.f[1] * k * v]; put(slab(P(-4.9), P(9.2), 7.9, 18, 'house'), 11); }
   for (const o of T.district?.blocks || S.blocks || []) {
     const y = T.ground(o.x, o.z) + o.h;
     // Shop windows project 45 cm from the wall on both sides of the first
