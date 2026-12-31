@@ -33,8 +33,8 @@ export class Roam {
     const cut = cutOf(B), run = cutOf({ trails: B.trails.filter(q => q.g), lifts: [], houses: [] }), gone = new Set(), end = no; await this.bits((function* () { let n = 0; for (const t of T.trees) { if (++n % 3000 === 0) yield; if (!t.f && (T.beyond(t.x, t.z) > 0 ? cut : run)(t.x, t.z)) gone.add(t); } })(), end); if (!gone.size) return;
     T.trees = T.trees.filter(t => !gone.has(t)); for (const [k, L] of T.treeCells) if (L.some(t => gone.has(t))) T.treeCells.set(k, L.filter(t => !gone.has(t))); const made = await this.bits(this.g.forest.make(T), no); if (this.g.T === T && !this.kept) this.g.forest.load(T, made);
   }
-  // the first field as it stands: where another one lies over it, both must show the same ground and the same trees
-  first(b) { const H = this.kept || this.g.T; return { lat: b.lat, bearing: b.bearing, play: H.play.slice(), base: H.base.slice(), surf: H.surf.slice(), forms: H.forms, trees: H.trees.filter(t => !t.f).map(({ x, z, y, s, r, k }) => ({ x, z, y, s, r, k })) }; }
+  // the first field as it stands: where another one lies over it, both must show the same ground, combed the same way, and the same trees
+  first(b) { const H = this.kept || this.g.T; return { lat: b.lat, bearing: b.bearing, play: H.play.slice(), base: H.base.slice(), surf: H.surf.slice(), comb: H.comb, forms: H.forms, trees: H.trees.filter(t => !t.f).map(({ x, z, y, s, r, k }) => ({ x, z, y, s, r, k })) }; }
   // the ground anywhere on the mountain, from cells of 8 m: for what is far away, and for the map
   high(x, z) { return bspline(this.mid, this.W, this.H, (x - this.wx) / 8, (z - this.wz) / 8); }
   // metres to the end of the surveyed land

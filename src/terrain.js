@@ -3,7 +3,7 @@ import {district} from './urban.js';
 import {compile} from './features.js';
 import {LOCATIONS} from './world.js';
 import {Woods,standAt, crowns} from './woods.js';import {scour} from './scour.js';import{forms,formAt,skin} from './lay.js';import {pads,benches} from './pad.js';
-import {pistes,follow,offPiste,trails} from './pistes.js';import {hash} from './field.js';
+import {pistes,follow,offPiste,trails} from './pistes.js';import {comb} from './comb.js';import {hash} from './field.js';
 import {drifts,room} from './houses.js';
 import {cover,bareAt,deepAt} from './cover.js';
 import {coast} from './coast.js';import {crevasses} from './crevasse.js';
@@ -59,7 +59,7 @@ export class Terrain{
     const t=groomed?1-smooth(w*.5,w*.5+34,d):0;nat[k]=lerp(nat1,prof[j],t*ed);
     const g=!groomed||d>w*.5+4?0:d<w*.5-5?1:1-smooth(w*.5-1.5,w*.5+1,d+N(x*.05,z*.05)*1.2);const s=k*4;
     this.surf[s]=g*255;this.surf[s+1]=(pack?1-pack*(1-smooth(16,44,d)):1)*clamp(pw*(1-g)*(.75+N(x*.02,z*.02)*.35))*255;this.surf[s+2]=clamp((spec.ice??.08)*(1+N(x*.03+7,z*.03)))*255;this.surf[s+3]=255;if(own){this.surf[s+1]*=smooth(.05,.9,own.snow[k]*.02)}}}
-  yield;if(spec.pistes)pistes(this,spec);else this.pathF=this.pistes=null;if(spec.trails)yield*trails(this,spec);yield;if(spec.scour)scour(this,spec);yield;if(spec.houses||spec.mounds)drifts(this,spec);yield;this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);yield*this.grade();benches(this,spec);yield*skin(this,spec);this.play.set(nat);this.plates=spec.plates?.length?spec.plates.map(pl=>({x:pl.x,z:pl.z,hw:pl.w/2,hd:pl.d/2,c:Math.cos(pl.yaw||0),s:Math.sin(pl.yaw||0),y:this.ground(pl.x,pl.z)+(pl.h??.04)+.016})):null;yield*this.covers();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);yield;yield*coast(this,spec);crevasses(this,spec);yield;if(Q&&spec.home)yield*this.homely(spec.home);this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
+  yield;if(spec.pistes)pistes(this,spec);else this.pistes=null;if(spec.trails)yield*trails(this,spec);yield;yield*comb(this,spec);yield;if(spec.scour)scour(this,spec);yield;if(spec.houses||spec.mounds)drifts(this,spec);yield;this.ways=(at.runs||[]).filter(q=>q.pts).map(q=>q.pts);yield*this.grade();benches(this,spec);yield*skin(this,spec);this.play.set(nat);this.plates=spec.plates?.length?spec.plates.map(pl=>({x:pl.x,z:pl.z,hw:pl.w/2,hd:pl.d/2,c:Math.cos(pl.yaw||0),s:Math.sin(pl.yaw||0),y:this.ground(pl.x,pl.z)+(pl.h??.04)+.016})):null;yield*this.covers();if(!own)for(let k=0,D=this.snow,S=this.surf;k<D.length;k++)if(D[k]<45)S[k*4+1]*=smooth(.05,.9,D[k]*.02);yield;yield*coast(this,spec);crevasses(this,spec);yield;if(Q&&spec.home)yield*this.homely(spec.home);this.pads=at.drops?pads(this,at.drops):[];/* level ground for the helicopter */this.paintTrees=null;this.mask=null;if(spec.layout&&!spec.features?.length){this.features=[];this.cells.clear();spec.features=spec.layout(this)}
   if(spec.added){spec.features=[...(spec.features||[]),...spec.added];delete spec.added}
   if(spec.sculpt)this.applyDelta(spec.sculpt);if(spec.paint)this.applyPaint(spec.paint);if(spec.sculpt||spec.paint)yield*this.covers();yield;
   this.setFeatures(spec.features||=[]);yield;this.treeCells.clear();forms(this,spec);if(this.forms.length)this.setFeatures(spec.features);yield;yield*this.planting(spec)}

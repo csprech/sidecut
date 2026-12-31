@@ -7,13 +7,15 @@ import { G, use, material, lightUniforms, COMMON } from './shaders.js';
 import { GROUND_H, uWide } from './wide.js'; import { TRACKS } from './snow.js'; import { LIGHT_V } from './treeLight.js'; import { SUN_AT } from './grains.js';
 import { smooth } from '../util.js';
 
+// what the land makes of the wind, and the forest: from the map of ../wind.js, whose squares are 8 m wide. So it is enough to ask at the corners of the ground
+export const LAND_WIND = `vec2 landWind(vec2 p){ return textureLod(uWindM, (p - uAt)/vec2(1536., 2560.) + .5, 0.).ra; }\n`;
 // needs WIND, the turn that lays x along the usual wind, and ns, a look at the noise
 export const SNAKES = /* glsl */`
 // long wavering strands, the fine ones faster. p: downwind and across, go: how far the wind has come, w: how they waver
 float strands(vec2 p, vec2 go, vec2 w){ vec2 a = p - go*.8, b = p - go*1.15; return (1. - abs(ns(vec2(a.x*.0042, (a.y + w.x)*.058)) - .5)*5.)*.60 + (1. - abs(ns(vec2(b.x*.015 + .3, (b.y + w.y)*.21 + .7)) - .5)*4.5)*.5; }
 vec2 waver(vec2 q, vec2 go){ return vec2((ns((q - go*.8)*vec2(.003, .006)) - .5)*6., (ns((q - go*1.15)*vec2(.008, .014) + .4) - .5)*1.8); }
-// how much runs at a place, 0 to 1. g: how the ground slopes there, bulge: bent outward it is blown harder, groom: a groomed run gives less away. Under about 7 m/s nothing moves
-float running(vec2 P, vec2 g, float bulge, float groom){ vec2 gq = WIND*P/640.; vec4 wm = textureLod(uWindM, (P - uAt)/vec2(1536., 2560.) + .5, 0.); float wx = max(0., (wm.r*2.4 - .2)*(1. - .82*wm.a)*(1. + clamp(bulge, -.5, .8))*(1. - .85*smoothstep(.24, .5, -dot(g, vec2(.8, .6)))));
+// how much runs at a place, 0 to 1. g: how the ground slopes there, bulge: bent outward it is blown harder, groom: a groomed run gives less away, land: landWind there. Under about 7 m/s nothing moves
+float running(vec2 P, vec2 g, float bulge, float groom, vec2 land){ vec2 gq = WIND*P/640.; float wx = max(0., (land.x*2.4 - .2)*(1. - .82*land.y)*(1. + clamp(bulge, -.5, .8))*(1. - .85*smoothstep(.24, .5, -dot(g, vec2(.8, .6)))));
   float gu = textureLod(uGustT, gq - uGust.xy, 0.).r + .35*textureLod(uGustT, gq*3.7 - uGust.zw, 0.).r; return smoothstep(0., 5.5, length(uWind)*wx*(1. + .23*gu) - mix(7., 8.6, groom*(1. - uWx.x)))*uWx.y; }
 `;
 export const NEAR = 12, FAR = 36, PACE = [.72, .78, .83, .9, 1.04, 1.12, 1.2, 1.3]; // two squares, in metres: most grains are close by. How fast they go, in wind speeds: four round the slow strands and four round the quick ones, or all of them would move like one printed cloth
@@ -27,11 +29,11 @@ export class Skim {
       vert: `attribute vec4 iA; ${COMMON}${LIGHT_V}${SUN_AT}${GROUND_H}${TRACKS} // iA: where in the square, and two numbers of its own
       uniform highp sampler2D uDepth; uniform sampler2D uPlayN, uSurf, uWindM, uGustT; uniform vec4 uWater, uGust; uniform vec3 uMove, uFwd; uniform vec2 uRes, uNF, uWind, uRun[${PACE.length}]; uniform float uShut; varying vec2 q; varying vec4 vC; const mat2 WIND = mat2(.8, -.6, .6, .8);
       float ns(vec2 p){ return textureLod(uNoise, p, 0.).r; }
-      ${SNAKES}
+      ${LAND_WIND}${SNAKES}
       void main(){ gl_Position = vec4(2., 2., 2., 1.); q = position.xy; vC = vec4(0.); float S = fract(iA.z*7.) < .62 ? ${NEAR}. : ${FAR}., h1 = fract(iA.w*37.), h2 = fract(iA.w*911.), h3 = fract(iA.w*5471.); int c = int(iA.z*${PACE.length}.);
         float pace = ${PACE.map((p, i) => i < PACE.length - 1 ? `c == ${i} ? ${p.toFixed(2)} : ` : p.toFixed(2)).join('')}; vec2 C = uCam.xz + uFwd.xz*S*.34, l = mod(iA.xy*S + uRun[c] - C, S) - S*.5, w = C + l, o = abs(l)/(S*.5); float a = smoothstep(1., .75, max(o.x, o.y)); if (a <= 0. || dot(w - uCam.xz, uFwd.xz) < -2.) return;
         vec2 gr = vec2(0.); float groom = 0., bare = 0.; if (inPlay(w)){ vec2 u = playUV(w); vec4 n = textureLod(uPlayN, u, 0.); gr = n.rg; bare = n.b; groom = textureLod(uSurf, u, 0.).r; } if (bare > .4) return;
-        float k = running(w, gr, 0., groom); if (k < .01) return; vec2 p = WIND*w, go = WIND*uWindO; float lo = .78 - .78*k, m = smoothstep(lo, lo + .42 + .5*k, strands(p, go, waver(p, go))); if (m <= h3) return; a *= smoothstep(0., .12, m - h3); // there or not, by chance
+        float k = running(w, gr, 0., groom, landWind(w)); if (k < .01) return; vec2 p = WIND*w, go = WIND*uWindO; float lo = .78 - .78*k, m = smoothstep(lo, lo + .42 + .5*k, strands(p, go, waver(p, go))); if (m <= h3) return; a *= smoothstep(0., .12, m - h3); // there or not, by chance
         w += vec2(-.6, .8)*(.05*sin(uTime*(2. + 3.*h1) + h2*40.)); float t = uTime*(5. + 7.*h1) + h2*6.2832, hop = abs(sin(t)), top = -log(1. - .94*h2)*(.008 + .020*k), y = groundH(w); if (uWater.w > .5 && y < uWater.x) return; // most skip along the snow and only a few fly high
         vec3 P = vec3(w.x, y + .003 + top*(.25 + hop), w.y); float d = distance(P, uCam); if (d < 25.) P.y += trkH(trkL(w, .1))*smoothstep(25., 15., d);
         vec4 mv = viewMatrix*vec4(P, 1.); float z = -mv.z; if (z < .25) return; vec4 e = projectionMatrix*mv; vec2 at = e.xy/e.w; if (max(abs(at.x), abs(at.y)) > 1.04) return; float dz = textureLod(uDepth, at*.5 + .5, 0.).r; if (uNF.x*uNF.y/(uNF.y - dz*(uNF.y - uNF.x)) < z - .04) return;
