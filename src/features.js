@@ -67,8 +67,10 @@ export const CATALOG={
   geo(p){const run=(p.w-p.flat)/2,th=p.ang*DEG;/* ellipse quarter scaled so slope at lip = ang */const a=run/Math.sin(th),b=p.h/(1-Math.cos(th));return{run,th,a,b,f:p.flat/2,W:p.w/2}},
   h(p,g,u,v){const e=smooth(0,14,v)*smooth(-3,4,p.len-v),x=Math.abs(u)-g.f;if(e<=0)return 0;if(x<=0)return 0;if(x<=g.run){const s=x/g.a;return g.b*(1-Math.sqrt(1-s*s))*e}const d=Math.abs(u)-g.W;return Math.max(0,p.h*e-Math.max(0,d-4)*.6)},
   off(p){const g=this.geo(p);return(u,v)=>v<0||v>p.len+3?0:this.h(p,g,u,v)},
-  sections(p){const g=this.geo(p),half=[0,g.f,...range(1/22,1,21).map(t=>g.f+g.a*Math.sin(t*g.th)),g.W+.25,g.W+2,g.W+4,g.W+6,g.W+4+p.h/.6+.3],us=[...half.slice(1).map(x=>-x).reverse(),...half];
-   return range(0,p.len+3,Math.ceil(p.len/1.5)).map(v=>({v,pts:us.map((u,i)=>{const o=this.h(p,g,Math.sign(u)*Math.min(Math.abs(u),Math.abs(Math.abs(u)-g.W)<1e-6?g.W-1e-4:1e9),v);return[u,i===0||i===us.length-1?-.25:Math.abs(u)>g.f||o>0?o+.004:.004]})}))},bound:p=>Math.hypot(p.len+4,p.w/2+6+p.h*2),pipe:true},
+  // The top is a level deck, a shoulder and a straight bank that ends where the board says it ends, however low the wall still is there. The first and the last row lie just under the snow in front of the pipe
+  sections(p){const g=this.geo(p),wall=[...range(0,g.f,3),...range(1/22,1,21).map(t=>g.f+g.a*Math.sin(t*g.th))],vs=[...range(0,2,4),...range(3,p.len-5,Math.ceil(p.len/1.5)),...range(p.len-4.5,p.len+3,15)],n=vs.length-1;
+   return vs.map((v,i)=>{const H=this.h(p,g,g.W+1,v),D=4+H/.6,r=Math.min(.45,H*.5),half=[...wall,...[.25,2,4-r,4,4+r,lerp(4+r,D,.5),D,D+.3].map(d=>g.W+d)],us=[...half.slice(1).map(x=>-x).reverse(),...half];
+    return{v,pts:us.map((u,j)=>[u,i===0||i===n?-.02:j===0||j===us.length-1?-.18:this.h(p,g,u,v)+.004])}})},bound:p=>Math.hypot(p.len+4,p.w/2+6+p.h*2),pipe:true},
  quarter:{name:'Quarterpipe',cat:'Transition',params:[N('h','Height',1.5,8,.1,3.6,'m'),N('ang','Lip angle',50,86,1,78,'°'),N('w','Width',3,24,.5,9,'m')],
   geo:kick,h(p,g,v){return v<=0?0:v<=g.L?arc(v,g.R):Math.max(0,p.h-Math.max(0,v-g.L-2.5)*.7)},
   off(p){const g=kick(p);return(u,v)=>Math.max(0,this.h(p,g,v)-Math.max(0,Math.abs(u)-p.w/2)*SIDE)},

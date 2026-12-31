@@ -10,7 +10,7 @@ const GRID = 32, ROOT = 65536, MAXN = 3000;
 const f32tex = (data, w, h) => { const t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.FloatType); t.internalFormat = 'R32F'; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
 const VERT = /* glsl */`
-attribute vec4 iNode; uniform vec4 uLod; uniform vec3 uEye; uniform vec2 uFoc; uniform vec4 uWater; uniform sampler2D uPath; varying vec3 vP; varying float vD, vPath;
+attribute vec4 iNode; uniform vec4 uLod; uniform vec3 uEye; uniform vec2 uFoc; uniform vec4 uWater, uPipes[8]; uniform sampler2D uPath; varying vec3 vP; varying float vD, vPath;
 ${GROUND_H}
 ${TRACKS}
 ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r = iNode.w; float h0 = uLod.y;
@@ -19,6 +19,7 @@ ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r =
   // The far corner of a square can lie next to one four times its size. Its points then melt together once more, or sky showed through a slit between the two
   float k2 = clamp((min(distance(vec3(w.x, h0, w.y), uEye), distance(w, uFoc))/r*.5 - .72)/.24, 0., 1.); g = (g - fract(g*.25)*4.*k2)/${GRID}.; w = iNode.xy + g*iNode.z; float h = groundH(w); d = length(vec3(w.x, h, w.y) - uEye);
   if (uLod.x > .5 && d < 40.) h += trkH(trkL(w, iNode.z/${GRID}.*.76*exp2(k + k2)))*smoothstep(40., 25., d);
+  for (int i = 0; i < 8; i += 2){ vec4 a = uPipes[i], b = uPipes[i + 1]; vec2 q = w - a.xy; float v = q.x*a.w - q.y*a.z; if (abs(q.x*a.z + q.y*a.w) < b.x) h -= b.z*smoothstep(.3, 3.5, min(v, b.y - v)); } // the flat of a halfpipe lies exactly on the ground. There the ground dives away, or it would show through in patches
   if (uWater.w > .5 && h < uWater.x) h -= (uWater.x - h)*min(d*.002, 40.); // far away the floor of the sea sinks, or it would shimmer through
   vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y - uAt.y + 1024.)/2048., (w.x - uAt.x + 512.)/1024.), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
 
@@ -116,7 +117,7 @@ export class Ground {
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.nodes = new THREE.InstancedBufferAttribute(new Float32Array(4 * MAXN), 4); this.nodes.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.nodes);
     this.foc = new THREE.Vector3(1e6, 0, 1e6); this.near = 1; this.uFoc = { value: new THREE.Vector2(1e6, 1e6) }; this.stamps = new Marks(renderer); this.maps = new SnowMaps(renderer, this.stamps); this.uLod = { value: new THREE.Vector4(1, 0, 0, 0) }; this.uEye = { value: new THREE.Vector3() }; this.uBrush = { value: new THREE.Vector3(0, 0, 10) }; this.uBrushOn = { value: 0 };
-    const vu = { ...use('uPlayH', 'uMidH', 'uSkirt', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath', 'uWater', 'uPond'), ...uWoods, uWideH: uWide.uWideH, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
+    const vu = { ...use('uPlayH', 'uMidH', 'uSkirt', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath', 'uWater', 'uPond', 'uPipes'), ...uWoods, uWideH: uWide.uWideH, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
     this.contact = Array.from({ length: 7 }, () => new THREE.Vector3(0, -1e6, 0));
     this.mat = material({ vert: VERT, frag: FRAG, uniforms: { uContact: { value: this.contact }, ...vu, ...snowMaps(), ...uWide, uPix: G.uPix, ...use('uPlayN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW', 'uWind', 'uWindM', 'uGust', 'uGustT', 'uGlacier'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; scene.add(this.mesh);
