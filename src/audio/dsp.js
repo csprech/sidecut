@@ -14,7 +14,7 @@ export const TAPS = 8, TAP = 7; // echoes, seven numbers each from P.tap on: sec
 export const P = Object.fromEntries(NAMES.map((k, i) => [k, i])); P.co = P.tap + TAPS * TAP; export const NP = P.co + CO * CN; // the friends around you come last (company.js)
 export const OWN = P.gale; // everything before this one belongs to the rider and is kept for the replay; the rest depends on the camera and the place
 export const M = { none: 0, ground: 1, air: 2, rail: 3, fall: 4, foot: 5, sled: 6 };
-export const K = Object.fromEntries('pop land slap railOn railOff clank fall body helmet step cut scoop pat strap tick beep tone puff thump cheer gasp bird whoop tower pass crash claps breath whump creak crack bag crust splash scrape fold snap drop mate map'.split(' ').map((k, i) => [k, i + 1])), NE = 8;
+export const K = Object.fromEntries('pop land slap railOn railOff clank fall body helmet step cut scoop pat strap tick tone puff thump cheer gasp bird whoop tower pass crash claps breath whump creak crack bag crust splash scrape fold snap drop mate map'.split(' ').map((k, i) => [k, i + 1])), NE = 8;
 // The base spreads contact over many grains. Keep slow changes from the recordings, but
 // average the power of fast spikes across the contact patch. Steel and ice stay quick.
 // Same order as LAY. STEADY is the fraction of power with no added modulation.
@@ -190,7 +190,6 @@ export class Synth {
     else if (k === K.map) { const d = Math.max(.3, b || 1.6), q = 2; if (a) { this.puff(190, 900, .8, d * 1.25, amp(-28), d * .62, q); this.puff(700, 4600, 1.1, d * 1.2, amp(-37), d * .7, q); this.tone(52, 88, d * 1.1, .05, 0, 0, q); /* arrived: a soft low knock, and two quiet notes when the map is there */ this.tone(104, 78, .22, .10, 0, 0, q, d * .86); this.tone(392, 392, .9, .016, 0, 0, q, d * .86); this.tone(587, 587, 1.1, .013, 0, 0, q, d * .86 + .09); }
       else { this.tone(587, 587, .5, .010, 0, 0, q); this.puff(4200, 520, 1.1, d * 1.1, amp(-39), d * .22, q); this.puff(1100, 150, .8, d * 1.2, amp(-30), d * .45, q); this.tone(92, 46, .34, .13, 0, 0, q, d * .9); } } // the mountain map: air that rises with the climb, and falls on the way down
     else if (k === K.tick) { this.puff(2050, 1150, 1.1, .024, .016 * (a || 1), .001, 2); this.uiK += .036 * (a || 1); }
-    else if (k === K.beep) { const q = this.spot(d, e, f), D = this.away(q); this.tone(a, a, b, amp(-22 - 18 * smooth(5, 90, D)) * (c || 1), 1, .35, q, D / this.c); }
     else if (k === K.tone) this.tone(a, b || a, c, d * .55, 0, 0, 2);
     else if (k === K.thump) this.tone(a, b, c, d * .5, 0, 0, 2);
     else if (k === K.puff) this.puff(a, Math.max(60, a * .35), Math.max(.35, b), c, d * .3, .006, 2);
