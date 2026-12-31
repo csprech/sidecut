@@ -6,7 +6,7 @@ import { G, FRAG_HEAD, COMMON, material, use, rt } from './shaders.js';
 import { Parcels } from '../spray.js';
 import { clamp } from '../util.js';
 const MOST = 1500, QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], BINS = 512;
-const ALONE = .6; // the most a single parcel can hide of what is behind it (optical depth). It takes many of them to make a cloud, and one that strays from the rest is only a breath. When each could hide everything, the stray ones were balls of cotton wool
+const ALONE = .45; // the most a single parcel can hide of what is behind it (optical depth). It takes many of them to make a cloud, and one that strays from the rest is only a breath. When each could hide everything, the stray ones were balls of cotton wool
 const over = { side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending };
 // what is left of the sun behind the cloud. uLM: world to the box round the cloud, z grows away from the sun
 export const SHADE = `uniform sampler2D uLit; uniform mat4 uLM; uniform float uLitOn;
@@ -56,7 +56,7 @@ export class Spray extends Parcels {
   }
   view(cam) { // fills in what is drawn, for this camera
     const { P, r, t, s } = this, A = this.a.array, B = this.b.array, C = this.c.array, n = this.n, on = n > 0 || this.warm > 0; this.mesh.visible = on; this.floor.visible = on && !!this.map; this.geo.instanceCount = Math.max(1, n); if (!on) return; cam.updateMatrixWorld(); this.sort(cam);
-    if (!n) { A.fill(0, 0, 4); B.fill(0, 0, 4); } for (let j = 0; j < n; j++) { const i = this.order[j], q = j * 4, a = i * 3, k = clamp(t[i] * 18 + .25), th = this.thick(i); A[q] = P[a]; A[q + 1] = P[a + 1]; A[q + 2] = P[a + 2]; A[q + 3] = r[i]; B[q] = ALONE * (1 - Math.exp(-th * 1.1 / ALONE)) * k; B[q + 1] = s[i]; B[q + 2] = t[i]; B[q + 3] = Math.min(4, th) * k; C[q] = this.V[a]; C[q + 1] = this.V[a + 1]; C[q + 2] = this.V[a + 2]; C[q + 3] = .060 * Math.exp(-t[i] * 3); }
+    if (!n) { A.fill(0, 0, 4); B.fill(0, 0, 4); } for (let j = 0; j < n; j++) { const i = this.order[j], q = j * 4, a = i * 3, k = clamp(t[i] * 18 + .25), th = this.thick(i); A[q] = P[a]; A[q + 1] = P[a + 1]; A[q + 2] = P[a + 2]; A[q + 3] = r[i]; B[q] = ALONE * (1 - Math.exp(-th * 1.1 / ALONE)) * k; B[q + 1] = s[i]; B[q + 2] = t[i]; B[q + 3] = Math.min(4, th * Math.min(1, this.g[i])) * k; /* the finest grains pass on most of the light they catch: a mist glows, where as much coarse snow would be grey like smoke */ C[q] = this.V[a]; C[q + 1] = this.V[a + 1]; C[q + 2] = this.V[a + 2]; C[q + 3] = .060 * Math.exp(-t[i] * 3); }
     for (const b of [this.a, this.b, this.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, Math.max(1, n) * 4); b.needsUpdate = true; } this.u.uFilm.value = this.film; this.u.uRes.value.set(this.e.w, this.e.h); if (this.map) this.light(cam);
   }
   light(cam) {

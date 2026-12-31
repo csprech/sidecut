@@ -8,11 +8,13 @@
 // at the same time, while its own weight counts for less and less: first it flies like a snowball, then it stands in the air as a cloud, and then the grains rain out of it.
 import { clamp, lerp, smooth } from './util.js';
 const G = 9.81, AIR = 1.2 * 4.18879; // the air in a ball of radius 1, kg
-// How much of it there is to see. At 1 every slash looks like the one picture in a hundred that gets printed; an ordinary turn is quieter. throw: speed it leaves with (height goes with the square), fine: snow in the cloud, bits: loose grains and lumps, fade: how fast the grains rain out
-export const CALM = { throw: .78, fine: .45, bits: .5, fade: 1.6 };
+// How much of it there is to see. At 1 every slash looks like the one picture in a hundred that gets printed; an ordinary turn is quieter. throw: speed it leaves with (height goes with the square), fine: snow in the cloud, bits: loose grains, lumps: pieces large enough to be seen as such, fade: how fast the grains rain out
+export const CALM = { throw: .78, fine: .45, bits: .75, lumps: .22, fade: 1.6 };
+const FROST = .65; // how coarse the haze of loose dry snow is, where 1 is as coarse as grains of a fifth of a millimetre: it is rime, ground fine by the edge. That of a firm run is at 1, so that it stays about the shins. Fine grains hide more for their weight and hang longer, so it is a mist and not a shower. Wet snow has none of it, and neither has ice, which is only shaved
 
 // R: the rider (anything with v, f, r, edge, slip, carveG, speed, sf). sn: the snow under the board. flow: less where a track is packed already
 // Answers u: speed against the base, m/s. up, out: how fast the fastest snow leaves, upward and to the outside. way: +1 to the right of the board, -1 to the left. top: how high that carries without air, m
+// dust: 0-1, how fine the grains are that fly in the haze, crumb: their radius, m
 // amount: 0-1, how much of what this snow can give. cloud, mass: fine and coarse snow set free on each square metre, kg
 export function sprayOf(R, sn, flow = 1, o = {}) {
   const sp = R.speed, as = Math.abs(R.slip), E = Math.abs(R.edge), loose = smooth(.010, .12, sn.layer - .022 * (1 + sn.wet));
@@ -21,7 +23,7 @@ export function sprayOf(R, sn, flow = 1, o = {}) {
   const u = o.u = Math.hypot(skid, carve), w = sn.toss * u * CALM.throw, a = clamp(sn.rise + .35 * E, .1, 1.35);
   o.way = skid > carve ? Math.sign(R.slip) || 1 : -Math.sign(R.edge) || 1; o.skid = u > 0 ? skid / u : 0;
   o.up = w * Math.sin(a); o.out = u * .42 + w * Math.cos(a); o.top = o.up * o.up / (2 * G);
-  o.amount = clamp((u - .5) / 6) * clamp(flow, .15, 1.6); const swept = sn.layer * sn.heft * clamp(flow, .15, 1.6); o.cloud = swept * sn.fine * CALM.fine * lerp(1, .55, loose); o.mass = swept * (1 - sn.fine); o.lump = sn.lump; o.coarse = 1 + .7 * (1 - loose) + 3.5 * sn.wet * (1 - .5 * loose); o.loose = loose; o.wet = sn.wet; o.hard = sn.hard;
+  o.amount = clamp((u - .5) / 6) * clamp(flow, .15, 1.6); const swept = sn.layer * sn.heft * clamp(flow, .15, 1.6); const rime = (1 - sn.wet) * (1 - smooth(.8, 1, sn.hard)); o.dust = lerp(sn.fine, 1, .25 * rime); o.cloud = swept * o.dust * CALM.fine * lerp(1, .55, loose); o.mass = swept * (1 - sn.fine); o.lump = sn.lump; o.coarse = lerp(1 + .7 * (1 - loose), lerp(1, FROST, loose), rime) + 3.5 * sn.wet * (1 - .5 * loose); o.crumb = lerp(.0005, .0008, sn.wet) + lerp(.013, .035, sn.wet) * sn.lump; o.loose = loose; o.wet = sn.wet; o.hard = sn.hard;
   return o;
 }
 

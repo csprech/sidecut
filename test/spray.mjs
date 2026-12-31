@@ -22,8 +22,8 @@ function plume(q, sn, t = 3) {
   } return { top, m: out, n: S.n };
 }
 
-test('the same slash throws higher the looser the snow is', () => { // the haze of soft snow and that of slush come up equally high, and one throw differs from the next by a few centimetres
-  let last = 0, cloud = 0; for (const k in KINDS) { const sn = snow(k), q = sprayOf(slash(11), sn), p = plume(q, sn); assert.ok(q.top > last * 1.1, `${k} ${q.top.toFixed(2)} after ${last.toFixed(2)}`); assert.ok(p.top > cloud - .08, `${k}: cloud ${p.top.toFixed(2)} after ${cloud.toFixed(2)}`); last = q.top; cloud = p.top; }
+test('the same slash throws higher the looser the snow is', () => { // one throw differs from the next by a few centimetres. The haze of slush is not in the row: it is wet and falls at once, while that of dry snow hangs as a mist
+  let last = 0, cloud = 0; for (const k in KINDS) { const sn = snow(k), q = sprayOf(slash(11), sn), p = plume(q, sn); assert.ok(q.top > last * 1.1, `${k} ${q.top.toFixed(2)} after ${last.toFixed(2)}`); last = q.top; if (k === 'slush') continue; assert.ok(p.top > cloud - .08, `${k}: cloud ${p.top.toFixed(2)} after ${cloud.toFixed(2)}`); cloud = p.top; }
 });
 test('ice gives a puff at the ankles, deep powder comes up to the chest', () => {
   const at = k => plume(sprayOf(slash(11), snow(k)), snow(k)).top; assert.ok(at('ice') < .4); assert.ok(at('packed') < .6); const p = at('powder'); assert.ok(p > .9 && p < 1.7, p.toFixed(2));
@@ -49,7 +49,7 @@ test('where a grain is follows at once from when it left: the same as going ther
 });
 test('the grains stay with the haze between them, on every kind of snow', () => {
   const R = Math.random; for (const k in KINDS) { const sn = snow(k), q = sprayOf(slash(11), sn), haze = plume(q, sn).top; let top = 0;
-    for (let t = .05; t < lerp(.8, 1.9, sn.fine); t += .05) { const h = []; for (let i = 0; i < 2000; i++) { const big = R() ** 16, open = lerp(.35, .8, q.loose) + .03 * q.u; h.push(flown(0, (q.up * (.6 + .5 * R()) + .15) * lerp(.30, 1.05, R() ** .8) + (R() + R() - 1) * open, t, clamp(sn.fine + (R() - .5) * .8 - big * .6)).y); } h.sort((a, b) => a - b); top = Math.max(top, h[1900]); }
+    for (let t = .05; t < lerp(.8, 1.9, sn.fine); t += .05) { const h = []; for (let i = 0; i < 2000; i++) { const big = R() ** 16, open = lerp(.35, .8, q.loose) + .03 * q.u; h.push(flown(0, (q.up * (.6 + .5 * R()) + .15) * lerp(.30, 1.05, R() ** .8) + (R() + R() - 1) * open, t, clamp(q.dust + (R() - .5) * .8 - big * .6)).y); } h.sort((a, b) => a - b); top = Math.max(top, h[1900]); }
     assert.ok(top > haze * .35 && top < haze * 1.25, `${k}: grains ${top.toFixed(2)}, haze ${haze.toFixed(2)}`); }
 });
 test('the card goes through no more jets than there are in the air, and none goes out before its time', () => {

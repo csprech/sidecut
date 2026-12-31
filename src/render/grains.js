@@ -7,7 +7,7 @@ import { material, lightUniforms, COMMON } from './shaders.js';
 import { LIGHT_V } from './treeLight.js';
 import { SHADE } from './spray.js';
 import { CALM } from '../spray.js';
-export const EACH = 32, JETS = 6144; // grains to a jet, and jets in the air at most
+export const EACH = 32, JETS = 8192; // grains to a jet, and jets in the air at most
 export const FLY = { hold: [1.1, 4.6], sink: .4 }; // hold: what the air takes of a grain's speed, per second, for a coarse one and for one as fine as flour. sink: how fast flour comes down, m/s. A coarse grain simply falls
 
 // where a grain is t seconds after it left, and how fast: the same sum as in the shader. fine: 0-1
@@ -35,9 +35,9 @@ export class Grains {
         vec3 v = iB.xyz*mix(.30, 1.05, pow(a.z, .8)) + (b.xyz + c.xyz - 1.)*iB.w; float k = mix(${FLY.hold[0].toFixed(2)}, ${FLY.hold[1].toFixed(2)}, fine), e = exp(-k*t); vec3 w = vec3(uAir.x, 0., uAir.z)*mix(.15, .5, fine) - vec3(0., mix(9.81/k, ${FLY.sink.toFixed(2)}, fine*fine), 0.), p = iA.xyz + w*t + (v - w)*(1. - e)/k, s = w + (v - w)*e;
         p += fine*min(t*1.4, 1.)*.13*(sin(p.zxy*2.7 + vec3(0., 2., 4.) + uT*1.7) + .5*sin(p.yzx*6.1 + vec3(1., 3., 5.) - uT*2.9)); // eddies take the fine ones along: neighbours together
         vec4 m = viewMatrix*vec4(p, 1.); float z = -m.z; if (z < .2) return; vec4 g = projectionMatrix*m; vec2 at = g.xy/g.w; if (max(abs(at.x), abs(at.y)) > 1.06) return; float d = textureLod(uDepth, at*.5 + .5, 0.).r; if (uNF.x*uNF.y/(uNF.y - d*(uNF.y - uNF.x)) < z - .02) return;
-        vec2 F = vec2(projectionMatrix[0][0]*uRes.x, projectionMatrix[1][1]*uRes.y)*.5/z; float px = r*F.y, hw = max(px + .5, 1.05), A = min(1., 1.5*px/hw)*smoothstep(1., .6, t/life)*smoothstep(.4, 2.4, z); // F: pixels to a metre at that distance. A grain smaller than a pixel is fainter than one that fills it, but it stands for all those that are not drawn
+        vec2 F = vec2(projectionMatrix[0][0]*uRes.x, projectionMatrix[1][1]*uRes.y)*.5/z; float px = r*F.y, hw = max(px + .5, 1.05), A = min(1., 1.5*px/hw)*smoothstep(1., .6, t/life)*mix(.3, 1., smoothstep(0., .22, t))*smoothstep(.6, 3.2, z); // F: pixels to a metre at that distance. A grain smaller than a pixel is fainter than one that fills it, but it stands for all those that are not drawn. Fresh off the edge they are too close together to be told apart, and the haze shows them all: one by one they were white specks round the boots
         { vec3 y = uSee - uCam, o = p - uCam; float l = max(length(y), .01), f = dot(o, y)/l; A *= 1. - mix(.65, .25, uFilm)*smoothstep(1.1, .3, length(o - y*(f/l)))*smoothstep(l + .1, l - .6, f); } if (A < .012) return; // the rider stays visible in it
-        vec3 vv = mat3(viewMatrix)*(s - uMove)*uShut; vec2 j = (vv.xy - m.xy*(vv.z/m.z))*F; float l = length(j), hl = hw + .5*min(l, 13.); vec2 ax = l > .01 ? j/l : vec2(0., 1.), o = ax*q.y*hl + vec2(-ax.y, ax.x)*q.x*hw; A *= pow(hw/hl, .55); gl_Position = vec4(at + o*2./uRes, 0., 1.); // drawn out by the way it goes while the shutter is open, against the camera and not against the snow
+        vec3 vv = mat3(viewMatrix)*(s - uMove)*uShut; vec2 j = (vv.xy - m.xy*(vv.z/m.z))*F; float l = length(j), hl = hw + .5*min(l, 7.); vec2 ax = l > .01 ? j/l : vec2(0., 1.), o = ax*q.y*hl + vec2(-ax.y, ax.x)*q.x*hw; A *= pow(hw/hl, .55); gl_Position = vec4(at + o*2./uRes, 0., 1.); // drawn out by the way it goes while the shutter is open, against the camera and not against the snow
         // a crumb with one side to the sun and one to the sky, turning over. Which side you see is chance, and that is what makes a spray look like grains
         vec3 V = normalize(p - uCam), n = normalize(b.wxy*2. - 1. - V*.75), L; float mu = max(dot(V, uSun), 0.), tau = inFront(p)*.7, lit = sat(dot(n, uSun)*.34 + .66), thr = .50*exp(-tau*1.1) + .32*exp(-tau*.32) + .18*exp(-tau*.07), dull = smoothstep(.5, .8, uCloud), sv = sunAt(p); vec4 gi = giAt(p);
         float wink = pow(.5 + .5*sin(t*mix(9., 46., c.w) + b.w*6.28), 20.)*step(.55, a.w); // ice is all small mirrors: as a grain turns over, it flashes
