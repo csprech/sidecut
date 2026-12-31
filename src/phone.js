@@ -4,7 +4,7 @@ const LIST = [
   ['Two sticks', 'sticks', 'Rider in the air above a kicker, with two circles in the corner that show both sticks', 'The left stick is your feet and the board. The right stick is your shoulders. Made for a controller, and a keyboard works too.'],
   ['No canned tricks', 'tricks', 'Rider upside down in a cork above the park', 'How far and which way you throw your shoulders decides the trick. The physics carry it out, and the landing counts.'],
   ['Rails without magnets', 'rails', 'Rider balancing across a red steel rail', 'You have to jump onto them. Then the balance is yours.'],
-  ['50 real places', 'mountains', 'Rider on a steep snow face high above a glacier in Alaska', 'From Mt. Hood to Annapurna, shaped after real survey data. Pick a line on the map, or let the helicopter drop you at the top.'],
+  ['55 real places', 'mountains', 'Rider on a steep snow face high above a glacier in Alaska', 'From Mt. Hood to Annapurna, shaped after real survey data. Pick a line on the map, or let the helicopter drop you at the top.'],
   ['Slabs that break', 'slab', 'Cracks run through the snow around the rider', 'In Simulation, wind loads the steep slopes and a hard turn can set them off. Ride out to the side.'],
   ['Build your own', 'build', 'The mountain editor with jumps, rails and a slope', 'Place jumps, rails and trees, shape the snow, then drop in. Or take a shovel out on the slope.'],
   ['First light to storm', 'light', 'Rider in low golden light with a helicopter behind', 'Choose the hour and the weather. Your tracks stay in the snow.'],

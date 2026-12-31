@@ -6,6 +6,7 @@ const GATES = {
   baker: { from: 'Gabl’s' }, kickinghorse: { from: 'Terminator Ridge' }, fieberbrunn: { from: 'East shoulder' }, hakuba: { from: 'The north ridge' },
   bigsky: { from: 'Big Couloir', end: 330 }, stanton: { from: 'South ribs' }, valdisere: { from: 'Couloir de la Table', end: 120 },
   catedral: { from: 'Under the clouds', end: -200 }, gulmarg: { from: 'Shaggy’s Face' }, treble: { from: 'Gunbarrel' }, hemsedal: { from: 'Off the Tinden' }, vail: { from: 'Under High Noon', end: -560 }, zermatt: { from: 'Rothorn direct', end: 60 },
+  solden: { from: 'Under the gondola' }, lesarcs: { from: 'Robert Blanc direct' }, snowbird: { from: 'Great Scott' }, sunshine: { from: 'Delirium Dive' }, nozawa: { from: 'Off the Skyline' },
   kamchatka: { from: 'Straight down' }, annapurna: { from: 'East couloir' }, rishiri: { from: 'Straight from the North Peak' }, aoraki: { from: 'The castle' }, antarctica: { from: 'The headwall' },
 };
 export function gateOf(id, L) {

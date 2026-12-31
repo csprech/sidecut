@@ -111,6 +111,11 @@ export const WOODS = {
   catedral: [['beech1', .74, .1], ['birch2', .10, .6], ['snag1', .08, .2], ['young1', .08, -.5]], // lenga, a southern beech that stands bare in winter
   treble: [['beech1', .50, .4], ['pine1', .20, -.6], ['pine2', .20, -.6], ['young1', .10, 0]],
   gulmarg: [['fir2', .30, -.2], ['fir1', .26, -.2], ['pine1', .10, .5], ['spruce2', .10, -.3], ['birch1', .10, 1.2], ['snag1', .05, 0], ['young1', .09, 0]], // West Himalayan fir and blue pine, birch at the tree line
+  solden: [['spruce1', .24, -.4], ['spruce2', .20, -.4], ['larch1', .18, .6], ['larch2', .10, .6], ['pine2', .20, .5], ['young1', .08, 0]], // spruce below, larch and Swiss stone pine above
+  lesarcs: [['spruce1', .32, -.2], ['spruce2', .26, -.2], ['spruce3', .12, -.2], ['larch1', .16, .8], ['pine2', .06, .5], ['young1', .08, 0]],
+  snowbird: [['fir2', .28, -.3], ['fir1', .20, -.3], ['spruce2', .24, -.2], ['pine1', .06, .5], ['aspen1', .08, 1.2], ['snag1', .05, 0], ['young1', .09, 0]],
+  sunshine: [['fir2', .32, -.2], ['spruce2', .28, -.2], ['larch1', .14, .9], ['pine1', .10, .3], ['snag1', .07, 0], ['young1', .09, 0]], // subalpine fir and Engelmann spruce, Lyall's larch at the tree line
+  nozawa: [['beech1', .50, -.2], ['birch1', .20, .7], ['birch2', .14, .7], ['fir1', .08, .5], ['young1', .08, 0]], // beech, and Maries' fir with birch near the top
   other: [['spruce1', .30, 0], ['spruce2', .22, 0], ['fir1', .20, -.3], ['fir2', .12, -.3], ['spruce3', .08, .3], ['young1', .08, 0]],
 };
 const mem = new Map();

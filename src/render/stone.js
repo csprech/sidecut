@@ -22,6 +22,7 @@ const AT = {
   baker: ['andesite', 700, 1300], cardrona: ['schist', 900, 1200], brighton: ['granite', 1900, 2600], breck: ['gneiss', 2700, 3000], corvatsch: ['gneiss', 1500, 1700], kickinghorse: ['limestone', 900, 700, { dip: .5 }], fieberbrunn: ['greywacke', 750, 1100], hakuba: ['andesite', 550, 1000],
   zermatt: ['schist', 1300, 1900], valdisere: ['limestone', 1100, 1500], stanton: ['limestone', 850, 1300], gardena: ['limestone', 900, 1300, { col: [.235, .196, .160], col2: [.126, .105, .088], beds: .8, ribs: 1.1, dip: .06 }], hemsedal: ['gneiss', 200, 500], vail: ['sandstone', 2100, 2400], bigsky: ['andesite', 1600, 1900], stowe: ['schist', 120, 250],
   catedral: ['granite', 850, 1400, { col: [.165, .143, .121] }], treble: ['schist', 850, 1200], gulmarg: ['volcanic', 1800, 2300, { cleave: .62 }],
+  solden: ['gneiss', 1050, 1500], lesarcs: ['schist', 800, 1250], snowbird: ['limestone', 1900, 2600], sunshine: ['limestone', 1250, 1700], nozawa: ['andesite', 200, 500],
 };
 export function stoneOf(T) { // T: terrain. Everything the pictures need, with directions turned into x and z of the place
   const s = T.spec || {}, a = AT[s.base?.loc] || ['gneiss', -999, 900], r = s.rock, o = typeof r === 'string' ? { kind: r } : r || {}, kind = o.kind in KINDS ? o.kind : a[0], k = { kind, ...KINDS[kind], ...(o.kind && o.kind !== a[0] ? {} : a[3]), ...o }, w = (k.to - (T.bearing ?? 150)) * Math.PI / 180;

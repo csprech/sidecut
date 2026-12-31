@@ -2,7 +2,7 @@
 
 [Front page](../README.md) · [Manual](manual.md) · **Mountains** · [Graphics](graphics.md) · [Sound](sound.md) · [Development](development.md) · [Credits](credits.md) · [Your own server](../server/README.md)
 
-All 50 places, the freeride runs and the contests, weather, water and ice.
+All 55 places, the freeride runs and the contests, weather, water and ice.
 
 - [The mountains](#the-mountains)
 - [Contest courses](#contest-courses)
@@ -48,13 +48,18 @@ All 50 places, the freeride runs and the contests, weather, water and ice.
 | Cerro Catedral, Argentina | Rock towers above, the blue of Lake Nahuel Huapi below |
 | Treble Cone, New Zealand | Steep natural halfpipes high above Lake Wanaka |
 | Gulmarg, India | The gondola to 4,000 m, and the bowls of Apharwat beside it |
+| Sölden, Austria | The Gaislachkogl, from the glass cube at 3,040 m down the open face under the gondola |
+| Les Arcs, France | The Aiguille Rouge: 1,000 m straight down to Arc 2000, and the speed track beside it |
+| Snowbird and Alta, Utah | The tram to Hidden Peak, and the Cirque with a way down between every two rocks |
+| Sunshine Village, Alberta | Delirium Dive, a steep cirque behind a gate, and the Galaxy Chutes next to it |
+| Nozawa Onsen, Japan | Deep snow between beeches, and a groomed ridge with the valley on both sides |
 | Breckenridge, Colorado | Peak 8 with its park and pipe |
 | Cardrona, New Zealand | Snow when the north has summer: a jump line and an Olympic pipe |
 | Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
 
 **The whole mountain.** There is no fence. Ride past the edge of the first field and the game lays out the next one under you, from the same survey: every lift, run, road and house that OpenStreetMap knows, woods where trees stand and as tall as they stand, cliffs, lakes and the backcountry behind, 65 to 180 square kilometres of it, depending on the place. **Map** shows all of it. Pick a run, a lift or any spot and you are there.
 
-The ground of most of these places comes from laser or satellite surveys with a height every one to five metres. Portillo, Toubkal, Annapurna, Cerro Catedral and Gulmarg only have 30 m data, and Treble Cone a model made from contour lines, so the finer shape there is ours. The mountains round them come from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
+The ground of most of these places comes from laser or satellite surveys with a height every one to five metres. Portillo, Toubkal, Annapurna, Cerro Catedral, Gulmarg and Sunshine Village only have 30 m data, and Treble Cone a model made from contour lines, so the finer shape there is ours. The mountains round them come from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
 
 **Helicopter.** It stands beside you with the rotor turning. Push the left stick forward or press A to drop in, or wait and watch it leave over the edge. Where no machine can stand it hovers, and you jump. At the bottom of a place without lifts it picks you up again. A skips the flight.
 
