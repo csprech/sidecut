@@ -16,7 +16,7 @@ const stallColors = [[.54, .09, .045], [.74, .44, .09], [.09, .24, .23], [.58, .
 
 // Snow collects against the riser, dwindles to bare patches in the
 // middle of a flight and banks up at both cheeks.
-function stepSnow(F, center, width, y, back, depth, seed) {
+export function stepSnow(F, center, width, y, back, depth, seed) {
   const n = Math.ceil(width / .38), g = F.g;
   g.pen(K.snow);
   let prev;

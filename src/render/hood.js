@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { K, SIGN } from './build.js';
 import { POSE } from './crowd.js';
-import { GALV, DARK, WOOD, STEELY } from './site.js';
+import { GALV, DARK, WOOD, STEELY, TAKEOFFS } from './site.js';
 import { groomer, trailMap, pole, banner, patrol } from './resort.js';
 import { face, skin, drape, roof, wall, pane, icicles, chimney, gabled, dormer, barn, PAINT, PALE, ROCKS, SHAKES, TRIM, CEDAR } from './house.js';
 import { clamp, lerp, smooth, noise } from '../util.js';
@@ -87,7 +87,7 @@ const kit = S => { const r = S.r, pick = a => a[r() * a.length | 0]; return { r,
 function lane(S, l, cell = SIGN.park) { const { r, pick } = kit(S), W = l.w / 2, [x, z] = l.at(12, 0), F = S.at(x, z, l.h); gate(S, F, 8.4, F.snow(0, 0) + 4.9, cell); for (const k of [-1, 1]) { S.rope(along(l, [[2, k * (W - 1)], [12, k * 5.2]]), 3.5); for (let s = 34; s < l.L - 6; s += 27) bamboo(S, ...l.at(s, k * (W + .8)), l.h); } for (let i = 0; i < 9; i++) { const k = i & 1 ? 1 : -1, [a, b] = l.at(5 + r() * 9, k * (5.4 + r() * 5)); S.stand(a, b, l.h - k * (.3 + r()), pick([board, sit, sit, board, easy, crossed]), .3); } tools(S, ...l.at(22, W - 2.6)); }
 // bamboo at the corners of every takeoff, and who sits beside the landing. big: with a net on the outside and more people
 function takeoffs(S, lanes, big) {
-  const T = S.T, { r, pick } = kit(S); for (const o of T.features) { if (o.f.t !== 'kicker') continue; const l = lanes.find(q => { const [s, u] = q.local(o.x, o.z); return s > 0 && s < q.L && Math.abs(u) < q.w / 2; }); if (!l) continue; const lip = o.d.lip(o.p), [s0, u0] = l.local(o.x, o.z), many = big(l), alone = !T.features.some(q => q !== o && q.f.t === 'kicker' && Math.abs(l.local(q.x, q.z)[0] - s0) < 14), sl = s0 + lip.v, sk = s0 + lip.far, W = l.w / 2;
+  const T = S.T, { r, pick } = kit(S); for (const o of T.features) { if (!TAKEOFFS.has(o.f.t)) continue; const l = lanes.find(q => { const [s, u] = q.local(o.x, o.z); return s > 0 && s < q.L && Math.abs(u) < q.w / 2; }); if (!l) continue; const lip = o.d.lip(o.p), [s0, u0] = l.local(o.x, o.z), many = big(l), alone = !T.features.some(q => q !== o && TAKEOFFS.has(q.f.t) && Math.abs(l.local(q.x, q.z)[1]) < l.w / 2 && Math.abs(l.local(q.x, q.z)[0] - s0) < 14), sl = s0 + lip.v, sk = s0 + lip.far, W = l.w / 2;
     for (const k of [-1, 1]) bamboo(S, ...l.at(sl - .3, u0 + k * (o.p.w / 2 + .7)), l.h, k > 0 ? NEON : [.02, .022, .026], 1.5); if (!alone && u0 > 0) continue; const k = alone ? (s0 | 0) & 1 ? 1 : -1 : -1, e = k * (W - .2); for (let i = 0; i < (many ? 6 : 3); i++) { const [x, z] = l.at(sk - 7 + i * 2.1 + r() * 1.2, e + k * r() * 2.4), [a, b] = l.at(sl, u0); S.stand(x, z, face2(x, z, a, b), i === 1 ? photo : pick([sit, sit, easy, phone, clap, crossed, board]), .3 + .6 * r()); } tools(S, ...l.at(sl - 4, -k * (W - 1.8))); if (many) S.net(along(l, [[sk - 10, -k * (W + 1.2)], [sk + 8, -k * (W + 1.2)]]), 1.25, [.70, .17, .015], 2.2); }
 }
 // discs down both sides of the groomed runs, from z `low` up

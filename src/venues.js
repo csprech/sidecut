@@ -27,12 +27,17 @@ const PIPE = { w: 58, r: 4 };
 
 // A slopestyle line: a start ramp and rail sections, then jumps. Each jump gets a flatter deck and a long steep landing, and the
 // ground between them takes up whatever slope is left, so the length and drop of the course stay as published.
+// A jump is a tabletop unless its `type` says otherwise, and so is whatever stands beside it (`side`). One without a height is a stretch of plain slope: what stands on it (`also`) is measured from its top end, and beside a jump from the edge of the deck.
 const reach = (h, a) => h * Math.sin(a * D) / (1 - Math.cos(a * D));
+const hill = (k, land) => ({ h: k.h, ang: k.ang, gap: k.gap, top: k.top ?? +(k.h * .72).toFixed(1), land, w: k.w });
+const TAKEOFF = { kicker: (k, land) => J(k.h, k.ang, k.gap, land, k.w, k.skew || 0), gapjump: hill, stepup: hill, lip: k => ({ h: k.h, ang: k.ang, w: k.w }), hip: k => ({ h: k.h, ang: k.ang, w: k.w, len: k.gap, land: 27 }) }; // a `lip` has nothing behind it but the edge of the deck: a step-down. A `hip` fills the deck: straight over it is a tabletop, to either side its flank is the landing
 function style({ top, jumps, out, items, ...o }) {
   const slope = [...top], it = [...items]; let s = top.reduce((a, q) => a + q[0], 0);
   for (const c of jumps) {
-    const { len, deg, h, ang, gap, u = 0, w = 9, skew = 0, land = 9, ln = 29, ld = 29, pre = 20, side = [], also = [] } = c, deck = reach(h, ang) + gap, t = q => Math.tan(q * D), rest = len - deck - ln, a = Math.atan((len * t(deg) - deck * t(4) - ln * t(ld)) / rest) / D, knuckle = s + pre + deck;
-    slope.push([pre, a], [deck, 4], [ln, ld], [rest - pre, a]); for (const k of [{ h, ang, gap, u, w, skew }, ...side]) it.push(['kicker', +(knuckle - k.gap - reach(k.h, k.ang)).toFixed(1), k.u, J(k.h, k.ang, k.gap, land, k.w, k.skew || 0)]); for (const [t0, d, ...q] of also) it.push([t0, knuckle + d, ...q]); s += len;
+    if (!c.h) { slope.push([c.len, c.deg]); for (const [t0, d, ...q] of c.also) it.push([t0, s + d, ...q]); s += c.len; continue; }
+    const { type, len, deg, h, ang, gap, u = 0, w = 9, skew = 0, land = 9, ln = 29, ld = 29, pre = 20, side = [], also = [] } = c, deck = reach(h, ang) + gap, t = q => Math.tan(q * D), rest = len - deck - ln, a = Math.atan((len * t(deg) - deck * t(4) - ln * t(ld)) / rest) / D, knuckle = s + pre + deck;
+    slope.push([pre, a], [deck, 4], [ln, ld], [rest - pre, a]);
+    for (const k of [{ type, h, ang, gap, top: c.top, u, w, skew }, ...side]) { const K = k.type || 'kicker'; it.push([K, +(knuckle - k.gap - reach(k.h, k.ang)).toFixed(1), k.u, TAKEOFF[K](k, k.land ?? land)]); } for (const [t0, d, ...q] of also) it.push([t0, knuckle + d, ...q]); s += len;
   }
   return { ...o, gate: top.reduce((a, q) => a + q[0], 0), slope: [...slope, out], items: it };
 }

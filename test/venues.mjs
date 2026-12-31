@@ -6,7 +6,7 @@ export function ride(T, l, o, u, s0, v0, pop, assist = 'standard') { // from s0 
   for (let i = 0; i < 60 * 16; i++) { const s = l.local(R.p.x, R.p.z)[0], d = (os + lip.v - s) / Math.max(3, R.speed); I.rt = R.mode === 'ground' && d < 1 && d > .13 ? pop : 0; R.step(I, 1 / 60); h = Math.max(h, R.mode === 'air' ? R.airH || 0 : 0);
     for (const e of R.events) { if (e.type === 'takeoff' && s > os + lip.v - 3) v = R.v.length(); if (v && e.type === 'land') { const at = l.local(R.p.x, R.p.z); return { v, d: e.dist, want: lip.far - lip.v, end: lip.end - lip.v, vn: e.impact, h, s: at[0], u: at[1], out: R.v.length() }; } if (e.type === 'bail') return { v, bail: e.why, vn: e.res?.impact ?? 99, d: e.dist || 0, h, want: lip.far - lip.v, s, u, out: 12 }; } R.events.length = 0; if (s > l.L - 2) break; } return { v, bail: 'never landed', vn: 99, d: 0, h, want: 0, s: s0, u, out: 12 };
 }
-export const jumps = (T, l) => T.features.filter(o => /kicker|lip/.test(o.f.t)).map(o => { const [s, u] = l.local(o.x, o.z); return { o, s, u }; }).filter(q => Math.abs(q.u) < l.w / 2 && q.s > 0 && q.s < l.L).sort((a, b) => a.s - b.s);
+export const jumps = (T, l) => T.features.filter(o => /kicker|lip|gapjump|stepup|volcano|pyramid|hip/.test(o.f.t)).map(o => { const [s, u] = l.local(o.x, o.z); return { o, s, u }; }).filter(q => Math.abs(q.u) < l.w / 2 && q.s > 0 && q.s < l.L).sort((a, b) => a.s - b.s);
 if (process.argv[1].endsWith('venues.mjs')) for (const id in LOCATIONS) {
   const L = LOCATIONS[id]; if (!L.lines || only && !only.includes(id)) continue; const T = real(id, locSpec(id)); console.log(`\n${id}: ${T.features.length} features, ${T.trees.length} trees`);
   for (const l of L.lines) {

@@ -14,12 +14,13 @@ export const LOCATIONS = {
       env: { hour: 9.3, cloud: .12, haze: .7, wind: 1.5, snow: 0, seed: .13 },
       layout: place([
         ['gate', 984, 0, { w: 6 }], ['roller', 940, 0, { h: .8, len: 13, n: 3, w: 16 }], ['kicker', 868, -13, J(.8, 16, 7, 15, 5)], ['box', 866, 6, { len: 6, w: .7, h0: .35, h1: .35 }], ['bank', 872, 19, { h: 2, ang: 46, len: 26 }],
-        ['kicker', 790, -13, J(1.2, 19, 12, 15, 6)], ['rail', 792, 5, { len: 8, h0: .5, h1: .5 }], ['rainbow', 790, 13, { len: 7, h0: .35, rise: .8, w: .3 }],
-        ['kicker', 690, -13, J(1.8, 24, 14, 17, 6)], ['kink', 700, 6, { len: 12, h0: 1.3, h1: .4, w: .3 }], ['cannon', 694, 15, { len: 6, h0: .3, h1: 1.6 }],
-        ['sign', 632, 24, { d: 2 }], ['kicker', 560, -10, J(2.4, 23, 27, 22, 7)], ['curve', 580, 13, { len: 12, bend: 21, h0: .5, w: .3 }], ['hip', 470, 14, { h: 2.6, ang: 36, len: 22 }],
-        ['kicker', 400, -10, J(3, 28, 19, 22, 8)], ['stepup', 300, 13, { h: 2.4, ang: 40, gap: 6, top: 3, w: 6 }], ['kicker', 215, -9, J(2.7, 32, 8, 23, 8)], ['quarter', 120, 16, { h: 3.4, ang: 74, w: 11 }],
-        ['roller', 40, 0, { h: 1.3, len: 17, n: 4, w: 22 }], ['spine', -90, -8, { h: 2.2, ang: 52, len: 26 }], ['wallride', -100, 12, { h: 2.6, ang: 58, len: 8 }], ['kicker', -230, -8, J(3.6, 30, 19, 24, 8)], ['table', -230, 12, {}],
-        ['log', -330, 10, { len: 10, h0: .4, h1: .7 }], ['kicker', -420, -6, J(2.6, 27, 21, 23, 7)], ['kicker', -540, -6, J(3.6, 35, 13, 23, 8)], ['quarter', -700, 0, { h: 5, ang: 80, w: 20 }],
+        ['kicker', 790, -13, J(1.2, 19, 12, 15, 6)], ['flatbar', 792, 4, { len: 9, h0: .45, h1: .45 }], ['funbox', 784, 14, { len: 7, rise: .9, h0: .25, w: .6 }],
+        ['kicker', 690, -13, J(1.8, 24, 14, 17, 6)], ['updown', 703, 4, { len: 11, h0: .4, rise: .8, flat: 4, w: .3 }], ['culvert', 698, 14, { len: 8, w: .8, h0: .5, h1: .5 }],
+        ['sign', 632, 24, { d: 2 }], ['kicker', 560, -10, J(2.4, 23, 27, 22, 7)], ['stairset', 584, 13, { len: 9, w: 5, rise: .9, h0: .35 }], ['hip', 470, 14, { h: 2.4, ang: 25, len: 28 }],
+        ['gapjump', 400, -13, { h: 2.2, ang: 23, w: 7, gap: 12, top: 1.6, land: 16 }], ['kicker', 398, 4, J(1, 16, 10, 16, 6)], ['stepup', 300, 13, { h: 2.2, ang: 32, gap: 7, top: 2.8, land: 10, w: 7 }], ['kicker', 215, -9, J(2.7, 32, 8, 23, 8)], ['quarter', 120, 16, { h: 3.4, ang: 74, w: 11 }],
+        ['berm', 52, -6, { h: 2, ang: 48, rad: 20, turn: 50 }], ['berm', 32, 3, { h: 2.2, ang: 50, rad: 16, turn: -100 }, 50], ['berm', 6, 3, { h: 2.2, ang: 50, rad: 16, turn: 100 }, -50],
+        ['spine', -90, -8, { h: 2.2, ang: 52, len: 26 }], ['wallride', -100, 12, { h: 2.6, ang: 58, len: 8 }], ['kicker', -230, 12, J(3.6, 30, 19, 24, 8)], ['rainbow', -224, -7, { len: 11, h0: .4, rise: 1.5, w: .3 }],
+        ['volcano', -330, -9, { h: 1.5, ang: 22, top: 3 }], ['log', -330, 10, { len: 10, h0: .4, h1: .7 }], ['gapjump', -425, -10, { h: 2.2, ang: 27, w: 7, gap: 11, top: 1.8, land: 18 }], ['hip', -420, 10, { h: 2.2, ang: 26, len: 26 }], ['kicker', -540, -6, J(3.6, 35, 13, 23, 8)], ['quarter', -700, 0, { h: 5, ang: 80, w: 20 }],
       ]),
     },
   },
@@ -29,9 +30,12 @@ export const LOCATIONS = {
       groom: { width: 62, smooth: 60, x0: 0 }, rough: .8, powder: .35, ice: .22, trees: { density: .5, line: 1960, size: 1 }, markers: true, lift: { x: -84 }, spawn: { z: 992 },
       env: { hour: 15, cloud: .3, haze: .9, wind: 1, snow: 0, seed: .52 },
       layout: place([
-        ['gate', 984, 0, { w: 8 }], ['pipe', 950, 0, { h: 6.7, w: 20, len: 190, ang: 82, flat: 5 }], ['cannonball', 960, 30, { on: 0 }], ['kicker', 655, -12, J(1.7, 22, 15, 18, 6)], ['rail', 650, 8, { len: 10, h0: .6, h1: .6 }], ['box', 648, 17, { len: 8, w: .5 }],
-        ['kicker', 545, -12, J(2.6, 26, 18, 20, 7)], ['kink', 545, 10, { len: 14, h0: 1.5, h1: .45, w: .1 }], ['kicker', 420, -12, J(4, 34, 21, 19, 8)], ['hip', 415, 14, { h: 3, ang: 38, len: 24 }], ['kicker', 285, -10, J(4.4, 35, 21, 24, 8)],
-        ['wallride', 300, 16, { h: 3, ang: 62, len: 9 }], ['stepup', 150, -8, { h: 2.4, ang: 28, gap: 21, top: 3, land: 25, w: 8 }], ['cannon', 150, 14, { len: 7, h0: .4, h1: 2 }], ['pipe', 40, 0, { h: 3.6, w: 16, len: 130, ang: 74, flat: 4 }], ['kicker', -220, -8, J(4.2, 27, 27, 26, 10)], ['curve', -200, 14, { len: 16, bend: -24, h0: .6 }], ['roller', -360, 0, { h: 1.2, len: 16, n: 5, w: 24 }], ['kicker', -540, 0, J(3, 20, 28, 24, 9)],
+        ['gate', 984, 0, { w: 8 }], ['pipe', 950, 0, { h: 6.7, w: 20, len: 190, ang: 82, flat: 5 }], ['cannonball', 960, 30, { on: 0 }], ['flatbar', 722, -9, { len: 12, h0: .9, h1: .5 }], ['rainbow', 720, 4, { len: 9, h0: .4, rise: 1.2, w: .1 }],
+        ['kicker', 655, -8, J(1.7, 22, 15, 18, 6)], ['culvert', 652, 5.5, { len: 12, w: 1, h0: .7, h1: .7 }], ['floor', 648, 18, { len: 7, w: 3, h0: .3, h1: .3 }],
+        ['gapjump', 545, -7, { h: 2.4, ang: 26, w: 8, gap: 12, top: 1.8, land: 18 }], ['twin', 548, 9, { len: 18, h0: 1.2, h1: .5 }], ['bonk', 540, 19, { look: 3, h0: .8 }], ['kicker', 420, -12, J(4, 34, 21, 19, 8)], ['pyramid', 415, 14, { h: 1.7, ang: 23, top: 5 }],
+        ['kicker', 285, -10, J(4.4, 35, 21, 24, 8)], ['wallride', 300, 16, { h: 3, ang: 62, len: 9 }], ['funbox', 232, 12, { len: 9, rise: 1.3, h0: .25, w: .1 }], ['stepup', 150, -8, { h: 2.2, ang: 26, gap: 12, top: 2.8, land: 16, w: 8 }], ['stairset', 152, 14, { len: 13, w: 6, rise: 1.4, h0: .4 }],
+        ['pipe', 40, 0, { h: 3.6, w: 16, len: 130, ang: 74, flat: 4 }], ['kicker', -220, -14.5, { ...J(3, 22, 23, 26, 8), skew: -8 }], ['kicker', -220, 8.5, { ...J(3, 22, 23, 26, 8), skew: 8 }],
+        ['snake', -335, 13, { len: 20, bend: 2.5, h0: .6, w: .1 }], ['fin', -335, -10, { h: 1.8, ang: 50, len: 18 }], ['fin', -362, -2, { h: 1.8, ang: 50, len: 18 }], ['fin', -389, -10, { h: 1.8, ang: 50, len: 18 }], ['kicker', -540, 0, J(3, 20, 28, 24, 9)],
       ]),
     },
   },
@@ -41,8 +45,11 @@ export const LOCATIONS = {
       groom: { width: 48, smooth: 54, x0: 0 }, rough: 1, powder: .6, ice: .08, trees: { density: .85, line: 2050, size: 1.25 }, lift: { x: 66 }, spawn: { z: 880 },
       env: { hour: 15.4, cloud: .42, haze: 1.3, wind: 1.5, snow: 0, valley: .55, seed: .77 },
       layout: place([
-        ['kicker', 720, -9, J(1.4, 20, 12, 18, 6)], ['box', 725, 8, { len: 8, w: .6, h0: .4, h1: .4 }], ['log', 640, 14, { len: 12, h0: .5, h1: .9 }], ['kicker', 610, -9, J(2.3, 25, 19, 21, 7)], ['rail', 540, 10, { len: 11, h0: .9, h1: .5 }], ['kicker', 490, -9, J(3, 27, 24, 23, 8)], ['hip', 370, 9, { h: 3.2, ang: 40, len: 26 }],
-        ['rainbow', 380, -10, { len: 9, rise: 1.3, h0: .4 }], ['kicker', 250, -7, J(4.2, 35, 18, 21, 8)], ['quarter', 160, 14, { h: 4, ang: 78, w: 10 }], ['spine', 60, 0, { h: 2.6, ang: 56, len: 30 }], ['kicker', -90, -6, J(4, 24, 35, 27, 10)], ['kink', -80, 12, { len: 16, h0: 1.9, h1: .5, w: .1 }], ['roller', -240, 0, { h: 1.4, len: 18, n: 4, w: 24 }], ['stepup', -400, 0, { h: 2.9, ang: 29, gap: 15, top: 3.8, land: 23, w: 8 }], ['kicker', -560, 0, J(3, 23, 30, 24, 8)],
+        ['floor', 806, -9, { len: 6, w: 2.4, h0: .3, h1: .3 }], ['box', 800, -1, { len: 8, w: .5, h0: .4, h1: .4 }], ['kicker', 720, -9, J(1.4, 20, 12, 18, 6)], ['aframe', 727, 8, { len: 11, h0: .35, rise: .9, w: .38 }], ['bonk', 645, 5, { look: 1, h0: .7 }], ['log', 640, 14, { len: 12, h0: .5, h1: .9 }],
+        ['gapjump', 610, -9, { h: 2.1, ang: 24, w: 7, gap: 12.5, top: 1.6, land: 17 }], ['battle', 545, 10, { len: 14, w: .5, h0: .45, rise: .75 }], ['kicker', 490, -9, J(3, 27, 24, 23, 8)], ['hip', 370, 9, { h: 2.8, ang: 28, len: 28 }], ['deck', 385, -10, { h: 1.6, w: 5, len: 9 }],
+        ['kicker', 250, -7, J(4.2, 35, 18, 21, 8)], ['wave', 262, 8, { len: 15, h0: .5, rise: .6, n: 2, w: .3 }], ['quarter', 160, 14, { h: 4, ang: 78, w: 10 }], ['fin', 25, -8, { h: 2.2, ang: 52, len: 20 }], ['fin', 0, 4, { h: 2.2, ang: 52, len: 20 }],
+        ['kicker', -90, -6, J(4, 24, 35, 27, 10)], ['kink', -80, 12, { kinks: 2, len: 18, h0: 1.9, h1: .5, w: .1 }], ['berm', -215, -4, { h: 2, ang: 48, rad: 20, turn: 50 }], ['berm', -235, 5, { h: 2.2, ang: 50, rad: 17, turn: -100 }, 50], ['berm', -262, 5, { h: 2.2, ang: 50, rad: 17, turn: 100 }, -50],
+        ['stepup', -400, -4, { h: 2.4, ang: 26, gap: 13, top: 3.2, land: 15, w: 8 }], ['twin', -394, 13, { len: 14, h0: .9, h1: .6 }], ['lip', -560, 0, { h: 1.4, ang: 18, w: 12 }],
       ]),
     },
   },
@@ -80,9 +87,21 @@ export { SETS } from './venues.js';
 export const LEVELS = ['Beginner', 'Easy', 'Advanced', 'Expert only'];
 
 const G0 = (o = {}) => ({ v: 1, groom: { width: 60, smooth: 40, x0: 0 }, rough: .8, powder: .5, ice: .06, trees: { density: .35, line: 2300, size: 1 }, spawn: { z: 992 }, env: { hour: 14.8, cloud: .22, haze: .9, wind: 1.5, snow: 0, seed: .4 }, ...o });
+// what the editor sets down in one go: [type, metres down the hill, to the side, params, extra turn in degrees]
+export const LINES = [
+  { name: 'Three-jump line', list: [['kicker', 0, 0, J(2.3, 32, 9, 15, 7)], ['kicker', 82, 0, J(3, 35, 13, 16, 7)], ['kicker', 178, 0, J(3.8, 37, 16, 17, 8)]] },
+  { name: 'Mixed jumps', list: [['stepup', 0, 0, { h: 2, ang: 27, w: 7, gap: 8, top: 2.4, land: 16 }], ['gapjump', 78, 0, { h: 2.1, ang: 21, w: 7, gap: 13, top: 1.5, land: 22 }], ['hip', 160, 0, { h: 2.1, ang: 21, w: 6, len: 26, land: 26 }], ['volcano', 236, 0, { h: 1.3, ang: 20, top: 3 }]] },
+  { name: 'Rail garden', list: [['box', 0, -6, { len: 7 }], ['rail', 0, 0, { len: 9 }], ['rainbow', 0, 6, {}], ['kink', 30, -5, { w: .3 }], ['curve', 30, 5, { bend: 30, w: .3 }], ['cannon', 60, 0, {}]] },
+  { name: 'Rail row', list: [['updown', 0, -7, { w: .3 }], ['twin', 0, 0, {}], ['battle', 0, 7, {}], ['wave', 38, -7, { w: .3 }], ['gaprail', 38, 0, { w: .3 }], ['snake', 38, 7, { w: .3 }]] },
+  { name: 'Stairs and bonks', list: [['stairset', 0, -6, {}], ['funbox', 0, 5, {}], ['bonk', 34, -8, { look: 0 }], ['bonk', 38, 0, { look: 2, h0: .6 }], ['bonk', 34, 8, { look: 3, h0: .7 }], ['culvert', 66, -5, {}], ['floor', 66, 5, {}]] },
+  { name: 'Wood line', list: [['aframe', 0, -4, {}], ['log', 0, 4, {}], ['bonk', 30, 0, { look: 1 }], ['table', 48, -5, {}], ['deck', 50, 5, { h: 1.7 }]] },
+  { name: 'Banked turns', list: [['roller', 0, -6, { h: .7, len: 12, n: 3, w: 10 }], ['berm', 52, -6, { h: 2, ang: 48, rad: 20, turn: 50 }], ['berm', 72, 3, { h: 2.2, ang: 50, rad: 16, turn: -100 }, 50], ['berm', 98, 3, { h: 2.2, ang: 50, rad: 16, turn: 100 }, -50]] },
+  { name: 'Pipe and quarter', list: [['pipe', 0, 0, { len: 140 }], ['quarter', 175, 0, { h: 4.4, ang: 78, w: 16 }]] },
+  { name: 'Pillow line', list: [['rock', 0, -3, { s: 4, flat: .7, seed: 2 }], ['rock', 13, 2, { s: 5, flat: .75, seed: 6 }], ['rock', 27, -2, { s: 4.6, flat: .7, seed: 9 }], ['log', 45, 4, { len: 10 }], ['lip', 62, 0, { h: 1.8, ang: 32, w: 7 }]] },
+];
 export const TEMPLATES = [
   { name: 'Blank slope', blurb: 'One long groomer. All yours.', spec: () => G0({ base: { type: 'gen', seed: 3, steep: 15, ridges: .4, bumps: .2, bowl: .4 } }) },
-  { name: 'Slopestyle starter', blurb: 'Three jumps and three rail sections to rearrange.', spec: () => G0({ base: { type: 'gen', seed: 8, steep: 14, ridges: .6, bumps: .2, bowl: .6 }, layout: place([['gate', 984, 0], ['box', 900, 8, { len: 7 }], ['rail', 900, -6], ['kicker', 780, 0, J(2.2, 32, 9, 15, 7)], ['kink', 650, 8], ['rainbow', 650, -8], ['kicker', 520, 0, J(3.2, 36, 14, 16, 8)], ['curve', 390, 6, { bend: 18, w: .3 }], ['kicker', 250, 0, J(4.6, 38, 20, 17, 9)]]) }) },
+  { name: 'Slopestyle starter', blurb: 'Three jumps and three rail sections to rearrange.', spec: () => G0({ base: { type: 'gen', seed: 8, steep: 14, ridges: .6, bumps: .2, bowl: .6 }, layout: place([['gate', 984, 0], ['box', 900, 8, { len: 7 }], ['updown', 900, -6, { len: 11, h0: .4, rise: .7, flat: 4, w: .3 }], ['kicker', 780, 0, J(2.2, 32, 9, 15, 7)], ['battle', 650, 8], ['twin', 650, -8, { len: 11 }], ['gapjump', 520, 0, { h: 2.4, ang: 26, w: 8, gap: 12, top: 1.8, land: 18 }], ['stairset', 390, -8], ['snake', 390, 7, { len: 17, w: .3 }], ['kicker', 250, 0, J(4.6, 38, 20, 17, 9)]]) }) },
   { name: 'Urban sandbox', empty: true, blurb: 'Build a street line between storefronts. Switch districts, ride the stairs or film under the lights.', spec: () => G0({
     base: { type: 'gen', urban: 'brooklyn', seed: 72, steep: 10, ridges: .4, bumps: .25, bowl: 1 },
     street: AVENUE, groom: { width: 0, smooth: 40, x0: 0 }, rough: 0, powder: .25, ice: .03,

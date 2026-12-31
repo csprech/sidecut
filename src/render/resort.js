@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { K, SIGN } from './build.js';
 import { gabled, CEDAR, TRIM, chimney, icicles } from './house.js';
 import { POSE } from './crowd.js';
-import { GALV, DARK, WOOD, STEELY } from './site.js';
+import { GALV, DARK, WOOD, STEELY, TAKEOFFS } from './site.js';
 import { clamp, rng } from '../util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4(), { pockets, easy, crossed, clap, phone, photo, sit, board } = POSE;
 
@@ -135,7 +135,8 @@ export function resort(S, spec) {
   for (const [u, dz] of [[13, -8], [16, -8], [13, -18], [19, -14], [13, -28], [11, 2]]) { const [x, z] = at(z0 + dz, side * (W * .55 + u)), a = dir(z0) + side * .9; if (!free(x, z, a, 3.4, 2.6)) continue; patrol(S, S.at(x, z, a)); break; }
   { const [mx, mz] = at(z0 - 3, -side * 11); if (S.clear(mx, mz, 1.4)) trailMap(S, S.at(mx, mz, dir(z0) - side * .55)); for (let i = 0; i < 13; i++) { const k = i % 3 ? side : -side, [a, b] = at(z0 - 9 + r() * 12, k * (6.5 + r() * 11)); S.stand(a, b, dir(z0) - k * (.2 + r() * .9), pick([sit, sit, board, pockets, easy, crossed]), .35); } }
   // somebody is always watching the jumps, and somebody films
-  for (const o of T.features) { if (!['kicker', 'stepup', 'hip', 'quarter'].includes(o.f.t) || !o.d.lip) continue; const l = o.d.lip(o.p), k = o.f.x > X(o.z) ? 1 : -1, w = (o.d.geo?.(o.p).W2 || (o.p.w || 6) / 2) + 3.2, n = 2 + (r() * 4 | 0), [cx, cz] = o.world(0, l.v); for (let i = 0; i < n; i++) { const [x, z] = o.world(k * (w + r() * 3), l.v + 1 + r() * 7); S.stand(x, z, Math.atan2(cx - x, -(cz - z)), i ? pick([sit, sit, easy, pockets, clap, phone]) : pick([phone, photo]), .3 + .6 * r()); } { const [x, z] = o.world(-k * ((o.p.w || 6) / 2 + 2.6), l.v * .4); if (S.clear(x, z, .4)) S.feather(x, z, r() < .5 ? SIGN.vwhite : SIGN.vblack, 3.5); }
+  const lane = o => (o.x - X(o.z)) / Math.cos(dir(o.z)), free4 = (o, u) => !T.features.some(q => q !== o && (q.rails.length || q.d.lip) && Math.abs(q.z - o.z) < 110 && Math.abs(lane(q) - u) < 5); // nobody sits where somebody else comes down
+  for (const o of T.features) { if (!(TAKEOFFS.has(o.f.t) || o.f.t === 'quarter') || !o.d.lip) continue; const l = o.d.lip(o.p), w = (o.d.geo?.(o.p).W2 || (o.p.w || 6) / 2) + (o.f.t === 'hip' ? 8 : 3.2), out = o.f.x > X(o.z) ? 1 : -1, k = [out, -out].find(k => free4(o, lane(o) + k * (w + 1.5))) || 0; if (!k) continue; const n = 2 + (r() * 4 | 0), [cx, cz] = o.world(0, l.v); for (let i = 0; i < n; i++) { const [x, z] = o.world(k * (w + r() * 3), l.v + 1 + r() * 7); S.stand(x, z, Math.atan2(cx - x, -(cz - z)), i ? pick([sit, sit, easy, pockets, clap, phone]) : pick([phone, photo]), .3 + .6 * r()); } { const [x, z] = o.world(-k * ((o.p.w || 6) / 2 + 2.6), l.v * .4); if (S.clear(x, z, .4)) S.feather(x, z, r() < .5 ? SIGN.vwhite : SIGN.vblack, 3.5); }
     const gone = (x, z) => S.clear(x, z, 1) && Math.abs(x - X(z)) > 6 && T.features.every(q => { if (q === o) return true; const L = q.p.len || 8, [a, b] = q.world(0, L / 2); return Math.hypot(a - x, b - z) > L / 2 + (q.p.w || 2) / 2 + 3; }); // out of the way of everything else that can be ridden
     { const p = o.world(-k * ((o.p.w || 6) / 2 + 3.3), l.v * .4 - 3.2); if (gone(...p)) S.tools(...p, 3, o.f.r || 0); const B = [.5, 3.1, 5.7].map(v => o.world(k * (w - 1.1), l.v + v)); if (B.every(q => gone(...q))) S.boards(B, .8); } }
   // snow guns beside the run, the groomer where it was left this morning, ropes and nets at the edges

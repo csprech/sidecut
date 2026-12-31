@@ -5,9 +5,12 @@ import { lines, laid, style } from '../venues.js'; import { lips } from './lips.
 const hits = [[-27, 692, 12, .9, 8, 7], [-10, 506, -10, 1.1, 9, 8], [-28, 420, 21, 1.1, 9, 8], [75, 177, 9, 1.2, 9, 8], [92, -272, 18, 1, 8, 7], [155, -645, -3, 1.1, 9, 8], [131, -740, 13, 1, 8, 8], [187, -890, 9, 1.1, 9, 8],
   [-113, 469, -68, 1.1, 7, 15], [-331, 213, -8, 1.2, 9, 10], [-332, 69, 11, 1.1, 8, 9], [-287, -252, -7, 1, 8, 9], [-304, -334, -5, .9, 8, 8], [-108, -158, -92, 1.3, 9, 11], [8, -572, -58, 1.2, 8, 10], [-93, -628, -58, 1.2, 9, 10], [-238, -762, -36, 1.1, 8, 9], [-390, 422, 18, 1.2, 9, 11], [-408, 646, 13, 1.1, 9, 10]];
 const park = [
-  style({ x: 42, z: -300, deg: 6.5, w: 40, top: [[12, 16], [88, 10.8]], out: [60, 11.5], runs: [{ name: 'Star Park', sub: 'Two rail sections, then four tables of 13 to 18 m on the open ridge', end: 520, hits: 6 }],
-    jumps: [{ len: 92, deg: 13.2, h: 1.4, ang: 20, gap: 13, u: -7, w: 7, ln: 23, ld: 25, pre: 12, side: [{ h: .7, ang: 13, gap: 10, u: 8, w: 6 }] }, { len: 94, deg: 12, h: 1.7, ang: 21, gap: 16, u: -7, w: 7, ln: 24, ld: 26, pre: 12, side: [{ h: .8, ang: 13, gap: 13, u: 8, w: 6 }] }, { len: 98, deg: 12.2, h: 2, ang: 22, gap: 18, u: -7, w: 7, ln: 25, ld: 27, pre: 12, side: [{ h: 1, ang: 14, gap: 15, u: 8, w: 6 }] }, { len: 104, deg: 10.6, h: 2.3, ang: 25, gap: 18, w: 9, ln: 27, ld: 28, pre: 12 }],
-    items: [['box', 32, -11, { len: 6, w: .7, h0: .35, h1: .35 }], ['rail', 32, 0, { len: 7, h0: .45, h1: .45 }], ['rainbow', 32, 11, { len: 7, h0: .35, rise: .8, w: .35 }], ['kink', 74, -11, { len: 11, h0: 1.2, h1: .45, w: .1 }], ['box', 74, 0, { len: 9, w: .45, h0: .5, h1: .5 }], ['cannon', 75, 11, { len: 6, h0: .35, h1: 1.5 }]] }),
+  style({ x: 42, z: -300, deg: 6.5, w: 40, top: [[12, 16], [88, 10.8]], out: [60, 11.5], runs: [{ name: 'Star Park', sub: 'Rails round a pyramid, then a table, a long hip, twin takeoffs and a step-down', end: 520, hits: 6 }],
+    jumps: [{ len: 92, deg: 13.2, h: 1.5, ang: 21, gap: 14, u: -8, w: 7, ln: 24, ld: 25, pre: 12, also: [['roller', -18, 9, { h: .7, len: 11, n: 3, w: 9 }]] },
+      { len: 94, deg: 12, type: 'hip', h: 2, ang: 23, gap: 18, w: 7, ln: 26, ld: 26, pre: 12, also: [['bank', -6, 13, { h: 2, ang: 46, len: 26 }]] },
+      { len: 98, deg: 12.2, h: 1.7, ang: 19, gap: 18, u: -9, w: 7, ln: 28, ld: 27, pre: 12, side: [{ h: 2.3, ang: 28, gap: 18, u: 9, w: 6 }] },
+      { len: 104, deg: 10.6, type: 'lip', h: 1.2, ang: 9, gap: 3, w: 14, ln: 35, ld: 28, pre: 12 }],
+    items: [['battle', 32, -12, { len: 11, w: .6, h0: .35, rise: .55 }], ['updown', 32, 0, { len: 10, h0: .4, rise: .6, flat: 4, w: .1 }], ['culvert', 32, 12, { len: 7, w: .7, h0: .5, h1: .5 }], ['flatbar', 74, -13, { len: 10, h0: .6, h1: .5 }], ['pyramid', 68, 0, { h: 1, ang: 20, top: 4 }], ['curve', 74, 12, { len: 12, bend: -18, h0: .5, w: .3 }]] }),
 ];
 export default place => { const L = lines(park); return {
   name: 'Mt. Hood Meadows', region: 'Oregon, USA', elev: [2346, 1656], level: 2, lat: 45.33, lon: -121.65, lines: L,
