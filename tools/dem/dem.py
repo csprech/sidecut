@@ -8,6 +8,7 @@ Sources, finest first:
   nz      LINZ 1 m lidar, then 8 m, New Zealand, CC BY 4.0
   canada  HRDEM mosaic, 1 m lidar where it was flown (c) Government of Canada (NRCan), Open Government Licence - Canada
   austria ALS DTM 1 m, Austria (c) BEV, CC BY 4.0
+  tyrol   DTM 2.5 m, South Tyrol (c) Autonomous Province of Bolzano, CC0 1.0. There is a 0.5 m one too, but only in scattered valleys
   gsi     1 m, 5 m and 10 m models, Japan (c) Geospatial Information Authority of Japan
   arctic  ArcticDEM v4.1 2 m: everything north of 60 N, all of Alaska, Greenland and Kamchatka. Polar Geospatial Center, CC BY 4.0
   rema    REMA v2 2 m, Antarctica. Polar Geospatial Center, CC BY 4.0
@@ -109,6 +110,8 @@ norway = wms('https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833?', 'EPSG:25
 _ign = lambda layer: wms('https://data.geopf.fr/wms-r/wms?', 'EPSG:2154', lambda a, b, c, d, w, h: {'SERVICE': 'WMS', 'VERSION': '1.3.0', 'REQUEST': 'GetMap', 'LAYERS': layer, 'STYLES': '', 'CRS': 'EPSG:2154', 'BBOX': f'{a},{b},{c},{d}', 'WIDTH': w, 'HEIGHT': h, 'FORMAT': 'image/geotiff'}, rim=4)
 ign = _ign('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'); ign2 = _ign('ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES')
 
+tyrol = wms('https://geoservices9.civis.bz.it/geoserver/ows?', 'EPSG:25832', lambda a, b, c, d, w, h: {'service': 'WCS', 'version': '1.0.0', 'request': 'GetCoverage', 'coverage': 'p_bz-Elevation:DigitalTerrainModel-2.5m', 'crs': 'EPSG:25832', 'bbox': f'{a},{b},{c},{d}', 'width': w, 'height': h, 'format': 'GeoTIFF', 'interpolation': 'bilinear'}, rim=2)
+
 def tiled(url, dec):  # web map tiles
     def f(lo, la, res):
         from PIL import Image
@@ -173,7 +176,7 @@ def cop30(lo, la, res):
             if p: out.append(p)
     return out
 
-SOURCES = {'swiss': swiss, 'austria': austria, 'ign': ign, 'ign2': ign2, 'norway': norway, 'usgs': usgs, 'nz': nz, 'gsi': gsi, 'canada': canada, 'arctic': pgc('arcticdem', 'EPSG:3413', 4000000, 'v4.1'), 'rema': pgc('rema', 'EPSG:3031', 3000000, 'v2.0'), 'cop30': cop30, 'tiles': tilesOne}
+SOURCES = {'swiss': swiss, 'austria': austria, 'tyrol': tyrol, 'ign': ign, 'ign2': ign2, 'norway': norway, 'usgs': usgs, 'nz': nz, 'gsi': gsi, 'canada': canada, 'arctic': pgc('arcticdem', 'EPSG:3413', 4000000, 'v4.1'), 'rema': pgc('rema', 'EPSG:3031', 3000000, 'v2.0'), 'cop30': cop30, 'tiles': tilesOne}
 
 def grid(sources, lat, lon, E, N, res):
     """Heights at E, N (metres east and north of lat, lon), taking each source where the ones before have a hole. Seams are blended over 12 cells."""

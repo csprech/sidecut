@@ -2,7 +2,7 @@
 
 # Two sticks. Your feet and your shoulders. The rest is physics.
 
-Sidecut is a snowboarding game that runs in the browser. 39 real places from Mt. Hood to Annapurna, no canned tricks, nothing to install.
+Sidecut is a snowboarding game that runs in the browser. 50 real places from Mt. Hood to Annapurna, no canned tricks, nothing to install.
 
 <a href="https://playsidecut.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/play-dark.png"><img src="docs/media/play-light.png" height="56" alt="Play in the browser"></picture></a> <a href="https://github.com/csprech/sidecut/blob/main/docs/media/sidecut.mp4"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/film-dark.png"><img src="docs/media/film-light.png" height="56" alt="Watch the film"></picture></a>
 
@@ -41,7 +41,7 @@ Choose **Parks & cities** on the main menu, then **Day** or **Night** to ride. P
 - **Tokyo**, **Brooklyn** and **Bergen** are fictional street courses inspired by each city. Link median rails and alley boxes, or pick **Benches** or **Stair rails** under **Start a line**. Each staircase has a steel handrail and a stone ledge to grind.
 - **Orbit Park** has a 240 m opening box, a row of big jumps and a halfpipe lane. **Prism Peaks** puts the big jumps down the middle and a 180 m rainbow rail on the right.
 
-## 39 REAL PLACES
+## 50 REAL PLACES
 
 <table>
 <tr>
@@ -63,10 +63,10 @@ Choose **Parks & cities** on the main menu, then **Day** or **Night** to ride. P
 
 Most of them are built from laser or satellite surveys with a height every one to five metres, and the mountains around them are real too. Pick a line on the map and start at its top, or let the helicopter put you on the summit. Ride a freeride face for a score out of 100, or one of eleven contest venues.
 
-Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is ours. [All places, lines and contests](docs/mountains.md)
+Portillo, Toubkal, Annapurna, Cerro Catedral and Gulmarg only have 30 m data, and Treble Cone a model made from contour lines, so the finer shape there is ours. [All places, lines and contests](docs/mountains.md)
 
 <details>
-<summary><b>Show all 39</b></summary>
+<summary><b>Show all 50</b></summary>
 <br>
 
 <table>
@@ -134,6 +134,25 @@ Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is
 <td width="33%" valign="top"><img src="assets/img/kickinghorse.webp" width="100%" alt="Menu picture of Kicking Horse"><br><b>Kicking Horse</b><br>Golden, British Columbia</td>
 <td width="33%" valign="top"><img src="assets/img/fieberbrunn.webp" width="100%" alt="Menu picture of Fieberbrunn"><br><b>Fieberbrunn</b><br>Kitzbühel Alps, Austria</td>
 <td width="33%" valign="top"><img src="assets/img/hakuba.webp" width="100%" alt="Menu picture of Hakuba"><br><b>Hakuba</b><br>Northern Alps, Japan</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/img/zermatt.webp" width="100%" alt="Menu picture of Zermatt"><br><b>Zermatt</b><br>Valais, Switzerland</td>
+<td width="33%" valign="top"><img src="assets/img/valdisere.webp" width="100%" alt="Menu picture of Val d’Isère"><br><b>Val d’Isère</b><br>Savoie, France</td>
+<td width="33%" valign="top"><img src="assets/img/stanton.webp" width="100%" alt="Menu picture of St. Anton"><br><b>St. Anton</b><br>Arlberg, Austria</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/img/gardena.webp" width="100%" alt="Menu picture of Val Gardena"><br><b>Val Gardena</b><br>Dolomites, Italy</td>
+<td width="33%" valign="top"><img src="assets/img/hemsedal.webp" width="100%" alt="Menu picture of Hemsedal"><br><b>Hemsedal</b><br>Buskerud, Norway</td>
+<td width="33%" valign="top"><img src="assets/img/vail.webp" width="100%" alt="Menu picture of Vail"><br><b>Vail</b><br>Colorado, USA</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/img/bigsky.webp" width="100%" alt="Menu picture of Big Sky"><br><b>Big Sky</b><br>Montana, USA</td>
+<td width="33%" valign="top"><img src="assets/img/stowe.webp" width="100%" alt="Menu picture of Stowe"><br><b>Stowe</b><br>Vermont, USA</td>
+<td width="33%" valign="top"><img src="assets/img/catedral.webp" width="100%" alt="Menu picture of Cerro Catedral"><br><b>Cerro Catedral</b><br>Bariloche, Argentina</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/img/treble.webp" width="100%" alt="Menu picture of Treble Cone"><br><b>Treble Cone</b><br>Otago, New Zealand</td>
+<td width="33%" valign="top"><img src="assets/img/gulmarg.webp" width="100%" alt="Menu picture of Gulmarg"><br><b>Gulmarg</b><br>Kashmir, India</td>
 </tr>
 </table>
 
@@ -213,7 +232,7 @@ A Linux server with one processor core and 1 GB of memory is enough. One command
 ## READ ON
 
 - [Manual](docs/manual.md): Every control, how the rider and the board behave, building, riding together
-- [Mountains](docs/mountains.md): All 39 places, freeride, contests, weather, water and ice
+- [Mountains](docs/mountains.md): All 50 places, freeride, contests, weather, water and ice
 - [Graphics](docs/graphics.md): Quality levels, upscaling, how the snow is made
 - [Sound](docs/sound.md): Worked out while you ride, without loops
 - [Development](docs/development.md): Tests, filming a run, rebuilding the rider

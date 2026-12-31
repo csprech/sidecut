@@ -4,6 +4,8 @@ const GATES = {
   haines: { from: 'Long rib' }, corbets: { from: 'Corbet’s Couloir', to: 'S&S Couloir' }, palisades: { from: 'McConkey’s', end: -200 }, timberline: { from: 'Mile Canyon' }, meadows: { from: 'Rock Bands' }, portillo: { from: 'Super C' },
   verbier: { from: 'Straight Down' }, chamonix: { from: 'Under the bridge' }, lofoten: { from: 'South gully', end: -440 }, iceland: { from: 'Basalt ribs', end: -340 }, greenland: { from: 'Under the wall' }, toubkal: { from: 'The black couloir' },
   baker: { from: 'Gabl’s' }, kickinghorse: { from: 'Terminator Ridge' }, fieberbrunn: { from: 'East shoulder' }, hakuba: { from: 'The north ridge' },
+  bigsky: { from: 'Big Couloir', end: 330 }, stanton: { from: 'South ribs' }, valdisere: { from: 'Couloir de la Table', end: 120 },
+  catedral: { from: 'Under the clouds', end: -200 }, gulmarg: { from: 'Shaggy’s Face' }, treble: { from: 'Gunbarrel' }, hemsedal: { from: 'Off the Tinden' }, vail: { from: 'Under High Noon', end: -560 }, zermatt: { from: 'Rothorn direct', end: 60 },
   kamchatka: { from: 'Straight down' }, annapurna: { from: 'East couloir' }, rishiri: { from: 'Straight from the North Peak' }, aoraki: { from: 'The castle' }, antarctica: { from: 'The headwall' },
 };
 export function gateOf(id, L) {

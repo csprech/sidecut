@@ -100,6 +100,17 @@ export const WOODS = {
   kickinghorse: [['spruce2', .28, 0], ['fir2', .28, 0], ['fir1', .14, 0], ['larch1', .10, .8], ['snag1', .10, .2], ['young1', .10, 0]],
   fieberbrunn: [['spruce1', .36, 0], ['spruce2', .28, 0], ['spruce3', .14, 0], ['larch1', .08, .9], ['snag1', .04, 0], ['young1', .10, 0]],
   hakuba: [['birch1', .34, .7], ['birch2', .24, .7], ['beech1', .16, .7], ['fir1', .12, -.8], ['spruce2', .06, -.8], ['young1', .08, 0]],
+  zermatt: [['larch1', .34, .5], ['larch2', .26, .5], ['pine2', .26, -.4], ['spruce2', .06, -.8], ['young1', .08, 0]], // larch and Swiss stone pine up to the highest tree line of the Alps
+  valdisere: [['spruce1', .24, -.3], ['spruce2', .20, -.3], ['larch1', .24, .7], ['larch2', .12, .7], ['pine2', .12, .2], ['young1', .08, 0]],
+  stanton: [['spruce1', .36, 0], ['spruce2', .28, 0], ['spruce3', .16, 0], ['larch1', .06, .9], ['pine2', .04, .5], ['snag1', .02, 0], ['young1', .08, 0]],
+  gardena: [['spruce1', .30, -.2], ['spruce2', .26, -.2], ['spruce3', .16, -.2], ['larch1', .06, .6], ['pine2', .14, .6], ['young1', .08, 0]],
+  hemsedal: [['birch1', .26, .8], ['birch2', .22, .8], ['spruce2', .22, -.7], ['spruce1', .14, -.7], ['pine1', .08, -.3], ['young1', .08, 0]], // mountain birch above, spruce and pine below
+  vail: [['spruce2', .24, -.5], ['fir2', .18, -.5], ['pine1', .18, -.1], ['aspen1', .16, 1.2], ['aspen2', .12, 1.2], ['snag1', .04, 0], ['young1', .08, 0]],
+  bigsky: [['pine1', .22, .5], ['pine2', .20, .5], ['fir2', .22, -.4], ['spruce2', .18, -.4], ['snag1', .09, .2], ['young1', .09, 0]], // lodgepole and whitebark pine, subalpine fir, Engelmann spruce
+  stowe: [['birch1', .22, .7], ['birch2', .10, .7], ['beech1', .24, .7], ['fir1', .18, -.7], ['fir2', .10, -.7], ['spruce2', .08, -.7], ['young1', .08, 0]], // northern hardwoods below, balsam fir and red spruce above
+  catedral: [['beech1', .74, .1], ['birch2', .10, .6], ['snag1', .08, .2], ['young1', .08, -.5]], // lenga, a southern beech that stands bare in winter
+  treble: [['beech1', .50, .4], ['pine1', .20, -.6], ['pine2', .20, -.6], ['young1', .10, 0]],
+  gulmarg: [['fir2', .30, -.2], ['fir1', .26, -.2], ['pine1', .10, .5], ['spruce2', .10, -.3], ['birch1', .10, 1.2], ['snag1', .05, 0], ['young1', .09, 0]], // West Himalayan fir and blue pine, birch at the tree line
   other: [['spruce1', .30, 0], ['spruce2', .22, 0], ['fir1', .20, -.3], ['fir2', .12, -.3], ['spruce3', .08, .3], ['young1', .08, 0]],
 };
 const mem = new Map();

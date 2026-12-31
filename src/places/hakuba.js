@@ -4,7 +4,7 @@ import { lips } from './lips.js';
 const EAST = [[294, 646], [303, 588], [311, 469], [304, 410], [299, 350], [298, 290], [285, 172], [284, 52], [283, -66], [280, -184], [294, -299], [330, -410], [382, -516], [400, -629], [428, -744]], WEST = [[-198, 550], [-170, 498], [-137, 449], [-107, 400], [-93, 343], [-78, 287], [-48, 236], [0, 201], [40, 164], [53, 108], [79, 54], [103, -1], [131, -52], [171, -97], [215, -134], [244, -186], [272, -238], [293, -294], [330, -410], [380, -512], [398, -625], [428, -744]];
 const hits = [[232, 735, 30, 1.6, 10, 10], [309, 505, 0, 1.5, 9, 10], [292, 240, -5, 1.5, 9, 10], [283, 0, 0, 1.4, 9, 10], [-194, 610, -5, 1.6, 9, 10], [-120, 420, 25, 1.4, 9, 9], [-62, 262, 25, 1.4, 9, 9], [92, 28, 25, 1.4, 9, 9], [312, -350, 10, 1.3, 9, 10], [390, -560, 5, 1.3, 9, 10]];
 export default place => ({
-  name: 'Hakuba', region: 'Northern Alps, Japan', elev: [1936, 1010], level: 4, lat: 36.7056, lon: 137.7981, tz: 'Asia/Tokyo', climate: 'maritime', kind: 'big',
+  name: 'Hakuba', region: 'Northern Alps, Japan', elev: [1936, 1010], level: 3, lat: 36.7056, lon: 137.7981, tz: 'Asia/Tokyo', climate: 'maritime', kind: 'big',
   blurb: 'Happo-One above the last chair, where the wind from the Sea of Japan drops its snow for months. Ridges, spines and long gullies fall a thousand metres to the river, in birch and beech at the bottom.',
   drops: [{ id: 'chair', name: 'Grat Quad', x: 104, z: 962, yaw: 10, foot: 1, note: 'The last lift, 1,830 m' }, { id: 'ridge', name: 'Happo Ridge', x: -440, z: 1000, yaw: 30, foot: 1, note: 'Half an hour on foot above the lift' }, { id: 'nose', name: 'The nose', x: 170, z: 880, yaw: 0, foot: 1, note: 'Straight into the north side' }],
   card: [120, 700, -8, -12, 16],

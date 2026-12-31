@@ -1,0 +1,1 @@
+{"lat": -41.16888, "lon": -71.47396, "bearing": 85, "play": "cop30", "mid": "cop30", "far": "cop30,tiles", "snow": {"depth": 2.3, "stick": 50, "bury": 1.6, "wind": 270, "flute": 0, "cornice": 1.0, "least": 0.45}, "rock": {"dip": 25, "toward": 90, "bed": 22, "drain": 9000, "seed": 12}, "stand": true, "land": {"box": [-3072, -6144, 7168, 4096]}}

@@ -1,0 +1,1 @@
+{"lat": -44.63252, "lon": 168.88469, "bearing": 90, "play": "nz,cop30", "mid": "nz,cop30", "far": "cop30,tiles", "snow": {"depth": 1.8, "stick": 54, "bury": 1.5, "wind": 290, "flute": 0, "cornice": 0.8, "least": 0.5}, "rock": {"dip": 24, "toward": 270, "bed": 18, "drain": 9000, "seed": 21}, "stand": true, "land": {"box": [-5120, -6144, 4096, 4096]}}

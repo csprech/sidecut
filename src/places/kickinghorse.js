@@ -5,7 +5,7 @@ const OUT = [[-135, 132], [-171, 60], [-180, -80], [-183, -223], [-160, -310], [
 const BOWL = [[-129, 505], [-134, 446], [-120, 394], [-126, 336], [-120, 277], [-126, 217]];
 const hits = [[-30, 720, -20, 1.3, 9, 10], [-60, 590, -40, 1.2, 9, 9], [-160, 290, 10, 1.2, 9, 9], [-182, -190, 0, 1.1, 8, 9], [-108, -500, 5, 1.1, 8, 9], [30, 60, 5, 1.3, 9, 9], [219, -120, 0, 1.2, 9, 9], [237, -480, 0, 1.1, 8, 9], [-225, 250, 0, 1.2, 8, 9]];
 export default place => ({
-  name: 'Kicking Horse', region: 'Golden, British Columbia', elev: [2406, 1530], level: 4, lat: 51.2802, lon: -117.0646, tz: 'America/Vancouver', climate: 'transitional', kind: 'big',
+  name: 'Kicking Horse', region: 'Golden, British Columbia', elev: [2406, 1530], level: 3, lat: 51.2802, lon: -117.0646, tz: 'America/Vancouver', climate: 'transitional', kind: 'big',
   blurb: 'Two sharp ridges with a bowl between them, limestone bands, and chutes down both sides of every one. A regular stop of the freeride world tour. Below the bowl nearly a kilometre of steep forest runs down to the valley.',
   drops: [{ id: 't1', name: 'Terminator Peak', x: 290, z: 815, yaw: -90, note: '2,406 m, only from the air' }, { id: 'gondola', name: 'Golden Eagle Express', x: -236, z: 1000, yaw: 20, foot: 1, note: 'The top of the lift' }, { id: 'ridge', name: 'Terminator Ridge', x: 206, z: 565, yaw: -90, foot: 1, note: 'Above the bowl' }],
   card: [-20, 800, 20, 5, 6],

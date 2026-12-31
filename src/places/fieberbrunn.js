@@ -4,7 +4,7 @@ import { lips } from './lips.js';
 const LOW = [[-125, 440], [-147, 384], [-156, 326], [-167, 267], [-186, 212], [-205, 160], [-236, 108], [-256, 52], [-268, -7]];
 const hits = [[-104, 625, 0, 1.5, 9, 10], [-60, 575, -30, 1.4, 9, 9], [-120, 470, -10, 1.6, 10, 10], [-155, 335, -5, 1.5, 9, 10], [-185, 205, -15, 1.3, 9, 9], [-236, 100, -10, 1.4, 9, 10], [200, 760, 45, 1.3, 9, 9], [372, 640, 0, 1.3, 9, 9], [-300, 787, -85, 1.3, 9, 9]];
 export default place => ({
-  name: 'Fieberbrunn', region: 'Kitzbühel Alps, Austria', elev: [2118, 1576], level: 5, lat: 47.4355, lon: 12.5406, tz: 'Europe/Vienna', climate: 'transitional', kind: 'big',
+  name: 'Fieberbrunn', region: 'Kitzbühel Alps, Austria', elev: [2118, 1576], level: 3, lat: 47.4355, lon: 12.5406, tz: 'Europe/Vienna', climate: 'transitional', kind: 'big',
   blurb: 'The Wildseeloder: five hundred metres of rock bands, spines and open snow from a pointed summit down into the bowl. The freeride world tour rides this face, and half of it is about finding the way in.',
   drops: [{ id: 'summit', name: 'Wildseeloder', x: 14, z: 796, yaw: 20, note: '2,118 m' }, { id: 'west', name: 'West shoulder', x: -185, z: 745, yaw: 10, note: 'The easier way in' }, { id: 'lake', name: 'Above the lake', x: 210, z: 992, yaw: 25, note: 'The back side' }],
   card: [-150, 60, 168, 20, 20],

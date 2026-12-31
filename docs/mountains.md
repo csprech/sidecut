@@ -2,7 +2,7 @@
 
 [Front page](../README.md) · [Manual](manual.md) · **Mountains** · [Graphics](graphics.md) · [Sound](sound.md) · [Development](development.md) · [Credits](credits.md) · [Your own server](../server/README.md)
 
-All 39 places, the freeride runs and the contests, weather, water and ice.
+All 50 places, the freeride runs and the contests, weather, water and ice.
 
 - [The mountains](#the-mountains)
 - [Contest courses](#contest-courses)
@@ -37,13 +37,24 @@ All 39 places, the freeride runs and the contests, weather, water and ice.
 | Fieberbrunn, Austria | The north face of the Wildseeloder: rock bands and spines, 540 m |
 | Hakuba, Japan | Happo-One above the last lift: ridges and gullies in the deepest snow of Honshu |
 | Brighton, Utah | Tree runs and side hits in dry Wasatch snow, with a park under the Majestic chair |
+| Zermatt, Switzerland | Off the Rothorn, with the Matterhorn straight ahead all the way down |
+| Val d'Isère, France | The Face de Bellevarde, the Olympic downhill of 1992, down into the village |
+| St. Anton, Austria | The Schindler ridge: open bowls and unmarked ski routes, 850 m down into Happy Valley |
+| Val Gardena, Italy | The Saslong from the Ciampinoi, under the walls of the Sassolungo |
+| Hemsedal, Norway | Bare tops and long wide groomers through the birch wood, with the sun just over the ridge |
+| Vail, Colorado | The Back Bowls: open, sunny and miles wide |
+| Big Sky, Montana | Lone Peak: the Big Couloir from the tram |
+| Stowe, Vermont | The Front Four, narrow and icy between the trees |
+| Cerro Catedral, Argentina | Rock towers above, the blue of Lake Nahuel Huapi below |
+| Treble Cone, New Zealand | Steep natural halfpipes high above Lake Wanaka |
+| Gulmarg, India | The gondola to 4,000 m, and the bowls of Apharwat beside it |
 | Breckenridge, Colorado | Peak 8 with its park and pipe |
 | Cardrona, New Zealand | Snow when the north has summer: a jump line and an Olympic pipe |
 | Thompson Pass, Jackson Hole, Niseko | A steep Alaskan face, the tram side of the Tetons, and deep snow between birches |
 
 **The whole mountain.** There is no fence. Ride past the edge of the first field and the game lays out the next one under you, from the same survey: every lift, run, road and house that OpenStreetMap knows, woods where trees stand and as tall as they stand, cliffs, lakes and the backcountry behind, 65 to 180 square kilometres of it, depending on the place. **Map** shows all of it. Pick a run, a lift or any spot and you are there.
 
-The ground of most of these places comes from laser or satellite surveys with a height every one to five metres. Portillo, Toubkal and Annapurna only have 30 m data, so the finer shape there is ours. The mountains round them come from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
+The ground of most of these places comes from laser or satellite surveys with a height every one to five metres. Portillo, Toubkal, Annapurna, Cerro Catedral and Gulmarg only have 30 m data, and Treble Cone a model made from contour lines, so the finer shape there is ours. The mountains round them come from real elevation too. What looks like bare rock is rock: it is slow, it hurts and it wears the base. The names of the lines are ours unless a line has a well-known one.
 
 **Helicopter.** It stands beside you with the rotor turning. Push the left stick forward or press A to drop in, or wait and watch it leave over the edge. Where no machine can stand it hovers, and you jump. At the bottom of a place without lifts it picks you up again. A skips the flight.
 
