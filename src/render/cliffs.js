@@ -10,7 +10,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const CLIFF_MAT = {
   side: THREE.FrontSide,
   vert: /* glsl */`attribute float aKind; varying vec3 vP, vN; varying float vKind;
-void main(){ vP = position; vN = normal; vKind = aKind; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+void main(){ vP = position; vN = normal; vKind = aKind; gl_Position = projectionMatrix*(viewMatrix*vec4(position, 1.)); }`,
   frag: /* glsl */`varying vec3 vP, vN; varying float vKind;
 ${ROCKS}
 void main(){ vec3 V = normalize(uCam - vP), Ns = normalize(vN);
@@ -30,7 +30,7 @@ void main(){ vec3 V = normalize(uCam - vP), Ns = normalize(vN);
 
 const CORNICE_MAT = {
   side: THREE.DoubleSide,
-  vert: /* glsl */`attribute vec3 aInfo; varying vec3 vP, vN, vInfo; void main(){ vec4 p = modelMatrix*vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix)*normal; vInfo = aInfo; gl_Position = projectionMatrix*viewMatrix*p; }`,
+  vert: /* glsl */`attribute vec3 aInfo; varying vec3 vP, vN, vInfo; void main(){ vec4 p = modelMatrix*vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix)*normal; vInfo = aInfo; gl_Position = projectionMatrix*(viewMatrix*p); }`,
   // aInfo: how open to the sky, how thin, metres under the top. On top it is the snow of the ridge behind it, carved by the wind. Every storm left a layer of its own hardness: wind and sun eat the soft ones back, so they show as bands in the hollow and in a fresh break
   frag: /* glsl */`varying vec3 vP, vN, vInfo;
 ${SNOWMAP}${SNOWLOOK}

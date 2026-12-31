@@ -1,5 +1,5 @@
 // The parts of the picture that can be checked without a graphics card: where the samples fall, the lens, the shader that knows last frame, and the settings.
-import * as THREE from 'three'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import * as THREE from 'three'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs';
 import { Temporal, twice } from '../src/render/temporal.js'; import { Photo, aperture, SHOTS } from '../src/render/photo.js'; import { PRESETS } from '../src/render/presets.js'; import { G } from '../src/render/shaders.js';
 const ok = t => console.log('ok  ' + t), e = { targets() {}, depthLib: '', uDepth: {}, uNF: {}, uProjI: {} }, cam = new THREE.PerspectiveCamera(60, 16 / 9, .1, 1000); cam.position.set(3, 4, 5); cam.updateMatrixWorld();
 { // the camera looks at every part of the pixel in turn, evenly, and is put back exactly
@@ -17,4 +17,9 @@ assert.ok(Math.abs(aperture(26.99, 1.4) * 2 - .05 / 1.4) < 1e-4); ok('a 50 mm le
   assert.deepEqual(own.map(o => o[1]), ['uBend', 'uW', 'uJit']); for (const s of ['P_main()', 'N_main()', 'vec3 P_bend(', 'P_uBend*K*two', 'P_vF = W[1]', 'P_g1 = P_g2 + P_uJit', 'vec3 P_g1 = vec3(0., 1., 2.), P_g2;', 'P_uW[1]', 'P_proj*P_view*P_model*']) assert.ok(vert.includes(s), s); assert.equal(vert.split('uniform sampler2D uTex').length, 2); assert.equal(vert.split('attribute vec3 aa').length, 2); assert.equal(vert.split('const float K').length, 2); assert.equal(vert.split('const float two').length, 3); assert.ok(!/flat/.test(vert)); ok('last frame\'s shader uses last frame\'s values and shares textures');
 }
 { const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), row = /cust\('Upscaling'.*?\['up'\], (\[\[.*?\]\])/.exec(ui)[1], opts = JSON.parse(row.replace(/'/g, '"').replace(/(\[|, )\./g, '$10.')).map(o => o[0]); for (const [k, p] of Object.entries(PRESETS)) { assert.ok(opts.includes(p.up), k + ' shows nothing in the Upscaling row'); assert.ok(!p.up || p.scale === 1, k + ': upscaling to less than the full picture'); } ok('every quality level has its place in the Upscaling row'); }
+{ // a mountain stands thousands of metres above the sea. A shader that starts by multiplying its two camera matrices mixes that height into the depth, which is then wrong by centimetres, each frame by a different amount, and signs flicker with what they hang on
+  const src = new URL('../src/', import.meta.url), files = readdirSync(src, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.js')); let n = 0;
+  for (const f of files) { const s = readFileSync(new URL(f, src), 'utf8'); n += s.split(/gl_Position\s*=\s*projectionMatrix/).length - 1; assert.ok(!/projectionMatrix\s*\*\s*(view|modelView)Matrix/.test(s), `${f}: first to the eye, then into the picture: projectionMatrix*(viewMatrix*w)`); }
+  assert.ok(n > 30, 'only ' + n); ok(`depth: ${n} shaders go to the eye first, then into the picture`);
+}
 console.log('image: all good');

@@ -21,7 +21,7 @@ ${WOODS_V}void main(){ vec2 g = position.xz, w = iNode.xy + g*iNode.z; float r =
   if (uLod.x > .5 && d < 40.) h += trkH(trkL(w, iNode.z/${GRID}.*.76*exp2(k + k2)))*smoothstep(40., 25., d);
   for (int i = 0; i < 8; i += 2){ vec4 a = uPipes[i], b = uPipes[i + 1]; vec2 q = w - a.xy; float v = q.x*a.w - q.y*a.z; if (abs(q.x*a.z + q.y*a.w) < b.x) h -= b.z*smoothstep(.3, 3.5, min(v, b.y - v)); } // the flat of a halfpipe lies exactly on the ground. There the ground dives away, or it would show through in patches
   if (uWater.w > .5 && h < uWater.x) h -= (uWater.x - h)*min(d*.002, 40.); // far away the floor of the sea sinks, or it would shimmer through
-  vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y - uAt.y + 1024.)/2048., (w.x - uAt.x + 512.)/1024.), 0.).r; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
+  vP = vec3(w.x, h, w.y); vD = d; vWood = woodAt(w); vPath = textureLod(uPath, vec2((w.y - uAt.y + 1024.)/2048., (w.x - uAt.x + 512.)/1024.), 0.).r; gl_Position = projectionMatrix*(viewMatrix*vec4(vP, 1.)); }`;
 
 export const FRAG = /* glsl */`
 varying vec3 vP; varying float vD, vPath; uniform sampler2D uPlayN, uSurf, uWindM, uGustT; uniform float uTreeLine, uForest, uBrushOn, uSnowLoad; uniform vec3 uBrush; uniform vec2 uWind; uniform vec4 uWater, uGust;

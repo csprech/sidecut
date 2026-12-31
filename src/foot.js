@@ -59,7 +59,7 @@ const FLAT = { ground: () => 0 };
 export class Works { // everything the shovel changes
   constructor(game) {
     this.g = game; this.k = 0; this.shape = { lip: { ang: 34, w: 3 }, bank: { ang: 50, len: 7 } }; this.vol = new Map(); this.idle = 0; this.touched = false; this.terrain = false; this.fly = null; this.pt = V(); this.info = null; this.it = 0; const P = game.props;
-    const mk = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.visible = false; game.e.scene.add(q); return q; }, flat = c => new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); }', uniforms: { c: { value: V(...c) } }, side: THREE.DoubleSide });
+    const mk = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.visible = false; game.e.scene.add(q); return q; }, flat = c => new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = projectionMatrix*(modelViewMatrix*vec4(position, 1.)); }', fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); }', uniforms: { c: { value: V(...c) } }, side: THREE.DoubleSide });
     this.ghost = mk(P.ghostMat); this.arc = mk(flat([7, 1.9, .25])); this.ring = mk(flat([.4, 2.6, 5]));
     const s = this.sh = new THREE.Mesh(shovelMesh(), P.pm); s.matrixAutoUpdate = false; s.frustumCulled = false; s.visible = false; game.e.scene.add(s); game.e.caster(s, P.dep, 1);
   }

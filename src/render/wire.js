@@ -4,7 +4,7 @@ import { G, material } from './shaders.js';
 
 let mat; const live = new Map();
 const VERT = `attribute vec3 aT; attribute float aS; uniform float uPix; uniform vec3 uEye; varying vec3 vP, vT, vV; varying vec2 vK;
-  void main(){ vec3 V = uEye - position; float d = length(V); V /= d; vec3 s = normalize(cross(aT, V)); float r = RAD, w = max(r, uPix*d*.55); vK = vec2(aS, r/w); vT = aT; vV = V; vP = position + s*aS*w; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
+  void main(){ vec3 V = uEye - position; float d = length(V); V /= d; vec3 s = normalize(cross(aT, V)); float r = RAD, w = max(r, uPix*d*.55); vK = vec2(aS, r/w); vT = aT; vV = V; vP = position + s*aS*w; gl_Position = projectionMatrix*(viewMatrix*vec4(vP, 1.)); }`;
 const FRAG = `varying vec3 vP, vT, vV; varying vec2 vK; void main(){ vec3 s = normalize(cross(vT, vV)), n = normalize(s*vK.x + normalize(cross(s, vT))*sqrt(max(0., 1. - vK.x*vK.x))); float sv = sunVis(vP, n); vec3 c = lit(vP, n, vV, vec3(.12, .12, .13), .5, vec3(.18), 1., sv, ambient(vP, n, sv), 0.); gl_FragColor = vec4(applyFog(c, vP), vK.y); }`;
 // hangs these lines of points in the scene, instead of those that hung there before
 export function wires(scene, paths = [], r = .028) {
