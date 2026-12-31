@@ -1,5 +1,5 @@
 // Sticks, keys and vibration without a browser: dead zones, curves, worn sticks, throws that happen between two pictures, and what the hands feel
-import test from 'node:test'; import assert from 'node:assert/strict'; import { slope } from './lib.mjs'; import { Rider, ASSIST, assistOf, DT } from '../src/physics.js'; import { loadOpt, saveOpt, flushOpt } from '../src/store.js'; import { radial, answer, bend, trigger, leg, Drift, Calibrate, Sampler } from '../src/stick.js'; import { Haptics } from '../src/haptics.js'; import { bindPad, bindKey, KEYB, LEFTY, padKind } from '../src/input.js'; import { rng } from '../src/util.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { slope } from './lib.mjs'; import { Rider, ASSIST, assistOf, DT } from '../src/physics.js'; import { loadOpt, saveOpt, flushOpt } from '../src/store.js'; import { radial, answer, bend, trigger, leg, Drift, Calibrate, Sampler } from '../src/stick.js'; import { Haptics } from '../src/haptics.js'; import { bindPad, bindKey, turnDpad, KEYB, LEFTY, padKind } from '../src/input.js'; import { rng } from '../src/util.js';
 const near = (a, b, e = .02, m = '') => assert.ok(Math.abs(a - b) < e, `${m} ${a} is not ${b}`);
 test('the dead zone is a ring: no jump at its edge, full at the rim, and the direction stays', () => {
   for (let a = 0; a < 6.28; a += .1) { const c = Math.cos(a), s = Math.sin(a), o = radial(c * .121, s * .121, {}); assert.ok(Math.hypot(...o) < .01); const p = radial(c * .97, s * .97, {}); near(Math.hypot(...p), 1); const q = radial(c * .5, s * .5, { curve: .5 }); near(Math.atan2(q[1], q[0]), Math.atan2(s, c), 1e-6); }
@@ -54,4 +54,11 @@ test('new users start on standard assists until they change it', () => {
     fresh.assist = 'sim'; saveOpt(fresh); flushOpt();
     assert.equal(loadOpt().assist, 'sim');
   } finally { if (prev === undefined) delete globalThis.localStorage; else globalThis.localStorage = prev; }
+});
+test('the map is on D-pad up and saving a spawn point on D-pad down, the keys stay T and M, and buttons set before that change stay where they were put', () => {
+  assert.deepEqual([KEYB.down, KEYB.up], ['KeyT', 'KeyM']); const turn = (map, keys = {}) => { const o = { map, keys }; turnDpad(o); return [o.map, o.keys]; };
+  assert.deepEqual(turn({}), [{}, {}]); assert.deepEqual(turn({ ...LEFTY }), [LEFTY, {}]); assert.deepEqual(turn({ up: 13, down: 12 }), [{}, {}]); // had them this way round already
+  assert.deepEqual(turn({ up: 10, l3: 12 }), [{ l3: 12, down: 10, up: 13 }, {}]); assert.deepEqual(turn({}, { up: 'KeyJ' }), [{}, { down: 'KeyJ' }]); assert.deepEqual(turn({}, { up: 'KeyM', down: 'KeyT' }), [{}, { down: 'KeyM', up: 'KeyT' }]);
+  const prev = globalThis.localStorage, mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  try { mem.set('sidecut.opt', JSON.stringify({ input: { map: { up: 10, l3: 12 }, keys: {} } })); const o = loadOpt(); assert.deepEqual(o.input.map, { l3: 12, down: 10, up: 13 }); saveOpt(o); flushOpt(); assert.deepEqual(loadOpt().input.map, o.input.map); /* only once */ } finally { if (prev === undefined) delete globalThis.localStorage; else globalThis.localStorage = prev; }
 });

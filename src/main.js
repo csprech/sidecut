@@ -134,11 +134,11 @@ class App {
   // ---- per frame
   rideInput(I, dt) {
     const g = this.game, p = this.input, R = g.rider; if (p.take('menu')) { this.pause(); return; } if (p.lost) { p.lost = false; this.pause(); this.ui.toast('Controller disconnected'); return; }
-    if (g.on === 'heli') { if (p.take('down')) { g.heli.cancel(); this.map.open(); return; } if (p.take('a')) g.heli.skip(true); return; }
-    if (p.take('view')) { this.replay(); return; } if (p.take('b') && this.testing) { this.edit(null); return; } if (p.take('y')) { g.drop(); return; } if (p.take('down')) { if (this.les) g.drop(g.spawn); else this.map.open(); return; } if (p.take('up') && !this.les) this.spawnHere();
+    if (g.on === 'heli') { if (p.take('up')) { g.heli.cancel(); this.map.open(); return; } if (p.take('a')) g.heli.skip(true); return; }
+    if (p.take('view')) { this.replay(); return; } if (p.take('b') && this.testing) { this.edit(null); return; } if (p.take('y')) { g.drop(); return; } if (p.take('up')) { if (this.les) g.drop(g.spawn); else this.map.open(); return; } if (p.take('down') && !this.les) this.spawnHere();
     if (this.dunk > 0 && (this.dunk -= dt) <= 0) { this.dunk = 0; this.fade(() => g.drop()); } if (this.scout.riding(p) || this.room.riding(p)) return;
     const alt = I.alt && !this.alt0; this.alt0 = I.alt; if (p.take('x')) { this.swap(); return; } if (this.off > 0) { this.off -= dt; if (g.on === 'sled') { I.lt = 1; I.rt = 0; if (g.dismount()) this.off = 0; } else if (g.on !== 'board' || R.mode === 'bail') this.off = 0; else { if (R.mode === 'ground') { I.lt = 1; I.lx = I.ly = 0; } if (g.stepOff() === 'ok') { this.off = 0; this.audio.work('pat'); } } } if (g.on === 'foot' && this.foot(p, alt)) return; if (g.on === 'fall') { if (p.take('a')) this.wantUp = true; if (this.wantUp && g.bailT > .7) { this.wantUp = false; g.standUp(); } return; }
-    if (g.on === 'board') { this.still = g.rider.speed < .6 && g.rider.mode === 'ground' ? this.still + dt : Math.min(this.still, 0); if (this.still > 3 && !this.les && !this.tipped) { this.tipped = true; this.hud.msg('', '{x} steps off your board, so you can walk around and shovel a jump. {down} opens the mountain map.', 7); } }
+    if (g.on === 'board') { this.still = g.rider.speed < .6 && g.rider.mode === 'ground' ? this.still + dt : Math.min(this.still, 0); if (this.still > 3 && !this.les && !this.tipped) { this.tipped = true; this.hud.msg('', '{x} steps off your board, so you can walk around and shovel a jump. {up} opens the mountain map.', 7); } }
     const c = (p.take('right') ? 1 : 0) - (p.take('left') ? 1 : 0); if (c) { g.cam.view = this.opt.view = (g.cam.view + c + VIEWS.length) % VIEWS.length; g.cam.snap = true; g.e.cut = true; saveOpt(this.opt); this.hud.msg('', VIEWS[g.cam.view].name + ' camera', 1.4); }
     const a = p.take('a'); if (a && this.les?.done) { const i = this.les.i + 1; if (i < LESSONS.length) this.lesson(i); else { this.endLesson(); this.hud.clearMsg(); } return; }
     { const sl = g.T.slides, caught = R.mode === 'bail' && (g.rag.wet > .04 || /sluff|avalanche|slab/.test(R.why || ''));
@@ -170,7 +170,7 @@ class App {
   fetch(why) {
     const g = this.game; { this.fell = true; const say = this.recap(); if (g.activeDrop && !this.les && (g.activeDrop || !g.spec.lifts)) { this.hud.msg('Helicopter inbound', '{a} skips to the top', 4); g.heli.startPickup(() => this.fade(() => { if (g.activeDrop) g.heli.startDrop(g.activeDrop); else g.drop(g.spawn); this.hud.msg('Back at the top', say, 6, true); })); } else this.fade(() => { g.drop(g.spawn); this.hud.msg(why, say, 6, true); }); }
   }
-  spawnHere() { const s = this.game.setMarker(); if (!s) return; this.hud.msg('', `Spawn point ${s.n} saved. {y} brings you back here, {down} shows them all.`, 3); if (this.audio.on) this.audio.ring(880, .25, .06); this.saveSoon(); }
+  spawnHere() { const s = this.game.setMarker(); if (!s) return; this.hud.msg('', `Spawn point ${s.n} saved. {y} brings you back here, {up} shows them all.`, 3); if (this.audio.on) this.audio.ring(880, .25, .06); this.saveSoon(); }
   swap() { // step off, strap in, or get off the snowmobile
     const g = this.game; if (this.les) { this.hud.msg('', 'Leave the lesson first, then you can get off your board. {menu} pauses.', 3); return; } this.hud.clearMsg();
     if (g.on === 'board') { const r = g.stepOff(); if (r === 'fast' && !(this.off > 0)) { this.off = 6; this.hud.msg('', 'Stopping to step off. {x} again keeps riding.', 2.6); } else if (r === 'fast') this.off = 0; else if (r === 'ok') this.audio.work('pat'); }
@@ -184,7 +184,7 @@ class App {
   }
   fade(f) { const e = $('fade'); e.style.transition = 'opacity .28s'; e.style.opacity = 1; setTimeout(() => { f(); e.style.transition = 'opacity .5s'; e.style.opacity = 0; }, 300); }
   replayInput(I, dt) {
-    const g = this.game, p = this.input, r = g.rp; if (p.take('b') || p.take('menu') || p.take('view')) { this.endReplay(); return; } if (p.take('a')) r.play = !r.play; const key = p.kind === 'key'; if (p.take('x') || key && p.take('right')) this.shot(1); if (p.take('up')) this.jump(-1); if (p.take('down')) this.jump(1); p.hit.left = p.hit.right = false;
+    const g = this.game, p = this.input, r = g.rp; if (p.take('b') || p.take('menu') || p.take('view')) { this.endReplay(); return; } if (p.take('a')) r.play = !r.play; const key = p.kind === 'key'; if (p.take('x') || key && p.take('right')) this.shot(1); { const u = p.take('up'), d = p.take('down'); /* T is the one before and M the one after */ if (key ? d : u) this.jump(-1); if (key ? u : d) this.jump(1); } p.hit.left = p.hit.right = false;
     { const f = (p.held.right || p.k.has('Period') || p.tap.has('Period') ? 1 : 0) - (p.held.left || p.k.has('Comma') || p.tap.has('Comma') ? 1 : 0); if (!f) this.fs = 0; else { if (!this.fs || this.fs > .4) this.seek(r.t + f / 60); this.fs = (this.fs || 0) + dt; } } // one picture at a time, or held down
     if (p.kind !== 'key') { if (p.take('lb')) this.rate(-1); if (p.take('rb')) this.rate(1); } else { if (p.k.has('KeyQ')) { p.k.delete('KeyQ'); this.rate(-1); } if (p.k.has('KeyE')) { p.k.delete('KeyE'); this.rate(1); } }
     if (Math.abs(I.lx) > .15) this.seek(r.t + I.lx * Math.abs(I.lx) * dt * 3); if (Math.hypot(I.rx, I.ry) > .15) this.orbit(I.rx * dt * 2, I.ry * dt * 1.4); const z = I.rt - I.lt; if (Math.abs(z) > .1) this.zoom(z * dt * 1.4); this.hud.updateReplay();

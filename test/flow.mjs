@@ -9,7 +9,7 @@ await ok('menu by controller', `g.mode='menu';app.hud.show(false);app.ui.open('h
 await ok('drop in', `app.ui.ensure();app.ui.focus(app.ui.items()[0]);await tap('a');await step(5);return g.mode==='ride'&&!app.ui.active`);
 await ok('push off and carve', `set({ly:1});await step(80);set({ly:0});await step(100,i=>set({lx:Math.sin(i/22)*.6}));return {ok:R.speed>4,v:R.speed}`, 'ride');
 await ok('pause and resume', `await tap('menu');const m=g.mode;await step(4);await tap('b');return {ok:m==='pause'&&g.mode==='ride',m}`);
-await ok('marker', `g.recover?.bail;const z=R.p.z;await tap('up');await step(60);await tap('y');return {ok:Math.abs(R.p.z-z)<3,d:R.p.z-z}`);
+await ok('marker', `g.recover?.bail;const z=R.p.z;await tap('down');await step(60);await tap('y');return {ok:Math.abs(R.p.z-z)<3,d:R.p.z-z}`);
 await ok('replay', `await step(120);await tap('view');const m=g.mode;await step(60);set({rx:.8});await step(30);set({rx:0});await step(5);const au=g.rp?.auto;window.keep=1;return {ok:m==='replay'&&au===false,m,au}`, 'replay');
 await ok('leave replay', `await tap('b');return g.mode==='ride'`);
 // each lesson is ridden the way its text says

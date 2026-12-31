@@ -1,20 +1,25 @@
 // Gamepad (Xbox, PlayStation, Switch) and keyboard. Both feed the same twin-stick model: the left stick is the feet, the right stick the shoulders.
 import { clamp } from './util.js'; import { FEET, ARMS, radial, trigger, leg, Drift, Sampler } from './stick.js'; import { Haptics } from './haptics.js';
 export const BTN = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
-const KEYS = { KeyR: 'y', KeyT: 'up', KeyG: 'down', KeyC: 'right', KeyV: 'view', Escape: 'menu', KeyP: 'menu', Enter: 'a', Backspace: 'b', KeyB: 'b' }; // what keys do in the menus and the editor
-const FIXED = { Escape: 'menu', KeyP: 'menu', Enter: 'a', Backspace: 'b', KeyB: 'b', KeyG: 'down' }; // and these always work while riding, unless you put something else on them
-export const KEYB = { fu: 'KeyW', fd: 'KeyS', fl: 'KeyA', fr: 'KeyD', su: 'ArrowUp', sd: 'ArrowDown', sl: 'ArrowLeft', sr: 'ArrowRight', rt: 'Space', lt: 'ShiftLeft', rb: 'KeyE', lb: 'KeyQ', a: 'KeyF', x: 'KeyX', y: 'KeyR', up: 'KeyT', down: 'KeyM', right: 'KeyC', view: 'KeyV' };
+const KEYS = { KeyR: 'y', KeyT: 'down', KeyG: 'up', KeyC: 'right', KeyV: 'view', Escape: 'menu', KeyP: 'menu', Enter: 'a', Backspace: 'b', KeyB: 'b' }; // what keys do in the menus and the editor
+const FIXED = { Escape: 'menu', KeyP: 'menu', Enter: 'a', Backspace: 'b', KeyB: 'b', KeyG: 'up' }; // and these always work while riding, unless you put something else on them
+export const KEYB = { fu: 'KeyW', fd: 'KeyS', fl: 'KeyA', fr: 'KeyD', su: 'ArrowUp', sd: 'ArrowDown', sl: 'ArrowLeft', sr: 'ArrowRight', rt: 'Space', lt: 'ShiftLeft', rb: 'KeyE', lb: 'KeyQ', a: 'KeyF', x: 'KeyX', y: 'KeyR', up: 'KeyM', down: 'KeyT', right: 'KeyC', view: 'KeyV' };
 const ACT = new Set(['a', 'x', 'y', 'up', 'down', 'right', 'view']);
 export const LEFTY = { lt: 7, rt: 6, lb: 5, rb: 4 }; // left-handed: the sticks change places, and so do the triggers and bumpers
 export const GLYPH = {
   xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', view: 'View', menu: 'Menu', ls: 'LS', rs: 'RS', up: 'D-pad up', down: 'D-pad down', left: 'D-pad left', right: 'D-pad right', l3: 'LS press', r3: 'RS press' },
   ps: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', view: 'Create', menu: 'Options', ls: 'LS', rs: 'RS', up: 'D-pad up', down: 'D-pad down', left: 'D-pad left', right: 'D-pad right', l3: 'L3', r3: 'R3' },
   switch: { a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', view: '−', menu: '+', ls: 'LS', rs: 'RS', up: 'D-pad up', down: 'D-pad down', left: 'D-pad left', right: 'D-pad right', l3: 'LS press', r3: 'RS press' },
-  key: { a: 'Enter', b: 'B', x: 'X', y: 'R', lb: 'Q', rb: 'E', lt: 'Shift', rt: 'Space', view: 'V', menu: 'Esc', ls: 'W A S D', rs: 'Arrow keys', up: 'T', down: 'M', left: 'C', right: 'C', l3: 'F', r3: 'F' },
+  key: { a: 'Enter', b: 'B', x: 'X', y: 'R', lb: 'Q', rb: 'E', lt: 'Shift', rt: 'Space', view: 'V', menu: 'Esc', ls: 'W A S D', rs: 'Arrow keys', up: 'M', down: 'T', left: 'C', right: 'C', l3: 'F', r3: 'F' },
 };
 // put action n on a button or a key. If something else sat there, the two change places
 export const bindPad = (o, n, i) => { const at = q => o.map[q] ?? BTN.indexOf(q), was = at(n), other = BTN.find(q => q !== n && at(q) === i), m = { ...o.map, [n]: i }; if (other) m[other] = was; for (const q in m) if (m[q] === BTN.indexOf(q)) delete m[q]; o.map = m; };
 export const bindKey = (o, n, c) => { const at = q => o.keys[q] || KEYB[q], was = at(n), other = Object.keys(KEYB).find(q => q !== n && at(q) === c), m = { ...o.keys, [n]: c }; if (other) m[other] = was; for (const q in m) if (m[q] === KEYB[q]) delete m[q]; o.keys = m; };
+// saving a spawn point was D-pad up and the map was down. They changed places: whoever had put either somewhere else finds it where they left it
+export const turnDpad = o => {
+  const m = { ...o.map }, k = { ...o.keys }, own = 'up' in m || 'down' in m, was = [m.up ?? 12, m.down ?? 13], K = [k.up, k.down]; delete k.up; delete k.down; if (K[0]) k.down = K[0]; if (K[1]) k.up = K[1];
+  if (own) { delete m.up; delete m.down; if (was[1] !== 12) m.up = was[1]; if (was[0] !== 13) m.down = was[0]; } o.map = m; o.keys = k; o.dpad = 1;
+};
 const KEYN = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right shift', ControlLeft: 'Ctrl', ControlRight: 'Right ctrl', AltLeft: 'Alt', AltRight: 'Right alt', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', CapsLock: 'Caps', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
 export const keyName = c => KEYN[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 export const padKind = id => /057e|nintendo|joy-?con|(switch )?pro controller/i.test(id) && !/xbox|045e/i.test(id) ? 'switch' : /054c|playstation|dualsense|dualshock|wireless controller/i.test(id) && !/xbox|045e/i.test(id) ? 'ps' : 'xbox';

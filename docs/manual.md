@@ -35,7 +35,7 @@ Use Chrome or Edge with hardware acceleration on. Other browsers have not been t
 | Right bumper | RB | R1 | E | | Grab |
 | Left bumper | LB | L1 | Q | | Second set of grabs |
 | Top face button | Y | △ | R | Back to your spawn point | |
-| D-pad up / down | | | T / M | Save a spawn point / open the map | |
+| D-pad down / up | | | T / M | Save a spawn point / open the map | |
 | Left face button | X | □ | X | Step off the board | |
 | D-pad left / right | | | C | Change camera | |
 | View | View | Create | V | Replay | |
