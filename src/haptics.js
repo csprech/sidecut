@@ -9,7 +9,7 @@ import { clamp, smooth, lerp } from './util.js';
 const STEP = .04, LAG = .035; // LAG: how much earlier a knock is sent, so that the motor is up when the thing is there
 const BEAT = .27, COUNT = [2, 1].map(n => .10 + n * BEAT); // the count before the end of a rail, seconds. A finger meets the next of a row of even beats within a few hundredths, where an answer to a single knock takes a fifth of a second
 // What a rail is made of. gap: metres between knocks, k: how hard, ms: how long, hum: the rubbing itself, rough: how uneven
-const STUFF = { round: { gap: 1.2, k: .30, ms: 40, hum: .09, rough: .15 }, tube: { gap: 1.3, k: .34, ms: 60, hum: .08, rough: .1 }, box: { gap: 1.2, k: .26, ms: 85, hum: .06, rough: .1 }, wood: { gap: .4, k: .34, ms: 45, hum: .12, rough: .5 }, log: { gap: .5, k: .46, ms: 60, hum: .15, rough: .95 } };
+const STUFF = { round: { gap: 1.2, k: .30, ms: 40, hum: .09, rough: .15 }, bar: { gap: 1.2, k: .30, ms: 45, hum: .08, rough: .12 }, tube: { gap: 1.3, k: .34, ms: 60, hum: .08, rough: .1 }, box: { gap: 1.2, k: .26, ms: 85, hum: .06, rough: .1 }, wood: { gap: .4, k: .34, ms: 45, hum: .12, rough: .5 }, log: { gap: .5, k: .46, ms: 60, hum: .15, rough: .95 } };
 const odd = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }; // the same knot in the same place every time
 export class Haptics {
   constructor(input) { this.in = input; this.V = []; this.t = 0; this.next = 0; this.was = 0; this.ad = { s: 0, w: 0, l: 0, r: 0 }; this.ph = {}; this.near = new Map(); this.sent = null; this.log = null; this.rail = null; }

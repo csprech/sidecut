@@ -3,9 +3,11 @@
 import { lines, laid, style } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: 196, z: -150, deg: -28, w: 38, top: [[12, 17], [84, 12]], out: [40, 10], runs: [{ name: 'My-O-My', sub: 'Two rows of rails, then three tables of 14 to 19 m', end: 380, hits: 5 }],
-    jumps: [{ len: 88, deg: 13, h: 1.5, ang: 21, gap: 14, u: -7, w: 7, ln: 23, ld: 25, pre: 12, side: [{ h: .7, ang: 13, gap: 11, u: 8, w: 6 }] }, { len: 92, deg: 12.5, h: 1.9, ang: 23, gap: 17.5, u: -7, w: 7, ln: 24, ld: 26, pre: 12, side: [{ h: .9, ang: 14, gap: 15, u: 8, w: 6 }] }, { len: 98, deg: 12, h: 2.2, ang: 25, gap: 19, w: 9, ln: 26, ld: 27, pre: 12 }],
-    items: [['box', 32, -11, { len: 7, w: .6, h0: .35, h1: .35 }], ['rail', 32, 0, { len: 8, h0: .45, h1: .45 }], ['rainbow', 32, 11, { len: 8, h0: .35, rise: .9, w: .3 }], ['kink', 70, -11, { len: 13, h0: 1.4, h1: .45, w: .1 }], ['log', 70, 0, { len: 10, h0: .4, h1: .8 }], ['wallride', 70, 12, { h: 2.6, ang: 60, len: 8 }]] }),
+  style({ x: 196, z: -150, deg: -28, w: 38, top: [[12, 17], [84, 12]], out: [40, 10], runs: [{ name: 'My-O-My', sub: 'Barrels, stairs and wallrides, then a volcano, a table and a gap jump', end: 380, hits: 5 }],
+    jumps: [{ len: 34, deg: 7, also: [['volcano', 20, 2, { h: 1.3, ang: 24, top: 3 }]] }, { len: 28, deg: 25, also: [['quarter', 16, -10, { h: 2.6, ang: 70, w: 8 }, -40], ['quarter', 16, 11, { h: 2.6, ang: 70, w: 8 }, 40]] }, { len: 26, deg: 6.6, also: [] },
+      { len: 92, deg: 12.5, h: 2, ang: 24, gap: 17, u: 8, w: 7, ln: 27, ld: 26, pre: 12, also: [['deck', -12, -5.5, { h: 1.4, w: 5, len: 8 }]] },
+      { len: 98, deg: 12, type: 'gapjump', h: 1.9, ang: 21, gap: 12, w: 9, ln: 34, ld: 27, pre: 12 }],
+    items: [['barrier', 32, -13, { len: 6, h0: .6 }], ['bonk', 35, -5, { look: 0, h0: .7 }], ['table', 33, 3, { h0: .7, len: 2.4 }], ['bonk', 35, 11, { look: 2, h0: .9 }], ['wallride', 80, -12, { h: 2.6, ang: 60, len: 8 }, 180], ['stairset', 74, 3.5, { len: 9, w: 5, rise: .8, h0: .35 }], ['wallride', 72, 13, { h: 2.6, ang: 60, len: 8 }]] }),
 ];
 const HOLLOW = [[81, 445], [-9, 380], [-90, 306], [-169, 234], [-180, 192], [-143, 95], [-89, 67], [-59, 37]], MAJ = [[-136, -236], [-129, -482], [-89, -680], [-107, -749]];
 const hits = [[-120, 285, -40, 1.2, 9, 9], [-165, 130, 25, 1.1, 8, 8], [154, -80, 0, 1.2, 9, 9], [118, -227, -25, 1.1, 8, 8], [60, -320, -25, 1.2, 9, 9], [238, -190, 0, 1.1, 8, 8], [140, -372, -30, 1.1, 8, 9]];

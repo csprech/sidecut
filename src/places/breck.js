@@ -3,9 +3,12 @@
 import { lines, laid, style, pipe, PIPE } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: 322, z: 150, deg: -3, w: 34, top: [[14, 12], [90, 9]], out: [50, 11], runs: [{ name: 'Freeway', sub: 'Two rail sections, then four jumps of 13 to 19 m', end: 515, hits: 6 }],
-    jumps: [{ len: 90, deg: 12.3, h: 1.7, ang: 23, gap: 13, u: -6, w: 7, ln: 24, ld: 26, pre: 12, side: [{ h: .8, ang: 14, gap: 10, u: 8, w: 6 }] }, { len: 92, deg: 12.3, h: 2, ang: 25, gap: 14, u: -6, w: 7, ln: 25, ld: 26, pre: 12, side: [{ h: .9, ang: 15, gap: 11, u: 8, w: 6 }] }, { len: 98, deg: 11.3, h: 2.3, ang: 26, gap: 15, u: -6, w: 7, ln: 26, ld: 27, pre: 12, side: [{ h: 1, ang: 16, gap: 12, u: 8, w: 6 }] }, { len: 104, deg: 14.5, h: 2.8, ang: 28, gap: 19, w: 9, ln: 28, ld: 29, pre: 14 }],
-    items: [['box', 34, -10, { len: 7, w: .6, h0: .35, h1: .35 }], ['rail', 34, 0, { len: 9, h0: .5, h1: .5 }], ['rainbow', 34, 10, { len: 8, h0: .35, rise: .9, w: .3 }], ['kink', 74, -10, { len: 13, h0: 1.4, h1: .45, w: .1 }], ['cannon', 76, 0, { len: 7, h0: .35, h1: 1.8 }], ['curve', 74, 10, { len: 12, bend: -20, h0: .6, w: .1 }]] }),
+  style({ x: 322, z: 150, deg: -3, w: 34, top: [[14, 12], [90, 9]], out: [50, 11], runs: [{ name: 'Freeway', sub: 'Long rails, then a step-up, two low tables, a gap jump and a table of 19 m', end: 515, hits: 6 }],
+    jumps: [{ len: 90, deg: 12.3, type: 'stepup', h: 1.8, ang: 34, gap: 8, top: 2.8, u: -7, w: 7, ln: 26, ld: 26, pre: 12, side: [{ h: .8, ang: 14, gap: 10, u: 10, w: 5 }] },
+      { len: 46, deg: 12.3, h: 1.2, ang: 16, gap: 13, u: -2, w: 9, ln: 15, ld: 23, pre: 5 }, { len: 46, deg: 12.3, h: 1.1, ang: 15, gap: 14, u: -2, w: 9, ln: 17, ld: 23, pre: 5 },
+      { len: 98, deg: 11.3, type: 'gapjump', h: 1.8, ang: 20, gap: 10, top: 1.2, u: -4, w: 8, ln: 36, ld: 27, pre: 12, also: [['fin', -17, 11, { h: 1.5, ang: 46, len: 15 }]] },
+      { len: 104, deg: 14.5, h: 2.8, ang: 28, gap: 19, w: 9, ln: 28, ld: 29, pre: 14 }],
+    items: [['kink', 34, -11, { kinks: 2, len: 14, h0: 1.3, h1: .45, w: .3 }], ['updown', 34, 0, { len: 12, h0: .45, rise: .9, flat: 4, w: .1 }], ['twin', 34, 11, { len: 12, h0: .6, h1: .6 }], ['gaprail', 74, -11, { len: 14, gap: 2.25, h0: .8, h1: .5, w: .1 }], ['wave', 74, 0, { len: 14, h0: .4, rise: .5, n: 2, w: .1 }], ['cannon', 76, 11, { len: 7, h0: .35, h1: 1.9 }]] }),
   { ...PIPE, x: 397, z: -160, deg: -13.7, slope: [[36, 19], [134, 16.2], [30, 9]], runs: [{ name: 'Superpipe', sub: '130 m between walls of 6.7 m', end: 178, hits: 6 }], items: pipe(36, 132, 6.7, 20) },
 ];
 const SPRING = [[77, 962], [50, 842], [103, 599], [114, 572], [206, 463], [277, 295], [264, 250], [145, 116], [73, -20], [52, -384], [3, -641], [-7, -855]];

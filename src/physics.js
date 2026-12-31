@@ -1,7 +1,7 @@
 // Rider simulation. SI units, fixed 240 Hz. No spin is ever "played back": rotation comes from angular momentum
 // that is wound up on snow, released through the edges at take-off, then conserved in the air while pose changes inertia.
 import { Vector3 as V3, Quaternion as Q, Matrix4 } from 'three';
-import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, run, ease, plough, spent, resist, slog, plunge, plungePitch, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { footprintDistance, solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js'; import { ahead, REACH } from './roll.js'; import { BOARD_FEM } from './boardData.js';
+import { clamp, lerp, smooth, damp, wrap, DEG } from './util.js'; import { snowAt } from './snowpack.js'; import { under, run, ease, plough, spent, resist, slog, plunge, plungePitch, bear, edgeLim, steepCap, airDensity, windExposure, rockWear, sharkAt, wayOff, openWay } from './cliff.js'; import { footprintDistance, solids, sweeps, isRail, N as HIT } from './solid.js'; import { wade } from './wade.js'; import { plummet } from './crevasse.js'; import { ahead, REACH } from './roll.js'; import { BOARD_FEM } from './boardData.js'; import { FLAT } from './features.js';
 
 export const DT = 1 / 240, G = 9.81, MASS = 76;
 const HALF_X = 512, HALF_Z = 1024, LAST = 700;
@@ -45,7 +45,8 @@ export const ASSIST = {
 // aim: how far beside the line a jump still gets gentle help, m. push/hop: max jump assist. reach: air hip reach. knees: edge clearance. railBal: natural balance reflex (0..1). railBand: off-center landing band preserved by aimRail, m
 const JUMP = { chill: { aim: .85, push: 1.5, hop: 1.1, reach: .28, knees: .50, railBal: .86, railBand: .05 }, standard: { aim: .55, push: .95, hop: .75, reach: .18, knees: .54, railBal: .54, railBand: .10 }, sim: { aim: 0, push: 0, hop: 0, reach: .08, knees: .62, railBal: .26, railBand: .40 } }; for (const k in JUMP) Object.assign(ASSIST[k], JUMP[k]);
 // What a waxed base does on it. mu: sliding, bite: how much more once the leading edge digs in, land: how much of a hard landing on that edge it takes off the feet
-const STUFF = { round: { mu: .05, bite: .03, land: .12 }, tube: { mu: .055, bite: .03, land: .12 }, box: { mu: .07, bite: .10, land: .28 }, wood: { mu: .11, bite: .16, land: .5 }, log: { mu: .13, bite: .18, land: .55 } };
+const OPEN = { round: 1, bar: 1, wood: 1 }; // these stand on legs: a board on the snow goes in under them
+const STUFF = { round: { mu: .05, bite: .03, land: .12 }, bar: { mu: .05, bite: .05, land: .16 }, tube: { mu: .055, bite: .03, land: .12 }, box: { mu: .07, bite: .10, land: .28 }, wood: { mu: .11, bite: .16, land: .5 }, log: { mu: .13, bite: .18, land: .55 } };
 // Spins and rails can each be set easier or harder than the rest: these are the parts of an assist level that belong to them
 const PART = { spin: ['late', 'early', 'pop', 'help', 'snap'], rail: ['balance', 'reach', 'aim', 'push', 'hop', 'knees', 'railBal', 'railBand', 'square'] };
 export const assistOf = (name, own = {}) => { const a = { ...(Object.hasOwn(ASSIST, name) ? ASSIST[name] : ASSIST.standard) }; for (const k in PART) { const b = Object.hasOwn(ASSIST, own[k]) ? ASSIST[own[k]] : null; if (b) for (const f of PART[k]) a[f] = b[f]; } return a; };
@@ -283,8 +284,8 @@ export class Rider {
     for (let t = .1; t < 1.25; t += .025) {
       const x = c.x + v.x * t, z = c.z + v.z * t, y = c.y - .92 + v.y * t - .5 * G * t * t, L = T.near(x, z); if (!L) continue;
       for (const F of L) for (const R of F.rails) {
-        _r.set(x, y, z); const q = nearRail(R, _r); if (!q) continue; const hl = Math.hypot(q.tx, q.tz) || 1, al = (v.x * q.tx + v.z * q.tz) / hl; if (Math.abs(al) < h * .77 || Math.abs(q.d) > A.aim * k + .1 + .25 * Math.abs(vq(v, q, hl))) continue; const s = al > 0 ? q.s : R.len - q.s; if (s < .35 || s > R.len - .5) continue;
-        const lat = vq(v, q, hl), band = Math.min(A.railBand, R.r + (R.kind === 'box' || R.kind === 'wood' ? .06 : .07)), errD = q.d - clamp(q.d, -band, band), far = A.reach * .75, dl = clamp(-(errD + lat / FALL * (Math.abs(errD) > .01 ? 1 : .45) - clamp(curveAt(R, q.s, al) / FALL ** 2, -A.reach - .12, A.reach + .12)) / (t + 1 / FALL), (-far - q.d) / t, (far - q.d) / t) /* preserve natural off-center landings within railBand; only gently guide misses */, dy = (q.y - y) / t, vy = v.y + dy, way = Math.sign(al), fall = way * q.ty / hl * Math.abs(al) - (vy - G * t); if (Math.abs(dl) > A.push || dy > A.hop * k || dy < -.8 * A.hop * k || fall < .35 || fall > 4.5) continue;
+        _r.set(x, y, z); const q = nearRail(R, _r); if (!q) continue; const hl = Math.hypot(q.tx, q.tz) || 1, al = (v.x * q.tx + v.z * q.tz) / hl; if (Math.abs(al) < h * .77 || Math.abs(q.d) > A.aim * k + .1 + .25 * Math.abs(vq(v, q, hl))) continue; const s = al > 0 ? q.s : R.len - q.s; if (R.full ? s < .02 || s > R.len - .02 /* only tapped: anywhere on top of it will do */ : s < .35 || s > R.len - .5) continue;
+        const lat = vq(v, q, hl), band = Math.min(A.railBand, R.r + (FLAT[R.kind] ? .06 : .07)), errD = q.d - clamp(q.d, -band, band), far = A.reach * .75, dl = clamp(-(errD + lat / FALL * (Math.abs(errD) > .01 ? 1 : .45) - Math.sign(al) * clamp(leanAt(R, q.s, al).to, -A.reach - .12, A.reach + .12)) / (t + 1 / FALL), (-far - q.d) / t, (far - q.d) / t) /* preserve natural off-center landings within railBand; only gently guide misses */, dy = (q.y - y) / t, vy = v.y + dy, way = Math.sign(al), fall = way * q.ty / hl * Math.abs(al) - (vy - G * t); if (Math.abs(dl) > A.push || dy > A.hop * k || dy < -.8 * A.hop * k || fall < .35 || fall > 4.5) continue;
         const end = way > 0 ? R.pts[0] : R.pts[R.pts.length - 1], te = t - (s + .8) / Math.abs(al); if (te > .02 && Math.abs(q.d) < R.r + .5 && c.y - .92 + vy * te - .5 * G * te * te < end[1] + .03) continue; // the nose has to clear the end of it
         const cost = (q.d / A.aim) ** 2 * .5 + (dy / A.hop) ** 2 * .35 + (R.pts.length > 4 ? 1.1 : .25) * s / R.len + .06 * Math.abs(fall - 1.4); if (cost < best) { best = cost; o = [-q.tz / hl * dl, dy, q.tx / hl * dl]; }
       }
@@ -685,7 +686,7 @@ export class Rider {
   meet(R) { // z: where along the board, dy: how far the base is above the steel there, vn: how fast it is coming down on it
     const S = this, { p, f, v } = S, q0 = nearRail(R, p); if (!q0) return null;
     const hl = Math.hypot(q0.tx, q0.tz) || 1, ox = -q0.tz / hl, oz = q0.tx / hl, lf = f.x * ox + f.z * oz, al = (f.x * q0.tx + f.z * q0.tz) / hl, sc = q0.s + ((p.x - q0.x) * q0.tx + (p.z - q0.z) * q0.tz) / hl, d = q0.d;
-    const flat = R.kind === 'box' || R.kind === 'wood', W = flat ? R.r : 0, half = R.r + .13 * Math.abs(al);
+    const flat = !!FLAT[R.kind], W = flat ? R.r : 0, half = R.r + .13 * Math.abs(al);
     // Horizontal overlap interval [z0, z1] along the board that lies over the rail's footprint
     let z0 = -TIP, z1 = TIP;
     if (Math.abs(lf) > 1e-4) { const a = (-half - d) / lf + S.sup, b = (half - d) / lf + S.sup; z0 = Math.max(z0, Math.min(a, b)); z1 = Math.min(z1, Math.max(a, b)); }
@@ -723,7 +724,7 @@ export class Rider {
       if (m) {
         if (m.dy > .012) continue; const depth = -Math.max(m.dy, m.dy0) - Math.max(0, m.vn) * DT * 1.5, end = !m.across && m.sc < .02, tip = (m.across || Math.abs(m.d) > R.r + .13) && Math.abs(m.z) > .56;
         // The base has to come down on it. All that rides up is the turned-up nose, onto the end of the rail, and an edge that is no lower than the round of the steel
-        const flat = R.kind === 'box' || R.kind === 'wood', onTop = m.across ? Math.abs(m.z) <= .56 : Math.abs(m.d) <= R.r + .13;
+        const flat = !!FLAT[R.kind], onTop = m.across ? Math.abs(m.z) <= .56 : Math.abs(m.d) <= R.r + .13;
         const comVn = m.q.ty * m.along - v.y, vnEff = Math.max(m.vn, comVn);
         const up = air && (vnEff > -.2 || flat && m.sc >= .02 && v.y < -1.2) && onTop ? (flat ? .085 : .06) : !m.across && m.sc < .7 && m.sc > -.8 ? .035 : R.kind === 'round' ? .03 : .022;
         if (vnEff < -.6 && (!flat || m.sc < .02 || v.y > -1.2 || m.dy > -.015) && depth < up) continue;
@@ -741,8 +742,8 @@ export class Rider {
           }
           return S.lock(R, m, I, k);
         }
-        const body = R.kind === 'tube' || R.kind === 'log' ? R.r * 2 : .3; let thick = R.kind === 'box' ? (R.skirt ??= clamp(Math.max(...R.pts.map(a => a[1] - S.ter.ground(a[0], a[2]))) * .55, .16, .34)) + .05 /* the skirts down its sides, as they are built (render/parkBuild.js) */ : body; if (R.kind !== 'round' && R.kind !== 'wood') { const g = m.q.y - S.ter.ground(m.q.x, m.q.z); if (g < thick + .25) thick = g + .1; } // what stands low has its skirts in the snow, or lies in it: nothing of a board goes in under that
-        deep = depth; if (depth + m.dome < thick) { low = depth + m.dome >= body; /* this far down it is the nose or the tail that has got in under it, along the snow */ side = -Math.sign(m.across ? m.z * m.lf || 1 : -m.d || 1); gap = m.across ? (TIP - Math.abs(m.z)) * Math.abs(m.lf) : m.inn; if (end && !low && m.along > hard) return S.bail('Hit the end of the rail'); }
+        const body = R.kind === 'tube' || R.kind === 'log' ? R.r * 2 : .3; let thick = R.kind === 'box' ? (R.skirt ??= clamp(Math.max(...R.pts.map(a => a[1] - S.ter.ground(a[0], a[2]))) * .55, .16, .34)) + .05 /* the skirts down its sides, as they are built (render/parkBuild.js) */ : body; if (R.full || !OPEN[R.kind]) { const g = m.q.y - S.ter.ground(m.q.x, m.q.z); if (R.full || g < thick + .25) thick = g + .1; } // what stands low has its skirts in the snow, or lies in it: nothing of a board goes in under that
+        deep = depth; if (depth + m.dome < thick) { low = !R.full && depth + m.dome >= body; /* this far down it is the nose or the tail that has got in under it, along the snow */ side = -Math.sign(m.across ? m.z * m.lf || 1 : -m.d || 1); gap = m.across ? (TIP - Math.abs(m.z)) * Math.abs(m.lf) : m.inn; if (end && !low && m.along > hard) return S.bail(R.full ? 'Hit a ' + R.full : 'Hit the end of the rail'); }
       } else if (R.kind === 'tube') continue;
       if (!side) continue;
       const q = m?.q || nearRail(R, p), hl = Math.hypot(q.tx, q.tz) || 1, ox = -q.tz / hl, oz = q.tx / hl; into = -(v.x * ox + v.z * oz) * side;
@@ -861,16 +862,16 @@ export class Rider {
     if (fell) { S.sketch = .6; off = true; S.slipT = S.t; } S.slipped = fell; // the weight has left the support: nothing throws you off, you go where you were going
     if (!off) return;
     S.railCd = fell ? .22 : wantOff ? .18 : .05; const names = Object.entries(S.railDwell).filter(a => a[1] > .1).map(a => a[0]);
-    S.emit('railOff', { names, time: S.railT, len: Math.abs(S.rv) * S.railT, spin: S.railSpin / DEG, into: S.landedTo, fell, full: gone || S.popAcc > 0, still: S.railStill / Math.max(.2, S.railT), sq: S.railSqT > .15 ? S.railSq / S.railSqT : 1, kind: R.kind, sw: S.sw, clip: S.railClip, pressT: S.railPressT, offCenter: S.railOffCenter, cleanOff: wantOff });
+    S.emit('railOff', { names, time: S.railT, len: Math.abs(S.rv) * S.railT, spin: S.railSpin / DEG, into: S.landedTo, fell, full: gone || S.popAcc > 0, still: S.railStill / Math.max(.2, S.railT), sq: S.railSqT > .15 ? S.railSq / S.railSqT : 1, kind: R.kind, bonk: R.full, at: S.sup * S.sw, sw: S.sw, clip: S.railClip, pressT: S.railPressT, offCenter: S.railOffCenter, cleanOff: wantOff });
     if (gone) { S.p.addScaledVector(S.v, DT * 2); S.c.addScaledVector(S.v, DT * 2); } const c0 = _g.copy(S.c), tipK = wantOff ? .25 : 1, ax = _h.copy(S.rt).multiplyScalar(way * (S.lyv - S.bv) / S.leg * If0 * tipK).addScaledVector(_e.set(S.latx, 0, S.latz), S.lxv * way / S.leg * If0 * tipK).clone(); S.com(); S.co.add(c0).sub(S.c); S.bal = 0; S.rail = null; S.takeoff(I, true); S.L.add(ax); S.prop = R; S.propK = gone ? 1 : fell || wantOff ? 2 : 0; S.propped(true); // tipping over goes on in the air at the speed it had
   }
   // Standing on steel is an inverted pendulum (capture point: Pratt et al. 2006, Stephens 2007). The reflexes do not hold it up, they only slow the fall: how much is the level. What is left is a slow tipping for the left stick to answer, about as
   // quick as a hand can follow (the critical tracking task of Jex, McDonnell and Phatak, 1966: one over the reaction time). No lean holds itself and nothing brings you back to the middle. On a box the feet are wide enough to stand on, up to its edge.
   // Wherever the board sits on the rail, that is where you balance from.
   balance(I, dt, pr, side, bend) {
-    const S = this, R = S.rail, A = S.assist, rb = A.railBal ?? .58, way = Math.sign(S.rv || 1), sp = Math.abs(S.rv), su = STUFF[R.kind] || STUFF.round, wax = lerp(1.5, .9, S.setup.wax), flat = R.kind === 'box' || R.kind === 'wood', w2 = FALL * FALL, s2 = side * side, touch = S.ry < .02, lf = S.f.x * S.latx + S.f.z * S.latz, toe = S.setup.goofy ? -1 : 1;
+    const S = this, R = S.rail, A = S.assist, rb = A.railBal ?? .58, way = Math.sign(S.rv || 1), sp = Math.abs(S.rv), su = STUFF[R.kind] || STUFF.round, wax = lerp(1.5, .9, S.setup.wax), flat = !!FLAT[R.kind], w2 = FALL * FALL, s2 = side * side, touch = S.ry < .02, lf = S.f.x * S.latx + S.f.z * S.latz, toe = S.setup.goofy ? -1 : 1;
     const see = (S.r.x * S.rt.x + S.r.z * S.rt.z) * way * toe, blind = side * smooth(.2, .8, -see), press = 1 - .22 * pr; // blind: sliding with the back to where you are going
-    const ac = sp * bend / dt; S.turnG = damp(S.turnG, ac, 20, dt); const hold = clamp(S.turnG, -7, 7) / w2, lead = clamp((curveAt(R, S.rs, S.rv) / w2 - hold) * lerp(.4, .92, rb), -.15, .15); // lead: seeing a bend come, or end, and leaning for it
+    const ac = sp * bend / dt, round = R.pts.length > 5, path = leanAt(R, S.rs, S.rv, LEANTO); S.turnG = round ? path.y * w2 * (1 - Math.exp(-20 * S.railT)) : damp(S.turnG, ac, 20, dt); const hold = clamp(S.turnG, -7, 7) / w2, lead0 = (round ? path.to : 0) - hold, lead = clamp(lead0 * lerp(.4, .92, rb), -.15, .15); // lead: seeing a bend come, or end, and leaning for it
     const zone = flat ? Math.max(0, R.r - .07) : 0, stand = flat ? clamp(S.rl * way, -zone, zone) : 0, foot = flat ? Math.min(R.r, lerp(.10, .27, s2)) : Math.min(R.r * .25, .055) + lerp(.018, .042, s2), far = lerp(smooth(.06, .18, Math.abs(S.rl) - zone), smooth(.30, .64, Math.abs(S.sup)), s2);
     const swing = HIP * press * (1 - .28 * far) * (1 - .32 * blind), off0 = S.ly - stand - hold, lx = I.lx, alx = Math.abs(lx);
     // a press, a blind slide, a contact far out and a board that is turning all take something away from the reflexes
@@ -879,7 +880,7 @@ export class Rider {
     S.psh += (want - S.psh) * (1 - Math.exp(-dt / lerp(.045, .08, blind))); S.swung = clamp(S.swung + clamp((Math.abs(S.psh) - foot) / HIP) * Math.sign(S.psh) * dt / .5 - S.swung * dt / .8, -1.2, 1.2);
     const hum = (Math.sin(S.t * 3.1 + S.rs) * .9 + Math.sin(S.t * 7.7 + S.rs * 1.7) * .5) * .07 * (flat ? .35 : 1) * (1 + .5 * side + blind * .8 + .35 * pr) * lerp(1.15, .65, rb);
     let a = touch ? w2 * (S.ly - stand - S.psh) + hum : 0; if (flat && Math.abs(S.ly - hold) < R.r && alx < .72) a = clamp(a, ac - 1.2, ac + 1.2);
-    S.lyv += a * dt - sp * bend; S.ly += S.lyv * dt; const off = S.ly - hold - stand; S.bal = off / LEAN; S.balV = S.lyv / LEAN;
+    S.lyv += a * dt - sp * bend; S.ly += S.lyv * dt; const off = S.ly - hold - stand; S.bal = off / LEAN; S.balV = (S.lyv - (round ? lead0 * FALL : 0)) / LEAN;
     // Contact stays where you landed or placed it: no magnetic pull back to centre
     const k = smooth(.25, .55, Math.abs(lf));
     if (k < .99) {
@@ -900,7 +901,7 @@ export class Rider {
     return clamp((flat && Math.abs(S.ly - hold) < R.r ? S.turnG * smooth(.6, 2, Math.abs(S.turnG)) : clamp(a, -2.4, 2.4) + S.turnG) / G, -.7, .7);
   }
   // how hard the base can hold against turning, N m: two feet along the rail grip on a longer lever than one line of steel under the middle
-  railGrip() { return lerp(11, 4.5, Math.abs(Math.sin(this.ryw))) * ({ box: 1.5, wood: 2, log: 2 }[this.rail.kind] || 1) * 1.35; }
+  railGrip() { return lerp(11, 4.5, Math.abs(Math.sin(this.ryw))) * ({ bar: 1.2, box: 1.5, wood: 2, log: 2 }[this.rail.kind] || 1) * 1.35; }
   restAim() { return this.ryw; }
   wayOut(z = this.ryw + this.twist * .25) { const k = this.home + Math.round((z - this.home) / (2 * Math.PI)) * 2 * Math.PI; return Math.abs(z - k) < 1.95 ? k : Math.round(z / Math.PI) * Math.PI; } // the foot you came with goes first again, unless you are past the point of no return
   railName(y) { // facing uphill is a frontside boardslide, facing downhill a backside one; if the tail/nose crossed the rail it is a lipslide or blunt
@@ -933,7 +934,7 @@ export class Rider {
         if ((p.x - q.mx) ** 2 + (p.z - q.mz) ** 2 > (q.far + 1.9) ** 2) continue; const rail = isRail(q) || !!q.R, top = rail && !q.leg && !(q.end && q.k === 'post'); if (rail && (S.mode === 'rail' && q.R === S.rail || S.railCd > 0) || i === 0 && top || !sweeps(_A[0], _A[1], _A[2], ux, uy, uz, th, q, v.x * DT, v.y * DT, v.z * DT)) continue;
         const nx = HIT.x, ny = HIT.y, nz = HIT.z, deep = HIT.pen, x = _A[0] + ux * HIT.s, y = _A[1] + uy * HIT.s, z = _A[2] + uz * HIT.s, ox = x - (air ? c.x : p.x), oy = y - (air ? c.y : p.y), oz = z - (air ? c.z : p.z), w = air ? S.w : _d.copy(S.u).multiplyScalar(S.yawRate);
         const into = -((v.x + w.y * oz - w.z * oy) * nx + (v.y + w.z * ox - w.x * oz) * ny + (v.z + w.x * oy - w.y * ox) * nz);
-        if (into > limit) return S.bail(q.R ? q.end || HIT.t * q.R.len < .4 && part === 'shin' && Math.abs(v.x * q.vx + v.z * q.vz) > .8 * Math.hypot(v.x, v.z) * Math.hypot(q.vx, q.vz) ? 'Hit the end of the rail' : 'Clipped the rail' : { tree: 'Tree', net: 'Hit the fence', tower: 'Hit a lift tower', house: S.ter.spec?.street ? 'Hit a building' : 'Hit a hut', ice: 'Hit an iceberg' }[q.k] || 'Hit a post', undefined, q.k === 'tree' ? q : null, into);
+        if (into > limit) return S.bail(q.R?.full ? 'Hit a ' + q.R.full : q.R ? q.end || HIT.t * q.R.len < .4 && part === 'shin' && Math.abs(v.x * q.vx + v.z * q.vz) > .8 * Math.hypot(v.x, v.z) * Math.hypot(q.vx, q.vz) ? 'Hit the end of the rail' : 'Clipped the rail' : { tree: 'Tree', net: 'Hit the fence', tower: 'Hit a lift tower', house: S.ter.spec?.street ? 'Hit a building' : 'Hit a hut', ice: 'Hit an iceberg' }[q.k] || 'Hit a post', undefined, q.k === 'tree' ? q : null, into);
         const e = Math.min(deep, .02); p.x += nx * e; p.z += nz * e; if (air) { p.y += ny * e; c.x += nx * e; c.y += ny * e; c.z += nz * e; } if (into <= 0) continue; if (!air) S.along(nx, nz, ox * f.z - oz * f.x);
         const J = into * lin * (q.k === 'net' ? .7 : 1.2), hl = Math.hypot(nx, nz) || 1; v.x += nx * J; v.z += nz * J; if (air) { v.y += ny * J; S.L.add(_c.set(oy * nz - oz * ny, oz * nx - ox * nz, ox * ny - oy * nx).multiplyScalar(into * .9)); }
         else { const h = clamp((y - p.y) / S.leg, 0, 1.6) - .5, b = into * h * 1.1; S.lfv += (nx * f.x + nz * f.z) / hl * b; S.lrv += (nx * r.x + nz * r.z) / hl * b; S.yawRate = clamp(S.yawRate + (oz * nx - ox * nz) * into * (part === 'arm' ? 1.0 : .7), -6, 6); }
@@ -959,10 +960,18 @@ function nearRail(R, p) {
 }
 // how hard a bend a little way on will push sideways at speed v, m/s2, + to the right of the rail. Nobody leans further than a good half g
 const bentBy = R => R.pts.length > 5 ? R.len / (R.pts.length - 1) / 2 : 0; // a bent tube is drawn as a row of straight pieces. Measured over the length of one piece it bends evenly, with no corners to trip on
-const curveAt = (R, s, v) => { if (R.pts.length < 5) return 0; const l = bentBy(R), h = d => { const q = clamp(s + v * d, 0, R.len), a = railAt(R, q - l), b = railAt(R, q + l); return Math.atan2(b.x - a.x, a.z - b.z); }; return clamp(Math.abs(v) * wrap(h(.32) - h(.10)) / .22, -7, 7); };
+// Coming round bends without falling over, seen from the rail: how far beside it the weight belongs, m, + to the right of where you are going, and where it has to be heading. In a long bend both are simply where it leans at rest. Through an S the rail
+// swings to and fro under a rider who hardly moves, so it is much less (the bounded path of an inverted pendulum and of its capture point: Englsberger et al. 2011). Looks as far ahead and back as it takes to fall. Past its ends a bend is taken to go on
+// as it was: nothing asks you to stand up before the end but your own eyes
+const LEANTO = { y: 0, to: 0 }, leanAt = (R, s, v, o = {}) => {
+  o.y = o.to = 0; const l = bentBy(R); if (!l) return o; const L = R.len, at = q => { const a = railAt(R, q - l), b = railAt(R, q + l); return Math.atan2(b.x - a.x, a.z - b.z); }, a = at(l), b = at(L - l), a1 = wrap(at(3 * l) - a) / (2 * l), b1 = wrap(b - at(L - 3 * l)) / (2 * l);
+  const h = q => q < l ? a + (q - l) * a1 : q > L - l ? b + (q - L + l) * b1 : at(q), h0 = h(s); let on = 0, back = 0, see = 0;
+  for (let k = 1; k < 12; k++) { const e = Math.exp(-FALL * k * .1), q = s + v * k * .1, d = wrap(h(q) - h0); on += e * d; see += e * (q > L - l ? wrap(b - h0) : q < l && v < 0 ? wrap(a - h0) : d); back += e * wrap(h0 - h(s - v * k * .1)); }
+  const m = Math.abs(v) * .1143; o.to = clamp(see * m, -.68, .68); o.y = clamp((on + back) * m / 2, -.68, .68); return o;
+};
 // The top of what a rail is made of, seen from straight above a point: how high it is there, or -Infinity where none of it is under that point. A box is flat from edge to edge, a tube or a trunk is round
 export function railTop(R, x, z) {
-  let best = 1e9, y = -Infinity; const n = R.pts.length - 1, flat = R.kind === 'box' || R.kind === 'wood', rr = R.r * R.r;
+  let best = 1e9, y = -Infinity; const n = R.pts.length - 1, flat = !!FLAT[R.kind], rr = R.r * R.r;
   for (let i = 0; i < n; i++) {
     const a = R.pts[i], b = R.pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], t0 = ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1e-6), t = clamp(t0), ex = x - a[0] - dx * t, ez = z - a[2] - dz * t, d = ex * ex + ez * ez; if (d >= best) continue;
     best = d; y = d > rr || i === 0 && t0 < 0 || i === n - 1 && t0 > 1 ? -Infinity : a[1] + (b[1] - a[1]) * t - (flat ? 0 : R.r - Math.sqrt(rr - d));

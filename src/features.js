@@ -7,6 +7,9 @@ const arc=(v,R)=>v<=0?0:R-Math.sqrt(Math.max(0,R*R-Math.min(v,R)**2));
 const N=(k,label,min,max,step,def,unit='')=>({k,label,min,max,step,def,unit});
 function kick(p){const th=p.ang*DEG,R=p.h/(1-Math.cos(th));return{th,R,L:R*Math.sin(th)}}
 function softTop(t,r){return t<-r?0:t>r?t:(t+r)*(t+r)/(4*r)} // smooth ramp max(0,t)
+// What a board can stand on from edge to edge: plastic, planks, flat steel and two tubes side by side. On anything else it balances on one line
+export const FLAT={box:1,wood:1,bar:1};
+const made=p=>({kind:p.w>.2?'box':'round',r:p.w/2}); // a narrow rail is a steel tube, a wide one a box
 const range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
 // a section is {v, pts:[[u,off]...]}; off<0 is buried
 function slab(vs,prof,half,side){return vs.map(v=>{const o=prof(v),w=half(v),s=side||SIDE,out=Math.max(0,o)/s+.12;return{v,pts:[[-w-out,-.18],...range(-w,w,10).map(u=>[u,o]),[w+out,-.18]]}})}
@@ -18,16 +21,16 @@ function flank(h,d,s){if(d<=0||h<=0)return Math.max(0,h);return softTop(h-s*soft
 const DOWN=[.07,.15,.27,.44,.64,.84,1];
 function banked(vs,off,half){const e=[8,18];return vs.map(v=>{const w=half(v),side=q=>{let a=0,b=.05;while(b<40&&off(q*(w+b),v)>0){a=b;b+=.25}if(a>0)for(let i=0;i<12;i++){const m=(a+b)/2;off(q*(w+m),v)>0?a=m:b=m}return[...DOWN.map(t=>[q*(w+t*b),t===1?0:off(q*(w+t*b),v)]),[q*(w+b+.15),-.18]]};
  return{v,e,pts:[...side(-1).reverse(),...range(-w,w,10).slice(1,-1).reduce((L,u)=>(L.push([u,off(u,v)]),L),[[-w,off(-w,v)]]),[w,off(w,v)],...side(1)]}})}
-const GAP=1.5,HOP=.26,railRamp=p=>{const h=p.entry??((p.h0??p.h)-HOP);return p.ramp&&h>.1?{h,L:1.5+h*8}:null}; // Standard ramps need an ollie. A built-in ride-on can specify a higher entry.
+const GAP=1.5,HOP=.26,railRamp=p=>{const h=p.entry??((p.h0??p.h)-HOP);return p.ramp&&h>.1?{h,L:p.lead?2+h*9.5:1.5+h*8,gap:p.lead??GAP}:null}; // Standard ramps need an ollie. A built-in ride-on can specify a higher entry, and how close it leads up to it.
 
 function railDef(o){return{cat:'Rails',rail:true,...o,
  off(p,c){const r=railRamp(p);if(!r&&!p.stairs)return null;const w=Math.max(.9,(p.w||.1)*.5+.7);
   return(u,v)=>{if(p.stairSpan && v>=0 && v<=p.len && u>=p.stairSpan[0] && u<=p.stairSpan[1]) return (p.h0-p.h1)*(1-v/p.len);
     if(p.stairs && v>=0 && v<=p.len && u*p.stairs>=0 && u*p.stairs<=1.96) return (p.h0-p.h1)*(1-v/p.len);
     if(!r)return 0;
-    const t=v+r.L+GAP;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));const rw=p.rampW||w;return flank(h,Math.abs(u)-rw,BANK)}},
+    const t=v+r.L+r.gap;if(t<0||t>r.L)return 0;const x=t/r.L,h=r.h*(.5-.5*Math.cos(Math.PI*x));const rw=p.rampW||w;return flank(h,Math.abs(u)-rw,BANK)}},
  sections(p){const r=railRamp(p);if(!r)return[];const w=p.rampW||Math.max(.9,(p.w||.1)*.5+.7);
-  const f=v=>{const x=clamp((v+r.L+GAP)/r.L);return r.h*(.5-.5*Math.cos(Math.PI*x))};const off=(u,v)=>flank(f(v),Math.abs(u)-w,BANK),S=banked(range(-r.L-GAP,-GAP,12),off,()=>w);return[...S,{v:.01-GAP,e:S[0].e,pts:S.at(-1).pts.map(q=>[q[0],-.18])}]},
+  const f=v=>{const x=clamp((v+r.L+r.gap)/r.L);return r.h*(.5-.5*Math.cos(Math.PI*x))};const off=(u,v)=>flank(f(v),Math.abs(u)-w,BANK),S=banked(range(-r.L-r.gap,-r.gap,12),off,()=>w);return[...S,{v:.01-r.gap,e:S[0].e,pts:S.at(-1).pts.map(q=>[q[0],-.18])}]},
  bound:p=>{const r=railRamp(p);return Math.max((p.len||4)+3+(r?r.L:0),(p.rampW||0)+3)}}}
 const line=(len,f,n=Math.max(2,Math.ceil(len/.5)))=>range(0,len,n).map(v=>f(v));
 export const CATALOG={
@@ -83,18 +86,53 @@ export const CATALOG={
   rails:p=>[{kind:'round',r:.05,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
  box:railDef({name:'Box',params:[N('len','Length',2,16,.5,6,'m'),N('w','Width',.25,1.6,.05,.6,'m'),N('h0','Start height',.15,1.6,.05,.4,'m'),N('h1','End height',.15,1.6,.05,.4,'m'),N('ramp','Snow ramp',0,1,1,1)],
   rails:p=>[{kind:'box',r:p.w/2,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
- kink:railDef({name:'Kinked rail',params:[N('len','Length',6,24,.5,12,'m'),N('h0','Start height',.4,3,.05,1.5,'m'),N('h1','End height',.2,2,.05,.45,'m'),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
-  rails:p=>{const m=lerp(p.h0,p.h1,.5);return[{kind:p.w>.2?'box':'round',r:p.w/2,pts:p.kinks===2?[[0,p.h0,0],[0,p.h0,p.len*.16],[0,m,p.len*.42],[0,m,p.len*.58],[0,p.h1,p.len*.84],[0,p.h1,p.len]]:[[0,p.h0,0],[0,p.h0,p.len*.3],[0,p.h1,p.len*.7],[0,p.h1,p.len]]}]}}),
+ kink:railDef({name:'Kinked rail',params:[N('len','Length',6,24,.5,12,'m'),N('h0','Start height',.4,3,.05,1.5,'m'),N('h1','End height',.2,2,.05,.45,'m'),N('kinks','Kinks',1,2,1,1),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>{const m=lerp(p.h0,p.h1,.5);return[{...made(p),pts:p.kinks===2?[[0,p.h0,0],[0,p.h0,p.len*.16],[0,m,p.len*.42],[0,m,p.len*.58],[0,p.h1,p.len*.84],[0,p.h1,p.len]]:[[0,p.h0,0],[0,p.h0,p.len*.3],[0,p.h1,p.len*.7],[0,p.h1,p.len]]}]}}),
  rainbow:railDef({name:'Rainbow',params:[N('len','Length',3,16,.5,7,'m'),N('h0','End height',.15,1.2,.05,.35,'m'),N('rise','Arch',.3,3,.1,1.1,'m'),N('w','Width',.08,.8,.02,.3,'m'),N('ramp','Snow ramp',0,1,1,1)],
-  rails:p=>[{kind:p.w>.2?'box':'round',r:p.w/2,pts:line(p.len,v=>[0,p.h0+p.rise*Math.sin(v/p.len*Math.PI),v],18)}]}),
+  rails:p=>[{...made(p),pts:line(p.len,v=>[0,p.h0+p.rise*Math.sin(v/p.len*Math.PI),v],18)}]}),
  curve:railDef({name:'Curved rail',params:[N('len','Length',5,24,.5,12,'m'),N('bend','Bend',-90,90,5,45,'°'),N('h0','Height',.2,2,.05,.55,'m'),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
-  rails:p=>{const n=20,a=p.bend*DEG,pts=[[0,p.h0,0]];let u=0,v=0;for(let i=1;i<=n;i++){const t=((i-.5)/n)**1.5*a;/* starts straight, so there is something to land on */u+=Math.sin(t)*p.len/n;v+=Math.cos(t)*p.len/n;pts.push([u,p.h0,v])}return[{kind:p.w>.2?'box':'round',r:p.w/2,pts}]}}),
+  rails:p=>{const n=20,a=p.bend*DEG,pts=[[0,p.h0,0]];let u=0,v=0;for(let i=1;i<=n;i++){const t=((i-.5)/n)**1.5*a;/* starts straight, so there is something to land on */u+=Math.sin(t)*p.len/n;v+=Math.cos(t)*p.len/n;pts.push([u,p.h0,v])}return[{...made(p),pts}]}}),
  cannon:railDef({name:'Cannon tube',params:[N('len','Length',3,14,.5,6,'m'),N('h0','Start height',.1,1,.05,.3,'m'),N('h1','End height',.5,4,.1,1.7,'m'),N('w','Diameter',.2,.9,.05,.45,'m'),N('ramp','Snow ramp',0,1,1,1)],
   rails:p=>[{kind:'tube',r:p.w/2,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
  table:railDef({name:'Picnic table',params:[N('h0','Height',.5,1.2,.05,.75,'m'),N('len','Length',1.8,4,.1,2.2,'m'),N('w','Width',.6,1.2,.05,.8,'m'),N('ramp','Snow ramp',0,1,1,1)],
   rails:p=>[{kind:'wood',r:p.w/2,pts:line(p.len,v=>[0,p.h0,v],1)}]}),
+ flatbar:railDef({name:'Flat bar',params:[N('len','Length',3,24,.5,9,'m'),N('h0','Start height',.2,2.5,.05,.5,'m'),N('h1','End height',.2,2.5,.05,.5,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>[{kind:'bar',r:.055,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
+ twin:railDef({name:'Double-barrel rail',params:[N('len','Length',3,24,.5,10,'m'),N('h0','Start height',.25,2.5,.05,.6,'m'),N('h1','End height',.25,2.5,.05,.6,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>[{kind:'bar',r:.115,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
+ updown:railDef({name:'Up-flat-down',params:[N('len','Length',5,20,.5,10,'m'),N('h0','End height',.2,1.5,.05,.45,'m'),N('rise','Rise',.3,2.5,.1,1,'m'),N('flat','Flat on top',0,10,.5,3,'m'),N('w','Width',.08,.8,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>{const f=Math.min(p.flat,p.len*.7),a=(p.len-f)/2,y=p.h0+p.rise;return[{...made(p),pts:[[0,p.h0,0],[0,y,a],...(f>.2?[[0,y,a+f]]:[]),[0,p.h0,p.len]]}]}}),
+ battle:railDef({name:'Battleship box',params:[N('len','Length',7,20,.5,12,'m'),N('w','Width',.3,1.2,.05,.6,'m'),N('h0','End height',.2,1.2,.05,.4,'m'),N('rise','Rise',.2,1.6,.05,.65,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>{const y=p.h0+p.rise;return[{kind:'box',r:p.w/2,pts:[[0,p.h0,0],[0,p.h0,.15],[0,y,.38],[0,y,.62],[0,p.h0,.85],[0,p.h0,1]].map(q=>[0,q[1],q[2]*p.len])}]}}),
+ wave:railDef({name:'Wave rail',params:[N('len','Length',6,24,.5,13,'m'),N('h0','Height',.3,1.2,.05,.45,'m'),N('rise','Waves are high',.2,1.2,.05,.55,'m'),N('n','Waves',1,4,1,2),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>[{...made(p),pts:line(p.len,v=>[0,p.h0+p.rise*(.5-.5*Math.cos(v/p.len*p.n*2*Math.PI)),v],p.n*14)}]}),
+ snake:railDef({name:'S-rail',params:[N('len','Length',6,24,.5,16,'m'),N('bend','Steps across',-5,5,.25,2,'m'),N('h0','Height',.2,2,.05,.55,'m'),N('w','Width',.08,.8,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>[{...made(p),pts:line(p.len,v=>{const t=v/p.len;/* straight at both ends, so there is something to land on and to leave from */return[p.bend*(t-Math.sin(2*Math.PI*t)/(2*Math.PI)),p.h0,v]},26)}]}),
+ gaprail:railDef({name:'Gap rail',params:[N('len','Length',7,24,.5,13,'m'),N('gap','Gap',.5,5,.25,2,'m'),N('h0','First height',.3,2,.05,.8,'m'),N('h1','Second height',.2,1.5,.05,.5,'m'),N('w','Width',.08,.6,.02,.1,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>{const a=(p.len-p.gap)/2;return[[0,a,p.h0],[a+p.gap,p.len,p.h1]].map(([v0,v1,h])=>({...made(p),pts:range(v0,v1,2).map(v=>[0,h,v])}))}}),
+ floor:railDef({name:'Dance floor',params:[N('len','Length',2.5,12,.5,6,'m'),N('w','Width',1.6,4,.1,2.6,'m'),N('h0','Start height',.15,1,.05,.3,'m'),N('h1','End height',.15,1,.05,.3,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>[{kind:'box',r:p.w/2,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
+ culvert:railDef({name:'Culvert pipe',params:[N('len','Length',3,16,.5,8,'m'),N('w','Diameter',.4,1.2,.05,.8,'m'),N('h0','Start height',.25,1.6,.05,.6,'m'),N('h1','End height',.25,1.6,.05,.6,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>[{kind:'tube',r:p.w/2,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
+ // something to tap on the way past. The snow leads right up to its top: whoever just rides on taps it, and an ollie goes over it. What it is made of decides how it sounds and how it holds
+ bonk:(d=>{const own=p=>({...p,entry:p.h0+.02,lead:.35});return{...d,off:p=>d.off(own(p)),sections:p=>d.sections(own(p)),bound:p=>d.bound(own(p))}})(railDef({name:'Bonk',params:[{...N('look','What',0,3,1,0),names:['Barrel','Stump','Cable drum','Gas tank']},N('h0','Height',.4,1.4,.05,.8,'m'),N('ramp','Snow ramp',0,1,1,1)],
+  rails:p=>{const[kind,r,l,full]=[['bar',.29,.52,'barrel'],['wood',.27,.48,'stump'],['wood',.55,1,'cable drum'],['tube',.38,1.9,'gas tank']][p.look]||['bar',.29,.52,'barrel'];return[{kind,r,full,pts:[[0,p.h0,0],[0,p.h0,l]]}]}})),
+ // a hump of snow with a box or a rail over its back
+ funbox:{name:'Fun box',cat:'Rails',rail:true,params:[N('len','Length',4,14,.5,8,'m'),N('rise','Hump',.4,2.5,.1,1.2,'m'),N('h0','Height over the snow',.15,.9,.05,.25,'m'),N('w','Width',.08,1.2,.02,.5,'m')],
+  geo:p=>{const a=p.rise*4.5+1;return{a,k:a+p.len*.32,W:Math.max(1.7,p.w/2+1.4)}},h(p,g,v){return p.rise*smooth(-g.a,g.k-g.a,v)*smooth(-g.a,g.k-g.a,p.len-v)},
+  off(p){const g=this.geo(p);return(u,v)=>flank(this.h(p,g,v),Math.abs(u)-g.W,.8)},
+  sections(p){const g=this.geo(p);return banked(range(-g.a,p.len+g.a,32),this.off(p),()=>g.W)},
+  rails(p){const g=this.geo(p);return[{...made(p),pts:line(p.len,v=>[0,this.h(p,g,v)+p.h0,v],16)}]},bound:p=>p.len+p.rise*4.5+5},
+ // steps of planks between two ledges, with a handrail down the middle, and a deck of snow to come in on
+ stairset:{name:'Stair set',cat:'Rails',rail:true,params:[N('len','Length',4,16,.5,8,'m'),N('w','Width',2.5,8,.5,4.5,'m'),N('rise','Height of the steps',.4,1.6,.1,.8,'m'),N('h0','Rail height',.3,.9,.05,.35,'m')],
+  L:p=>1.5+p.rise*8,ledge:p=>p.w/2+.22,deck(p,v){const L=this.L(p);return v<=-L?0:p.rise*(.5-.5*Math.cos(Math.PI*Math.min(1,(v+L)/L)))},
+  off(p){const W=p.w/2;return(u,v)=>{const a=Math.abs(u);return v<=0?flank(this.deck(p,v),a-W-1,BANK):v<p.len&&a<=W?p.rise*(1-v/p.len):0}},
+  sections(p){const S=banked(range(-this.L(p),0,16),this.off(p),()=>p.w/2+1);return[...S,{v:.01,e:S[0].e,pts:S.at(-1).pts.map(q=>[q[0],-.18])}]},
+  rails(p){const e=this.ledge(p);return[...[-1,1].map(k=>({kind:'box',r:.2,pts:[[k*e,p.rise+.3,0],[k*e,.3,p.len]]})),{kind:'round',r:.05,pts:[[0,p.rise+p.h0,-.2],[0,p.h0,p.len+.2]]}]},bound(p){return Math.max(this.L(p),p.len)+p.w/2+4}},
  log:railDef({name:'Log slide',params:[N('len','Length',3,20,.5,9,'m'),N('h0','Start height',.15,1.5,.05,.4,'m'),N('h1','End height',.15,2,.05,.55,'m'),N('w','Diameter',.2,.8,.05,.4,'m'),N('ramp','Snow ramp',0,1,1,1)],cat:'Nature',
   rails:p=>[{kind:'log',r:p.w/2,pts:line(p.len,v=>[0,lerp(p.h0,p.h1,v/p.len),v],2)}]}),
+ aframe:railDef({name:'Log A-frame',params:[N('len','Length',5,18,.5,10,'m'),N('h0','End height',.2,1,.05,.35,'m'),N('rise','Rise',.3,2.2,.1,.9,'m'),N('w','Diameter',.2,.7,.05,.38,'m'),N('ramp','Snow ramp',0,1,1,1)],cat:'Nature',
+  rails:p=>[{kind:'log',r:p.w/2,pts:[[0,p.h0,0],[0,p.h0+p.rise,p.len/2],[0,p.h0,p.len]]}]}),
  wallride:{name:'Wallride',cat:'Transition',params:[N('h','Height',1.5,5,.1,2.6,'m'),N('ang','Steepness',35,78,1,62,'°'),N('len','Length',3,14,.5,6,'m')],wall:true,
   geo(p){return{run:p.h/Math.tan(p.ang*DEG)}},h(p,g,u){return u<=-.8?0:u<.8?((u+.8)**2)/3.2*p.h/g.run*.999:Math.min(p.h,u*p.h/g.run)},
   off(p){const g=this.geo(p);return(u,v)=>v<0||v>p.len||u>g.run+.1?0:this.h(p,g,u,v)},
@@ -137,6 +175,35 @@ export const CATALOG={
  sign:{name:'Trail sign',cat:'Props',params:[N('d','Difficulty',0,3,1,2)],sections:()=>[],bound:()=>2},
  cannonball:{name:'Snow gun',cat:'Props',params:[N('on','Running',0,1,1,1)],sections:()=>[],bound:()=>3},
 };
+// More shapes of snow, made from the ones above.
+// A takeoff all the way round: a cone with a hollow in its top, or a pyramid with four faces (`n` is how square it is: 2 is a circle). x: metres in from its foot
+const cone={cat:'Jumps',params:[N('h','Height',.6,4,.1,1.8,'m'),N('ang','Lip angle',20,50,1,36,'°'),N('top','Top width',1,8,.5,3,'m')],
+ far(a,b){return this.n===2?Math.hypot(a,b):(a**this.n+b**this.n)**(1/this.n)},
+ geo(p){const k=kick(p),r=p.top/2;return{...k,r,B:k.L+r,dish:Math.min(.3,p.top*(this.n===2?.09:.03))}},
+ h(p,g,x){return x<=0?0:x<=g.L?arc(x,g.R):p.h-g.dish*(1-((g.B-x)/g.r)**2)},
+ off(p){const g=this.geo(p);return(u,v)=>{const a=Math.abs(u),b=Math.abs(v-g.B);return a>=g.B||b>=g.B?0:this.h(p,g,g.B-this.far(a,b))}},
+ // rings from the foot to the middle, each beginning at the side it is ridden from. `plan`: the pattern on the snow lies as on the run round it; `ring`: the last column closes on the first
+ sections(p){const g=this.geo(p),ring=(x,o)=>({v:x,plan:1,ring:1,pts:range(0,2*Math.PI,64).map(t=>{const c=Math.cos(t),s=Math.sin(t),k=(g.B-x)/this.far(Math.abs(c),Math.abs(s));return[s*k,o??this.h(p,g,x),g.B-c*k]})});
+  return[ring(-.15,-.12),...range(0,g.L,20).map(x=>ring(x)),ring(g.L),...[.2,.45,.72,.985].map(f=>ring(g.L+f*g.r))]},
+ bound(p){return this.geo(p).B*2.1},lip(p){const g=this.geo(p);return{v:g.L,h:p.h,th:g.th,far:g.L+p.top+g.L*.6,end:g.B*2}}};
+Object.assign(CATALOG,{
+ // the takeoff stands alone and the landing is a hill of its own: between the two there is nothing
+ gapjump:{...CATALOG.stepup,name:'Gap jump',params:[N('h','Lip height',.8,6,.1,2.6,'m'),N('ang','Lip angle',20,55,1,34,'°'),N('w','Width',2,12,.5,6,'m'),N('gap','Gap',4,28,.5,12,'m'),N('top','Landing height',.6,6,.1,2,'m'),N('land','Landing steepness',4,28,1,14,'°')]},
+ volcano:{...cone,name:'Volcano',n:2},
+ pyramid:{...cone,name:'Pyramid',n:9,params:[N('h','Height',.6,4,.1,1.6,'m'),N('ang','Lip angle',20,50,1,32,'°'),N('top','Top width',1,8,.5,4,'m')]},
+ // a spine that grows out of the run and breaks off at its highest point
+ fin:{...CATALOG.spine,cat:'Jumps',name:'Shark fin',params:[N('h','Height',1,4,.1,2,'m'),N('ang','Steepness',30,70,1,52,'°'),N('len','Length',6,30,1,15,'m')],
+  h(p,g,u,v){const x=g.L+.25-Math.abs(u);return x<=0?0:(x>=g.L?p.h:arc(x,g.R))*smooth(-p.len*.12,p.len*.8,v)*smooth(0,1.5,v)*smooth(0,p.len*.16,p.len-v)},
+  sections(p){const g=kick(p),h=range(0,g.L,14).map(x=>g.L+.25-x),us=[...h.map(x=>-x),...h.reverse()],vs=[...range(0,1.5,4),...range(2.2,p.len*.8,16),...range(p.len*.82,p.len,12)];return vs.map((v,j)=>({v,pts:us.map((u,i)=>[u,i===0||i===us.length-1||j===0||j===vs.length-1?-.18:this.h(p,g,u,v)])}))}},
+ // a bank on the outside of a bend. d: metres out from the line that is ridden, s: metres along it
+ berm:{name:'Banked turn',cat:'Transition',params:[N('h','Height',.6,4,.1,1.8,'m'),N('ang','Steepness',25,65,1,50,'°'),N('rad','Radius',8,40,1,16,'m'),N('turn','Turn',-120,120,5,50,'°')],
+  geo(p){const k=kick(p),A=Math.max(5,Math.abs(p.turn))*DEG;return{...k,q:p.turn<0?-1:1,A,S:A*p.rad,T:k.L+.7}},
+  h(p,g,d,s){if(d<=0||s<=0||s>=g.S)return 0;const r=Math.min(6,g.S*.4);return flank((d<g.L?arc(d,g.R):p.h)*smooth(0,r,s)*smooth(0,r,g.S-s),d-g.T,1)},
+  off(p){const g=this.geo(p);return(u,v)=>{const a=p.rad-u*g.q,t=Math.atan2(v,a);return t<=0||t>=g.A?0:this.h(p,g,Math.hypot(a,v)-p.rad,t*p.rad)}},
+  sections(p){const g=this.geo(p),ds=[-.9,0,...range(0,g.L,14).slice(1),g.L+.3,...range(g.T,g.T+ROUND+p.h+.3,8),g.T+p.h+.9],end=ds.length-1,n=Math.ceil(g.S/.8);
+   return range(0,g.S,n).map((s,j)=>{const t=s/p.rad,c=Math.cos(t),q=Math.sin(t);return{v:s,dye:ds.map(d=>d-g.L),pts:ds.map((d,i)=>[(p.rad-(p.rad+d)*c)*g.q,i===end?-.18:i===0?-.06:j===0||j===n?-.02:this.h(p,g,d,s),(p.rad+d)*q])}})},
+  bound(p){const g=this.geo(p);return g.S+g.T+p.h+3}},
+});
 // Editable street pieces use the same grind surfaces as boxes and rails.
 // Keep construction flags and ride-on ramp heights derived from the sliders.
 function streetPiece(name, style, len, width, height, extra = {}) {
@@ -185,7 +252,7 @@ export function compile(f,ter){ // f:{t,x,z,r,p}
   const g=q=>ter.ground(q[0],q[2]);const a=pts[0],b=pts[pts.length-1],ga=g(a),gb=g(b);const Lh=Math.hypot(b[0]-a[0],b[2]-a[2])||1;
   for(const q of pts){const t=clamp(((q[0]-a[0])*(b[0]-a[0])+(q[2]-a[2])*(b[2]-a[2]))/(Lh*Lh));q[1]=lerp(ga,gb,t)+q[3]}
   let sm=0;const S=[0];for(let i=1;i<pts.length;i++){sm+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1],pts[i][2]-pts[i-1][2]);S.push(sm)}
-  o.rails.push({kind:r.kind,r:r.r,pts,S,len:sm,owner:o})}
+  o.rails.push({kind:r.kind,r:r.r,pts,S,len:sm,owner:o,full:r.full||''})} // full: what it is, if it is solid from its top down to the snow
  return o}
 
 // Take-off speed (m/s) that carries a rider from the lip to the sweet spot of the landing, plus the arc itself.

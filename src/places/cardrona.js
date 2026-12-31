@@ -3,9 +3,12 @@
 import { lines, laid, style, pipe, PIPE } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: -125, z: 440, deg: -2.7, w: 38, top: [[14, 13], [90, 15]], out: [50, 13], runs: [{ name: 'Slopestyle', sub: 'Two rail sections, then four jumps of 17 to 28 m', end: 530, hits: 6 }],
-    jumps: [{ len: 92, deg: 12.5, h: 2, ang: 25, gap: 17, u: -7, w: 7, ln: 25, ld: 27, pre: 14, side: [{ h: .9, ang: 15, gap: 14, u: 9, w: 6 }] }, { len: 94, deg: 13.2, h: 2.4, ang: 27, gap: 19.5, u: -7, w: 7, ln: 26, ld: 27, pre: 14, side: [{ h: 1.1, ang: 17, gap: 13.5, u: 9, w: 6 }] }, { len: 98, deg: 15.2, h: 2.8, ang: 28, gap: 23, u: -7, w: 7, ln: 27, ld: 28, pre: 14, side: [{ h: 1.2, ang: 17, gap: 18, u: 9, w: 6 }] }, { len: 104, deg: 15.3, h: 3.2, ang: 29, gap: 28, w: 9, ln: 29, ld: 29, pre: 14 }],
-    items: [['box', 34, -11, { len: 7, w: .6, h0: .35, h1: .35 }], ['rail', 34, 0, { len: 9, h0: .5, h1: .5 }], ['rainbow', 34, 11, { len: 8, h0: .35, rise: .9, w: .3 }], ['kink', 74, -11, { len: 13, h0: 1.4, h1: .45, w: .1 }], ['cannon', 76, 0, { len: 7, h0: .35, h1: 1.9 }], ['curve', 74, 11, { len: 12, bend: -20, h0: .6, w: .1 }]] }),
+  style({ x: -125, z: 440, deg: -2.7, w: 38, top: [[14, 13], [90, 15]], out: [50, 13], runs: [{ name: 'Slopestyle', sub: 'An S-rail, a battleship and a pyramid, then a gap jump and tables of 19 to 28 m', end: 530, hits: 6 }],
+    jumps: [{ len: 92, deg: 12.5, type: 'gapjump', h: 2.2, ang: 27, gap: 10.5, u: -8, w: 7, ln: 25, ld: 27, pre: 14, side: [{ h: .9, ang: 15, gap: 14, u: 9, w: 6 }] },
+      { len: 94, deg: 13.2, h: 2.4, ang: 27, gap: 19, u: -8, w: 7, ln: 26, ld: 27, pre: 14, also: [['fin', -14, 11, { h: 1.6, ang: 48, len: 15 }]] },
+      { len: 98, deg: 15.2, h: 2.8, ang: 28, gap: 23, w: 8, ln: 27, ld: 28, pre: 14, also: [['quarter', 26, -12, { h: 3, ang: 72, w: 8 }, -30]] },
+      { len: 104, deg: 15.3, h: 3.2, ang: 29, gap: 28, w: 9, ln: 29, ld: 29, pre: 14 }],
+    items: [['snake', 33, -13, { len: 16, bend: 2.25, h0: .5, w: .1 }], ['battle', 34, -2, { len: 13, w: .5, h0: .4, rise: .7 }], ['rail', 34, 14.5, { len: 15, h0: 1.1, h1: .6 }], ['twin', 76, -13, { len: 14, h0: .8, h1: .6 }], ['pyramid', 70, 0, { h: 1.1, ang: 20, top: 5 }], ['updown', 76, 14, { len: 12, h0: .45, rise: .9, flat: 3, w: .1 }]] }),
   { ...PIPE, x: 190, z: 41, deg: -28.4, slope: [[26, 17.5], [172, 17.2], [46, 14.5]], runs: [{ name: 'Olympic Pipe', sub: '170 m long, walls of 6.7 m, seventeen degrees all the way', end: 206, hits: 6 }], items: pipe(26, 170, 6.7, 20) },
 ];
 const hits = [[-160, 95, -10, 1.1, 8, 8], [-62, 361, 10, 1.1, 8, 9], [-20, 285, -8, 1.2, 9, 9], [-300, 330, -60, 1.3, 9, 9], [-216, -240, -20, 1.1, 8, 8], [-280, -400, 0, 1.2, 9, 9], [44, 100, -5, 1, 7, 8]];

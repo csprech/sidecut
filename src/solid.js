@@ -4,18 +4,20 @@ import { clamp } from './util.js';
 import { iceShapes } from './ice.js';
 import { liftsOf, theLift } from './liftline.js';
 import { housesOf } from './houses.js';
+import { FLAT } from './features.js';
 const len = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c); // Math.hypot is many times slower
-const RAILS = { round: 1, tube: 1, box: 1, wood: 1, log: 1 };
+const RAILS = { round: 1, bar: 1, tube: 1, box: 1, wood: 1, log: 1 }, DEEP = { box: .3, wood: .06, bar: .1 }; // DEEP: how far a flat one reaches down from its top
 const bar = (a, b, r, k, R = null, more) => ({ x: a[0], y: a[1], z: a[2], vx: b[0] - a[0], vy: b[1] - a[1], vz: b[2] - a[2], r, w: 0, h: 0, k, R, ...more });
 const slab = (a, b, w, h, k, R = null) => ({ ...bar(a, b, 0, k, R), w, h }); // a, b: the middle of its top
 
 function shapes(o, T) { // of one feature
   const out = [], p = o.p, t = o.f.t, g = (x, z) => T.ground(x, z), post = (u, v, h, r, k = 'post') => { const [x, z] = o.world(u, v), y = g(x, z); out.push(bar([x, y - .3, z], [x, y + h, z], r, k)); };
   for (const R of o.rails) {
-    const q = R.pts, flat = R.kind === 'box' || R.kind === 'wood', low = flat ? (R.kind === 'wood' ? .06 : .3) : R.r * 2, n = Math.max(2, Math.round(R.len / 2.6));
+    const q = R.pts, flat = FLAT[R.kind], low = DEEP[R.kind] || R.r * 2, n = Math.max(2, Math.round(R.len / 2.6));
     for (let i = 0; i < q.length - 1; i++) out.push(flat ? slab(q[i], q[i + 1], R.r, low, R.kind, R) : bar([q[i][0], q[i][1] - R.r, q[i][2]], [q[i + 1][0], q[i + 1][1] - R.r, q[i + 1][2]], R.r, R.kind, R));
-    if (!(R.kind === 'box' && p.h0 < .35)) for (let i = 0; i < n; i++) { const s = (i + .5) / n * R.len; let k = 0; while (k < q.length - 2 && s > R.S[k + 1]) k++; const f = (s - R.S[k]) / (R.S[k + 1] - R.S[k] || 1), a = q[k], b = q[k + 1], x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f - low, z = a[2] + (b[2] - a[2]) * f, gy = g(x, z); if (y - gy > .05) out.push(bar([x, gy - .3, z], [x, y, z], R.kind === 'log' ? .07 : .035, 'post', R, { leg: true })); }
-    if (R.kind === 'round') for (const [e, f] of [[q[0], q[1]], [q[q.length - 1], q[q.length - 2]]]) { const l = len(e[0] - f[0], e[2] - f[2]) || 1, dx = (e[0] - f[0]) / l * .22, dz = (e[2] - f[2]) / l * .22, y = e[1] - R.r; out.push(bar([e[0], y, e[2]], [e[0] + dx, y - .18, e[2] + dz], R.r, 'round', R, { end: true }), bar([e[0] + dx, y - .18, e[2] + dz], [e[0] + dx, Math.min(y - .3, g(e[0], e[2]) - .2), e[2] + dz], R.r, 'post', R, { end: true })); } // the ends turn down into the snow
+    if (R.full && R.kind !== 'tube') { const x = (q[0][0] + q[1][0]) / 2, z = (q[0][2] + q[1][2]) / 2; out.push(bar([x, g(x, z) - .3, z], [x, q[0][1] - R.r - .10, z], R.r * .98, 'post', R)); continue; } // something to tap: upright, and as thick as its top
+    if (!(R.kind === 'box' && p.h0 < .35)) for (let i = 0; i < n; i++) { const s = (i + .5) / n * R.len; let k = 0; while (k < q.length - 2 && s > R.S[k + 1]) k++; const f = (s - R.S[k]) / (R.S[k + 1] - R.S[k] || 1), a = q[k], b = q[k + 1], x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f - low, z = a[2] + (b[2] - a[2]) * f, gy = g(x, z); if (y - gy > .05) out.push(bar([x, gy - .3, z], [x, y, z], R.full ? .2 : R.kind === 'log' ? .07 : .035, 'post', R, { leg: true })); }
+    if (R.kind === 'round' || R.kind === 'bar') for (const [e, f] of [[q[0], q[1]], [q[q.length - 1], q[q.length - 2]]]) { const l = len(e[0] - f[0], e[2] - f[2]) || 1, dx = (e[0] - f[0]) / l * .22, dz = (e[2] - f[2]) / l * .22, y = e[1] - R.r; out.push(bar([e[0], y, e[2]], [e[0] + dx, y - .18, e[2] + dz], R.r, 'round', R, { end: true }), bar([e[0] + dx, y - .18, e[2] + dz], [e[0] + dx, Math.min(y - .3, g(e[0], e[2]) - .2), e[2] + dz], R.r, 'post', R, { end: true })); } // the ends turn down into the snow
     if (R.kind === 'wood') { const a = q[0], b = q[1], l = len(b[0] - a[0], b[2] - a[2]) || 1, sx = -(b[2] - a[2]) / l, sz = (b[0] - a[0]) / l; for (const k of [-1, 1]) { const d = k * (R.r + .35); out.push(slab([a[0] + sx * d, a[1] - .295, a[2] + sz * d], [b[0] + sx * d, b[1] - .295, b[2] + sz * d], .13, .05, 'wood', R)); } } // benches
   }
   if (t === 'roof') { const at = (v, y) => { const [x, z] = o.world(0, v), a = o.rails[0].pts, y0 = a[0][1] + (a[a.length - 1][1] - a[0][1]) * clamp(v / p.len); return [x, y0 - y, z]; }; out.push(slab(at(.15, .85), at(p.len - .15, .85), 1.25, p.h0 + .5, 'house'), slab(at(-.3, .45), at(p.len + .3, .45), p.w / 2 + .55, .45, 'house')); }

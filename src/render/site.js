@@ -92,6 +92,7 @@ export class Site {
 
 // ---------------------------------------------------------------- contest courses
 const { pockets, easy, crossed, clap, cheer, wave, phone, photo, sit, board } = POSE;
+export const TAKEOFFS = new Set(['kicker', 'gapjump', 'stepup', 'hip', 'lip']); // what gets canes at its corners and people beside its landing
 export function contest(S, spec, groomer) {
   const T = S.T, r = S.r, pick = a => a[r() * a.length | 0];
   for (const l of T.lines) {
@@ -102,7 +103,7 @@ export function contest(S, spec, groomer) {
     for (const k of [-1, 1]) S.boards(P([[2, k * (W - 1.2)], [20, k * (W - 1.2)]]), .84);
     // nets along the landings, cloth and people where the jumps are
     for (const o of feats) {
-      if (o.f.t !== 'kicker') continue; const lip = o.d.lip(o.p), [s0, u0] = l.local(o.x, o.z), sl = s0 + lip.v, sk = s0 + lip.far, wide = (o.d.geo(o.p).W2 || 6), alone = !feats.some(q => q !== o && q.f.t === 'kicker' && Math.abs(l.local(q.x, q.z)[0] - s0) < 14), sides = alone ? [-1, 1] : [Math.sign(u0) || 1];
+      if (!TAKEOFFS.has(o.f.t)) continue; const lip = o.d.lip(o.p), [s0, u0] = l.local(o.x, o.z), sl = s0 + lip.v, sk = s0 + lip.far, wide = (o.d.geo(o.p).W2 || 6), alone = !feats.some(q => q !== o && TAKEOFFS.has(q.f.t) && Math.abs(l.local(q.x, q.z)[0] - s0) < 14), sides = alone ? [-1, 1] : [Math.sign(u0) || 1];
       for (const k of sides) {
         const e = k * (W - 1.0), ua = u0 + k * (wide + 2.4); S.net(P([[sk - 14, e], [sk + 34, e]])); S.boards(P([[sl - 9, e], [sk - 14.5, e]]), .84); { const [x, z] = at(sl - 1, u0 + k * (o.p.w / 2 + 2.6)); S.feather(x, z, k > 0 ? SIGN.vwhite : SIGN.vblack); const [a, b] = at(sl - 4.6, u0 + k * (o.p.w / 2 + 3.4)); if (!inLane(a, b) && Math.abs(l.local(a, b)[1]) < W - 1.4) S.tools(a, b, 4, l.h); const [c, d] = at(sl - .4, u0 + k * (o.p.w / 2 + .8)); if (!inLane(c, d)) S.cane(c, d, l.h, ORANGE, 1.5); }
         for (let i = 0; i < 2; i++) { const [x, z] = at(sk - 5 + i * 3.4 + r(), lerp(ua, e, .25 + .3 * r())); if (inLane(x, z)) continue; S.stand(x, z, l.h - k * (1.75 + r() * .5) + (k > 0 ? 0 : 0), i ? photo : pick([photo, phone]), .1); }
