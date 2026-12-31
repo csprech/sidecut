@@ -39,7 +39,7 @@ uniform float uLevel, uFar; varying vec3 vP;
 void main(){
   float r = mix(position.y, uFar, position.z); vec2 e = vec2(cos(position.x), sin(position.x));
   vec3 v = vec3(e.x*r, uLevel - cameraPosition.y - (r > ${REACH.toFixed(1)} ? (r - ${REACH.toFixed(1)})*(r - ${REACH.toFixed(1)})/${(2 * ROUND).toExponential(3)} : 0.), e.y*r);
-  v *= min(1., 56000./length(v)); vP = cameraPosition + v; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.);
+  v *= min(1., 56000./length(v)); vP = cameraPosition + v; gl_Position = projectionMatrix*(viewMatrix*vec4(vP, 1.));
 }`;
 
 const FROZEN_F = TRACKS + /* glsl */`
@@ -167,7 +167,7 @@ void main(){
   n = vec3(n.x*cr - n.y*sr, n.x*sr + n.y*cr, n.z);
   vN = normalize(vec3(n.x*c - n.z*s, n.y, n.x*s + n.z*c));
   vP = w; vI = vec4(aInfo, iPos.w, iDim.w);`}
-  gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.);
+  gl_Position = projectionMatrix*(viewMatrix*vec4(w, 1.));
 }`;
 
 const BERG_F = /* glsl */`

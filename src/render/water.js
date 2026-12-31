@@ -82,7 +82,7 @@ ${FLOOR}${SURF}void main(){ float r = mix(position.y, uFar, position.z); vec2 e 
     y += (h*smoothstep(0., 1.5 + 2.*uSurf.x, dep) + uSurf.x*.3*sin(6.2831853*(uTime/uSurf.z + dot(q, vec2(.013, .017))) + 2.*sin(q.x*.05 + q.y*.031))*smoothstep(1.3*uSurf.x + .4, 0., dep))*smoothstep(1200., 700., r); if (uSurf.x > .4 && r < 90. && dep > 0.){ float o = shoreAt(dep); vec4 b = surf(q, o); y += b.y*(crest(b.x) - .3)*smoothstep(0., 4., o)*smoothstep(22.*uSurf.x + 12., 12.*uSurf.x, o)*smoothstep(90., 45., r); } } // the wash runs up the shore and back
   #endif
   if (uTankO.w > 0. && r < 16.){ vec2 k = (q - uTankO.xy)*uTankO.z, m = abs(k - .5); if (max(m.x, m.y) < .5) y += textureLod(uTank, k, 0.).r*uTankO.w*smoothstep(16., 11., r); }
-  vec3 v = vec3(e.x*r, y - cameraPosition.y - (r > ${REACH.toFixed(1)} ? (r - ${REACH.toFixed(1)})*(r - ${REACH.toFixed(1)})/${(2 * ROUND).toExponential(3)} : 0.), e.y*r); v *= min(1., 56000./length(v)); vP = cameraPosition + v; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`;
+  vec3 v = vec3(e.x*r, y - cameraPosition.y - (r > ${REACH.toFixed(1)} ? (r - ${REACH.toFixed(1)})*(r - ${REACH.toFixed(1)})/${(2 * ROUND).toExponential(3)} : 0.), e.y*r); v *= min(1., 56000./length(v)); vP = cameraPosition + v; gl_Position = projectionMatrix*(viewMatrix*vec4(vP, 1.)); }`;
 
 const FRAG = SPACE + /* glsl */`
 varying vec3 vP; uniform sampler2D uFoam, uPool; uniform highp sampler2D uTank; uniform vec4 uSurf, uTankO, uWater; uniform float uLevel, uTop, uCap, uDrop; uniform vec4 uTile[3], uSea; uniform vec3 uDeep, uFade, uBed; uniform vec2 uDown; uniform highp sampler2DArray uWave; uniform highp sampler2D uPlayH, uMidH, uFarH; uniform sampler2D uFarN; uniform float uTreeLine, uForest;

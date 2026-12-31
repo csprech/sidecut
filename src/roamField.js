@@ -1,8 +1,8 @@
 // A field of the mountain, shaped and planted, as plain arrays that a worker can hand to the page, and how the page takes one on (roam.js).
 import { Terrain } from './terrain.js'; import { Woods } from './woods.js';
 // what belongs to the field and changes with it. The jumps, the lines, the crevasses and the landings are those of the place: they are in metres from its middle and stay
-export const OWN = ['play', 'base', 'surf', 'pathX', 'pathF', 'pistes', 'prof', 'trail8', 'mid', 'far', 'skirt', 'ring', 'wood', 'own', 'rock', 'snow', 'stone', 'rockW', 'abyss', 'forms', 'water', 'tide', 'pool', 'pools', 'pond', 'frozen', 'shored', 'mask', 'paintTrees', 'trees', 'treeCells', 'woods', 'spec', 'ox', 'oz', 'ix', 'iz'];
-const SENT = ['play', 'base', 'surf', 'pathX', 'pathF', 'prof', 'trail8', 'mid', 'far', 'skirt', 'ring', 'wood', 'own', 'rock', 'snow', 'stone', 'rockW', 'abyss', 'forms', 'water', 'tide', 'pools', 'pond', 'frozen'];
+export const OWN = ['play', 'base', 'surf', 'pathX', 'comb', 'pistes', 'prof', 'trail8', 'mid', 'far', 'skirt', 'ring', 'wood', 'own', 'rock', 'snow', 'stone', 'rockW', 'abyss', 'forms', 'water', 'tide', 'pool', 'pools', 'pond', 'frozen', 'shored', 'mask', 'paintTrees', 'trees', 'treeCells', 'woods', 'spec', 'ox', 'oz', 'ix', 'iz'];
+const SENT = ['play', 'base', 'surf', 'pathX', 'comb', 'prof', 'trail8', 'mid', 'far', 'skirt', 'ring', 'wood', 'own', 'rock', 'snow', 'stone', 'rockW', 'abyss', 'forms', 'water', 'tide', 'pools', 'pond', 'frozen'];
 export async function fieldOf(land, spec, home) {
   const [cx, cz] = spec.part, w = await land.window(cx, cz), T = Object.assign(new Terrain(), w, { cornices: [], bearing: home.bearing, lat: home.lat }); T.build({ ...spec, home }); const o = {}; for (const k of SENT) if (T[k] !== undefined) o[k] = T[k];
   const t = o.trees = new Float64Array(T.trees.length * 6); T.trees.forEach((e, i) => t.set([e.x, e.z, e.y, e.s, e.r, e.k], i * 6)); return o;
