@@ -1,6 +1,6 @@
 // What the snow, the legs and the air do to a rider, held against rough real figures (tools/figures.mjs prints the full table). Part of: npm test
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { CATALOG } from '../src/features.js';
+import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST } from '../src/physics.js'; import { CATALOG } from '../src/features.js'; import { airDensity } from '../src/cliff.js'; import { baseMu, snowAt, tempOf } from '../src/snowpack.js';
 // groomed, powder, ice as the ground stores them, and the air temperature
 const SNOW = { ice: [1, 0, 1, -8], hard: [1, 0, .12, -14], groomed: [1, 0, 0, -6], packed: [.15, .35, 0, -6], deep: [0, .97, 0, -9], slush: [1, 0, 0, 7], crust: [0, .75, .7, -6] }, G = 9.81, AS = ['chill', 'standard', 'sim'], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dir = v => Math.atan2(v.x, -v.z), S = {};
 const hill = (deg, k = 'groomed') => { const T = S[deg] ||= (() => { const T = slope(deg), old = T.surface.bind(T); T.surface = (x, z, o) => { old(x, z, o); [o.groom, o.powder, o.ice] = SNOW[T.lies]; return o; }; return T; })(); T.lies = k; T.spec.env = { ...T.spec.env, temp: SNOW[k][3] }; T.pack = null; return T; };
@@ -95,4 +95,23 @@ test('leftover spin: a soft landing on a flat base lets it run on, a hit with th
 });
 test('wind pushes a rider in the air about as far as the drag of a body says', () => {
   const T = hill(16), fly = w => { T.wind = w; const R = new Rider(T); R.assist = ASSIST.standard; R.reset(0, 700, 0); R.v.copy(R.f).multiplyScalar(17); R.v.y += 9; R.takeoff(I0()); const x = R.p.x; let t = 0; while (R.mode === 'air' && t < 5) { R.sub(I0()); t += 1 / 240; } T.wind = 0; return [R.p.x - x, t]; }, [a] = fly(0), [b, t] = fly(8.5); assert.ok(t > 1.5 && b - a > .4 && b - a < 3, `${b - a} m in ${t} s`);
+});
+// The figures below were measured on real snow, rails and air. The sources stand at the end of tools/figures.mjs.
+test('the base glides like a real one: .04 to .06 on groomed snow, least at middling speed', () => {
+  const at = v => baseMu(snowAt(hill(0), { groom: 1, powder: 0, ice: 0 }), v), [a, b, c, d] = [1, 4, 8, 16].map(at); assert.ok(b > .04 && c > .04 && d < .06, `${a} ${b} ${c} ${d}`); assert.ok(a > b && b >= c && d > c, `slow and fast both drag more: ${a} ${b} ${c} ${d}`);
+});
+test('a turn costs more than going straight, and the more the faster: the sidecut is too short for it', () => {
+  const cost = (v, lx) => { let a, b, h, y, d = 0, w = 0, n = 0, air = 0; go(hill(0), v, (I, R, t) => { I.lx = lx; if (t < .83) return; const sp = R.speed; if (a === undefined) { a = sp; h = R.p.y; } d += sp / 240; w += R.load; n++; air += .5 * airDensity(R.p.y, tempOf(R.ter)) * (.6 - .27 * Math.min(1, R.crouch * 1.1)) * sp ** 3 / 76 / 240; b = sp; y = R.p.y; }, 1.33); return ((a * a - b * b) / 2 + G * (h - y) - air) / d / G / (w / n); };
+  const [s, a, b, c] = [cost(16, 0), cost(8, .6), cost(14, .6), cost(22, .6)]; assert.ok(a > s && b > a && c > b * 1.03 && c < .2, `straight ${s}, in the turn ${a} ${b} ${c}`);
+});
+test('steel, box and wood drag like base plastic on them: .07 to .12 on steel and boxes, more on a log', () => {
+  const on = k => { const T = slope(8, [{ t: k, x: 0, z: 0, r: 0, p: { len: 20 } }]), R = new Rider(T); let a, b, d = 0, air = 0; R.assist = ASSIST.chill; R.reset(0, 16, 0); R.v.copy(R.f).multiplyScalar(9);
+    for (let i = 0; i < 1440 && R.mode !== 'bail'; i++) { const I = I0(), z = R.p.z; if (R.mode === 'ground' && !a) { I.rt = z < 9 && z > 4.2 ? 1 : 0; I.lx = Math.max(-1, Math.min(1, -R.p.x * .35 - R.v.x * .35)); } if (R.mode === 'rail') { I.lx = Math.max(-.45, Math.min(.45, -R.bal * 1.2 - R.balV * .3)); if (R.railT > .3) { const v = Math.abs(R.rv), s = [v * v / 2, R.p.y]; if (a) { d += v / 240; air += .5 * airDensity(R.p.y, tempOf(T)) * .5 * v ** 3 / 76 / 240; } a ??= s; b = s; } } else if (a) break; R.sub(I); R.events.length = 0; } return (a[0] - b[0] + G * (a[1] - b[1]) - air) / d / G; };
+  const r = on('rail'), b = on('box'), l = on('log'); assert.ok(r > .07 && r < .12 && b > r && b < .14 && l > b && l < .25, `steel ${r}, box ${b}, log ${l}`);
+});
+test('the air gets thinner with height and warmth', () => {
+  for (const [y, t, real] of [[0, 15, 1.225], [0, -10, 1.341], [2000, -5, 1.033], [3500, -15, .886]]) { const a = airDensity(y, t); assert.ok(Math.abs(a / real - 1) < .02, `${y} m, ${t} C: ${a} for ${real}`); }
+});
+test('without help the legs take a fall of three to four metres, no more', () => {
+  const ok = vn => { const R = new Rider(hill(13)); R.assist = ASSIST.sim; R.reset(0, 700, 0); R.v.copy(R.f).multiplyScalar(12); R.mode = 'air'; R.leg = .93; R.c.copy(R.p).addScaledVector(R.n, .95); R.u.copy(R.n); R.v.addScaledVector(R.n, -vn); R.airT = .8; R.predict(); for (let i = 0; i < 200 && R.mode !== 'bail'; i++) { R.sub(I0()); R.events.length = 0; } return R.mode !== 'bail'; }; let v = 3; while (v < 20 && ok(v)) v += .1; const h = v * v / 2 / G; assert.ok(h > 2.5 && h < 4.5, `hardest landing ${v} m/s, a fall of ${h} m`);
 });

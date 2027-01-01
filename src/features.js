@@ -1,6 +1,6 @@
 // Feature catalogue. Every feature is an analytic height offset above the terrain (so physics and mesh agree exactly)
 // and/or a set of rail lines. Local frame: v = along the feature (downhill at rot 0), u = to the right.
-import {clamp,smooth,DEG,lerp,noise} from './util.js';
+import {clamp,smooth,DEG,lerp,noise} from './util.js';import {airDensity} from './cliff.js';
 const BANK=1.7; // side of a jump as a snowcat leaves it
 const SIDE=2.4; // side wall steepness of shaped snow
 const arc=(v,R)=>v<=0?0:R-Math.sqrt(Math.max(0,R*R-Math.min(v,R)**2));
@@ -257,6 +257,6 @@ export function compile(f,ter){ // f:{t,x,z,r,p}
 
 // Take-off speed (m/s) that carries a rider from the lip to the sweet spot of the landing, plus the arc itself.
 export function lipState(o,ter){if(!o.d.lip)return null;const l=o.d.lip(o.p),[x,z]=o.world(0,l.v),[x1,z1]=o.world(Math.sin(l.turn||0),l.v+Math.cos(l.turn||0)),g=ter.ground(x,z),sl=ter.ground(x1,z1)-g;const a=Math.atan(Math.tan(l.th)+sl);return{x,y:g+l.h,z,ang:a,dx:x1-x,dz:z1-z,l}}
-export function arcFrom(L,v,ter,step=.04){const pts=[];let t=0,h=v*Math.cos(L.ang),vy=v*Math.sin(L.ang),x=L.x,y=L.y,z=L.z;for(;t<6;t+=step){pts.push([x,y,z]);vy-=9.81*step;x+=L.dx*h*step;z+=L.dz*h*step;y+=vy*step;if(t>.08&&y<=ter.height(x,z))break}
+export function arcFrom(L,v,ter,step=.04){const pts=[];let t=0,h=v*Math.cos(L.ang),vy=v*Math.sin(L.ang),x=L.x,y=L.y,z=L.z;const air=.28*airDensity(y)/76*step;/* .56 m2 of rider side on, as in flight */for(;t<6;t+=step){pts.push([x,y,z]);vy-=9.81*step;{const d=1-air*Math.hypot(h,vy);h*=d;vy*=d}x+=L.dx*h*step;z+=L.dz*h*step;y+=vy*step;if(t>.08&&y<=ter.height(x,z))break}
  const e=.5,n=[-(ter.height(x+e,z)-ter.height(x-e,z)),1,-(ter.height(x,z+e)-ter.height(x,z-e))],nl=Math.hypot(...n);return{pts,air:t,dist:Math.hypot(x-L.x,z-L.z),impact:-(L.dx*h*n[0]+vy*n[1]+L.dz*h*n[2])/nl,v}}
 export function idealSpeed(o,ter){const L=lipState(o,ter);if(!L)return null;const want=L.l.far-L.l.v;if(L.ang>1.15)return null;for(let v=3;v<42;v+=.25){const a=arcFrom(L,v,ter,.05);if(a.dist>=want)return a}return null}

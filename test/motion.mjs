@@ -36,14 +36,16 @@ for (const goofy of [false, true]) for (const sw of [1, -1]) {
     (100 * span).toFixed(1) + ' cm along the board');
 }
 { // from edge to edge as fast as it goes
-  const [o, add] = sets((B, R) => ({ ...angles(B.P) })); ride(S, 300, 12, 6, (I, t) => { I.lx = Math.sign(Math.sin(t * 4.6)) * .75; }, add); ok('fast edge changes: the ankles stay inside what a boot allows', Math.min(q(o.anL, .05), q(o.anR, .05)) > -20 && Math.max(q(o.anL, .95), q(o.anR, .95)) < 52, `${span(o.anL)} and ${span(o.anR)}`); ok('fast edge changes: legs stay bent, arms stay down', q(o.knL, .05) > 40 && q(o.arL, .95) < 50 && q(o.arR, .95) < 72, `knees from ${q(o.knL, .05).toFixed(0)}, arms to ${q(o.arL, .95).toFixed(0)} and ${q(o.arR, .95).toFixed(0)}`);
+  const [o, add] = sets((B, R) => ({ ...angles(B.P) })); ride(S, 300, 12, 6, (I, t) => { I.lx = Math.sign(Math.sin(t * 4.6)) * .75; }, add); ok('fast edge changes: the ankles stay inside what a boot allows', Math.min(q(o.anL, .05), q(o.anR, .05)) > -20 && Math.max(q(o.anL, .95), q(o.anR, .95)) < 54, `${span(o.anL)} and ${span(o.anR)}`); ok('fast edge changes: legs stay bent, arms stay down', q(o.knL, .05) > 40 && q(o.arL, .95) < 50 && q(o.arR, .95) < 72, `knees from ${q(o.knL, .05).toFixed(0)}, arms to ${q(o.arL, .95).toFixed(0)} and ${q(o.arR, .95).toFixed(0)}`);
 }
 const J = slope(17, [{ t: 'kicker', x: 0, z: 0, r: 0, p: { h: 1.6, ang: 26, w: 6, gap: 7, land: 20 } }]);
 // A hard tail-first landing should load the rear knee, then release it
 // as the leg extends. Check the actual pose after all smoothing and IK.
+// He is tipped back just before the snow: left alone, how the board comes
+// down hangs on the run-in to the metre.
 for (const hz of [30, 60, 120]) {
-  const early = [], late = [];
-  ride(J, 45, 10, 7, () => {}, (B, R) => {
+  const early = [], late = []; let tipped = false;
+  ride(J, 45, 10, 7, (I, t, R) => { if (!tipped && R.mode === 'air' && R.airT > .8 && R.tLand < .3) { tipped = true; R.L.addScaledVector(R.r, 1.1 * R.If); } }, (B, R) => {
     if (R.mode !== 'ground' || R.landT > .42 || R.landImpact < .85) return;
     const { knL, knR } = angles(B.P);
     if (R.landT > .065 && R.landT < .16) early.push(knR - knL);

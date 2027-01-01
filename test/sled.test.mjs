@@ -69,8 +69,9 @@ test('SledMesh rig, moving track shader uniforms, Sled replay ring and rider pos
       for (let j = 0; j < u.uBelt.value.length; j++) assert.ok(Number.isFinite(u.uBelt.value[j]), `belt[${j}] finite`);
       for (let j = 0; j < u.uPart.value.length; j++) assert.ok(Number.isFinite(u.uPart.value[j]), `part[${j}] finite`);
     }
-    { // sliding backwards down a steep slope, the brake must hold too: it used to do nothing there, or drive in reverse
-      const Z = new Sled(eng), H = slope(36); Z.draw = () => {}; Z.place(H, 0, 20, Math.PI); Z.v.copy(Z.f).multiplyScalar(-9); for (let i = 0; i < 300; i++) Z.step({ lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 1 }, 1 / 60, H); assert.ok(Z.speed < 1.5, `brake holds a sled that slides backwards, ${Z.speed.toFixed(1)} m/s after 5 s`);
+    { // sliding backwards down a slope, the brake must hold too: it used to do nothing there, or drive in reverse. A locked track holds .36 g on packed snow and up to .52 (SAE 2016-01-1477), so on 10 degrees it stops, and on 36 it only slides slower than a sled nobody holds
+      const back = (deg, lt) => { const Z = new Sled(eng), H = slope(deg); Z.draw = () => {}; Z.place(H, 0, 20, Math.PI); Z.v.copy(Z.f).multiplyScalar(-9); for (let i = 0; i < 480; i++) Z.step({ lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt }, 1 / 60, H); return Z.speed; }, held = back(10, 1), steep = back(36, 1), loose = back(36, 0);
+      assert.ok(held < 3.6, /* LT is the reverse gear too, and that is how fast it backs up */ `brake holds a sled that slides backwards on 10 degrees, ${held.toFixed(1)} m/s after 8 s`); assert.ok(steep < loose - 3, `on 36 degrees it slides on, but slower: ${steep.toFixed(1)} against ${loose.toFixed(1)} m/s`); assert.ok(steep > 9, `and does not stop there like on rails: ${steep.toFixed(1)} m/s`);
     }
     assert.ok(S.speed > 8, `sled accelerated to ${S.speed.toFixed(1)} m/s`);
     assert.ok(S.mesh.fast, 'fast track blur activates at driving speed on High');
@@ -116,6 +117,8 @@ test('the sled has weight: it stays where it is parked, the engine holds it back
     { const S = mk(F, 0, 0, 40), v0 = 40 / 3.6, a = run(S, F, 6, (I, t, S) => { if (t < 2.5) hold(v0)(I, t, S); I.lx = t > 1 ? .7 : 0; }); assert.ok(a < 20, `lifting off in a turn does not bring the tail round: ${a.toFixed(0)} degrees of slide (it used to spin)`); }
     { const S = mk(F, 0, 0, 30); let w = 0; const a = run(S, F, 4, (I, t, S) => { I.rt = 1; I.lx = t > .5 ? 1 : 0; w = Math.max(w, Math.abs(S.w.dot(S.u))); }); assert.ok(a > 1.5 && a < 20, `full throttle in a turn slides the tail a little and holds it: ${a.toFixed(0)} degrees`); assert.ok(w > .35, `and it still turns: ${w.toFixed(2)} rad/s`); }
     { const S = mk(F, 0, 0, 60), v0 = 60 / 3.6; let w = 0, n = 0; run(S, F, 5, (I, t, S) => { hold(v0)(I, t, S); I.lx = t > 1 ? 1 : 0; if (t > 4) { w += Math.abs(S.w.dot(S.u)); n++; } }); const g = w / n * S.speed / 9.81; assert.ok(g > .45 && g < .9, `full stick at 60 km/h corners at ${g.toFixed(2)} g`); }
+    { const S = mk(F, 900, 0); let s = 0; while (S.speed < 60 / 3.6 && s < 20) { S.step({ ...I0, rt: 1 }, DT, F); s += DT; } const g = 60 / 3.6 / s / 9.81; assert.ok(g > .5 && g < .75, `full throttle on packed snow, 0 to 60 km/h: ${g.toFixed(2)} g (SAE 2023-01-0615: about .6)`); }
+    for (const [how, c, lo, hi] of [['the brake', { lt: 1 }, .3, .53], ['a closed throttle', {}, .13, .4]]) { const S = mk(F, 900, 0, 64), p = S.p.clone(), v = S.v.length(); S.speed = v; for (let k = 0; k < 1800 && S.speed > 1; k++) S.step({ ...I0, ...c }, DT, F); const g = (v * v - S.speed ** 2) / 2 / S.p.distanceTo(p) / 9.81; assert.ok(g > lo && g < hi, `${how} from 64 km/h: ${g.toFixed(2)} g (SAE 2016-01-1477: ${lo} to ${hi})`); }
     { const S = mk(H, 1000, Math.PI / 2, 30), v0 = 30 / 3.6; run(S, H, 5, hold(v0)); const turned = Math.abs(Math.atan2(S.f.x, -S.f.z) - Math.PI / 2) * 180 / Math.PI; assert.ok(turned < 8, `across 20 degrees with hands off it holds its line: turned ${turned.toFixed(0)} degrees (it used to turn 14 uphill)`); }
   } finally { globalThis.fetch = origFetch; THREE.TextureLoader.prototype.loadAsync = origLoad; }
 });

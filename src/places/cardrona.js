@@ -3,11 +3,11 @@
 import { lines, laid, style, pipe, PIPE } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: -125, z: 440, deg: -2.7, w: 38, top: [[14, 13], [90, 15]], out: [50, 13], runs: [{ name: 'Slopestyle', sub: 'An S-rail, a battleship and a pyramid, then a gap jump and tables of 19 to 28 m', end: 530, hits: 6 }],
-    jumps: [{ len: 92, deg: 12.5, type: 'gapjump', h: 2.2, ang: 27, gap: 10.5, u: -8, w: 7, ln: 25, ld: 27, pre: 14, side: [{ h: .9, ang: 15, gap: 14, u: 9, w: 6 }] },
-      { len: 94, deg: 13.2, h: 2.4, ang: 27, gap: 19, u: -8, w: 7, ln: 26, ld: 27, pre: 14, also: [['fin', -14, 11, { h: 1.6, ang: 48, len: 15 }]] },
-      { len: 98, deg: 15.2, h: 2.8, ang: 28, gap: 23, w: 8, ln: 27, ld: 28, pre: 14, also: [['quarter', 26, -12, { h: 3, ang: 72, w: 8 }, -30]] },
-      { len: 104, deg: 15.3, h: 3.2, ang: 29, gap: 28, w: 9, ln: 29, ld: 29, pre: 14 }],
+  style({ x: -125, z: 440, deg: -2.7, w: 38, top: [[14, 13], [90, 11.4]], out: [50, 13], runs: [{ name: 'Slopestyle', sub: 'An S-rail, a battleship and a pyramid, then a gap jump and tables of 18 to 26 m', end: 530, hits: 6 }],
+    jumps: [{ len: 92, deg: 14.5, type: 'gapjump', h: 2.2, ang: 27, gap: 9.5, u: -8, w: 7, ln: 25, ld: 27, pre: 14, side: [{ h: .9, ang: 15, gap: 12, u: 9, w: 6 }] },
+      { len: 94, deg: 14.2, h: 2.4, ang: 27, gap: 17.5, u: -8, w: 7, ln: 26, ld: 27, pre: 14, also: [['fin', -14, 11, { h: 1.6, ang: 48, len: 15 }]] },
+      { len: 98, deg: 16.7, h: 2.8, ang: 28, gap: 22.5, w: 8, ln: 27, ld: 28, pre: 14, also: [['quarter', 26, -12, { h: 3, ang: 72, w: 8 }, -30]] },
+      { len: 104, deg: 14.3, h: 3.2, ang: 29, gap: 25.5, w: 9, ln: 29, ld: 29, pre: 14 }],
     items: [['snake', 33, -13, { len: 16, bend: 2.25, h0: .5, w: .1 }], ['battle', 34, -2, { len: 13, w: .5, h0: .4, rise: .7 }], ['rail', 34, 14.5, { len: 15, h0: 1.1, h1: .6 }], ['twin', 76, -13, { len: 14, h0: .8, h1: .6 }], ['pyramid', 70, 0, { h: 1.1, ang: 20, top: 5 }], ['updown', 76, 14, { len: 12, h0: .45, rise: .9, flat: 3, w: .1 }]] }),
   { ...PIPE, x: 190, z: 41, deg: -28.4, slope: [[26, 17.5], [172, 17.2], [46, 14.5]], runs: [{ name: 'Olympic Pipe', sub: '170 m long, walls of 6.7 m, seventeen degrees all the way', end: 206, hits: 6 }], items: pipe(26, 170, 6.7, 20) },
 ];

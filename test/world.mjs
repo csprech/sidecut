@@ -1,10 +1,10 @@
 // What is drawn on the hill has to agree with what the rider meets: rails and boxes where he slides, no steel across a course, boulders inside the shape he hits, nobody standing in the way.
-import { real } from './lib.mjs'; import { LOCATIONS, locSpec } from '../src/world.js'; import { Geo, K } from '../src/render/build.js'; import { buildProps } from '../src/render/parkBuild.js'; import { Site, contest, wild } from '../src/render/site.js'; import { resort } from '../src/render/resort.js'; import { rocks } from '../src/render/rocks.js';
+import { real } from './lib.mjs'; import { LOCATIONS, locSpec, runsAt } from '../src/world.js'; import { wayOff } from '../src/cliff.js'; import { Geo, K } from '../src/render/build.js'; import { buildProps } from '../src/render/parkBuild.js'; import { Site, contest, wild } from '../src/render/site.js'; import { resort } from '../src/render/resort.js'; import { rocks } from '../src/render/rocks.js';
 import * as THREE from 'three'; import { join } from '../src/render/build.js'; import { runs, viewOf } from '../src/render/runs.js'; import { DRESS } from '../src/render/hood.js';
 let bad = 0; const ok = (c, s) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + s); }, V = process.argv[2] === 'v', SOFT = new Set([K.net, K.pole, K.flag, K.snow, K.print]);
-let rails = 0, off = 0, worst = 0, domes = 0, over = 0;
+let rails = 0, off = 0, worst = 0, domes = 0, over = 0, gates = 0; const aside = [];
 for (const id of Object.keys(LOCATIONS)) {
-  const spec = locSpec(id), T = real(id, spec); for (const o of T.features) {
+  const spec = locSpec(id), T = real(id, spec); for (const r of runsAt(T, spec)) if (r.line) { gates++; const d = wayOff(T, r.start.x, r.start.z, r.start.h, false) - r.start.h; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > .03) aside.push(`${id} ${r.name}`); } for (const o of T.features) {
     for (const { pts } of o.rails) for (let j = 1; j < pts.length; j++) {
       const a = pts[j-1], b = pts[j], steps = Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])*2);
       for (let i = 0; i <= steps; i++) {
@@ -23,6 +23,7 @@ for (const id of Object.keys(LOCATIONS)) {
   ok(!steel && !inside && S.people.length > 40, `${id}: the way down is free (${S.people.length} people, ${S.cells.size} squares built on${steel ? ', ' + steel + ' corners of steel in the way' : ''}${inside ? ', ' + inside + ' people in the way' : ''})`);
 }
 ok(!off, `${rails} places along rails, boxes and logs: drawn where they are ridden, at most ${(worst * 100).toFixed(1)} cm off${off ? ', ' + off + ' too far' : ''}`); ok(!over, `${domes} points of boulders and the snow on them: ${over} above the shape the rider hits`);
+ok(gates > 20 && !aside.length, `at ${gates} gates of built courses the rider is put down facing the course${aside.length ? ', but not at ' + aside.join(', ') : ''}`); // steeper than 28 degrees he is turned across the hill, and rides past the jump
 { // few draw calls: whatever is in view lies inside a run that is drawn, and joined pieces keep their corners
   const cam = new THREE.PerspectiveCamera(62, 16 / 9, .1, 9000), tiles = []; let at = 0, seen = 0, lost = 0, drawn = 0; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28, x = Math.sin(a) * 1500, z = -Math.cos(a) * 1500, n = 100 + i * 37 % 900; tiles.push({ m: { visible: false, geometry: {} }, at, n, box: new THREE.Box3(new THREE.Vector3(x - 150, 0, z - 150), new THREE.Vector3(x + 150, 60, z + 150)) }); at += n; }
   for (let k = 0; k < 200; k++) { cam.position.set(Math.sin(k) * 400, 40, Math.cos(k * 1.7) * 900); cam.rotation.set(-.1, k * .37, 0); const v = viewOf(cam); runs(tiles, v); const R = tiles.filter(t => t.m.visible).map(t => [t.at, t.at + t.m.geometry.instanceCount]); drawn += R.length; for (const t of tiles) if (v.intersectsBox(t.box)) { seen++; if (!R.some(([a, b]) => a <= t.at && b >= t.at + t.n)) lost++; } }

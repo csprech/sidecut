@@ -3,8 +3,8 @@
 import { lines, laid, style, pipe, PIPE } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: -157, z: 815, deg: 46, w: 38, top: [[16, 10], [96, 15.5]], out: [50, 10], runs: [{ name: 'Slopestyle', sub: 'Two rail sections, then four jumps of 23 to 30 m, 140 m down', end: 535, hits: 6 }],
-    jumps: [{ len: 92, deg: 19, h: 2.1, ang: 25, gap: 26, u: -7, w: 7, ln: 26, ld: 29, pre: 14, side: [{ h: 1, ang: 16, gap: 18, u: 9, w: 6 }] }, { len: 98, deg: 14.3, h: 2.5, ang: 26, gap: 30, u: -7, w: 7, ln: 28, ld: 28, pre: 14, side: [{ h: 1.1, ang: 17, gap: 24, u: 9, w: 6 }] }, { len: 102, deg: 11.8, h: 2.9, ang: 28, gap: 27, u: -7, w: 7, ln: 28, ld: 29, pre: 14, side: [{ h: 1.2, ang: 17, gap: 22, u: 9, w: 6 }] }, { len: 108, deg: 11, h: 3.2, ang: 29, gap: 23, w: 9, ln: 29, ld: 29, pre: 14 }],
+  style({ x: -157, z: 815, deg: 46, w: 38, top: [[16, 10], [96, 15.14]], out: [50, 10], runs: [{ name: 'Slopestyle', sub: 'Two rail sections, then four jumps of 22 to 29 m, 140 m down', end: 535, hits: 6 }],
+    jumps: [{ len: 92, deg: 18.13, h: 2.1, ang: 25, gap: 23, u: -7, w: 7, ln: 26, ld: 29, pre: 14, side: [{ h: 1, ang: 16, gap: 17.5, u: 9, w: 6 }] }, { len: 98, deg: 15.8, h: 2.5, ang: 26, gap: 28.5, u: -7, w: 7, ln: 28, ld: 28, pre: 14, side: [{ h: 1.1, ang: 17, gap: 21, u: 9, w: 6 }] }, { len: 102, deg: 12.55, h: 2.9, ang: 28, gap: 25.5, u: -7, w: 7, ln: 28, ld: 29, pre: 14, side: [{ h: 1.2, ang: 17, gap: 20.5, u: 9, w: 6 }] }, { len: 108, deg: 10, h: 3.2, ang: 29, gap: 22, w: 9, ln: 29, ld: 29, pre: 14 }],
     items: [['box', 36, -11, { len: 7, w: .6, h0: .35, h1: .35 }], ['rail', 36, 0, { len: 9, h0: .5, h1: .5 }], ['rainbow', 36, 11, { len: 8, h0: .35, rise: .9, w: .3 }], ['kink', 78, -11, { len: 13, h0: 1.4, h1: .45, w: .1 }], ['cannon', 80, 0, { len: 7, h0: .35, h1: 1.9 }], ['curve', 78, 11, { len: 12, bend: -20, h0: .6, w: .1 }]] }),
   { ...PIPE, x: -238, z: 782, deg: -12.2, slope: [[32, 17.5], [172, 16.6], [40, 15]], runs: [{ name: 'Halfpipe', sub: '170 m long between walls of 7 m', end: 214, hits: 6 }], items: pipe(32, 170, 7, 20) },
 ];

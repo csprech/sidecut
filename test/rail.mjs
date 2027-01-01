@@ -3,7 +3,7 @@ import { slope, I0 } from './lib.mjs'; import { Rider, ASSIST, rollIn } from '..
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 export function ride(as, plan, { len = 16, kind = 'rail', x = 0, v0 = 8, wind = 0, pop = 4.2, steep = 14, p = {} } = {}) { // straight at the rail, one ollie on; `wind` is how hard the shoulders are wound up and thrown
   const T = slope(steep, [{ t: kind, x: 0, z: 0, r: 0, p: { len, ...p } }]), R = new Rider(T), tr = [], ev = []; R.assist = ASSIST[as]; R.reset(x, 24, 0); R.v.copy(R.f).multiplyScalar(v0); let on = false;
-  for (let i = 0; i < 60 * 6; i++) {
+  for (let i = 0; i < 60 * 8; i++) {
     const I = I0(), z = R.p.z; if (R.mode === 'ground' && !on && z > 0) { if (z < pop + 4.2 && z > pop) I.rt = 1; I.rx = z < pop + 5 && z > pop ? -wind : z >= pop + 5 && z < pop + 9 ? wind : 0; if (!x) I.lx = clamp(-R.p.x * .35 - R.v.x * .35, -1, 1); }
     if (R.mode === 'air' && !on && R.airT < .12) I.rx = -wind; if (R.mode === 'rail') { on = true; I.lx = clamp(-R.bal * 1.2 - R.balV * .3, -.38, .38); } plan(I, R); R.step(I, 1 / 60);
     if (R.mode === 'rail') tr.push({ t: R.railT, y: R.ryw * D, chest: (R.ryw + R.twist) * D, tw: R.twist * D, rate: R.yawRate * D, off: R.rl, bal: R.bal, up: R.ry }); for (const e of R.events) ev.push(e); R.events.length = 0; if (R.mode === 'bail' || on && R.mode === 'ground' && R.landT > .35) break;
@@ -123,7 +123,7 @@ if (process.argv[1].endsWith('rail.mjs')) {
         for (let i = 0; i < 60 * 4 && R.mode !== 'bail'; i++) {
           const I = I0(); if (R.mode === 'ground' && !on && R.p.z > pop && R.p.z < pop + 4) I.rt = .75; else if (R.mode === 'air' && !on && slide) I.lx = slide; else if (R.mode === 'rail') { on = true; I.lx = clamp(-R.bal * 1.4 - R.balV * .35, -.6, .6); }
           R.step(I, 1 / 60);
-          for (const e of R.events) if (e.type === 'railOff' && e.fell && e.time < .015) instant++;
+          for (const e of R.events) if (e.type === 'railOff' && e.fell && e.time < .009) instant++; /* one substep, two at most. Coming in at 8 degrees on Sim he may well slide straight on over the top, and that takes a few more */
           R.events.length = 0;
           if (on && R.mode === 'ground' && R.landT > .2) break;
         }

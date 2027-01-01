@@ -74,7 +74,7 @@ export class Wind {
   // once a frame, before anything is moved or drawn by it: what reaches the rider, and what is heard at the camera
   frame(g, dt) {
     const U = G.uWind.value, O = G.uWindO.value, T = g.T, p = g.focus, c = g.e.cam.position, o = this.o; this.step(dt, U.x, U.y); O.x += U.x * dt; O.y += U.y * dt; G.uGust.value.fromArray(this.off);
-    this.at(p.x, p.z, clamp(p.y - T.ground(p.x, p.z), 1, 60), o); g.fx.wind.set(o.x, 0, o.z); const v = Math.hypot(o.x, o.z), k = (g.rider?.assist?.lvl ?? 1) > 1 ? 0 : v > 7 ? (7 + 4 * (1 - Math.exp((7 - v) / 4))) / v : 1, A = T.air ||= { x: 0, z: 0 }; A.x = o.x * k; A.z = o.z * k; // the push on the rider: honest up to 25 km/h, then held back a little, and none on Chill
+    this.at(p.x, p.z, clamp(p.y - T.ground(p.x, p.z), 1, 60), o); g.fx.wind.set(o.x, 0, o.z); const v = Math.hypot(o.x, o.z), lvl = g.rider?.assist?.lvl ?? 1, k = lvl > 1 ? 0 : lvl > .5 && v > 7 ? (7 + 4 * (1 - Math.exp((7 - v) / 4))) / v : 1, A = T.air ||= { x: 0, z: 0 }; A.x = o.x * k; A.z = o.z * k; // the push on the rider: on Simulation as it blows. On Standard honest up to 25 km/h, then held back a little, and none on Chill
     this.at(c.x, c.z, 9, o); g.gale = Math.hypot(o.x, o.z); this.at(c.x, c.z, 4, o); this.blow = (this.blow + (2.4 + 1.15 * Math.hypot(o.x, o.z)) * dt) % (200 * Math.PI); G.uBlow.value = this.blow; // cloth flaps faster in a gust. Counted up here, because time times a speed that changes would run away
   }
 }

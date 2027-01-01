@@ -2,7 +2,7 @@
 // Rotor thrust from blade element theory and momentum theory (Leishman, Principles of Helicopter Aerodynamics; ground effect after Cheeseman and Bennett 1955), a body with real moments of inertia, a tail rotor against the torque, skids on springs.
 // The pilot wants a speed, leans the thrust for it and works collective, cyclic and pedals with hands that take time. No pictures and no sounds here, so all of it can be tested by itself.
 import * as THREE from 'three';
-import { clamp, smooth, lerp, noise, wrap, DEG } from './util.js';
+import { clamp, smooth, lerp, noise, wrap, DEG } from './util.js'; import { airDensity } from './cliff.js'; import { tempOf } from './snowpack.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), g = 9.81;
 export const MACHINE = { m: 2000, I: [4700, 4200, 1300], R: 5.345, rpm: 390, cg: 1.25, hub: 1.82, tail: 6.35, skid: 1.085, top: 632e3 }; // kg, kg m2 about x (pitch) y (yaw) z (roll), m, turns a minute, height of the centre of mass over the skids, hub over that, tail rotor behind, half the track, watts
 const { m, I, R, cg, hub: HH, tail: TL } = MACHINE, W = m * g, OM = MACHINE.rpm * Math.PI / 30, A = Math.PI * R * R, SIG = .0625, CLA = 5.7, KH = 50e3, MAST = 3 * DEG, FEET = []; for (const x of [-1, 1]) for (const z of [-1.75, -.1, 1.5]) FEET.push([x * MACHINE.skid, -cg, z]);
@@ -16,11 +16,11 @@ export class Heli {
   }
   // on its skids (over 0: hanging that high), nose along yaw, rotor at full speed
   place(T, x, z, yaw, over = 0, light = .45) {
-    this.live = true; this.t = 0; this.left = 0; const s = Math.sin(yaw), c = Math.cos(yaw), h = (u, v) => T.height(x + c * u + s * v, z + s * u - c * v), a = (h(0, 1.7) - h(0, -1.6)) / 3.3, b = (h(1.08, 0) - h(-1.08, 0)) / 2.16, f = V(s, over ? 0 : a, -c).normalize(), r = V(c, over ? 0 : b, s).normalize(), u = r.clone().cross(f).normalize(); r.copy(f).cross(u);
+    this.live = true; this.t = 0; this.left = 0; this.rho = airDensity(T.height(x, z) + over, tempOf(T)); /* thin air: more pitch and more power for the same lift */ const s = Math.sin(yaw), c = Math.cos(yaw), h = (u, v) => T.height(x + c * u + s * v, z + s * u - c * v), a = (h(0, 1.7) - h(0, -1.6)) / 3.3, b = (h(1.08, 0) - h(-1.08, 0)) / 2.16, f = V(s, over ? 0 : a, -c).normalize(), r = V(c, over ? 0 : b, s).normalize(), u = r.clone().cross(f).normalize(); r.copy(f).cross(u);
     let top = -1e9; for (const [X, , Z] of FEET) top = Math.max(top, h(X, -Z) - (over ? 0 : -a * Z + b * X)); this.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, u, f.clone().negate())); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.a = this.b = 0; this.vi = 9.9 * Math.sqrt(over ? 1 : light); this.T = W * (over ? 1 : light); this.trim.set(0, 0, 0); this.basis(); this.c.set(x, top + over, z).addScaledVector(this.u, cg - (over ? 0 : W * (1 - light) / 6 / KS)); this.job = over ? { k: 'hover', x, z, y: top + over, yaw } : { k: 'sit', light, yaw }; const L = this.lift(this.T); this.th = this.stick.th = L; this.stick.a = this.stick.b = 0; this.stick.ped = this.Tt = 700; this.basis();
   }
   // in the air, already flying
-  fly(T, p, v, yaw) { this.live = true; this.t = 0; this.left = 0; this.q.setFromAxisAngle(UP, -yaw); this.c.copy(p).addScaledVector(UP, cg); this.v.copy(v); this.w.set(0, 0, 0); this.a = this.b = 0; this.T = W; this.vi = 4; this.trim.set(0, 0, 0); this.basis(); this.th = this.stick.th = this.lift(W); }
+  fly(T, p, v, yaw) { this.live = true; this.t = 0; this.left = 0; this.rho = airDensity(p.y, tempOf(T)); this.q.setFromAxisAngle(UP, -yaw); this.c.copy(p).addScaledVector(UP, cg); this.v.copy(v); this.w.set(0, 0, 0); this.a = this.b = 0; this.T = W; this.vi = 4; this.trim.set(0, 0, 0); this.basis(); this.th = this.stick.th = this.lift(W); }
   basis() { const { f, r, u, q } = this; f.set(0, 0, -1).applyQuaternion(q); u.set(0, 1, 0).applyQuaternion(q); r.set(1, 0, 0).applyQuaternion(q); this.p.copy(this.c).addScaledVector(u, -cg); }
   get yaw() { return Math.atan2(this.f.x, -this.f.z); }
   get speed() { return this.v.length(); }
@@ -45,7 +45,7 @@ export class Heli {
     w.x += (Mx - (I[2] - I[1]) * w.y * w.z) / I[0] * H; w.y += (My - (I[0] - I[2]) * w.z * w.x) / I[1] * H; w.z += (Mz - (I[1] - I[0]) * w.x * w.y) / I[2] * H; const q = this.q, hx = w.x * H / 2, hy = w.y * H / 2, hz = w.z * H / 2, { x, y, z: zz, w: ww } = q; q.set(x + ww * hx + y * hz - zz * hy, y + ww * hy + zz * hx - x * hz, zz + ww * hz + x * hy - y * hx, ww - x * hx - y * hy - zz * hz).normalize(); this.basis(); this.t += H;
   }
   after(dt, T) {
-    const { p } = this; this.ground = T.height(p.x, p.z); this.agl = p.y - this.ground; this.turn = (this.turn + this.spin * OM * dt) % (Math.PI * 2); this.tail = (this.tail + this.spin * 218.5 * dt) % (Math.PI * 2); this.bend[0] = this.a + MAST; this.bend[1] = this.b; this.bend[2] = clamp(this.T / W, 0, 2);
+    const { p } = this; this.ground = T.height(p.x, p.z); this.agl = p.y - this.ground; this.rho = airDensity(p.y, tempOf(T)); this.turn = (this.turn + this.spin * OM * dt) % (Math.PI * 2); this.tail = (this.tail + this.spin * 218.5 * dt) % (Math.PI * 2); this.bend[0] = this.a + MAST; this.bend[1] = this.b; this.bend[2] = clamp(this.T / W, 0, 2);
     // blades slap when they cut through their own wake: slow descent and steep turns
     const s = Math.hypot(this.v.x, this.v.z), sink = -this.v.y; this.slap = clamp(smooth(6, 16, s) * (1 - smooth(34, 48, s)) * smooth(1, 3.2, sink) * (1 - smooth(8, 14, sink)) + .8 * smooth(1.18, 1.5, this.T / W) * smooth(12, 25, s));
   }

@@ -3,7 +3,7 @@
 import { parkContact } from './solid.js';
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, wrap, DEG } from './util.js'; import { OUT } from './terrain.js';
-import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js'; import { onFoot } from './wade.js'; import { brink } from './crevasse.js';
+import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js'; import { onFoot } from './wade.js'; import { brink } from './crevasse.js'; import { coasting } from './snowpack.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export const STEP_OFF = .5, WALK = 1.65, RUN = 4.2; // m/s. In snowboard boots, with a board on the back
@@ -134,5 +134,5 @@ export class Works { // everything the shovel changes
 }
 
 export function coast(T, x0, z0, x1, z1, v = 1) { // speed after gliding straight from one point to another
-  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(4, Math.ceil(d / 1.5)), sf = {}; let y = T.height(x0, z0); for (let i = 1; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n), h = T.height(x, z), pw = T.surface(x, z, sf).powder, s = Math.hypot(d / n, h - y); v = Math.sqrt(Math.max(.2, v * v + 2 * 9.81 * (y - h) - (.055 * 9.81 * (1 + pw * .7) + .0035 * v * v + pw * (.5 + .0032 * v * v)) * 2 * s)); y = h; } return v;
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(4, Math.ceil(d / 1.5)), sf = {}; let y = T.height(x0, z0); for (let i = 1; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n), h = T.height(x, z), s = Math.hypot(d / n, h - y); v = Math.sqrt(Math.max(.2, v * v + 2 * 9.81 * (y - h) - coasting(T, T.surface(x, z, sf), v) * 2 * s)); y = h; } return v;
 }

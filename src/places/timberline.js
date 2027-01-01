@@ -3,12 +3,12 @@
 import { lines, laid, style, pipe, PIPE } from '../venues.js';
 import { rng } from '../util.js';
 const park = [
-  style({ x: -62, z: 872, deg: 0, w: 42, top: [[14, 19], [92, 13.1]], out: [52, 13], runs: [{ name: 'Jump line', sub: 'Two rail sections, a hip, tables, a gap jump, turned takeoffs and a 21 m table', end: 600, hits: 7 }],
-    jumps: [{ len: 90, deg: 13.6, type: 'hip', h: 2.2, ang: 26, gap: 16, w: 6, ln: 26, ld: 27, pre: 14, also: [['quarter', 14, -13, { h: 2.8, ang: 72, w: 9 }, -35], ['bank', 0, 13, { h: 2.2, ang: 48, len: 26 }]] },
-      { len: 92, deg: 13.2, h: 2.3, ang: 25, gap: 18, u: -9, w: 7, ln: 27, ld: 27, pre: 14, side: [{ h: 1, ang: 16, gap: 14, u: 9, w: 6 }] },
-      { len: 96, deg: 12.2, type: 'gapjump', h: 2.2, ang: 24, gap: 12, u: 8, w: 7, ln: 31, ld: 28, pre: 14, side: [{ type: 'lip', h: .7, ang: 6, gap: 2, u: -9, w: 8 }] },
-      { len: 100, deg: 13, h: 2.6, ang: 26, gap: 19, u: -9, w: 7, skew: -7, ln: 30, ld: 28, pre: 14, side: [{ h: 2.6, ang: 26, gap: 19, u: 9, w: 7, skew: 7 }] },
-      { len: 106, deg: 14.8, h: 3.3, ang: 30, gap: 21, w: 9, ln: 30, ld: 29, pre: 14 }],
+  style({ x: -62, z: 872, deg: 0, w: 42, top: [[14, 19], [92, 13.72]], out: [52, 13], runs: [{ name: 'Jump line', sub: 'Two rail sections, a hip, tables, a gap jump, turned takeoffs and a 21 m table', end: 600, hits: 7 }],
+    jumps: [{ len: 90, deg: 12.6, type: 'hip', h: 2.2, ang: 26, gap: 16, w: 6, ln: 26, ld: 27, pre: 14, also: [['quarter', 14, -13, { h: 2.8, ang: 72, w: 9 }, -35], ['bank', 0, 13, { h: 2.2, ang: 48, len: 26 }]] },
+      { len: 92, deg: 12.2, h: 2.3, ang: 25, gap: 18, u: -9, w: 7, ln: 27, ld: 27, pre: 14, side: [{ h: 1, ang: 16, gap: 15.5, u: 9, w: 6 }] },
+      { len: 96, deg: 12.7, type: 'gapjump', h: 2.2, ang: 24, gap: 15, u: 8, w: 7, ln: 31, ld: 28, pre: 14, side: [{ type: 'lip', h: .7, ang: 6, gap: 2, u: -9, w: 8 }] },
+      { len: 100, deg: 13.5, h: 2.6, ang: 26, gap: 19, u: -9, w: 7, skew: -7, ln: 30, ld: 28, pre: 14, side: [{ h: 2.6, ang: 26, gap: 19, u: 9, w: 7, skew: 7 }] },
+      { len: 106, deg: 15.05, h: 3.3, ang: 30, gap: 21, w: 9, ln: 30, ld: 29, pre: 14 }],
     items: [['twin', 34, -13, { len: 9, h0: .5, h1: .5 }], ['snake', 33, -2, { len: 16, bend: 2, h0: .45, w: .1 }], ['log', 34, 12, { len: 9, h0: .4, h1: .55 }], ['kink', 74, -13, { kinks: 2, len: 14, h0: 1.5, h1: .5, w: .1 }], ['funbox', 79, 0, { len: 8, rise: 1, h0: .25, w: .6 }], ['wallride', 74, 14, { h: 2.6, ang: 60, len: 9 }]] }),
   { x: 4, z: 796, deg: 0, w: 38, r: 9, slope: [[70, 10.4], [90, 12], [60, 13.2], [50, 15], [130, 12.6], [36, 9]], runs: [{ name: 'Rail garden', sub: 'Nine rows, no two alike: boxes, bars, logs, barrels, culverts and stairs', end: 398, hits: 9 }], // rows of three or four, as at camp: pick one in each row and link them
     items: [['floor', 24, -12, { len: 5, w: 2.4, h0: .25, h1: .25 }], ['flatbar', 24, -3, { len: 6, h0: .35, h1: .35 }], ['box', 24, 5, { len: 6, w: .5, h0: .35, h1: .35 }], ['log', 24, 13, { len: 8, h0: .35, h1: .5 }],
@@ -21,10 +21,10 @@ const park = [
       ['wallride', 338, -12, { h: 2.8, ang: 62, len: 8 }, 180], ['rail', 330, -2, { len: 16, h0: 1.3, h1: .7 }], ['funbox', 336, 10, { len: 9, rise: 1.4, h0: .3, w: .1 }],
       ['rainbow', 374, -10, { len: 11, h0: .4, rise: 1.5, w: .1 }], ['kink', 372, 1, { len: 16, h0: 1.9, h1: .5, w: .1 }], ['culvert', 375, 11, { len: 10, w: .6, h0: .4, h1: 1.6 }]] },
   { ...PIPE, x: -139, z: 1006, deg: -5, slope: [[26, 24], [172, 15.6], [44, 5]], runs: [{ name: 'Superpipe', sub: '170 m long, 6.7 m walls, in the gully beside the Palmer', end: 206, hits: 6 }], items: pipe(26, 170, 6.7, 20).slice(1) },
-  style({ x: -50, z: 60, deg: 4, w: 30, top: [[54, 14.4]], out: [44, 10.4], runs: [{ name: 'Small park', sub: 'Low boxes, rollers, banked turns and small jumps, the place to learn', end: 340, hits: 7 }],
-    jumps: [{ len: 68, deg: 9.6, h: .7, ang: 13, gap: 8, u: -5, w: 6, land: 7, ln: 17, ld: 21, pre: 8, also: [['roller', -14, 8, { h: .5, len: 9, n: 3, w: 7 }]] },
-      { len: 70, deg: 8.9, also: [['berm', 12, -1, { h: 1.1, ang: 42, rad: 14, turn: 45 }], ['berm', 24, 5.2, { h: 1.2, ang: 44, rad: 11, turn: -90 }, 45], ['berm', 42, 3, { h: 1.1, ang: 42, rad: 14, turn: 45 }, -45], ['floor', 34, -10, { len: 5, w: 2.2, h0: .25, h1: .25 }]] },
-      { len: 72, deg: 10.7, type: 'lip', h: .5, ang: 7, gap: 1.5, u: -5, w: 7, ln: 22, ld: 21, pre: 8, also: [['volcano', -9, 8, { h: .8, ang: 18, top: 3 }]] },
+  style({ x: -50, z: 60, deg: 4, w: 30, top: [[54, 12.49]], out: [44, 10.4], runs: [{ name: 'Small park', sub: 'Low boxes, rollers, banked turns and small jumps, the place to learn', end: 340, hits: 7 }],
+    jumps: [{ len: 68, deg: 10.6, h: .7, ang: 13, gap: 8, u: -5, w: 6, land: 7, ln: 17, ld: 21, pre: 8, also: [['roller', -14, 8, { h: .5, len: 9, n: 3, w: 7 }]] },
+      { len: 70, deg: 8.4, also: [['berm', 12, -1, { h: 1.1, ang: 42, rad: 14, turn: 45 }], ['berm', 24, 5.2, { h: 1.2, ang: 44, rad: 11, turn: -90 }, 45], ['berm', 42, 3, { h: 1.1, ang: 42, rad: 14, turn: 45 }, -45], ['floor', 34, -10, { len: 5, w: 2.2, h0: .25, h1: .25 }]] },
+      { len: 72, deg: 11.7, type: 'lip', h: .5, ang: 7, gap: 1.5, u: -5, w: 7, ln: 22, ld: 21, pre: 8, also: [['volcano', -9, 8, { h: .8, ang: 18, top: 3 }]] },
       { len: 74, deg: 10.4, h: 1.1, ang: 16, gap: 11, u: -5, w: 6, ln: 20, ld: 22, pre: 8, also: [['updown', -8, 8, { len: 8, h0: .3, rise: .4, flat: 3.5, w: .5 }]] }],
     items: [['floor', 24, -7, { len: 5, w: 3, h0: .2, h1: .2 }], ['box', 24, 5, { len: 6, w: .8, h0: .3, h1: .3 }], ['log', 312, 8, { len: 8, h0: .35, h1: .5 }], ['bonk', 316, -4, { look: 0, h0: .5 }]] }),
 ];

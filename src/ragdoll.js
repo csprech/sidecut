@@ -4,7 +4,7 @@
 import { Vector3 as V3, Quaternion as Q4 } from 'three';
 import { clamp, lerp, smooth, damp } from './util.js';
 import { JOINT, UA, FA, TH, SH, HAND, facing, setHead } from './skeleton.js';
-import { solids, sweeps, N as HIT } from './solid.js'; import { under, float } from './wade.js'; import { Arrest, STAR } from './arrest.js';
+import { solids, sweeps, N as HIT } from './solid.js'; import { under, float } from './wade.js'; import { Arrest, STAR } from './arrest.js'; import { airDensity } from './cliff.js'; import { tempOf } from './snowpack.js';
 const PEL = 0, CHE = 1, HEA = 2, UL = 3, FL = 4, UR = 5, FR = 6, TL = 7, SL = 8, TR = 9, SR = 10, BRD = 11, NB = 12;
 const PT = ['pelvis', 'waist', 'neck', 'crown', 'shL', 'elL', 'wrL', 'shR', 'elR', 'wrR', 'hiL', 'knL', 'anL', 'hiR', 'knR', 'anR']; // the points others may ask for, then the two tips of the board
 const cyl = (m, r, l, fat = 1.5) => [m, (m * (3 * r * r + l * l) / 12) * 1.1, m * r * r / 2 * fat]; // weight, inertia across, inertia about its length
@@ -134,8 +134,8 @@ export class Ragdoll {
     this.points(); this.speed = len(V[0], V[1], V[2]); return this.write();
   }
   sub(turn) {
-    const { X0, Q0, nb, nj, pads, at, ter: T, bars } = this; if (T.slides?.used) T.slides.soak(this, h); X0.set(X); Q0.set(Q); this.plunge = Math.max(this.plunge || 0, float(T, X, V, W, nb, h, Q)); const E0 = this.energy(); const g = 9.81 * h, tone = this.tone, hold = this.stop.up > .05 ? smooth(.05, .5, this.stop.up) * (this.hard === 2 ? .7 : 1.3 - .8 * this.ice) : 0;
-    for (let i = 0; i < nb; i++) { const k = i * 3, s = len(V[k], V[k + 1], V[k + 2]), d = 1 - Math.min(.5, .0045 * s * h); V[k] *= d; V[k + 1] = V[k + 1] * d - g; V[k + 2] *= d; const w = len(W[k], W[k + 1], W[k + 2]); if (w > 32) { const c = 32 / w; W[k] *= c; W[k + 1] *= c; W[k + 2] *= c; } X[k] += V[k] * h; X[k + 1] += V[k + 1] * h; X[k + 2] += V[k + 2] * h; spinBy(i, W[k] * h, W[k + 1] * h, W[k + 2] * h); }
+    const { X0, Q0, nb, nj, pads, at, ter: T, bars } = this; if (T.slides?.used) T.slides.soak(this, h); X0.set(X); Q0.set(Q); this.plunge = Math.max(this.plunge || 0, float(T, X, V, W, nb, h, Q)); const E0 = this.energy(); const g = 9.81 * h, air = .00428 * airDensity(X[1], tempOf(T)) * h, wx = (T.air?.x || 0) * .6, wz = (T.air?.z || 0) * .6, tone = this.tone, hold = this.stop.up > .05 ? smooth(.05, .5, this.stop.up) * (this.hard === 2 ? .7 : 1.3 - .8 * this.ice) : 0;
+    for (let i = 0; i < nb; i++) { const k = i * 3, s = len(V[k] - wx, V[k + 1], V[k + 2] - wz), d = 1 - Math.min(.5, air * s); V[k] = wx + (V[k] - wx) * d; V[k + 1] = V[k + 1] * d - g; V[k + 2] = wz + (V[k + 2] - wz) * d; /* .65 m2 on 76 kg */ const w = len(W[k], W[k + 1], W[k + 2]); if (w > 32) { const c = 32 / w; W[k] *= c; W[k + 1] *= c; W[k + 2] *= c; } X[k] += V[k] * h; X[k + 1] += V[k + 1] * h; X[k + 2] += V[k + 2] * h; spinBy(i, W[k] * h, W[k + 1] * h, W[k + 2] * h); }
     // snow: how deep, and which way is out
     let anyNear = 0;
     for (let i = 0; i < pads.length; i++) { const p = pads[i], c = at[i], k = p[0] * 3; rot(p[0], p[1], p[2], p[3]); c.x = X[k] + ox; c.y = X[k + 1] + oy; c.z = X[k + 2] + oz; c.r = p[4]; c.ln = 0; if (c.was && c.ny > .45 && (turn + i) % 2) { c.g -= (c.nx * (c.x - c.gx) + c.nz * (c.z - c.gz)) / c.ny; c.gx = c.x; c.gz = c.z; anyNear = 1; continue; } if (c.far && turn % 4) { c.near = false; continue; } const y = T.height(c.x, c.z); c.g = y; c.gx = c.x; c.gz = c.z; c.near = c.y - y < c.r + .25; c.far = c.y - y > c.r + .6; if (!c.near) continue; anyNear = 1; if ((turn + i) % 4 === 0 || !c.was || c.ny <= .45) { const e = .12, a = (T.height(c.x + e, c.z) - T.height(c.x - e, c.z)) / (2 * e), b = (T.height(c.x, c.z + e) - T.height(c.x, c.z - e)) / (2 * e), l = 1 / len(a, 1, b); c.nx = -a * l; c.ny = l; c.nz = -b * l; } }

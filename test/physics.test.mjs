@@ -6,12 +6,12 @@ const rampLen = p => p.h / (1 - Math.cos(p.ang * D)) * Math.sin(p.ang * D);
 const T16 = p => slope(16, [{ t: 'kicker', x: 0, z: 0, r: 0, p }]);
 function jump(T, p, o = {}) {
   const L = rampLen(p), id = idealSpeed(T.features[0], T), v0 = Math.sqrt(id.v ** 2 + 2 * 9.81 * (p.h - L * Math.tan(16 * D)) + 3) * (o.k ?? 1);
-  const { ev } = run(T, 0, 1.5 + v0 * .8, (I, R) => {
-    const d = (L + R.p.z) / Math.max(3, R.speed), dir = o.dir || 1;
+  let top = 0; const { ev } = run(T, 0, 1.5 + v0 * .8, (I, R) => {
+    if (R.mode === 'air') top = Math.max(top, Math.abs(R.L.dot(R.u)) / R.Is); const d = (L + R.p.z) / Math.max(3, R.speed), dir = o.dir || 1;
     if (R.mode === 'ground' && R.landT > 5) { I.rt = o.pop && d > .14 ? 1 : 0; if (o.w) I.rx = d > (o.lead ?? .17) ? -dir * o.w : dir * o.w; if (o.f) I.ry = d > (o.lead ?? .17) ? o.f : -o.f; }
     else if (R.mode === 'air') { if (R.airT < .1 + (o.late || 0) && o.w) I.rx = R.airT < (o.late || 0) ? -dir * o.w : dir * o.w; if (o.rt && R.tLand > .5) I.rt = o.rt; if (R.airT < (o.set || 0)) { I.ly = o.ly || 0; I.lx = o.lx || 0; } if (o.grab && R.airT > .15 && R.tLand > .45) { I.grab = true; I.rx = .9; } }
   }, 7, o.as, v0);
-  const e = ev.find(e => (e.type === 'land' && e.air > .3) || e.type === 'bail'); return { e, r: e.res || e };
+  const e = ev.find(e => (e.type === 'land' && e.air > .3) || e.type === 'bail'); return { e, r: e.res || e, top };
 }
 test('gravity, drag and wax give believable speeds on a 15 degree piste', () => { const T = slope(15), a = run(T, 0, 900, () => { }, 40).R.speed * 3.6, b = run(T, 0, 900, I => { I.rt = 1; }, 40).R.speed * 3.6; assert(a > 70 && a < 105, a); assert(b > a + 12, 'tucking must be faster'); });
 test('a measured carve holds its edge, an overcooked one slips', () => {
@@ -20,8 +20,8 @@ test('a measured carve holds its edge, an overcooked one slips', () => {
 });
 test('brake stops the board', () => { let t0; run(slope(12), 0, 600, (I, R, t) => { I.lt = 1; I.lx = 1; if (R.speed < 1) t0 ??= t; }, 8, 'standard', 14); assert(t0 < 4, 't=' + t0); });
 test('straight air at the designed speed is a clean landing on every assist level', () => { const T = T16(M); for (const as of ['chill', 'standard', 'sim']) { const { e } = jump(T, M, { as }); assert.equal(e.type, 'land', e.why); assert(e.clean > .8, as + e.clean); } });
-test('more wind-up makes more spin, and grabbing (tucking) speeds it up', () => {
-  const T = T16(M), s = o => Math.abs(jump(T, M, { as: 'chill', pop: 1, ...o }).r.spin); const a = s({ w: .3 }), b = s({ w: .6 }), c = s({ w: 1 }), g = s({ w: 1, grab: 1 }); assert(a < b && b < c, [a, b, c]); assert(g > c * 1.2, [c, g]);
+test('more wind-up makes more spin, and pulling the legs in speeds it up', () => {
+  const T = T16(M), s = o => Math.abs(jump(T, M, { as: 'chill', pop: 1, ...o }).r.spin); const a = s({ w: .3 }), b = s({ w: .6 }), c = s({ w: 1 }), w = o => jump(T, M, { as: 'sim', pop: 1, w: 1, ...o }), open = w({}), tuck = w({ rt: 1 }); assert(a < b && b < c, [a, b, c]); assert(tuck.top > open.top * 1.2 && Math.abs(tuck.r.spin) > Math.abs(open.r.spin) * 1.1, [open.top, tuck.top, open.r.spin, tuck.r.spin]); /* on Sim: with the assists on he pulls in and opens up by himself, to come out at the nearest half turn */
 });
 test('the throw may come a little early or late and is still the same trick, but not half a second out', () => {
   const T = T16(M), s = (lead, as, late) => Math.abs(jump(T, M, { as, pop: 1, w: 1, lead, late }).r.spin); for (const as of ['chill', 'standard']) { const best = s(.1, as); for (const q of [s(.2, as), s(.02, as), s(-1, as, .1)]) assert(Math.abs(q - best) < 200, [as, best, q]); }

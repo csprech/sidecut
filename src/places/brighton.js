@@ -3,9 +3,9 @@
 import { lines, laid, style } from '../venues.js';
 import { lips } from './lips.js';
 const park = [
-  style({ x: 196, z: -150, deg: -28, w: 38, top: [[12, 17], [84, 12]], out: [40, 10], runs: [{ name: 'My-O-My', sub: 'Barrels, stairs and wallrides, then a volcano, a table and a gap jump', end: 380, hits: 5 }],
-    jumps: [{ len: 34, deg: 7, also: [['volcano', 20, 2, { h: 1.3, ang: 24, top: 3 }]] }, { len: 28, deg: 25, also: [['quarter', 16, -10, { h: 2.6, ang: 70, w: 8 }, -40], ['quarter', 16, 11, { h: 2.6, ang: 70, w: 8 }, 40]] }, { len: 26, deg: 6.6, also: [] },
-      { len: 92, deg: 12.5, h: 2, ang: 24, gap: 17, u: 8, w: 7, ln: 27, ld: 26, pre: 12, also: [['deck', -12, -5.5, { h: 1.4, w: 5, len: 8 }]] },
+  style({ x: 196, z: -150, deg: -28, w: 38, top: [[12, 17], [84, 11.28]], out: [40, 10], runs: [{ name: 'My-O-My', sub: 'Barrels, stairs and wallrides, then a volcano, a table and a gap jump', end: 380, hits: 5 }],
+    jumps: [{ len: 34, deg: 7.5, also: [['volcano', 20, 2, { h: 1.3, ang: 24, top: 3 }]] }, { len: 28, deg: 25.63, also: [['quarter', 16, -10, { h: 2.6, ang: 70, w: 8 }, -40], ['quarter', 16, 11, { h: 2.6, ang: 70, w: 8 }, 40]] }, { len: 26, deg: 6.6, also: [] },
+      { len: 92, deg: 12.75, h: 2, ang: 24, gap: 16.5, u: 8, w: 7, ln: 27, ld: 26, pre: 12, also: [['deck', -12, -5.5, { h: 1.4, w: 5, len: 8 }]] },
       { len: 98, deg: 12, type: 'gapjump', h: 1.9, ang: 21, gap: 12, w: 9, ln: 34, ld: 27, pre: 12 }],
     items: [['barrier', 32, -13, { len: 6, h0: .6 }], ['bonk', 35, -5, { look: 0, h0: .7 }], ['table', 33, 3, { h0: .7, len: 2.4 }], ['bonk', 35, 11, { look: 2, h0: .9 }], ['wallride', 80, -12, { h: 2.6, ang: 60, len: 8 }, 180], ['stairset', 74, 3.5, { len: 9, w: 5, rise: .8, h0: .35 }], ['wallride', 72, 13, { h: 2.6, ang: 60, len: 8 }]] }),
 ];

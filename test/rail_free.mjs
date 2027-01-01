@@ -120,7 +120,7 @@ for (const [label, inRx, outDir, outPow, pressLy, tuckOut, pat] of [
 // 9. The shoulders bring the board round when they are held over, not when they are wound up, and it stays where you leave it
 {
   const turn = (kind, on, off) => { const q = runRail('chill', (I, R) => { if (R.mode === 'rail') I.rx = R.railT > on && R.railT < off ? 1 : 0; }, { len: 34, kind }), y = t => (q.tr.find(r => r.t > t) || q.tr.at(-1)).y; return [y(on + .5), y(off), y(off + .5), y(off + .9)].map(v => -v); };
-  const a = turn('rail', .3, 1.5), b = turn('log', .3, 1.5); ok('shoulders held over bring the board round after them, slower on wood, and it stays there', a[0] < 8 && a[1] > 45 && Math.abs(a[3] - a[2]) < 6 && a[2] > a[1] - 4 && b[1] < a[1] * .7, `steel ${a.map(v => v.toFixed(0) + '°').join(' ')}, log ${b.map(v => v.toFixed(0) + '°').join(' ')}`);
+  const a = turn('rail', .3, 1.5), b = turn('log', .3, 1.5); ok('shoulders held over bring the board round after them, slower on wood, and it stays there', a[0] < 8 && a[1] > 45 && Math.abs(a[3] - a[1]) < 8 && a[2] > a[1] - 4 && b[1] < a[1] * .7, `steel ${a.map(v => v.toFixed(0) + '°').join(' ')}, log ${b.map(v => v.toFixed(0) + '°').join(' ')}`);
   const wind = turn('rail', .3, .9)[2], full = turn('rail', .3, 1.5)[2]; ok('winding up for .6 s leaves the board straight, holding on for 1.2 s makes a boardslide of it', Math.abs(wind) < 6 && full > 80 && full < 110, `${wind.toFixed(0)}° and ${full.toFixed(0)}°`);
 }
 

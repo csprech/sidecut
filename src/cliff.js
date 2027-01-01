@@ -66,8 +66,8 @@ export function steepCap(sn, hold, kin, cap, ny, slide, vl, eng, Nf) {
   const steep = smooth(.965, .74, ny), soft = clamp(1 - sn.chatter * .75) * smooth(.72, 1.15, sn.hold); // ice (hold .62) gives no shelf to cut into
   return cap * Nf + shelf(ny) * steep * eng * soft * (sn.deep * (3.6 + .16 * vl * vl) + lerp(.64, 2, smooth(.84, .58, ny))); // snow shelf & wedge ploughed under the edge, independent of cos(slope)
 }
-// ISA standard atmosphere air density (kg/m3): 1.225 at sea level, 1.007 at 2000 m, 0.819 at 4000 m
-export const airDensity = y => 1.225 * Math.pow(Math.max(.2, 1 - 2.25577e-5 * Math.max(0, y)), 4.25588);
+// Air density, kg/m3: the pressure of the standard atmosphere at this height, and the air as cold as it is there (t, degrees C). Twenty degrees of frost make it 7% heavier. Without t the air of the standard atmosphere: 1.225 at sea level, 1.007 at 2000 m, 0.819 at 4000 m
+export const airDensity = (y, t) => { const k = Math.max(.2, 1 - 2.25577e-5 * Math.max(0, y)); return t === undefined ? 1.225 * Math.pow(k, 4.25588) : 352.98 / (273.15 + t) * Math.pow(k, 5.25588); };
 // Topographic ridge speed-up and gully shelter (Liston & Sturm 1998, calibrated by warp.fem WIND_FIT): 1.0 on a uniform plane, ~1.59 on an exposed ridge, ~0.36 in a deep gully
 export function windExposure(T, x, z) {
   const d = 28, c = T.ground(x, z) - (T.ground(x + d, z) + T.ground(x - d, z) + T.ground(x, z + d) + T.ground(x, z - d)) * .25;

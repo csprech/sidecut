@@ -2,11 +2,10 @@
 import { DISTRICTS } from './urban.js';
 import { blockedByStructure, resetStructures } from './solid.js';
 import * as THREE from 'three';
-import { CATALOG, defaults, compile, lipState, arcFrom, idealSpeed } from './features.js'; import { heading, LINES, LOCATIONS } from './world.js'; import { shapedGeometry, buildProps, rockGeo, Geo } from './render/objects.js'; import { material } from './render/shaders.js'; import { PW, PH } from './terrain.js';
+import { CATALOG, defaults, compile, lipState, arcFrom, idealSpeed } from './features.js'; import { heading, LINES, LOCATIONS } from './world.js'; import { coasting } from './snowpack.js'; import { shapedGeometry, buildProps, rockGeo, Geo } from './render/objects.js'; import { material } from './render/shaders.js'; import { PW, PH } from './terrain.js';
 import { h, rich, svg, slider, pick } from './ui.js'; import { mountains, encode, copy } from './store.js'; import { clamp, lerp, DEG } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), snap = s => JSON.stringify({ features: s.features, env: s.env, trees: s.trees, groom: s.groom, base: s.base, rough: s.rough, powder: s.powder, ice: s.ice, spawn: s.spawn, lift: s.lift, markers: s.markers });
-const roll = (v, pw) => .04 * 9.81 * (1 + pw * .7) + .0036 * v * v + pw * (.32 + .0048 * v * v); // the snow and air drag a rider feels, as in physics.js, for the default wax
 const SKIES = { Bluebird: { hour: 10.8, cloud: .06, haze: .6, snow: 0, valley: 0, wind: 1.2 }, 'Golden hour': { hour: 16.4, cloud: .3, haze: 1.2, snow: 0, valley: .3, wind: 1 }, Overcast: { hour: 12, cloud: .85, haze: 2.2, snow: 0, valley: .2, wind: 2 }, Storm: { hour: 12.5, cloud: .95, haze: 6, snow: .85, valley: 0, wind: 5 } };
 const STREET_SKIES = { ...SKIES,
   'Night shoot': { hour: 21, cloud: .75, haze: 2, snow: .27, valley: 0, wind: 1 },
@@ -121,10 +120,10 @@ export class Editor {
   align() { if (this.ghost) { this.rot = 0; this.gk = null; } else if (this.sel) this.change(() => { this.sel.r = +heading(this.T, this.sel.z).toFixed(4); }); }
 
   // ---- what a rider would experience on this jump
-  coast(o, from, v, to) { const T = this.T, sf = {}; for (let q = from; q < to; q += .5) { const [x, z] = o.world(0, q), [x1, z1] = o.world(0, q + .5), h0 = T.height(x, z), pw = T.surface(x, z, sf).powder, dh = h0 - T.height(x1, z1); v = Math.sqrt(Math.max(.1, v * v + 2 * 9.81 * dh - roll(v, pw))); } return v; }
+  coast(o, from, v, to) { const T = this.T, sf = {}; for (let q = from; q < to; q += .5) { const [x, z] = o.world(0, q), [x1, z1] = o.world(0, q + .5), h0 = T.height(x, z), q2 = coasting(T, T.surface(x, z, sf), v), dh = h0 - T.height(x1, z1); v = Math.sqrt(Math.max(.1, v * v + 2 * 9.81 * dh - q2)); } return v; }
   arrival(o, lip) { // coast from the start point down the run to this feature
     const T = this.T, s = this.g.spawn, z1 = o.z; if (z1 > s.z - 12) return null; const X = z => T.pathX[clamp(z + 1024 | 0, 0, 2047)], u0 = s.x - X(s.z), u1 = o.x - X(z1); let v = 3, px = s.x, pz = s.z, py = T.ground(px, pz); const sf = {};
-    for (let z = s.z - 1; z > z1; z--) { const t = (s.z - z) / (s.z - z1), x = X(z) + lerp(u0, u1, t), y = T.ground(x, z), ds = Math.hypot(x - px, z - pz, y - py), pw = T.surface(x, z, sf).powder; v = Math.sqrt(Math.max(1, v * v + 2 * 9.81 * (py - y) - roll(v, pw) * 2 * ds)); px = x; pz = z; py = y; } return this.coast(o, 0, v, lip);
+    for (let z = s.z - 1; z > z1; z--) { const t = (s.z - z) / (s.z - z1), x = X(z) + lerp(u0, u1, t), y = T.ground(x, z), ds = Math.hypot(x - px, z - pz, y - py); v = Math.sqrt(Math.max(1, v * v + 2 * 9.81 * (py - y) - coasting(T, T.surface(x, z, sf), v) * 2 * ds)); px = x; pz = z; py = y; } return this.coast(o, 0, v, lip);
   }
   analyse(f) { const d = CATALOG[f.t]; if (!d.lip) return null; const o = compile(f, this.T), L = lipState(o, this.T), I = idealSpeed(o, this.T), face = Math.cos(f.r - heading(this.T, f.z)), arr = face > .7 ? this.arrival(o, d.lip(o.p).v) : null; return { o, L, I, arr, steep: L.ang > 1.15 }; }
   trajectory(f = this.sel) { const a = f && this.analyse(f); this.an = a; if (!a?.I) { this.line.visible = false; return; } const G = new Geo(), P = arcFrom(a.L, a.I.v, this.T, .05).pts.map(p => V(p[0], p[1] + .9, p[2])); if (P.length < 3) { this.line.visible = false; return; } G.tube(P, .045, [1, 1, 1], [1, 0], 6, false); this.setGeo(this.line, G.build()); }
