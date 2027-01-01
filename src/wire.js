@@ -2,6 +2,7 @@
 // Used by the game and by the server alike, so it knows nothing about either: no three.js, no DOM, no Node.
 export const VERSION = 1, HZ = 25, REST_HZ = 5, PN = 101, RS = 50, LOOK = 12, ROW = PN + RS + LOOK, TICK = 10; // TICK: time travels in tenths of a millisecond since the room was opened
 export const MOVE = 1, BATCH = 2, HEAD = 6; // first byte of a message. A move is: kind, rider's number (the server writes it), time in 4 bytes, and the bits
+export const LAND = 12288; // so many metres from the middle of its first field no mountain reaches (assets/land): what somebody built cannot stand further out
 export const KIND = ['ground', 'air', 'rail', 'bail', 'foot', 'sled'], SIGNS = ['NICE', 'WAIT', 'FOLLOW ME', 'DROPPING'];
 export const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE = 8; // no I, O, 0 or 1: they are read wrong
 export const tidyCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), isCode = s => typeof s === 'string' && s.length === CODE && [...s].every(c => LETTERS.includes(c)), showCode = s => s.slice(0, 4) + ' ' + s.slice(4);

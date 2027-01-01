@@ -106,7 +106,7 @@ Press X to step off. If you are moving, the rider brakes first. Press X again to
 | Next tool | RB | R1 | C |
 | Call a snowmobile, get on it | LB | L1 | Q |
 
-**Shovelling.** The four tools are Kicker, Side hit, Pile snow and Dig down. An outline shows what you are about to build. For a kicker, the panel shows the best run-in, how far you will fly and how hard the landing is. A 1.2 m kicker takes about ten seconds. Your digging stays on that mountain until you pick **Clear my digging** in the pause menu, and it carries over if you open the mountain in the editor.
+**Shovelling.** The four tools are Kicker, Side hit, Pile snow and Dig down. An outline shows what you are about to build. For a kicker, the panel shows the best run-in, how far you will fly and how hard the landing is. A 1.2 m kicker takes about ten seconds. Your digging stays on that mountain until you pick **Clear my digging** in the pause menu, and it carries over if you open the mountain in the editor. Kickers and side hits can be built anywhere on the whole mountain. Snow you pile, dig or pack far from the start lasts only until you ride on, and the editor takes only what stands on the first field.
 
 **Mountain map.** The camera pulls out in steps to the whole run. Move the crosshair, zoom, and start anywhere, on your board, on foot or on a snowmobile. The black dots are jumps and rails: pick one to start above it. Save as many spawn points as you like.
 
