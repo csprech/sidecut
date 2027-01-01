@@ -60,4 +60,13 @@ const invalid = clean({ ...source, base: { ...source.base, urban: 'unknown' }, b
 assert(!invalid.base.urban && !invalid.street && !invalid.blocks && !invalid.posts);
 T.build(TEMPLATES[0].spec());
 assert(!T.district && !blockedByStructure(T, b.x, b.z, 1));
+// The street is groomed from wall to wall, also in builds saved before it was, and stays wild where somebody chose no grooming.
+{
+  const snow = spec => { T.build(spec); const o = {}; T.surface(3, 800, o); return [o.groom, o.powder, T.ground(3, 800), T.ground(-9, 985)]; };
+  const fresh = clean(template.spec()), old = clean({ ...template.spec(), v: 1, groom: { width: 0, smooth: 40, x0: 0 } }), none = clean({ ...fresh, groom: { ...fresh.groom, width: 0 } });
+  assert.equal(old.groom.width, fresh.groom.width); assert.equal(none.groom.width, 0); assert.equal(clean(none).groom.width, 0);
+  const a = snow(fresh), b = snow(none);
+  assert(a[0] === 1 && a[1] === 0 && b[0] === 0 && b[1] > .1, 'street snow');
+  assert(Math.abs(a[2] - b[2]) < .001 && Math.abs(a[3] - b[3]) < .001, 'grooming moved the street under a saved line');
+}
 console.log('Urban sandbox, street pieces and all three starter lines passed');

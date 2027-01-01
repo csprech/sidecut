@@ -20,7 +20,7 @@ export { Geo, propMaterial, plainDepth, buildProps, rockGeo };
 
 // `edge` says where on the feature a point is: metres past the edge of the top (negative on it), what kind of edge (0 none, 1 a side cut by shovel, 2 the lip of a pipe), metres above the foot of the cut or up from the flat. `dye`: metres from the lip and from the knuckle, and how much of it is packed. On a pipe the second is the height of its lip
 const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye, edge; varying vec3 vP, vN, vDye, vEdge; varying vec2 vUv2; void main(){ vP = position; vN = normal; vUv2 = uv; vDye = dye; vEdge = edge; gl_Position = projectionMatrix*(viewMatrix*vec4(position, 1.)); }`,
-  frag: `varying vec3 vP, vN, vDye, vEdge; varying vec2 vUv2; uniform float uGhost;
+  frag: `varying vec3 vP, vN, vDye, vEdge; varying vec2 vUv2; uniform float uGhost, uHand;
 ` + SNOWMAP + SNOWLOOK + `
   float fp; float grit(vec2 p, float k){ return textureLod(uNoise, p, max(0., log2(fp*k*700.))).r; } // fine noise, k times as dense as the metres on the surface
   void main(){ vec3 P = vP, V = normalize(uCam - P), Nm = normalize(vN), N = Nm; float d = distance(P, uCam); vec3 T = normalize(cross(Nm, vec3(0., 0., 1.)) + 1e-4), B = cross(T, Nm); vec2 uv = vUv2; float pipe = step(1.5, vEdge.y), side = step(.01, vEdge.x), out_ = sign(vUv2.x);
@@ -28,7 +28,7 @@ const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye, edge; varyin
   { vec3 a2 = cross(pY, Nm), a1 = cross(Nm, pX), t = a2*gX.x + a1*gY.x, b = a2*gX.y + a1*gY.y; if (dot(t, t) > 1e-14 && dot(b, b) > 1e-14){ T = normalize(t); B = normalize(b); } }
   vec4 nA = texture2D(uNoise, vUv2*.13), nB = texture2D(uNoise, vUv2*.43 + .37); float n1 = texture2D(uNoise, vUv2*.013 + .2).r, n3 = nA.r, fresh = uWx.x, shaped = vDye.z; fp = max(length(gX), length(gY)); Way run = wayAt(P.xz); vec3 wr = wornAt(P.xz, run.q.x); float worn = wr.x;
   if (shaped < .5 && d < 900.){ vec2 wp = RW*P.xz*vec2(.009, .0034) + 2.; float h0 = textureLod(uNoise, wp, 3.2).r; vec2 dr = vec2(textureLod(uNoise, wp + vec2(.016, 0.), 3.2).r - h0, textureLod(uNoise, wp + vec2(0., .016), 3.2).r - h0)/.016*vec2(.009, .0034); Nm = normalize(Nm - vec3(dr*RW, 0.).xzy*.65*smoothstep(900., 200., d)*(.35 + .65*smoothstep(6., 45., d))*smoothstep(.45, .75, Nm.y)); N = Nm; } /* loose snow lies in the same low drifts as the ground beside it, so no edge shows */
-  float jump = step(.5, vEdge.y)*(1. - pipe), hand = max(step(vEdge.y, .9), step(.01, uStreet.x)), past = vDye.x - .16, wall = shaped*(1. - pipe)*(side > .5 ? smoothstep(.97, .86, Nm.y) : past > 8.6 ? smoothstep(.80, .55, Nm.y) : step(.005, past)*smoothstep(.66, .48, Nm.y)), cut = wall*jump; // a face is only a wall where nobody rides: the sides, and the back of a lip
+  float jump = step(.5, vEdge.y)*(1. - pipe), hand = max(step(vEdge.y, .9), uHand), past = vDye.x - .16, wall = shaped*(1. - pipe)*(side > .5 ? smoothstep(.97, .86, Nm.y) : past > 8.6 ? smoothstep(.80, .55, Nm.y) : step(.005, past)*smoothstep(.66, .48, Nm.y)), cut = wall*jump; // a face is only a wall where nobody rides: the sides, and the back of a lip
   // A pipe is all machine work. A groomer drives down the flat, along the deck and down the side behind it (comb), and an arm with teeth, curved like the wall, cuts the walls (up). Between the two is a hand of bare snow, and there the pattern may turn: people ride down the flat but up and down the walls.
   // Where the pipe is still nearly as low as the run in front of it (low), the comb of the run goes on, so that no edge shows. The change is spread over the pixels by the noise that frames adding up turn into a soft one. On Low no frames add up, and there both patterns run out just before they meet (bare)
   #ifdef MIP
@@ -52,7 +52,7 @@ const SHAPED = { side: THREE.DoubleSide, vert: `attribute vec3 dye, edge; varyin
   float heap = step(.3, shaped)*step(shaped, .4); if (heap > .5){ k.cord = 0.; k.tracks = 0.; k.skied = .30*(1. - fresh); k.loose = .10 + .28*smoothstep(.35, .6, nB.r); } // thrown up with a shovel or by the wind: no machine has been over it
   // Hand-packed street snow has shovel marks and crushed ice. Leave the
   // long grooves to the player's board, with loose crumbs on the banks.
-  if (uStreet.x > 0. && shaped > .5) {
+  if (uHand > .5 && shaped > .5) {
     float churn = smoothstep(.32, .70, n3*.62 + n1*.38);
     k.cord = 0.;
     k.tracks = 0.;
@@ -138,7 +138,7 @@ export function shapedGeometry(list, ter, heaps = []) {
 // ---------------------------------------------------------------- static world built from the feature list
 export class Props {
   constructor(engine) {
-    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') }); this.dep = plainDepth(); this.site = []; this.people = new People(engine, focusU); early.lit.push(this.snowMat, this.pm);
+    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uHand: G.uHand, uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uHand: G.uHand, uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') }); this.dep = plainDepth(); this.site = []; this.people = new People(engine, focusU); early.lit.push(this.snowMat, this.pm);
     const mk = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; engine.scene.add(q); q.cast = engine.caster(q, this.dep, 3); return q; }; this.snow = mk(this.snowMat); this.hard = mk(this.pm); this.rock = mk(this.rm); this.caps = mk(this.snowMat); this.dug = mk(this.snowMat); this.bounds = new Bounds(engine, this.pm, this.dep); this.lift = new Lift(engine); this.tram = new Tram(engine, this.pm, this.dep); this.built = new Built(engine, this.pm, this.dep, this.lift);
     const still = new THREE.Matrix4(), cast = (geometry, minC) => { const mesh = { geometry, matrixWorld: still, visible: false }, c = engine.caster(mesh, this.dep, 3, minC); return { mesh, c }; }; this.cast = cast; this.strips = [cast(new THREE.BufferGeometry(), 2), cast(new THREE.BufferGeometry(), 2)]; this.runs = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), this.pm); m.frustumCulled = false; m.visible = false; engine.scene.add(m); return m; }); this.ball = new THREE.Sphere();
   }

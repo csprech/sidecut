@@ -4,6 +4,7 @@ import { rng } from './util.js';
 
 export const DISTRICTS = [['brooklyn', 'Brooklyn'], ['tokyo', 'Tokyo'], ['bergen', 'Bergen']];
 export const AVENUE = 14;
+export const COMBED = 50; // metres the groomer covers: from wall to wall, across the plazas as well
 
 export function district(base) {
   const park = base.urban, rnd = rng(base.seed), town = park === 'bergen';

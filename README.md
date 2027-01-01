@@ -179,7 +179,7 @@ Wind loads the steep slopes. A hard landing or a slash there can set the slab of
 
 Start from a blank slope, a template or a real place. Place jumps, pipes, rails, rocks and trees, raise and smooth the snow, choose the hour and the weather. Each jump shows the speed it needs and how hard the landing is. Press **Ride into this** and you drop in above it. **Copy code** gives a friend the whole mountain as text.
 
-Pick **Urban sandbox** under **Build a mountain**. Choose **Start empty** for clear streets or **Build** for three starter lines. Ride the middle for a guardrail into a Jersey barrier, the left for stairs into a container, or the right for a bench into a stone ledge. Use **District** to switch between Brooklyn, Tokyo and Bergen or adjust the slope, then choose **Apply**. Try **Sky ? Night shoot** and the **Filmer** replay camera for a street clip.
+Pick **Urban sandbox** under **Build a mountain**. Choose **Start empty** for clear streets or **Build** for three starter lines. Ride the middle for a guardrail into a Jersey barrier, the left for stairs into a container, or the right for a bench into a stone ledge. Use **District** to switch between Brooklyn, Tokyo and Bergen or adjust the slope, then choose **Apply**. Try **Sky ? Night shoot** and the **Filmer** replay camera for a street clip. The street is groomed from wall to wall; set **Groomed width** to **None** under **District** for wild snow and jumps shovelled by hand.
 
 On any mountain you can also step off the board, take out the shovel and dig a jump where you stand.
 

@@ -9,6 +9,7 @@ export const MAX_BEAMS = 8; // how many of them throw shadows
 export const G = {
   uAt: { value: V2() }, // where the middle of the field lies on the mountain (T.ox, T.oz). Every place in every shader is in metres from the middle of the place, and pictures of the field are looked up less this
   uStreet: { value: V3() }, // avenue half-width, night, Orbit lights
+  uHand: { value: 0 }, // 1 where jumps are shovelled by hand, because no groomer gets there
   uSpotP: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
   uSpotC: { value: Array.from({ length: MAX_SPOTS }, () => V4()) },
   uSpotD: { value: Array.from({ length: MAX_SPOTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // where a lamp is aimed (nothing: it shines all round), and 1 + the place of its shadow map (0: none)

@@ -1,4 +1,4 @@
-import { AVENUE } from './urban.js';
+import { AVENUE, COMBED } from './urban.js';
 import { parkSpec, parkKeys } from './parks.js';
 // Locations and mountain specs. A spec is plain JSON; `layout` places a park once the real slope is known.
 import { clamp } from './util.js'; import { unpack } from './unpack.js'; import { ringOf } from './ring.js'; import { VENUES, J, runsOf } from './venues.js'; import { PLACES } from './places/index.js'; import { standOf } from './woods.js';
@@ -104,7 +104,7 @@ export const TEMPLATES = [
   { name: 'Slopestyle starter', blurb: 'Three jumps and three rail sections to rearrange.', spec: () => G0({ base: { type: 'gen', seed: 8, steep: 14, ridges: .6, bumps: .2, bowl: .6 }, layout: place([['gate', 984, 0], ['box', 900, 8, { len: 7 }], ['updown', 900, -6, { len: 11, h0: .4, rise: .7, flat: 4, w: .3 }], ['kicker', 780, 0, J(2.2, 32, 9, 15, 7)], ['battle', 650, 8], ['twin', 650, -8, { len: 11 }], ['gapjump', 520, 0, { h: 2.4, ang: 26, w: 8, gap: 12, top: 1.8, land: 18 }], ['stairset', 390, -8], ['snake', 390, 7, { len: 17, w: .3 }], ['kicker', 250, 0, J(4.6, 38, 20, 17, 9)]]) }) },
   { name: 'Urban sandbox', empty: true, blurb: 'Build a street line between storefronts. Switch districts, ride the stairs or film under the lights.', spec: () => G0({
     base: { type: 'gen', urban: 'brooklyn', seed: 72, steep: 10, ridges: .4, bumps: .25, bowl: 1 },
-    street: AVENUE, groom: { width: 0, smooth: 40, x0: 0 }, rough: 0, powder: .25, ice: .03,
+    v: 2, street: AVENUE, groom: { width: COMBED, smooth: 40, x0: 0 }, rough: 0, powder: .25, ice: .03,
     trees: { density: 0, line: 2300, size: 1 }, spawn: { x: 0, z: 978, h: 0 },
     env: { hour: 15, cloud: .54, haze: 1.6, snow: .18, wind: 1, valley: 0, seed: .72 },
     features: [
