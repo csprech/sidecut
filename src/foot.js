@@ -6,23 +6,28 @@ import { clamp, lerp, damp, smooth, wrap, DEG } from './util.js'; import { OUT }
 import { compile, lipState, arcFrom } from './features.js'; import { shapedGeometry, Geo } from './render/objects.js'; import { onFoot } from './wade.js'; import { brink } from './crevasse.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export const STEP_OFF = .5;
+export const STEP_OFF = .5, WALK = 1.65, RUN = 4.2; // m/s. In snowboard boots, with a board on the back
 export class Walker {
-  constructor() { this.p = V(); this.v = V(); this.yaw = 0; this.vy = 0; this.speed = 0; this.phase = 0; this.gait = 0; this.crouch = 0; this.tool = false; this.toolK = 0; this.act = -1; this.pat = 0; this.air = false; this.stepped = 0; this.powder = 0; this.sf = {}; }
-  enter(T, x, z, yaw) { this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.yaw = yaw; this.vy = 0; this.speed = 0; this.act = -1; this.pat = 0; this.air = false; this.tool = false; this.toolK = 0; this.spot = null; this.stuck = 0; this.stepped = 0; this.phase = .12; this.gait = this.crouch = this.powder = 0; this.motion = null; this.hy = undefined; }
+  constructor() { this.p = V(); this.v = V(); this.yaw = 0; this.vy = 0; this.speed = 0; this.phase = 0; this.gait = 0; this.crouch = 0; this.tool = false; this.toolK = 0; this.act = -1; this.pat = 0; this.air = false; this.stepped = 0; this.powder = 0; this.sf = {}; this.go = null; this.landed = 0; }
+  enter(T, x, z, yaw) { this.p.set(x, T.height(x, z), z); this.v.set(0, 0, 0); this.yaw = yaw; this.vy = 0; this.speed = 0; this.act = -1; this.pat = 0; this.air = false; this.tool = false; this.toolK = 0; this.spot = null; this.stuck = 0; this.stepped = 0; this.phase = .12; this.gait = this.crouch = this.powder = 0; this.motion = null; this.hy = undefined; this.go = null; this.landed = 0; }
   step(I, camYaw, dt, T) { T = onFoot(this, T, dt); brink(this, T);
     const p = this.p, busy = this.act >= 0 || this.pat > .3, m = Math.min(1, Math.hypot(I.lx, I.ly)); T.height(p.x, p.z); this.powder = T.surface(p.x, p.z, this.sf).powder;
-    const e = .3, gx = (T.height(p.x + e, p.z) - T.height(p.x - e, p.z)) / (2 * e), gz = (T.height(p.x, p.z + e) - T.height(p.x, p.z - e)) / (2 * e); let want = 0;
+    const e = .3, gx = (T.height(p.x + e, p.z) - T.height(p.x - e, p.z)) / (2 * e), gz = (T.height(p.x, p.z + e) - T.height(p.x, p.z - e)) / (2 * e), v0 = Math.hypot(this.v.x, this.v.z), hold = 1 - .55 * clamp(this.sf.ice || 0), go = this.go ||= { x: 0, z: 0 }; go.x = go.z = 0;
     if (m > .12) {
-      const a = camYaw + Math.atan2(I.lx, I.ly), up = gx * Math.sin(a) - gz * Math.cos(a), top = busy ? .5 : this.tool ? 1.9 : lerp(2, 4.6, clamp(I.lt * 1.2));
-      want = top * m * (1 - .3 * this.powder) * clamp(1.05 - Math.max(0, up) * .75, .3, 1); this.yaw += wrap(a - this.yaw) * (1 - Math.exp(-(busy ? 3 : 9) * dt)); this.v.lerp(V(Math.sin(a) * want, 0, -Math.cos(a) * want), 1 - Math.exp(-8 * dt));
-    } else this.v.multiplyScalar(Math.exp(-10 * dt));
+      const a = camYaw + Math.atan2(I.lx, I.ly), up = gx * Math.sin(a) - gz * Math.cos(a), top = busy ? .5 : this.tool ? 1.5 : lerp(WALK, RUN, clamp(I.lt * 1.2)), off = wrap(a - this.yaw);
+      // The feet turn first and then go: nobody runs round a sharp corner at full speed or sets off backwards. Steep ground takes its share both ways
+      const want = top * m * (1 - .3 * this.powder) * clamp(1.04 - Math.max(0, up) * .75 - Math.max(0, up) ** 2 * .6, .25, 1) * (1 - clamp((-up - .30) * .7, 0, .45)) * smooth(2.3, .7, Math.abs(off)); go.x = Math.sin(a) * want; go.z = -Math.cos(a) * want;
+      // on the spot he turns as fast as the feet can follow, at a run only as fast as the legs can push him round
+      const spin = busy ? 1.6 : lerp(4.8, 2.6, smooth(.6, 4, v0)); this.yaw += clamp(off * (1 - Math.exp(-(busy ? 3 : 10) * dt)), -spin * dt, spin * dt);
+    }
+    // The legs push with about half his weight, and a little more to stop
+    { const ax = go.x - this.v.x, az = go.z - this.v.z, d = Math.hypot(ax, az), brake = ax * this.v.x + az * this.v.z < 0, A = Math.min(d * 9, (brake ? 7.2 : 5.4) * hold); if (d > 1e-5) { const k = Math.min(1, A * dt / d); this.v.x += ax * k; this.v.z += az * k; } if (d < .02 && !(m > .12)) this.v.multiplyScalar(0); }
     // walls stop you, soft steps do not
     const tryMove = (dx, dz) => { const d = Math.hypot(dx, dz); if (d < 1e-6) return true; const h0 = T.height(p.x, p.z), r = .28 / d, x1 = p.x + dx + dx * r, z1 = p.z + dz + dz * r; if (T.height(x1, z1) - h0 > .28 * 1.7 + .12) return false; p.x = clamp(p.x + dx, T.ox - 510 - OUT, T.ox + 510 + OUT); p.z = clamp(p.z + dz, T.oz - 1022 - OUT, T.oz + 1022 + OUT); return true; };
     const dx = this.v.x * dt, dz = this.v.z * dt; if (!tryMove(dx, dz) && !tryMove(dx, 0) && !tryMove(0, dz)) this.v.multiplyScalar(.5);
     parkContact(T, p, .34, this.v);
     T.treesNear(p.x, p.z, t => { const r = .14 + t.s * .012 + .26, x = p.x - t.x, z = p.z - t.z, d = Math.hypot(x, z); if (d < r && d > 1e-4) { p.x = t.x + x / d * r; p.z = t.z + z / d * r; } });
-    const g = T.height(p.x, p.z); if (p.y > g + .35 || this.vy < -.5 && p.y > g) { this.air = true; this.vy -= 9.81 * dt; p.y = Math.max(g, p.y + this.vy * dt); } else { this.air = false; this.vy = 0; p.y = damp(p.y, g, 18, dt); if (p.y < g - .3) p.y = g - .3; }
+    const g = T.height(p.x, p.z); if (p.y > g + .35 || this.vy < -.5 && p.y > g) { this.air = true; this.vy -= 9.81 * dt; p.y = Math.max(g, p.y + this.vy * dt); } else { if (this.air) { this.landed = -this.vy; this.v.multiplyScalar(.6); } this.air = false; this.vy = 0; p.y = damp(p.y, g, 18, dt); if (p.y < g - .3) p.y = g - .3; }
     this.speed = Math.hypot(this.v.x, this.v.z);
     // Bend to lift the board, then straighten as it reaches the pack.
     this.stepped = Math.max(0, this.stepped - dt);

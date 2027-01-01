@@ -2,7 +2,8 @@
 // wind, the rider's own jerks, and gravity pulling another way than it did when the shape was made. A coarse net of 16 points round every limb is worked out here
 // and handed to the graphics card, which bends the fine mesh with it. Air: pressure 1/2 rho v^2 on the side that faces the wind, suction behind, and folds that travel
 // down the cloth (flutter). A point can never go further in than there is room to the body, nor further out than its slack, so nothing tears and nothing goes through.
-import { clamp } from '../util.js';
+import { clamp } from '../util.js'; import { BI } from '../skeleton.js';
+const THIGHS = [BI.thighL, BI.thighR];
 export const AROUND = 16, AREAS = { torso: [0, 6], armL: [6, 8], armR: [14, 8], legL: [22, 8], legR: [30, 8], hood: [38, 4] }, ROWS = 42, THIGH = 5, TALL = ROWS + THIGH * 2; // [first row, rows]. Below the net stand the hulls of the two thighs
 const TAU = Math.PI * 2, along = (area, t) => { const [r, n] = AREAS[area]; return (r + .5 + clamp(t) * (n - 1)) / TALL; }, turn = (x, z) => (Math.atan2(x, z) / TAU + 1) % 1;
 // where a point of the flat pattern sits on the net: [round, along]
@@ -21,7 +22,7 @@ export class Cloth {
     this.p = new Float32Array(N * 3); this.n = new Float32Array(N * 3); this.gap = new Float32Array(N); this.wi = new Uint8Array(N * 4); this.ww = new Float32Array(N * 4); this.down = new Float32Array(N * 12); this.leg = new Int8Array(N); this.live = new Uint8Array(N);
     // We differentiate these world positions twice. Rounding to float here
     // would shake a stationary rider several kilometres from the origin.
-    this.b = new Float64Array(N * 3); this.bv = new Float32Array(N * 3); this.x = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.f = new Float32Array(N * 3); this.nw = new Float32Array(N * 3); this.data = new Float32Array(AROUND * TALL * 4); this.hull = new Float32Array(AROUND * THIGH * 8); this.room = new Float32Array(N); this.free = new Float32Array(N); this.span = new Float32Array(N); this.fresh = 3; this.lastDt = 0; this.e = new Float64Array(480);
+    this.b = new Float64Array(N * 3); this.bv = new Float32Array(N * 3); this.x = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.f = new Float32Array(N * 3); this.nw = new Float32Array(N * 3); this.data = new Float32Array(AROUND * TALL * 4); this.hull = new Float32Array(AROUND * THIGH * 8); this.room = new Float32Array(N); this.free = new Float32Array(N); this.span = new Float32Array(N); this.fresh = 3; this.lastDt = 0; this.e = new Float64Array(512);
     this.phase = new Float32Array(N); this.fabric(0, 0);
     this.prev = new Int16Array(N); this.next = new Int16Array(N); for (const [r, n] of Object.values(AREAS)) for (let j = 0; j < n; j++) for (let i = 0; i < AROUND; i++) { const k = (r + j) * AROUND + i; this.prev[k] = j ? k - AROUND : k; this.next[k] = j < n - 1 ? k + AROUND : k; }
     for (const [r, n, w] of [[AREAS.torso[0], 6, [0, 0, .08, .3, .65, 1]], [AREAS.hood[0], 4, [0, .1, .3, .5]]]) for (let j = 0; j < n; j++) this.free.fill(w[j], (r + j) * AROUND, (r + j + 1) * AROUND); // an open edge lifts: the hem of a jacket, a hood
@@ -42,6 +43,7 @@ export class Cloth {
       // The fourth drape can be different for each limb: arms raised, legs straight.
       const extra = this.leg[k] < 2 ? 5 : this.leg[k] < 4 ? 4 : 3;
       for (let o = 0; o < 4; o++) { const M = o === 3 ? poses[extra] || poses[3] : poses[o]; let x = 0, y = 0, z = 0; for (let q = 0; q < 4; q++) { const w = this.ww[k * 4 + q], m = this.wi[k * 4 + q] * 12; x -= w * M[m + 4]; y -= w * M[m + 5]; z -= w * M[m + 6]; } const l = Math.hypot(x, y, z) || 1; this.down[k * 12 + o * 3] = x / l; this.down[k * 12 + o * 3 + 1] = y / l; this.down[k * 12 + o * 3 + 2] = z / l; }
+      if (this.leg[k] === 4) for (let q = 0; q < 4; q++) { const h = THIGHS.indexOf(this.wi[k * 4 + q]); if (h >= 0) this.wi[k * 4 + q] = 30 + h; } // the jacket hangs from bones of its own there, see skeleton.js
     }
     for (let k = 0; k < N; k++) { const o = (k % AROUND < AROUND - 1 ? k + 1 : k - AROUND + 1), p = this.p; this.span[k] = this.live[k] && this.live[o] ? Math.hypot(p[k * 3] - p[o * 3], p[k * 3 + 1] - p[o * 3 + 1], p[k * 3 + 2] - p[o * 3 + 2]) * .45 : 1; } // a fold is never sharper than cloth can be
     this.half = half; if (half) for (let k = 1; k < N; k += 2) if (this.live[k]) this.live[k] = 2; this.rest();
@@ -58,8 +60,8 @@ export class Cloth {
   }
   rest() { this.fresh = 3; this.phase.fill(0); this.x.fill(0); this.v.fill(0); this.nw.fill(0); this.data.fill(0); }
   // M: a matrix per bone. mixes: for each limb (left leg, right leg, left arm, right arm, trunk) how much of the four draped poses it has. air: the wind over the ground
-  step(dt, M, mixes, air) {
-    if (!(dt > 0)) return; if (dt > .1) { this.rest(); return; } const { p, n, gap, wi, ww, b, bv, x, v, f, nw, down, live, prev, next, data, room, free, span, phase, leg, shell, trousers } = this, E = this.e, old = this.fresh, h1 = 1 / dt, sq = Math.sqrt, A0 = air[0], A1 = air[1], A2 = air[2]; let far = 0; for (let i = 0; i < 30; i++) { const e = M[i].elements || M[i]; for (let c = 0; c < 16; c++) E[i * 16 + c] = e[c]; }
+  step(dt, M, mixes, air, skirt) {
+    if (!(dt > 0)) return; if (dt > .1) { this.rest(); return; } const { p, n, gap, wi, ww, b, bv, x, v, f, nw, down, live, prev, next, data, room, free, span, phase, leg, shell, trousers } = this, E = this.e, old = this.fresh, h1 = 1 / dt, sq = Math.sqrt, A0 = air[0], A1 = air[1], A2 = air[2]; let far = 0; for (let i = 0; i < 32; i++) { const m = i < 30 ? M[i] : skirt?.[i - 30] || M[THIGHS[i - 30]], e = m.elements || m; for (let c = 0; c < 16; c++) E[i * 16 + c] = e[c]; }
     const accel = 2 / (this.lastDt + dt); this.lastDt = dt; // velocities belong to the midpoints of successive frames
     for (let k = 0; k < N; k++) {
       if (live[k] !== 1) continue; const i = k * 3; let gx = 0, gy = 0, gz = 0; const L = mixes[this.leg[k]]; for (let o = 0; o < 4; o++) { const w = L[o]; if (w) { const j = k * 12 + o * 3; gx += w * down[j]; gy += w * down[j + 1]; gz += w * down[j + 2]; } }
