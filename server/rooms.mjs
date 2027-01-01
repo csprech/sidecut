@@ -39,7 +39,7 @@ export class Rooms {
       if (r.P.size >= c.riders) { const gone = [...r.P.values()].filter(p => !p.ws).sort((a, b) => a.off - b.off)[0]; if (!gone) return this.no(L, 'full'); this.leave(r, gone); } if (this.riders >= c.total || this.full) return this.no(L, 'busy');
     } /* a place that is only kept free for somebody goes to whoever is here */
     let id = r.num; do id = id % 250 + 1; while (r.P.has(id)); r.num = id; const p = { id, name, look: look(m.look), token: crypto.randomBytes(16).toString('hex'), ws: L.ws, L, r, g: L.g, fresh: null, last: -1, x: 0, y: 0, z: 0, wn: -1, skip: 0, eye: 0, up: true, rtt: 0, act: t, way: 0, off: 0 }; r.P.set(id, p); L.p = p; L.r = r; if (!r.host) r.host = id;
-    this.enter(r, p); this.tell(r, { k: 'join', r: this.pub(p) }, p); this.run();
+    const on = r.play && !r.play.over; if (on) this.entry(r, p); /* counted from here on, or the first run would look like one without having ridden */ this.enter(r, p); this.tell(r, { k: 'join', r: this.pub(p) }, p); if (on) this.tell(r, { k: 'table', n: r.play.n, table: this.playing(r).table }, p); this.run();
   }
   back(L, r, p, name, m, t) { if (p.ws) { const w = p.ws; w.line.p = null; p.ws = null; this.shut_(w.line, 4001, 'here again'); } p.ws = L.ws; p.L = L; L.p = p; L.r = r; p.off = 0; p.act = t; p.name = name; if (m.look) p.look = look(m.look); this.enter(r, p, true); this.tell(r, { k: 'back', r: this.pub(p) }, p); }
   enter(r, p, again) { this.send(p, { k: 'in', v: W.VERSION, id: p.id, token: p.token, code: r.code, now: +(now() - r.t0).toFixed(4), host: r.host, max: this.c.riders, again: !!again, riders: [...r.P.values()].map(q => this.pub(q)), wn: r.wn, world: r.world, wx: r.wx, digs: [...r.digs], tiles: [...r.tiles], play: r.play && this.playing(r) }); }
