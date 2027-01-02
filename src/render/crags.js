@@ -37,6 +37,7 @@ void main(){ vec2 g = position.xy*${SIZE}.; float e = position.z*${SIZE}., R = a
 // where a wall jumps back behind an edge, the skin would be drawn across the gap. Such triangles are far longer than the square they belong to, and are left out. b is measured from the camera, or the steps of the numbers high above the sea show
 const GAP = /* glsl */`bool gap(vec3 b, vec2 g){ vec3 x = dFdx(b), y = dFdy(b); vec2 u = dFdx(g), v = dFdy(g); float D = abs(u.x*v.y - u.y*v.x); return length(cross(x, y)) > 2.6*max(D, 1e-9); }`;
 const LOOK = /* glsl */`varying vec3 vR, vB, vN, vF; varying vec4 vK; varying float vHit;
+#define RK_FINE .9
 ${ROCKS}${GAP}
 void main(){ if (vHit < .5 || gap(vB, vK.zw)) discard; vec3 P = vR + uCam, V = normalize(-vR), G = cross(dFdx(vR), dFdy(vR)), Nb = normalize(vN); float a = length(G); rkF = G/max(a, 1e-12); if (dot(rkF, V) < 0.) rkF = -rkF; rkK = smoothstep(.22, .55, length(cross(dFdx(vB), dFdy(vB)))/max(a, 1e-12)); vec3 F = normalize(vF); float ledge = smoothstep(.25, .65, rkF.y - F.y); rkF = normalize(mix(rkF, F, mix(.42, .82, rkK)*(1. - .65*ledge))); F = normalize(mix(F, rkF, mix(.42, .72, ledge))); float d = distance(uCam, P), sv = sunVis(P, F); rkB = vec4(vB + uCam, 1.);
   vec3 c = rockLit(P, F, V, d, sv, snowAmb(P, Nb, F), (1. - vK.x)*.50, vK.y); gl_FragColor = vec4(applyFog(c, P), 1.); }`;
@@ -58,19 +59,19 @@ export function cragTiles(T) {
 
 export class Crags {
   constructor(engine) {
-    this.e = engine; this.reach = 0; this.tiles = { n: 0 }; const reach = this.uReach = { value: 140 }, U = { ...use('uPlayH', 'uPlayN', 'uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW'), uReach: reach };
+    this.e = engine; this.reach = 0; this.tiles = { n: 0 }; const reach = this.uReach = { value: 140 }, U = { ...use('uPlayH', 'uPlayN', 'uRockM', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW'), uReach: reach };
     this.mat = material({ vert: SHAPE, frag: LOOK, side: THREE.FrontSide, uniforms: U }); this.dep = new THREE.ShaderMaterial({ vertexShader: SHAPE, fragmentShader: `varying vec3 vB; varying vec4 vK; varying float vHit; ${GAP} void main(){ if (vHit < .5 || gap(vB, vK.zw)) discard; gl_FragColor = vec4(1.); }`, uniforms: { ...U, ...use('uNoise', 'uCam') }, side: THREE.DoubleSide });
     // squares with cells of 20, 33, 50 and 80 cm, by distance, each once for the picture and once for the shadows, which also need what stands behind you
     const still = new THREE.Matrix4(); this.sets = [40, 24, 16, 10].map(n => { const [pos, ix] = grid(n), mk = () => { const g = new THREE.InstancedBufferGeometry(), b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', pos); g.setIndex(ix); g.setAttribute('iA', b); g.instanceCount = 0; return { g, b, n: 0 }; }, see = mk(), cast = mk();
       const m = new THREE.Mesh(see.g, this.mat); m.frustumCulled = false; m.renderOrder = -6; m.visible = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; engine.scene.add(m); const sh = { geometry: cast.g, matrixWorld: still, visible: false }; engine.caster(sh, this.dep, 1); return { see, cast, m, sh }; }); this.lists = this.sets.flatMap(s => [[s.see, s.m], [s.cast, s.sh]]);
-    engine.early.push(() => this.pick()); this.fr = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.ball = new THREE.Sphere();
+    engine.early.push(() => this.pick()); this.fr = new THREE.Frustum(); this.vp = new THREE.Matrix4(); this.ball = new THREE.Sphere(); this.known = [];
   }
   setQuality(k) { this.reach = 130 * k; this.close = 11 * k; this.fine = 30 * k; this.mid = 66 * k; this.uReach.value = Math.max(1, this.reach); }
-  load(T, tiles) { this.tiles = this.reach && tiles || this.reach ? cragTiles(T) : { n: 0 }; }
+  load(T, tiles) { this.known = []; this.tiles = this.reach && tiles || this.reach ? cragTiles(T) : { n: 0 }; }
   // which squares are near enough and in the picture
   pick() {
     const { n, a, c } = this.tiles, [N, A, B, C] = this.sets, cam = this.e.cam, X = cam.position, far = this.reach, near = this.fine, close = this.close, mid = this.mid; for (const s of this.sets) s.see.n = s.cast.n = 0;
-    if (n && far) { this.fr.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const F = this.fr, S = this.ball; for (let i = 0; i < n; i++) { const o = i * 4, dx = c[o] - X.x, dy = c[o + 1] - X.y, dz = c[o + 2] - X.z, r = c[o + 3], d = dx * dx + dy * dy + dz * dz, m = far + r; if (d > m * m) continue; const s = d < close * close ? N : d < near * near ? A : d < mid * mid ? B : C; S.center.set(c[o], c[o + 1], c[o + 2]); S.radius = r + 2; if (F.intersectsSphere(S) && s.see.n < MAX) { const q = s.see.n++ * 4, t = s.see.b.array; t[q] = a[o]; t[q + 1] = a[o + 1]; t[q + 2] = a[o + 2]; t[q + 3] = a[o + 3]; } if (d < 4900 && s.cast.n < MAX) { const q = s.cast.n++ * 4, t = s.cast.b.array; t[q] = a[o]; t[q + 1] = a[o + 1]; t[q + 2] = a[o + 2]; t[q + 3] = a[o + 3]; } } }
+    if (n && far) { this.fr.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const F = this.fr, S = this.ball; for (let i = 0; i < n; i++) { const o = i * 4, dx = c[o] - X.x, dy = c[o + 1] - X.y, dz = c[o + 2] - X.z, r = c[o + 3], d = dx * dx + dy * dy + dz * dz, m = far + r; if (d > m * m) continue; const s = d < close * close ? N : d < near * near ? A : d < mid * mid ? B : C; S.center.set(c[o], c[o + 1], c[o + 2]); S.radius = r + 2; if (F.intersectsSphere(S) && s.see.n < MAX && !this.e.hidden.behind(this.known[i] ||= { hn: 0, ha: -1 }, c[o] - r, c[o + 1] - r, c[o + 2] - r, c[o] + r, c[o + 1] + r, c[o + 2] + r)) { const q = s.see.n++ * 4, t = s.see.b.array; t[q] = a[o]; t[q + 1] = a[o + 1]; t[q + 2] = a[o + 2]; t[q + 3] = a[o + 3]; } if (d < 4900 && s.cast.n < MAX) { const q = s.cast.n++ * 4, t = s.cast.b.array; t[q] = a[o]; t[q + 1] = a[o + 1]; t[q + 2] = a[o + 2]; t[q + 3] = a[o + 3]; } } }
     for (const l of this.lists) { const q = l[0], o = l[1]; o.visible = q.n > 0; q.g.instanceCount = q.n; if (q.n) { q.b.clearUpdateRanges(); q.b.addUpdateRange(0, q.n * 4); q.b.needsUpdate = true; } }
   }
 }

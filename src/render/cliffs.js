@@ -216,7 +216,7 @@ export class Cliffs {
   constructor(engine) {
     this.e = engine;
     this.dep = plainDepth();
-    this.rockMat = material({ ...CLIFF_MAT, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') });
+    this.rockMat = material({ ...CLIFF_MAT, uniforms: use('uRockM', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') });
     this.corniceMat = material({ ...CORNICE_MAT, uniforms: snowMaps() });
     this.crags = new Crags(engine); // real blocks on the walls near the camera
     this.tips = new Tips(engine); // stones that reach through thin snow

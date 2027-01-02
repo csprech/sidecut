@@ -89,4 +89,12 @@ const gusts = {
   high: { flakes: 70000, roof: 256, skim: 50000, banners: 110 },
   ultra: { flakes: 110000, roof: 384, skim: 90000, banners: 110 },
 };
-export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...lamps[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k], ...gusts[k] }]));
+// scanned surfaces (matter.js). sheets: size of the page cache, 196 pages and 32 MB for each, pages: how many at most are unpacked in a frame, every: how many beats of fetch.js from one look at what is needed to the next, bias: how much coarser than a dot of the screen they are read, deep: metres to which the relief of a surface is walked through, walk and sun: in how many steps, along the eye's way and the sun's
+export const SCANS = [null,
+  { sheets: 1, pages: 3, every: 2, bias: .5, deep: 0 },
+  { sheets: 2, pages: 5, every: 1, bias: 0, deep: 12, walk: 4, sun: 0 },
+  { sheets: 4, pages: 6, every: 1, bias: 0, deep: 26, walk: 6, sun: 3 },
+  { sheets: 6, pages: 10, every: 1, bias: 0, deep: 36, walk: 8, sun: 4 },
+];
+const matter = { low: { scan: 1 }, medium: { scan: 2 }, high: { scan: 3 }, ultra: { scan: 4 } };
+export const PRESETS = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, { ...v, ...image[k], ...light[k], ...lamps[k], ...snow[k], ...world[k], ...rider[k], ...sled[k], ...slides[k], ...heli[k], ...water[k], ...cliffs[k], ...gusts[k], ...matter[k] }]));

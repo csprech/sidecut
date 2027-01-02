@@ -1,7 +1,7 @@
 // The plates of a broken slab (../slab.js). Their top is the snow that lay there: drawn with the ground's own shader, which is asked about the place where each point lay before anything moved, and only lit where it is now.
 // So nothing changes in the picture when the ground under them is taken away; all one sees is the crack that opens, and then the pieces going apart. Their sides show the layers the wind has laid down.
 import * as THREE from 'three';
-import { AT, material, use, fsq, pass, rt } from './shaders.js'; import { TRACKS } from './snow.js'; import { FRAG } from './ground.js'; import { LAND_WIND } from './skim.js';
+import { AT, material, use, fsq, pass, rt } from './shaders.js'; import { TRACKS } from './snow.js'; import { FRAG, swap } from './ground.js'; import { LAND_WIND } from './skim.js';
 import { MAXP, EDGE } from '../slab.js'; import { clamp, smooth, bspline } from '../util.js';
 const PW = 1024, PH = 2048, V = EDGE * 5 + 2, TX = 6, F3 = 'vec3 rot(vec3 v, vec4 q){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }\n';
 // one point of a piece. T: where the piece is, q: how it is turned, C: where its middle lay, s: how much of it is left
@@ -9,9 +9,8 @@ const VERT = `attribute vec3 aR, aN; attribute vec4 aE; uniform highp sampler2D 
   vec4 pc(int k){ return texelFetch(uPc, ivec2(int(aE.w + .5)*${TX} + k, 0), 0); }
   vec3 place(){ vec4 T = pc(0), C = pc(2), v = pc(3), w = pc(4); vQ = pc(1); vTk = w.w; vec3 l = aR - C.xyz, n = pc(5).xyz; float h = dot(l, n), worn = clamp((1. - T.w)/.27, 0., 1.), rim = aE.y > .5 ? 1. - aE.z : 1. - step(.01, aE.x); l -= n*h; float r = length(l)/max(v.w*.6, .1); float foot = aE.y*aE.z; l = l*T.w*(1. - .15*worn*rim)*(r > 1. ? mix(1., 1./r, .85*worn) : 1.) + n*(foot > .5 ? h + worn*rim*min(.14, v.w*.12) : h*(1. - .9*pc(5).w) - worn*rim*min(.16, v.w*.14)); /* smaller along its own plane, and on the way its edges and corners are ground off */ l = rot(l, vQ); vP = aR; vE = vec4(aE.xyz, C.w); vNs = rot(aN, vQ)*(aE.y > .5 ? 1. : worn); vV = v.xyz + cross(w.xyz, l); return T.xyz + l; }\n`;
 // The ground's shader, asked about the place of rest and lit at the place where the snow is now. The sides of a piece go through the same one call that lights the snow: a second one would double the time the driver needs to build this. What no slab can lie on (the edge of the field, water, a glacier, woods) is left out
-const swap = (s, L) => L.reduce((s, [a, b, end]) => { const i = s.indexOf(a), j = end ? s.indexOf(end, i) : i; if (i < 0 || j < 0) throw new Error('plates: the ground has changed: ' + (i < 0 ? a : end)); return end === null ? s.slice(0, i) + b : end ? s.slice(0, i) + b + s.slice(j) : s.split(a).join(b); }, s);
 const SKIN = () => swap(FRAG, [
-  ['varying vec3 vP; varying float vD, vPath;', F3 + 'varying vec3 vP, vW, vNs; varying float vD, vPath, vTk; varying vec4 vQ, vE;'],
+  ['varying vec3 vP; varying float vD, vPath;', '#define RK_DEEP 0.\n' + F3 + 'varying vec3 vP, vW, vNs; varying float vD, vPath, vTk; varying vec4 vQ, vE;'],
   ['float inMap(vec2 p, vec4 o){ vec2 a = abs(p - o.xy)/o.z; return ', 'float inMap(vec2 p, vec4 o){ vec2 a = abs(p - o.xy)/o.z; return vTk*'],
   ['void main(){ if (uWater', 'void main(){ bool side = vE.y > .5; ', 'vec3 P = vP, V = normalize'], ['V = normalize(uCam - P)', 'V = normalize(uCam - vW)'], ['bool play = inPlay(P.xz); Wide wl;', 'const bool play = true;'],
   ['if (edge < 26.){ wl = wideAt', '', 'gb = g; vec4 pn'], ['if (!play || edge < 60.){ float wild', '', 'float st = slope'], ['if (!play) rk = smoothstep', '', '// forest carpet'], ['float fo = play', 'const float fo = 0.; ', 'float ice = 0.'],
@@ -22,7 +21,7 @@ const SKIN = () => swap(FRAG, [
   float ao = sn.ao*`], ['sunVis(P, Nm)*turn(Nm)', 'sunVis(vW, Nm)*(side ? 1. : turn(Nm))'], ['snowAmb(P, Nm, N)', 'snowAmb(vW, A0, A1)'],
   ['c = snowShade(P, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, sP, vec3(', 'c; if (!side) gl = vec3(', 'vec2(dot(Hh, fA)'], ['dot(N, fB))/max(dot(N, fN), .2), 1.));', 'dot(N, fB))/max(dot(N, fN), .2), 1.); c = snowShade(vW, N, Gn, Nm, V, d, sv, amb, sn, tint, ice, sP, gl);'],
   ['bool sea = uWater.y', 'if (rk > .002) c = mix(c, rockLit(P, Nm, V, d, sv, amb, (1. - rk)*.28, gully), rk);\n  if (!side){ float e = vE.x + (ns(vP.xz*2.3) - .5)*.03 + (ns(vP.xz*.6) - .5)*.02, w = .016 + .0016*d; c *= mix(vec3(1.), vec3(.20, .24, .31), smoothstep(w*1.5 + .008, w*.4, e)*vE.w); } /* the crack: dark, a finger wide */\n  ', 'if (uWx.y > .01 && d < 520.){'], ['if (uWx.y > .01 && d < 520.){', 'if (uWx.y > .01 && d < 520. && !side){'],
-  ['if (away > 1400. && !play)', 'gl_FragColor = vec4(applyFog(c, vW), 1.); }', null],
+  ['if (away > 1400. && !play)', 'gl_FragColor = vec4(applyFog(c, vW), 1.);\n  #endif\n}', null],
 ]);
 
 export class PlateView {
@@ -35,7 +34,7 @@ export class PlateView {
     const m = this.mat = material({ side: THREE.DoubleSide, uniforms: { ...ground.mat.uniforms, uPlayN: { value: this.nWas.texture }, uSurf: { value: this.sWas.texture }, ...this.u }, vert: AT + 'uniform sampler2D uPath, uWindM;' + LAND_WIND + VERT + 'void main(){ vW = place(); vD = distance(vW, cameraPosition); vWood = vec4(0.); vPath = textureLod(uPath, vec2((aR.z - uAt.y + 1024.)/2048., (aR.x - uAt.x + 512.)/1024.), 0.).r; vWm = landWind(aR.xz); gl_Position = projectionMatrix*(viewMatrix*vec4(vW, 1.)); }', frag: SKIN() });
     const dep = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;\n' + VERT + 'void main(){ gl_Position = projectionMatrix*(viewMatrix*vec4(place(), 1.)); }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: this.u, side: THREE.DoubleSide }), tm = e.tm;
     const mot = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...tm.du, uKind: { value: 1 }, P_view: tm.uView, P_proj: tm.uProj, P_jit: tm.uJit, uDt: this.uDt = { value: 0 }, ...this.u }, vertexShader: 'precision highp float; uniform mat4 P_view, P_proj; uniform vec2 P_jit; uniform float uDt; varying vec4 vNow, vWas;\n' + VERT + 'void main(){ vec3 P = place(); vWas = P_proj*(P_view*vec4(P - vV*uDt, 1.)); gl_Position = projectionMatrix*(viewMatrix*vec4(P, 1.)); vNow = gl_Position; vNow.xy -= P_jit*vNow.w; }', fragmentShader: 'precision highp float; precision highp int;\n' + tm.frag });
-    this.mesh = new THREE.Mesh(g, m); this.mo = new THREE.Mesh(g, mot); for (const q of [this.mesh, this.mo]) { q.frustumCulled = false; q.visible = false; } this.mesh.renderOrder = -6; this.mesh.userData.still = true; e.scene.add(this.mesh); tm.scene.add(this.mo); e.caster(this.mesh, dep, 1);
+    this.mesh = new THREE.Mesh(g, m); this.mo = new THREE.Mesh(g, mot); for (const q of [this.mesh, this.mo]) { q.frustumCulled = false; q.visible = false; } this.mesh.renderOrder = -6; this.mesh.userData.still = this.mesh.userData.late = true; /* late: only an avalanche needs this shader, and it takes the driver longer than any but the ground. See later() in firstDraw.js */ e.scene.add(this.mesh); tm.scene.add(this.mo); e.caster(this.mesh, dep, 1);
   }
   // keeps how the ground looks round a slab, before it is taken away. A: the snow it was cut from
   keep(A) { const r = this.r, c = this.copy, x = A.x + this.g.T.ix, z = A.z + this.g.T.iz; for (const [t, to] of [[this.g.nPlay.texture, this.nWas], [this.g.tSurf, this.sWas]]) { c.uniforms.t.value = t; to.scissor.set(x, z, A.w, A.d); to.scissorTest = true; pass(r, c, to); to.scissorTest = false; to.scissor.set(0, 0, PW, PH); } }

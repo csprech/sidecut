@@ -1,7 +1,7 @@
 // Shared uniforms and GLSL. Every material in the game lights itself with the same model:
 // sun (cascades + ray-marched mountain shadow) + sky/bounce irradiance from the heightfield GI + prefiltered sky reflections + aerial perspective.
 import * as THREE from 'three';
-import { PCSS } from './shadow.js'; import { BLOCKS, DRAWN } from '../blocks.js';
+import { PCSS } from './shadow.js'; import { MATTERS, MATTER, MT } from './matterGlsl.js'; import { BLOCKS, DRAWN } from '../blocks.js';
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = () => new THREE.Vector4();
 
 export const MAX_LAMPS = 8, MAX_SPOTS = 16; // street lamps at a time (lamps.js picks them), and room for them after the work lights and the lamps of up to four drop-ins
@@ -21,7 +21,7 @@ export const G = {
   uSurf: { value: null }, uGI: { value: null }, uPath: { value: null }, uComb: { value: null }, // the middle of the main run, and which way the groomer drove everywhere (../comb.js)
   uPipes: { value: Array.from({ length: 8 }, V4) }, // up to four halfpipes, two each: where the middle of its top is (x, z) and which way it runs (cos, sin); half its width, its length, and how far the ground dives under it
   uShadow: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShN: { value: 3 }, uShTexel: { value: V4() }, uShRes: { value: 1 / 4096 }, uBlk: { value: null }, uShK: { value: V4() }, uShG: { value: V4() }, uJit: { value: 0 }, uIce: { value: 0 }, uUp: { value: V3() }, uLow: { value: V3() },
-  uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uNoise: { value: null }, uRock: { value: null }, uRockN: { value: null }, uTwig: { value: null },
+  uTrack: { value: null }, uTrackO: { value: V4() }, uFine: { value: null }, uFineO: { value: V4() }, uNoise: { value: null }, uTwig: { value: null }, uMx: { value: null }, uMtK: { value: V4() }, uMt: { value: MATTERS.map(() => new THREE.Vector4(1, 0, 6, .5)) }, uMtD: { value: null }, uMtS: { value: V4() }, uRockM: { value: new THREE.Vector3(MT.boulder, MT.crag, MT.cliff) }, // scanned materials: matterGlsl.js, matter.js
   uValleyY: { value: 0 }, uFog: { value: V4() }, uFogTint: { value: V3(1, 1, 1) }, uGlint: { value: 1 }, uTreeLine: { value: 9999 }, uForest: { value: .5 }, uCloud: { value: .3 }, uCloudO: { value: V3() }, uWx: { value: V4() }, uWindO: { value: V2() }, uSnowLoad: { value: .6 }, uRockTint: { value: V3(1, 1, 1) }, uRockA: { value: V3(.225, .208, .190) }, uRockB: { value: V3(.125, .120, .117) }, uRockP: { value: new THREE.Vector4(.32, .22, 1.7, .55) }, uRockS: { value: new THREE.Vector4(.45, .74, 0, 0) }, uRockW: { value: new THREE.Vector4(.8, .6, 2000, .35) },
 };
 // set a different uJit every frame (0-1) when something later in the frame averages frames; 0 keeps the grain still
@@ -256,14 +256,32 @@ vec3 snowLit(vec3 P, vec3 N, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float
 
 // bare rock: typed per place (uRockA/B: the stone, uRockP: beds, 1/metres from bed to bed, joints, cleavage, uRockS: streaks, roughness, lean of the beds, uRockW: wind, tree line, rime). It is broken into blocks (blocks.js), snow lies on their ledges, water runs and freezes in gullies, rime grows on edges that meet the wind
 export const ROCKS = /* glsl */`
-uniform sampler2D uRock, uRockN; uniform vec3 uRockTint, uRockA, uRockB; uniform vec4 uRockP, uRockS, uRockW;
+${MATTER}
+#ifndef RK_FINE
+#define RK_FINE 0. /* relief of the finest scan as well: only on the blocks you can stand before (crags.js). Each layer with relief takes the driver two seconds more in every shader that has rock */
+#endif
+#ifndef RK_DEEP
+#define RK_DEEP 1. /* relief of the blocks. 0. where a shader has rock but shows little of it */
+#endif
+uniform vec3 uRockTint, uRockA, uRockB, uRockM; uniform vec4 uRockP, uRockS, uRockW; // uRockM: which scans this stone is made of (stone.js): a hand's breadth of it, a few metres, a wall
 ${BLOCKS}${DRAWN}
 vec3 rkX, rkY; // how the spot moves from pixel to pixel. Given by hand, so that a side which does not count is not read at all
-void rockTri(vec3 P, vec3 w, float s, float k, inout vec3 g, inout float l){ if (k < .004) return; vec3 X = rkX*s, Y = rkY*s, n; float t = 0.; vec2 u;
-  if (w.x > 0.){ u = P.zy*s; n = textureGrad(uRockN, u, X.zy, Y.zy).rgb*2. - 1.; g += k*w.x*vec3(0., n.y, n.x); t += w.x*dot(textureGrad(uRock, u, X.zy, Y.zy).rgb, vec3(.33)); }
-  if (w.y > 0.){ u = P.xz*s + .37; n = textureGrad(uRockN, u, X.xz, Y.xz).rgb*2. - 1.; g += k*w.y*vec3(n.x, 0., n.y); t += w.y*dot(textureGrad(uRock, u, X.xz, Y.xz).rgb, vec3(.33)); }
-  if (w.z > 0.){ u = P.xy*s + .71; n = textureGrad(uRockN, u, X.xy, Y.xy).rgb*2. - 1.; g += k*w.z*vec3(n.x, n.y, 0.); t += w.z*dot(textureGrad(uRock, u, X.xy, Y.xy).rgb, vec3(.33)); }
-  l *= mix(1., pow(clamp(t*6.6, .3, 2.2), 1.5), min(k, 1.)); }
+vec3 rkC; float rkR, rkA, rkL; // what the scans say of the spot: colour round 1, roughness, how much of the sky it sees, and whether a bump keeps the sun from it
+// A scan laid on from one of three sides. s: repeats to a metre, soft: how much coarser it may be read where a finer one lies over it, deep: how deep its relief is walked through
+void rkSide(int i, int a, vec3 P, float s, float soft, float w, float deep, vec3 V, vec3 F, inout vec3 g, inout vec3 c, inout vec2 ra){
+  vec3 T = a == 0 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = a == 1 ? vec3(0., 0., 1.) : vec3(0., -1., 0.); vec2 u = vec2(dot(P, T), dot(P, B))*s, dx = vec2(dot(rkX, T), dot(rkX, B))*s*soft, dy = vec2(dot(rkY, T), dot(rkY, B))*s*soft; mtLong(u, dx, dy); int l = mtSize(i, dx, dy); Matter m;
+  #if MT_POM > 0 && !defined(MT_NEED)
+  if (deep > .02){ u = mtHex(u, 1.7); float h; u = mtDeep(i, u, vec3(dot(V, T), dot(V, B), max(dot(V, F), .08)), deep, l, h); rkL *= mtShade(i, u, vec3(dot(uSun, T), dot(uSun, B), dot(uSun, F)), deep, l, h); m = mtRead(i, u, dx, dy, l); } else
+  #endif
+  m = mtFree(i, u, 1.7, dx, dy, l); g += w*(T*m.n.x - B*m.n.y); c += w*m.c; ra += w*vec2(m.r, m.ao); }
+// Where frames are averaged one side is enough, picked by how much it counts
+void rkLay(float id, vec3 P, vec3 w, float s, float soft, float k, float deep, vec3 V, vec3 F, inout vec3 g, inout float l){ if (k < .01) return; int i = int(id + .5); s *= uMt[i].x; vec3 q = vec3(0.), c = vec3(0.); vec2 ra = vec2(0.);
+  #ifdef MT_CHANCE
+  float r = mtRand(); rkSide(i, r < w.x ? 0 : r < w.x + w.y ? 1 : 2, P, s, soft, 1., deep, V, F, q, c, ra);
+  #else
+  for (int a = 0; a < 3; a++) if (w[a] > 0.) rkSide(i, a, P, s, soft, w[a], 0., V, F, q, c, ra);
+  #endif
+  g += q*k; c = min(c, vec3(2.)); float y = dot(c, vec3(.30, .59, .11)); c = mix(vec3(1.), mix(vec3(y), c, .7)*pow(max(y, .04), -.28), k); /* some of the shade in the cracks is in the colour of a scan already, and it comes once more with what they see of the sky */ /* the place has its own colours: the scan may shade them, not repaint them */ rkC *= c; l *= dot(c, vec3(.30, .59, .11)); rkR = mix(rkR, ra.x, k*.5); rkA *= mix(1., ra.y, k); }
 // Angular domain warp rotation for visual fractures (NOT bkBare): turns horizontal brick courses on massive crystalline rock into jagged slabs & dihedrals while preserving sedimentary beds
 mat3 bkRot(float mass){ float a = .54*mass, b = -.34*mass, ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
   return mat3(ca, sa*cb, sa*sb, -sa, ca*cb, ca*sb, 0., -sb, cb); }
@@ -271,12 +289,13 @@ vec3 rkO = vec3(0.); // what rockLit found last, without the snow that lies on i
 vec4 rkB = vec4(0.); vec3 rkF = vec3(0.); float rkK = 1.; // set by the real blocks near the camera (crags.js): the spot on the smooth wall this one was raised from, and 1; the way the small triangle itself faces; how little it was pulled out of shape. On the side of a block the spot on the wall hardly moves while the rock goes on for metres: there nothing may be drawn by that spot
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, float gully){
   float jK = clamp(1.55/max(uRockP.z, .60), .70, 1.65);
-  vec3 wn = rkB.w > .5 ? normalize(mix(Nm, rkF, .55)) : Nm;
-  vec3 w = pow(abs(wn), vec3(4.)); w = max(w/(w.x + w.y + w.z) - .02, 0.); w /= w.x + w.y + w.z; rkX = dFdx(P); rkY = dFdy(P); vec3 g = vec3(0.); float l = 1.;
-  #ifdef MIP
-  rkX *= exp2(MIP); rkY *= exp2(MIP);
-  #endif
-  rockTri(P, w, 2.2*jK, .62*smoothstep(24., 3., d), g, l); rockTri(P, w, .55*jK, .64*smoothstep(115., 12., d), g, l); rockTri(P, w, .13, .76*smoothstep(1400., 220., d), g, l); rockTri(P, w, .024, .65*smoothstep(7500., 1100., d), g, l); rockTri(P, w, .0035, .78*smoothstep(180., 950., d), g, l);
+  rkX = dFdx(P); rkY = dFdy(P); vec3 wn = cross(rkX, rkY); float wl = length(wn); wn = wl > 1e-12 ? normalize(Nm + 2.2*wn*(dot(wn, Nm) < 0. ? -1. : 1.)/wl) : Nm; // the side a scan is laid on from goes by how the triangle really lies. By the smooth normal alone it was drawn out where the two differ
+  vec3 w = pow(abs(wn), vec3(9.)); w = max(w/(w.x + w.y + w.z) - .06, 0.); w /= w.x + w.y + w.z; vec3 g = vec3(0.); float l = 1.;
+  rkC = vec3(1.); rkR = .75; rkA = rkL = 1.; { float deep = smoothstep(1., .35, d*uMtK.z); // five sizes of stone, each a scan of stone that size: what you could hold, a block, a wall, a face, a mountainside
+    rkLay(uRockM.x, P, w, 1., 1., .85*smoothstep(95., 22., d), RK_FINE*deep, V, wn, g, l); rkLay(uRockM.y, P, w, 1., mix(1.6, 1., smoothstep(20., 90., d)), .9*smoothstep(320., 90., d), RK_DEEP*deep, V, wn, g, l); rkLay(uRockM.z, P, w, 1., mix(2.4, 1., smoothstep(60., 400., d)), .85*smoothstep(1900., 420., d)*smoothstep(3., 26., d), 0., V, wn, g, l); rkLay(uRockM.z, P.yzx, w.yzx, .23, mix(2.4, 1., smoothstep(300., 1500., d)), .75*smoothstep(7500., 1500., d)*smoothstep(90., 320., d), 0., V, wn, g, l); rkLay(uRockM.z, P, w, .062, 1.6, .7*smoothstep(900., 2600., d), 0., V, wn, g, l); } // never more than three of them at once, mostly two
+  #ifdef MT_NEED
+  return vec3(0.);
+  #else
   // Sample multi-channel noise in unstretched world P so steep extruded crag sides never smear; blend B smoothly for bkAt alignment
   float bBlend = rkB.w > .5 ? smoothstep(.18, .65, rkK) : 0.;
   vec3 B = rkB.w > .5 ? mix(P, rkB.xyz, bBlend) : P;
@@ -312,7 +331,7 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, 
   float cleaveK = (.20 + .34*uRockP.w)*fFade;
   vec3 cleaveG = (vec3(ja.x, .38, ja.y)*(smoothstep(-.14, .14, r1)*2. - 1.) + vec3(jb.x, -.42, jb.y)*(smoothstep(-.16, .16, r2)*2. - 1.)*.65*fMid)*cleaveK;
   vec3 bg = (vec3(ja.x, .18, ja.y)*c.g.x + vec3(uRockS.z, 1., uRockS.w)*c.g.y + vec3(jb.x, -.12, jb.y)*c.g.z)*mix(.35, 1., st) + cleaveG;
-  float cav = sat(.38 + l*.54)*c.cav*(1. - fis*.58)*(1. - .30*gully);
+  float cav = sat(.68 + l*.24)*c.cav*(1. - fis*.58)*(1. - .30*gully);
   // where snow could gather: a noise without its fine octaves, so that patches are metres wide and their outline runs smoothly
   float lay = textureLod(uNoise, P.xz*.031 + P.y*.017, max(4.4, log2(px*33.))).r, led = c.led*st*smoothstep(.40, .50, lay + (n3 - .5)*.10 + c.tone*.12)*(1. - mass*.25);
   float bTone = clamp(.5 + c.tone*.44 + (bed.x*.58 + bed.y*.38)*uRockP.x + bed.y*.22*uRockP.w + (fn1.a - .5)*.22*mass, 0., 1.);
@@ -336,14 +355,14 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, 
   // Geological mineral & weathering color variation: cool weathered stone vs warm iron-oxide ochre/rust streaks along fractures & bands
   float mineral = smoothstep(.28, .74, n2*.48 + n*.32 + bTone*.20);
   float rust = smoothstep(.50, .74, N1.b*.50 + fn1.g*.50)*smoothstep(.15, .75, (1. - c.cav*.55) + fis*.45)*(1. - gIce), sunny = sat(dot(Nm, uSun)*1.5);
-  vec3 alb = mix(uRockB, uRockA, sat(l*.40 + (bTone - .5)*1.05 + (n2 - .5)*.40 - .03))*mix(vec3(.86, .93, 1.05), vec3(1.10, 1.0, .88), mineral)*uRockTint;
+  vec3 alb = mix(uRockB, uRockA, sat(mix(1., l, .3)*.40 + (bTone - .5)*1.05 + (n2 - .5)*.40 - .03))*rkC*mix(vec3(.86, .93, 1.05), vec3(1.10, 1.0, .88), mineral)*uRockTint;
   alb = mix(alb, alb*vec3(1.50, .93, .58), rust*mix(.46, .26, uRockP.w)*(.40 + .60*sunny)); // iron comes out red-brown where the sun bakes it, and hardly where it is always damp
   alb *= mix(.58, 1.06, smoothstep(.16, .66, cav));
   alb *= 1. + .55*c.edge*smoothstep(520., 60., d); // corners are knocked and scoured: fresh stone, paler than the crust beside it
   float warm = smoothstep(uRockW.z + 280., uRockW.z - 120., P.y)*sat(dot(Nm, uSun))*smoothstep(.58, .78, n3*.6 + n*.4)*(1. - streak); // a little lichen on dry sunny rock, not high up
   alb = mix(alb, alb*vec3(1.08, 1.06, .78), warm*.28);
   // Grazing crystalline mica / frost micro-roughness on dry stone, distinct wet stone vs glossy verglas ice
-  float rough = clamp(uRockS.y - uRockP.w*.10*sat(l - .55) - (fn2.a - .5)*.08, .38, .92); vec3 f0 = vec3(.036 + .009*uRockP.w);
+  float rough = clamp(uRockS.y + (rkR - .75)*.7 - uRockP.w*.10*sat(l - .55) - (fn2.a - .5)*.08, .34, .95); vec3 f0 = vec3(.036 + .009*uRockP.w);
   if (streak > .01 || gIce > .01){
     alb *= mix(1., .48, streak); alb = mix(alb, vec3(.22, .29, .33), gIce*.55);
     rough = mix(rough, .28, streak*.85); rough = mix(rough, .085, gIce);
@@ -359,14 +378,17 @@ vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover, 
   // right beside it the stone is wet from the melt and lies in the shade of that edge: a thin dark line, without which snow looks painted on
   float damp = max(smoothstep(-.17, .0, snRaw), smoothstep(.04, .26, cover))*(1. - sn)*st; alb *= 1. - .36*damp; rough = mix(rough, .40, .6*damp);
   float rimAO = (1. - .20*smoothstep(0., .32, sn)*smoothstep(1., .38, sn))*(1. - .30*damp);
-  vec3 o = lit(P, N, V, alb, rough, f0, cav*rimAO, sv*mix(.26, 1., cav), amb, .015);
+  cav *= mix(1., rkA, .6); float ms = mix(1., mtMicro(rkA, dot(N, uSun)), .8*smoothstep(160., 30., d))*rkL; // the sun does not get into a crack it stands low over
+  vec3 o = lit(P, N, V, alb, rough, f0, cav*rimAO, sv*mix(.26, 1., cav)*ms, amb, .015);
   float mica = pow(1. - max(dot(N, V), .02), 4.)*(.04 + .05*uRockP.w)*(1. - gIce)*smoothstep(180., 18., d);
   o += (amb*.75 + uSunCol*gRed*sv*sat(dot(N, uSun))*.06)*mica*cav;
   rkO = o;
   vec3 X = dFdx(P), Y = dFdy(P); vec2 dS = vec2(dFdx(snRaw), dFdy(snRaw));
   if (sn > .003){ vec3 Nn = mix(N, normalize(Ns + vec3(0., .58*led, 0.)), .78), a1 = cross(Y, Nm), a2 = cross(Nm, X); float det = dot(X, a1); vec3 gr = (dS.x*a1 + dS.y*a2)*sign(det)/max(abs(det), 1e-9); // the patch rounds off toward its edge, so the side to the sun lights up and the other falls into shade
     gr *= .30/max(length(gr), .45); Nn = normalize(Nn - gr*1.7*smoothstep(.34, .02, snRaw)*smoothstep(260., 60., d));
-    o = mix(o, snowLit(P, Nn, Nm, V, d, sv, amb, mix(1., .88, rime)*mix(1., c.cav, .38)*rimAO, .68, mix(vec3(1.), vec3(.95, .98, 1.01), rime*.55)), sn); } return o; }
+    o = mix(o, snowLit(P, Nn, Nm, V, d, sv, amb, mix(1., .88, rime)*mix(1., c.cav, .38)*rimAO, .68, mix(vec3(1.), vec3(.95, .98, 1.01), rime*.55)), sn); } return o;
+  #endif
+}
 vec3 rockLit(vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb, float cover){ return rockLit(P, Nm, V, d, sv, amb, cover, 0.); }
 `;
 
@@ -398,9 +420,15 @@ const SPIN = { value: new THREE.Vector2() }; export const spin = (f, k = 1) => {
   #endif
   }\n`;
 export function material({ vert, frag, uniforms = {}, defines = {}, light = true, tree = false, ...o }) {
+  const scan = /\buMx\b/.test(frag), plain = frag; if (scan) uniforms = { ...uniforms, ...use('uMx', 'uMtK', 'uMt', 'uMtD', 'uMtS') };
   if (o.alphaToCoverage) { if (!/\bcover\(/.test(frag)) frag = frag.replace(/void main\(\)\s*\{/, 'void inner(){') + '\nvoid main(){ inner(); gl_FragColor.a = min(cover(gl_FragColor.a), 1.); if (gl_FragColor.a < .1) discard; }'; frag = THIN + frag; uniforms = { ...uniforms, uSpin: SPIN }; }
-  const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: FRAG_HEAD + (light ? FINE + COMMON + LIGHT + SNOW : '') + frag, uniforms: { uAt: G.uAt, ...(light ? lightUniforms() : {}), ...uniforms }, defines: { ...defines, ...DEF }, ...o });
-  m.userData.own = defines; if (tree) { m.userData.veil = true; veil(m); } all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m;
+  const head = FRAG_HEAD + (light ? FINE + COMMON + LIGHT + SNOW : ''), u = { uAt: G.uAt, ...(light ? lightUniforms() : {}), ...uniforms }, m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: head + frag, uniforms: u, defines: { ...defines, ...DEF }, ...o });
+  m.userData.own = defines; if (tree) { m.userData.veil = true; veil(m); } all.add(m); m.addEventListener('dispose', () => all.delete(m)); if (scan) m.userData.need = asking(m, vert, head, plain, u, defines, o.side, tree); return m;
+}
+// The same surface built a second time, to say which page of which scan it looks at (matter.js). Its light is never worked out, and what stands behind something in the finished picture says nothing
+function asking(of, vert, head, frag, uniforms, own, side = THREE.FrontSide, tree) {
+  const d = { ...own, MT_NEED: 1 }, m = new THREE.ShaderMaterial({ vertexShader: vert, side, uniforms, defines: { ...d, ...DEF }, fragmentShader: head + (tree ? THIN : '') + frag.replace(/void main\(\)\s*\{/, 'void seen(){') + `\nuniform highp sampler2D uMtD; uniform vec4 uMtS; void main(){ float z = gl_FragCoord.z, a = 1. - z, b = 1. - textureLod(uMtD, (gl_FragCoord.xy + uMtS.zw)*uMtS.xy, 0.).r; if (a < b*.97 - 1.5*fwidth(z)) discard; seen(); gl_FragColor = mtAsk; }` });
+  m.userData.own = d; all.add(m); of.addEventListener('dispose', () => { all.delete(m); m.dispose(); }); return m;
 }
 // fullscreen pass helper
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G, use, material, pass, COMMON } from './shaders.js';
 import { drawBoughs, TILES, ROWS as BROWS } from './boughs.js';
-import { COLS, LINES, MAXV, LEAF, THRU, BAND, LIGHT_V } from './treeLight.js';
+import { COLS, LINES, MAXV, LEAF, THRU, BAND, LIGHT_V } from './treeLight.js'; import { MATTER, MT } from './matterGlsl.js';
 import { FarWoods } from './farWoods.js';
 import { shapeOf, WOODS, ROWS, PATCHES, POINT } from './treeShapes.js';
 import { all, clamp, noise } from '../util.js';
@@ -19,16 +19,22 @@ const NEAR_V = shadow => `attribute vec4 iA, iB; uniform sampler2D uNoise; unifo
   if (hi - lo < ${shadow ? '.5' : '.004'}){ gl_Position = vec4(0., 0., 2., 1.); vN = vec3(0.); vT = vec4(0.); ${shadow ? '' : 'vP = vS = vec3(0.); vF = vec2(0.);'} return; }
   float co = cos(iB.x), s = sin(iB.x), wd = .82 + .36*fract(iB.z*7.31); mat2 R = mat2(co, s, -s, co); vec3 p = a.xyz; p.xz = R*p.xz*wd; ${DROOP} p.xz += sway(iA.xyz, max(p.y, 0.), c.z, c.w, iA.w); vec3 w = iA.xyz + p*iA.w; vN = vec3(R*b.xz, b.y).xzy; vT = vec4(c.xy, b.w, a.w);
   ${shadow ? '' : 'vP = w; vS = vec3(iB.z, max(0., 1. - max(p.y, 0.)*1.25)*iB.w, a.y); vF = vec2(lo, hi);'} gl_Position = projectionMatrix*(viewMatrix*vec4(w, 1.)); }`;
-const NEAR_F = /* glsl */`uniform vec2 uWind; uniform float uMs; varying vec3 vP, vN, vS; varying vec4 vT; varying vec2 vF; ${LEAF}
+// the bark of the nearest trees is a scan, once round the stem
+const SCAN = `
+    vec3 p1 = dFdx(vP), p2 = dFdy(vP), X = cross(p2, N)*dFdx(vT.x) + cross(N, p1)*dFdy(vT.x); if (dot(X, X) > 1e-16){ X = normalize(X); vec2 dx = vec2(dFdx(vT.x), -p1.y*.77), dy = vec2(dFdy(vT.x), -p2.y*.77); if (mtLod(dx, dy) < 11.){ Matter m = mtRead(${MT.bark}, vec2(vT.x + vS.x, -vP.y*.77), dx, dy, mtSize(${MT.bark}, dx, dy)); float k = (1. - sn)*(vT.z > 9.5 && vT.z < 10.5 ? .35 : 1.); alb *= mix(vec3(1.), m.c, k); N = Ng = normalize(N + (X*m.n.x + vec3(0., 1., 0.)*m.n.y)*k*1.1); ao *= mix(1., m.ao, k); } }`;
+const NEAR_F = near => /* glsl */`uniform vec2 uWind; uniform float uMs; varying vec3 vP, vN, vS; varying vec4 vT; varying vec2 vF; ${LEAF}${near ? MATTER : ''}
   void main(){ float g = ign(gl_FragCoord.xy); if (g < vF.x || g >= vF.y) discard; vec3 V = normalize(uCam - vP), N = normalize(vN); float ao = vT.w*(1. - vS.y*.55), al = 1., sn; vec3 alb, Ng = N;
-  if (vT.z > 7.5){ if (dot(N, V) < 0.) N = -N; Ng = N; alb = bark(vT.xy, vT.z, N, vec3(-normalize(uWind + 1e-4), 0.).xzy*min(1., vT.w*1.2), vS.x, sn); } // little snow is blown on to the stem inside the crown
+  if (vT.z > 7.5){ if (dot(N, V) < 0.) N = -N; Ng = N; alb = bark(vT.xy, vT.z, N, vec3(-normalize(uWind + 1e-4), 0.).xzy*min(1., vT.w*1.2), vS.x, sn); /* little snow is blown on to the stem inside the crown */${near ? SCAN : ''} }
   else { vec2 sl; bool top = gl_FrontFacing; float px = max(fwidth(vT.x), fwidth(vT.y))*512.; vec4 l = leaf(vT.xy, vT.z, vT.w, vS.x, top, sat(N.y*1.5), 1. - abs(dot(N, V)), px, sl, sn); float lv = clamp(log2(px + 1e-3), 0., 3.); if (thin(vT.z)) al = sat(l.a*(1.2 + .3*lv)); else { al = l.a*(1. + .25*lv); al = sat((al - .45)/max(fwidth(al), .12) + .5); } if (al < (uMs > .5 ? .12 : .5)) discard; alb = own(l.rgb, vS.x);
     #if LOD < 1
     vec3 p1 = dFdx(vP), p2 = dFdy(vP); vec2 u1 = dFdx(vT.xy), u2 = dFdy(vT.xy); vec3 a2 = cross(p2, N), a1 = cross(N, p1), T = a2*u1.x + a1*u2.x, B = a2*u1.y + a1*u2.y; float q = max(dot(T, T), dot(B, B)); if (q > 1e-14) N = normalize(N + (T*sl.x + B*sl.y)/sqrt(q)*1.7);
     #endif
     if (!top){ N.y *= abs(vT.z - 3.) < .5 ? .2 : -.3; N = normalize(N); ao *= .80; } else ao = mix(ao, 1., sn*.60); } // snow on a branch lies in the open: it sees more sky than the needles under it
+  #ifndef MT_NEED
   // a crown is no solid thing: the further off it is seen, the more of the shade its own twigs throw is left to the light that was worked out for each branch, as on the cards
-  float sv = sunVis(vT.z > 7.5 ? vP : vP + uSun*(mix(.10, 1.0, smoothstep(8., 60., length(uCam - vP)))*(.4 + .6*vT.w)), Ng), leak = vT.z > 7.5 ? 0. : inW(vP.xz) > 0. ? ao*gF.g*gCl : sv; vec3 am = ambient(vP, N, sv); vec3 c = leafLit(N, V, alb*ao, ao, sv, am, leak); gl_FragColor = vec4(applyFog(c, vP), al); }`;
+  float sv = sunVis(vT.z > 7.5 ? vP : vP + uSun*(mix(.10, 1.0, smoothstep(8., 60., length(uCam - vP)))*(.4 + .6*vT.w)), Ng), leak = vT.z > 7.5 ? 0. : inW(vP.xz) > 0. ? ao*gF.g*gCl : sv; vec3 am = ambient(vP, N, sv); vec3 c = leafLit(N, V, alb*ao, ao, sv, am, leak); gl_FragColor = vec4(applyFog(c, vP), al);
+  #endif
+}`;
 const NEAR_D = `varying vec4 vT; varying vec3 vN; uniform sampler2D tB; uniform float uSnowLoad; void main(){ if (vT.z < 7.5){ float k = floor(vT.z + .5); vec4 b = texture2D(tB, (vec2(mod(k, ${TILES}.), floor(k/${TILES}. + .01)) + clamp(vT.xy, .006, .994))/vec2(${TILES}., ${BROWS}.)); if (max(b.a, step(.64 - .66*uSnowLoad, b.b)) < (vT.z > 6.5 || abs(vT.z - 4.5) < .8 ? .18 : .42)) discard; } gl_FragColor = vec4(1.); }`;
 
 // pictures of the trees: all kinds and sides in a single draw
@@ -52,18 +58,19 @@ const FAR_F = /* glsl */`uniform sampler2D tA, tN; uniform float uMs; varying ve
 
 export class Forest {
   constructor(engine) {
-    this.e = engine; this.scale = 1; this.last = new THREE.Vector3(1e9, 0, 0); this.max = [600, 3200]; this.band = { value: new THREE.Vector4() }; this.eye = { value: new THREE.Vector3() }; this.uVar = { value: Array.from({ length: MAXV }, () => new THREE.Vector4(.2, .5, 1, 0)) }; this.uMs = { value: 1 };
+    this.e = engine; engine.early.push(() => { if (this.back) this.look(engine.cam); }); this.scale = 1; this.last = new THREE.Vector3(1e9, 0, 0); this.max = [600, 3200]; this.band = { value: new THREE.Vector4() }; this.eye = { value: new THREE.Vector3() }; this.uVar = { value: Array.from({ length: MAXV }, () => new THREE.Vector4(.2, .5, 1, 0)) }; this.uMs = { value: 1 };
     this.boughs = drawBoughs(engine.r, 512); const [tB, tS] = this.boughs.textures, own = { uBand: this.band, uEye2: this.eye, uMs: this.uMs, ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uNoise', 'uSnowLoad', 'uTime') }; this.lods = []; this.sets = []; this.tiles = [];
     for (const lod of [0, 1]) {
       const g = new THREE.InstancedBufferGeometry(), nP = PATCHES[lod], per = ROWS[lod] * 3, n = nP * per, X = []; g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)); for (let q = 0; q < nP; q++) for (let j = 0; j < ROWS[lod] - 1; j++) for (let i = 0; i < 2; i++) { const a = q * per + j * 3 + i; X.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } g.setIndex(X); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
       const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max[lod] * 8), 8); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = 0;
-      const u = { ...own, tV: { value: null }, uNV: { value: n }, tB: { value: tB }, tS: { value: tS } }, mat = material({ vert: NEAR_V(false), frag: NEAR_F, uniforms: u, defines: { LOD: lod }, side: THREE.DoubleSide, alphaToCoverage: true, tree: true }), dep = new THREE.ShaderMaterial({ vertexShader: NEAR_V(true), fragmentShader: NEAR_D, uniforms: u, defines: { LOD: lod }, side: THREE.DoubleSide });
-      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -8 + lod; engine.scene.add(m); engine.caster(m, dep, lod ? 2 : 1); this.lods.push({ g, buf, u, n, m, tex: null }); this.sets.push({ n: 0, m, geo: g });
+      const u = { ...own, tV: { value: null }, uNV: { value: n }, tB: { value: tB }, tS: { value: tS } }, mat = material({ vert: NEAR_V(false), frag: NEAR_F(!lod), uniforms: u, defines: { LOD: lod }, side: THREE.DoubleSide, alphaToCoverage: true, tree: true }), dep = new THREE.ShaderMaterial({ vertexShader: NEAR_V(true), fragmentShader: NEAR_D, uniforms: u, defines: { LOD: lod }, side: THREE.DoubleSide });
+      const v = new THREE.InstancedBufferGeometry(), seen = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max[lod] * 8), 8); seen.setUsage(THREE.DynamicDrawUsage); v.setAttribute('position', g.attributes.position); v.setIndex(g.index); v.boundingSphere = g.boundingSphere; v.setAttribute('iA', new THREE.InterleavedBufferAttribute(seen, 4, 0)); v.setAttribute('iB', new THREE.InterleavedBufferAttribute(seen, 4, 4)); v.instanceCount = 0;
+      const m = new THREE.Mesh(v, mat), all = { geometry: g, matrixWorld: m.matrixWorld, visible: false }; m.frustumCulled = false; m.renderOrder = -8 + lod; engine.scene.add(m); engine.caster(all, dep, lod ? 2 : 1); this.lods.push({ g, v, buf, seen, all, near: [], u, n, m, tex: null }); this.sets.push({ n: 0, m, geo: v }); // of the trees all round only those are drawn that can be seen. The shadows need the others too
     }
     const px = this.px = 128; const mk = (o = {}) => new THREE.WebGLRenderTarget(px * COLS, px * 2 * LINES, { count: 2, type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o }); this.mk = mk; this.atlas = mk();
     this.farU = { ...own, uVar: this.uVar, tA: { value: this.atlas.textures[0] }, tN: { value: this.atlas.textures[1] } }; this.farMat = material({ vert: FAR_V(false), frag: FAR_F, uniforms: this.farU, defines: { TILEPX: (px * 2 * LINES).toFixed(1) }, side: THREE.DoubleSide, alphaToCoverage: true, tree: true });
     this.farDep = new THREE.ShaderMaterial({ vertexShader: FAR_V(true), fragmentShader: `uniform sampler2D tA; varying vec4 vQ, vK; void main(){ if (texture2D(tA, (vQ.zw + vec2(vK.z > .5 ? vK.y : vK.x, 0.) + vQ.xy)/vec2(${COLS}., ${LINES}.)).a < mix(.42, .28, vK.w)) discard; gl_FragColor = vec4(1.); }`, uniforms: { ...this.farU, uSun: G.uSun }, side: THREE.DoubleSide });
-    for (const [s, m] of [[engine.scene, this.farMat], [engine.shadowScene, this.farDep]]) { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.visible = false; q.userData.still = true; s.add(q); } // never drawn: it lets ahead.js know about these two before any forest is loaded
+    for (const [s, m] of [[engine.scene, this.farMat], [engine.shadowScene, this.farDep]]) { const q = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)), m); q.visible = false; q.userData.still = true; s.add(q); } // never drawn: it lets ahead.js know about these two before any forest is loaded
     this.back = new FarWoods(this); this.mix = null; this.wood('other'); this.sets.push({ get n() { return this.f.shown; }, f: this, m: { visible: true } });
   }
   // the kinds of tree of this place, packed into one texture per level of detail
@@ -100,10 +107,15 @@ export class Forest {
   put(a, i, t) { a[i] = t.x; a[i + 1] = t.y; a[i + 2] = t.z; a[i + 3] = t.s; a[i + 4] = t.r % 6.2831853; a[i + 5] = t.v; a[i + 6] = (t.r * 7.3) % 1; a[i + 7] = t.c; }
   get shown() { return this.tiles.reduce((s, t) => s + t.n, 0); }
   update(cam) { // choose the trees near the camera again when it has moved far enough
-    { const view = viewOf(cam); runs(this.tiles, view); this.back.update(view); }
     if (this.seen !== this.e.q) { this.seen = this.e.q; this.warm = 3; } if (this.warm > 0 !== this.warming) { this.warming = this.warm > 0; for (const q of this.tiles) q.c.m.frustumCulled = !this.warming; } if (this.warm > 0) this.last.set(1e9, 0, 0); /* a new quality level: every kind is drawn once now, or the first tree that comes near stops the picture while its shader is built */
     const c = cam.position; this.eye.value.copy(c); this.uMs.value = ((this.e.q?.msaa ?? 4) > 0 || this.e.q?.up) ? 1 : 0; const d0 = 26 * this.scale, d1 = 75 * this.scale; this.band.value.set(d0 * .72, d0, d1 * .80, d1); if (!this.cells || (this.last.distanceTo(c) < 2.5 && this.sc === this.scale)) return; this.last.copy(c); this.sc = this.scale;
     const near = [[], []], r1 = d1 + 3; for (let i = Math.floor((c.x - r1) / 32); i <= Math.floor((c.x + r1) / 32); i++) for (let j = Math.floor((c.z - r1) / 32); j <= Math.floor((c.z + r1) / 32); j++) { const q = this.cells.get((i + 512) * 1024 + j + 512); if (q) for (const t of q.t) { const e = Math.hypot(t.x - c.x, t.y + t.s * .4 - c.y, t.z - c.z); if (e < d0 + 3) near[0].push([e, t]); if (e < r1 && e > d0 * .72 - 3) near[1].push([e, t]); } }
-    this.lods.forEach((L, k) => { const l = near[k].sort((a, b) => a[0] - b[0]), n = Math.min(l.length, this.max[k]), a = L.buf.array; for (let i = 0; i < n; i++) this.put(a, i * 8, l[i][1]); L.g.instanceCount = this.sets[k].n = n; L.m.visible = n > 0; L.buf.clearUpdateRanges(); L.buf.addUpdateRange(0, n * 8); L.buf.needsUpdate = true; if (this.warm > 0 && !n) { L.m.visible = true; L.g.instanceCount = 1; } }); if (this.warm > 0 && !--this.warm) this.last.set(1e9, 0, 0);
+    this.lods.forEach((L, k) => { const l = near[k].sort((a, b) => a[0] - b[0]), n = Math.min(l.length, this.max[k]), a = L.buf.array; L.near.length = n; for (let i = 0; i < n; i++) this.put(a, i * 8, L.near[i] = l[i][1]); L.g.instanceCount = n; L.all.visible = n > 0; L.buf.clearUpdateRanges(); L.buf.addUpdateRange(0, n * 8); L.buf.needsUpdate = true; if (this.warm > 0 && !n) { L.all.visible = true; L.g.instanceCount = 1; } }); if (this.warm > 0 && !--this.warm) this.last.set(1e9, 0, 0);
+  }
+  // just before the picture is drawn, with the eye where it really is by then: what stands in it, and of the near trees only those that are not behind something
+  look(cam) {
+    const view = viewOf(cam), P = view.planes, H = this.e.hidden, c = cam.position; runs(this.tiles, view); this.back.update(view); this.lods.forEach((L, k) => { const a = L.seen.array, O = L.near; let n = 0, other = L.v.instanceCount === 0;
+      for (let i = 0; i < O.length; i++) { const t = O[i], y = t.y + t.s * .5, r = t.s * .68 + .5; let on = true; for (let p = 0; p < 5; p++) { const q = P[p], m = q.normal; if (m.x * t.x + m.y * y + m.z * t.z + q.constant < -r) { on = false; break; } } if (!on) continue; const w = t.s * .36; if (Math.abs(t.x - c.x) + Math.abs(t.z - c.z) > 14 && H.behind(t, t.x - w, t.y, t.z - w, t.x + w, t.y + t.s, t.z + w)) continue; const o = n++ * 8; if (a[o] !== t.x || a[o + 2] !== t.z || a[o + 3] !== t.s) { this.put(a, o, t); other = true; } }
+      L.v.instanceCount = this.sets[k].n = n; L.m.visible = n > 0; if (other && n) { L.seen.clearUpdateRanges(); L.seen.addUpdateRange(0, n * 8); L.seen.needsUpdate = true; } if (this.warm > 0 && !n) { L.m.visible = true; L.v.instanceCount = 1; } });
   }
 }

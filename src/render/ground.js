@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G, use, material, fsq, pass, rt, ROCKS } from './shaders.js'; import { Wide, uWide, GROUND_H, WIDE_F, EDGE } from './wide.js'; import { FLUTES } from './flutes.js';
 import { SnowMaps, Marks, TRACKS, SNOWMAP, SNOWLOOK, snowMaps, early } from './snow.js'; import { Field } from './gi.js';
-import { WOODS_V, WOODS_F, uWoods } from './farWoods.js'; import { SHORE } from './water.js'; import { GLACIER } from './icefield.js';
+import { WOODS_V, WOODS_F, uWoods } from './farWoods.js'; import { SHORE } from './water.js'; import { GLACIER, ICE } from './icefield.js'; import { BLOCKS } from '../blocks.js';
 import { PW, PH, MN, FN } from '../terrain.js'; import { W as COMB_W } from '../comb.js';
 import { clamp, smooth } from '../util.js'; import { Quads } from './quads.js'; import { SNAKES, LAND_WIND } from './skim.js';
 
@@ -64,6 +64,9 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
   if (!play || edge < 60.){ float wild = play ? smoothstep(60., 10., edge) : 1.; vec2 dg = vec2(ns(P.xz*.0072) - ns(P.xz*.0072 + vec2(.004, 0.)), ns(P.xz*.0072 + .5) - ns(P.xz*.0072 + vec2(.5, .504)))*3.2; N = normalize(Nm + vec3(dg.x, 0., dg.y)*wild*(.25 + slope*.6)); }
   float st = slope + (n1 - .5)*.5 + (n2 - .5)*.45 + (n3 - .5)*.2; float eSp = mix(.032, .072, far), bm = bare; if (bare > -.5 && bare + pb.b > .01){ float ex = length(pX), ey = length(pY); bm = bkBare(bare, pb.b, bkAt(P, ns(P.xz*.031 + P.y*.017), ns(P.xz*.083 - P.y*.047 + .19)), n2, ns(P.xz*.083 - P.y*.047 + .19), .4*(max(ex, ey) + sqrt(ex*ey))); } rk = smoothstep(play ? .98 : .72, play ? 1.18 : .90, st - (play ? .5*smoothstep(75., 22., abs(P.x - vPath)) : 0.))*(1. - sf.r); if (bare > -.5) rk = mix(rk, smoothstep(.50 - eSp, .50 + eSp, bm)*(1. - sf.r), smoothstep(6., 40., edge)); if (!play) rk = smoothstep(.45, .56, wl.rock + (n2 - .5)*.28 + (n3 - .5)*.22);
   // forest carpet beyond the instanced trees
+  #ifdef MT_NEED
+  if (rk > .02) rockLit(P, Nm, V, d, 1., vec3(0.), 0., 0.);
+  #else
   float fo = play ? 0. : sat(wl.wood*1.1 + (n1*.25 + n2*.40 + n3*.35 - .5)*2.6*wl.wood*(1.15 - wl.wood))*(1. - rk*.8);
   float ice = 0., gully = 0., lap = 0.; Snow sn; sn.s = sn.g = vec2(0.); sn.ao = sn.fluff = sn.dim = sn.glaze = 1.; sn.pack = sn.dep = sn.hard = 0.; sn.grain = .5; sn.sh = vec3(1.);
   float fresh = uWx.x, groom = sf.r*smoothstep(.95, .6, slope), wild = 1. - sf.r;
@@ -104,11 +107,25 @@ ${SHORE}${GLACIER}void main(){ if (uWater.w > .5 && vP.y < uWater.x - 3.){ gl_Fr
       m = mix(m, k*.8, wide); sh = mix(sh, k*.8, wide); c = mix(c*(1. - mix(.14, .36, off)*sh*tau*sv*smoothstep(0., .2, sl)), uSunCol*sv*(.085 + .24*sl + .62*pow(mu, 5.)) + amb*1.05, .92*(1. - exp(-m*tau/max(dot(V, Nm), .07)))); } }
   if (away > 1400. && !play) c = mix(c, wideLit(wl, P, V, d, vWood.rgb), smoothstep(1400., 1900., away));
   c = applyFog(c, P); if (uBrushOn > .5){ float bd = length(P.xz - uBrush.xy)/uBrush.z; float ring = smoothstep(.035, .0, abs(bd - 1.)) + smoothstep(1., 0., bd)*.12; c = mix(c, vec3(9., 2.4, .3), ring*.75); }
-  gl_FragColor = vec4(c, 1.); }`;
+  gl_FragColor = vec4(c, 1.);
+  #endif
+}`;
+
+// The same text with some parts replaced: [from here, this instead, up to there]. Without an end only the words themselves, with null all the rest
+export const swap = (s, L) => L.reduce((s, [a, b, end]) => { const i = s.indexOf(a), j = end ? s.indexOf(end, i) : i; if (i < 0 || j < 0) throw new Error('the ground has changed: ' + (i < 0 ? a : end)); return end === null ? s.slice(0, i) + b : end ? s.slice(0, i) + b + s.slice(j) : s.split(a).join(b); }, s);
+// Most of what is in view is snow and nothing else. The squares of which that is certain (quads.js) are drawn with this: the same picture to the last dot, without everything a card has to keep ready for rock, water, glaciers, woods and the edge of the field.
+// Among rocks no square is certain, but most of its dots still are. So these squares are drawn twice: first with `holes`, the same short shader, which leaves out every dot where something else may show, then with the long one. By then the depth of the snow is there, and the card throws those dots away before it works on them: the long shader only fills the holes. Up to 26 metres from the edge of the field that holds: from there on the land around it is mixed in
+const DRY = () => swap([SHORE, GLACIER].reduce((s, a) => s.replace(a, () => ''), FRAG), [['if (rk > .002 || sea){', 'if (rk > .002){ '], ['if (uGlacier.x > .01) c = glacier(', '', 'if (sea) c = shore('], ['if (sea) c = shore(', '', 'if (fo > .01) c = woodGround('], ['if (uGlacier.x > .01){ ab', '', 'layOut(P, pX']]); // most places have neither a glacier nor a shore. What draws those takes the driver a quarter of the time the whole shader takes
+const SNOW_ONLY = holes => swap([[ROCKS, holes ? 'uniform vec4 uRockP, uRockS;' + BLOCKS : ''], [WOODS_F, ''], [WIDE_F, ''], [SHORE, ''], [GLACIER, holes ? ICE : 'uniform vec4 uGlacier;\n']].reduce((s, [a, b]) => s.replace(a, () => b), FRAG), [
+  ['if (uWater.w > .5 && vP.y < uWater.x - 3.){', '', 'vec3 P = vP, V'], ['vec2 g = vec2(0.), gb;', 'const bool play = true; vec4 pn = texture2D(uPlayN, playUV(P.xz)), pb = textureLod(uPlayN, playUV(P.xz), 3.); vec2 g = pn.rg, gb = pb.rg;\n  ', 'float bare = play'],
+  ...holes ? [] : [['float ab = 0.; if (uGlacier', 'if (uGlacier.x > .01) sf.a = 0.; ', 'layOut(P, pX']], ...holes ? [] : [['if (!play || edge < 60.){ float wild', '', 'float st = slope']],
+  holes ? ['if (!play) rk = smoothstep(.45', 'if (edge < 26. || rk > 0. || bm > .26 || (uWater.w > .5 || uWater.y > 0.) && P.y < uWater.x + uWater.y*2.2 + .3 || uGlacier.x > .01 && iceWall(ab, P, length(Nm.xz)/max(Nm.y, .05)) >= .01) discard; rk = 0.;\n  ', '// forest carpet'] : ['float st = slope', 'const float bm = 0.;\n  ', '// forest carpet'], ['#ifdef MT_NEED', '', 'float fo = play'], ['float fo = play', '', 'float ice = 0.'],
+  ['if (bm > .26', '', 'if (uWx.y > .01 && d < 520.){'], ['if (away > 1400. && !play)', '', 'c = applyFog(c, P);'], ['gl_FragColor = vec4(c, 1.);\n  #endif', 'gl_FragColor = vec4(c, 1.);'],
+]);
 
 // The ground's shader takes the driver longer than all others: 10 s where the game has never run. So it is asked for before anything else, through a stand-in, and is ready when the rest is. Throw the stand-in away once the ground itself has been built
-export function groundSoon(r, cam) {
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); g.setAttribute('iNode', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); const m = material({ vert: VERT, frag: FRAG }), s = new THREE.Scene(), t = rt(4, 4), was = r.getRenderTarget(); s.add(new THREE.Mesh(g, m)); r.setRenderTarget(t); r.compile(s, cam); r.setRenderTarget(was); return () => { m.dispose(); g.dispose(); t.dispose(); };
+let full = false; export function groundSoon(r, cam, wet) {
+  full = wet; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); g.setAttribute('iNode', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); const L = [wet ? FRAG : DRY(), SNOW_ONLY()].map(frag => material({ vert: VERT, frag })), s = new THREE.Scene(), t = rt(4, 4), was = r.getRenderTarget(); for (const m of L) s.add(new THREE.Mesh(g, m)); r.setRenderTarget(t); r.compile(s, cam); r.setRenderTarget(was); const end = () => { if (L.some(m => { const p = r.properties.get(m).currentProgram; return p && !p.isReady(); })) return setTimeout(end, 200); /* a shader the driver is still working on must not be thrown away */ for (const m of L) m.dispose(); g.dispose(); t.dispose(); }; return end;
 }
 export class Ground {
   constructor(renderer, scene) {
@@ -119,9 +136,11 @@ export class Ground {
     this.foc = new THREE.Vector3(1e6, 0, 1e6); this.near = 1; this.uFoc = { value: new THREE.Vector2(1e6, 1e6) }; this.stamps = new Marks(renderer); this.maps = new SnowMaps(renderer, this.stamps); this.uLod = { value: new THREE.Vector4(1, 0, 0, 0) }; this.uEye = { value: new THREE.Vector3() }; this.uBrush = { value: new THREE.Vector3(0, 0, 10) }; this.uBrushOn = { value: 0 };
     const vu = { ...use('uPlayH', 'uMidH', 'uSkirt', 'uTrack', 'uTrackO', 'uTrkF', 'uFine', 'uFineO', 'uPath', 'uWindM', 'uWater', 'uPond', 'uPipes'), ...uWoods, uWideH: uWide.uWideH, uLod: this.uLod, uEye: this.uEye, uFoc: this.uFoc };
     this.contact = Array.from({ length: 7 }, () => new THREE.Vector3(0, -1e6, 0));
-    this.mat = material({ vert: VERT, frag: FRAG, uniforms: { uContact: { value: this.contact }, ...vu, ...snowMaps(), ...uWide, uPix: G.uPix, ...use('uPlayN', 'uSurf', 'uRock', 'uRockN', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW', 'uWind', 'uGust', 'uGustT', 'uGlacier'), uBrush: this.uBrush, uBrushOn: this.uBrushOn } });
-    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; scene.add(this.mesh);
-    this.depthMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;' + VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: vu, side: THREE.DoubleSide }); this.mesh.userData.depth = this.depthMat; early.flat.push(this.mat, this.depthMat);
+    const all = { uContact: { value: this.contact }, ...vu, ...snowMaps(), ...uWide, uPix: G.uPix, ...use('uPlayN', 'uSurf', 'uRockM', 'uTreeLine', 'uForest', 'uSnowLoad', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW', 'uWind', 'uGust', 'uGustT', 'uGlacier'), uBrush: this.uBrush, uBrushOn: this.uBrushOn }; this.mat = material({ vert: VERT, frag: FRAG, uniforms: all }); this.dryMat = material({ vert: VERT, frag: DRY(), uniforms: all }); this.snowMat = material({ vert: VERT, frag: SNOW_ONLY(), uniforms: all }); this.holeMat = material({ vert: VERT, frag: SNOW_ONLY(true), uniforms: all }); this.mat.depthFunc = this.dryMat.depthFunc = THREE.LessDepth; /* not where the snow is already */
+    this.mesh = new THREE.Mesh(g, this.dryMat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; scene.add(this.mesh);
+    for (const [k, mat, order] of [['snow', this.snowMat, -5.5], ['hole', this.holeMat, -5.25]]) { const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', g.attributes.position); q.setIndex(g.index); const a = this[k + 'Nodes'] = new THREE.InstancedBufferAttribute(new Float32Array(4 * MAXN), 4); a.setUsage(THREE.DynamicDrawUsage); q.setAttribute('iNode', a); q.instanceCount = 0; const m = this[k] = new THREE.Mesh(q, mat); m.frustumCulled = false; m.renderOrder = order; m.userData.still = true; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; scene.add(m); } // the squares with nothing but snow, and the snow in those with something else
+    this.hole.visible = false; this.hole.userData.late = true; // it only saves time, so it is built once the game runs: see later() in firstDraw.js
+    this.depthMat = new THREE.ShaderMaterial({ vertexShader: 'precision highp float;' + VERT, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: vu, side: THREE.DoubleSide }); this.mesh.userData.depth = this.depthMat; early.flat.push(this.dryMat, this.snowMat, this.depthMat);
     // derived textures
     const mip = { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8 };
     this.nPlay = rt(PW, PH, mip); this.nMid = rt(MN, MN, mip); this.nFar = rt(FN, FN, mip); G.uPlayN.value = this.nPlay.texture; G.uMidN.value = this.nMid.texture; G.uFarN.value = this.nFar.texture;
@@ -173,8 +192,15 @@ export class Ground {
   }
   updateGI(per = 1) { this.field.update(per, this.live, this.rest || 3, this.rest > 20 ? 40 : 150); }
 
-  // choose quadtree nodes for a camera
-  select(eye, frustum, maxDist = 1e9, coarse = 1) { this.uLod.value.y = this.T.ground(eye.x, eye.z); this.uEye.value.copy(eye); this.uFoc.value.set(this.foc.x, this.foc.z); const n = this.tree.pick(this.nodes.array, this.T, eye, this.uLod.value.y, this.foc, frustum, this.lodK * coarse, this.leaf, this.near, maxDist, this.pad || 14); this.mesh.geometry.instanceCount = n; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, n * 4); this.nodes.needsUpdate = true; return n; }
+  // The shader for this place. Asked before the shaders are built and again with every picture. Where there is neither glacier nor shore both will do: then it is the one that is there
+  coast() { const there = m => m.userData.made === m.version; this.mesh.material = G.uGlacier.value.x > .01 || G.uWater.value.y > 0 || !there(this.dryMat) && (there(this.mat) || full) ? this.mat : this.dryMat; }
+  get spare() { return [[this.hole, this.holeMat], [this.mesh, this.mat]].filter(([, m]) => m && m.userData.made !== m.version); } // not built yet: the one makes it quicker, the other the next place may need
+
+  // choose quadtree nodes for a camera. apart (hidden.js): for the picture itself, where squares of pure snow have a shader of their own and those beyond a ridge are left out. Shadows take all of them together
+  select(eye, frustum, maxDist = 1e9, coarse = 1, apart = null) {
+    this.uLod.value.y = this.T.ground(eye.x, eye.z); this.uEye.value.copy(eye); this.uFoc.value.set(this.foc.x, this.foc.z); this.coast(); { const m = this.mesh.material; m.userData.made = m.version; } const t = this.tree, W = G.uWater?.value, ice = G.uGlacier.value.x > .01, on = apart && (!ice || t.ice) && !this.whole; t.not = ice ? 3 : 1; const H = this.holeMat, twice = apart && !this.whole && H.userData.made === H.version; t.sea = W && (W.w > .5 || W.y > 0) ? W.x + W.y * 2.2 + .5 : -1e9;
+    const n = t.pick(this.nodes.array, this.T, eye, this.uLod.value.y, this.foc, frustum, this.lodK * coarse, this.leaf, this.near, maxDist, this.pad || 14, on ? this.snowNodes.array : null, apart, twice ? this.holeNodes.array : null); for (const [m, a, k] of [[this.mesh, this.nodes, n], [this.snow, this.snowNodes, t.c2], [this.hole, this.holeNodes, t.c3]]) { m.geometry.instanceCount = k; a.clearUpdateRanges(); if (!k) continue; a.addUpdateRange(0, k * 4); a.needsUpdate = true; } this.snow.visible = t.c2 > 0; this.hole.visible = t.c3 > 0; return n + t.c2;
+  }
 }
 
 // Buildings occlude the sky in the light field. The surface map adds the shorter

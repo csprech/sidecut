@@ -135,10 +135,17 @@ export function shapedGeometry(list, ter, heaps = []) {
   const all = X.length; C.sort((a, b) => b.s - a.s); let big = all; for (const c of C) { for (const i of c.T) X.push(i); if (c.s > .055) big = X.length; } g.setIndex(X); g.userData.crumbs = [all, big, X.length]; return g;
 }
 
+// several of these as one
+function weld(L) {
+  const g = new THREE.BufferGeometry(), at = []; let n = 0, m = 0; for (const q of L) { at.push(n); n += q.attributes.position.count; m += q.index.count; }
+  for (const k in L[0].attributes) { const s = L[0].attributes[k].itemSize, a = new Float32Array(n * s); L.forEach((q, i) => a.set(q.attributes[k].array, at[i] * s)); g.setAttribute(k, new THREE.BufferAttribute(a, s)); }
+  const X = new Uint32Array(m); let o = 0; L.forEach((q, i) => { for (const v of q.index.array) X[o++] = v + at[i]; }); g.setIndex(new THREE.BufferAttribute(X, 1)); g.userData.crumbs = [m, m, m]; return g;
+}
+
 // ---------------------------------------------------------------- static world built from the feature list
 export class Props {
   constructor(engine) {
-    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uHand: G.uHand, uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uHand: G.uHand, uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') }); this.dep = plainDepth(); this.site = []; this.people = new People(engine, focusU); early.lit.push(this.snowMat, this.pm);
+    this.e = engine; this.snowMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uHand: G.uHand, uGhost: { value: 0 } } }); this.ghostMat = material({ ...SHAPED, uniforms: { ...snowMaps(), uHand: G.uHand, uGhost: { value: 1 } } }); this.pm = propMaterial(); this.rm = material({ ...ROCK, uniforms: use('uRockM', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') }); this.dep = plainDepth(); this.site = []; this.people = new People(engine, focusU); early.lit.push(this.snowMat, this.pm);
     const mk = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; engine.scene.add(q); q.cast = engine.caster(q, this.dep, 3); return q; }; this.snow = mk(this.snowMat); this.hard = mk(this.pm); this.rock = mk(this.rm); this.caps = mk(this.snowMat); this.dug = mk(this.snowMat); this.bounds = new Bounds(engine, this.pm, this.dep); this.lift = new Lift(engine); this.tram = new Tram(engine, this.pm, this.dep); this.built = new Built(engine, this.pm, this.dep, this.lift);
     const still = new THREE.Matrix4(), cast = (geometry, minC) => { const mesh = { geometry, matrixWorld: still, visible: false }, c = engine.caster(mesh, this.dep, 3, minC); return { mesh, c }; }; this.cast = cast; this.strips = [cast(new THREE.BufferGeometry(), 2), cast(new THREE.BufferGeometry(), 2)]; this.runs = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), this.pm); m.frustumCulled = false; m.visible = false; engine.scene.add(m); return m; }); this.ball = new THREE.Sphere();
   }
@@ -165,13 +172,19 @@ export class Props {
     for (const q of this.site) { const d = q.row + .5 - z, near = Math.abs(d) < 1.6; q.mesh.visible = near; b.copy(q.ball); if (view.intersectsSphere(b)) { if (k < 0 || q.start - to > 9000 && k < 2) { put(); k++; from = q.start; } to = q.end; } if (near) continue; b.radius += 25; if (view.intersectsSphere(b)) { const i = d < 0 ? 0 : 1; lo[i] = Math.min(lo[i], q.start); hi[i] = Math.max(hi[i], q.end); } }
     put(); this.strips.forEach((s, i) => { s.mesh.visible = hi[i] > lo[i]; if (s.mesh.visible) s.mesh.geometry.setDrawRange(lo[i], hi[i] - lo[i]); });
   }
-  rebuild(T, spec) {
+  rebuild(T, spec) { this.job = null; for (const _ of this.steps(T, spec)); }
+  // The same while somebody rides: a piece with every picture (in update), for all at once would hold the game for a tenth of a second
+  soon(T, spec) { this.job = { T, steps: this.steps(T, spec, 3) }; }
+  *steps(T, spec, few = 1e9) {
     { const L = T.features.filter(o => o.d.pipe); G.uPipes.value.forEach((v, i) => { const o = L[i >> 1]; if (!o) v.set(0, 0, 0, 0); else if (i & 1) v.set(o.p.w / 2 + 2, o.p.len + 3, .12, 0); else v.set(o.x, o.z, o.c, o.s); }); }
-    this.bounds.load(T, spec); const g = new Geo(), heaps = buildProps(g, T.features, T).concat(this.dress(T, spec)); this.set(this.snow, shapedGeometry(T.features.filter(o => !o.f.dug), T, heaps)); this.dugSet(T); { const r = rocks(T.features, T); this.set(this.rock, r.rock); this.set(this.caps, r.snow); }
+    this.bounds.load(T, spec); const g = new Geo(), heaps = buildProps(g, T.features, T).concat(this.dress(T, spec)), L = T.features.filter(o => !o.f.dug), parts = []; yield;
+    for (let i = 0; !i || i < L.length; i += few) { parts.push(shapedGeometry(L.slice(i, i + few), T, i ? [] : heaps)); yield; }
+    this.set(this.snow, parts.length > 1 ? weld(parts) : parts[0]); yield; this.dugSet(T); { const r = rocks(T.features, T); this.set(this.rock, r.rock); this.set(this.caps, r.snow); } yield;
     this.set(this.hard, g.build());
   }
   dugSet(T) { this.set(this.dug, shapedGeometry(T.features.filter(o => o.f.dug), T)); } // jumps shovelled by hand change often, so they have their own mesh
   update(t, game) {
+    if (this.job && (this.job.T !== game?.T || this.job.steps.next().done)) this.job = null;
     if (game) { const R = game.rider, e = this.e, dt = Math.min(.1, Math.max(0, t - (this.t0 ?? t))); this.t0 = t; liveBuild(e, game.focus); if (R && R.mode === 'air' && R.airT > .35) this.hung = R.airT; const joy = !R || game.mode !== 'ride' && game.mode !== 'replay' ? .3 : R.mode === 'bail' ? 0 : R.mode === 'air' && R.airT > .35 || R.mode === 'rail' ? 1 : R.landT < 2.2 && this.hung > .6 ? 1 : .15; if (R?.mode === 'ground' && R.landT > 2.2) this.hung = 0; this.people.share = e.q?.crowd ?? 1; this.people.near = e.q?.crowdNear ?? 26; this.people.update(e.cam, dt, joy); }
     this.bounds.update(this.e.cam.position); this.lift.update(t, this.e.cam, game?.wind); this.tram.update(t, this.e.cam); this.built.update(t, this.e.cam); this.strip(this.e.cam);
     if (this.seen !== this.e.q) { this.seen = this.e.q; this.warm = 3; this.sift(this.snow); this.sift(this.dug); } if (this.warm > 0) { this.warm--; for (const L of this.people.lods) if (!L.m.visible) { L.m.visible = true; L.g.instanceCount = 1; } for (const s of this.lift.sets) for (const q of s) { q.m.visible = true; q.m.count = q.c.m.count = Math.max(1, q.m.count); } this.people.last.set(1e9, 0, 0); } else if (this.warm === 0) { this.warm = -1; for (const L of this.people.lods) L.m.visible = L.g.instanceCount > 0 && this.people.list.length > 0; if (!this.lift.on && !this.lift.more.length) this.lift.clear(); } // everything that can come into view is drawn once before the ride

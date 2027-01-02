@@ -14,10 +14,13 @@ G.uGlacier = { value: V4(0, 0, -1, -1e5) };
 
 // ---- glacier ice for the ground material. ab: how deep in a crevasse the spot lies (crevasse.js writes it where trees write the shade under their crowns; 0 outside), rk: how much of it is rock
 // Snow turns to firn and firn to ice as it is buried: white with a grey line for every summer near the rim, then bluer the deeper it goes, because ice swallows red light a hundred times faster than blue (S. Warren, R. Brandt 2008)
-export const GLACIER = /* glsl */`uniform vec4 uGlacier;
-vec3 glacier(vec3 c, float rk, float ab, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
-  float slope = length(Nm.xz)/max(Nm.y, .05), dm = max(0., ab*255. - 40.)*.0651, in1 = smoothstep(.12, .30, ab), high = smoothstep(uGlacier.w - 40., uGlacier.w + 80., P.y);
-  float n1 = ns(P.xz*.0061 + .13), n2 = ns(P.xz*.043 + P.y*.031), wall = max(in1, smoothstep(1.32, 1.62, slope + (n1 - .5)*.7 + (n2 - .5)*.35)*uGlacier.x*high)*(1. - rk); if (wall < .01) return c;
+// how much bare ice there is at a spot. The snow has to know it too (ground.js)
+export const ICE = /* glsl */`uniform vec4 uGlacier;
+float iceWall(float ab, vec3 P, float slope){ float n1 = ns(P.xz*.0061 + .13), n2 = ns(P.xz*.043 + P.y*.031); return max(smoothstep(.12, .30, ab), smoothstep(1.32, 1.62, slope + (n1 - .5)*.7 + (n2 - .5)*.35)*uGlacier.x*smoothstep(uGlacier.w - 40., uGlacier.w + 80., P.y)); }
+`;
+export const GLACIER = ICE + /* glsl */`vec3 glacier(vec3 c, float rk, float ab, vec3 P, vec3 Nm, vec3 V, float d, float sv, vec3 amb){
+  float slope = length(Nm.xz)/max(Nm.y, .05), dm = max(0., ab*255. - 40.)*.0651, in1 = smoothstep(.12, .30, ab);
+  float wall = iceWall(ab, P, slope)*(1. - rk); if (wall < .01) return c;
   vec2 al = vec2(-Nm.z, Nm.x)/max(length(Nm.xz), .02); float run = smoothstep(-.35, .35, abs(al.x) - abs(al.y) + (ign() - .5)*.5) > .5 ? P.x : P.z + 37., fine = smoothstep(120., 20., d); // along the wall
   float y = P.y + (ns(P.xz*.023) - .5)*.7 + (ns(vec2(run*.007, .37)) - .5)*1.2, yr = y*.72, line = ns(vec2(.31, floor(yr)*.0731 + .02)), f = fract(yr), dirt = smoothstep(.10, .0, abs(f - .5) - .02*line)*smoothstep(.42, .62, line)*mix(.35, 1., fine); // a summer's dust, one line for every 1.4 m of old snow
   float deep = in1 > .01 ? smoothstep(.6, 9.5, dm) : smoothstep(.30, .70, ns(P.xz*.0093 + P.y*.013 + .4)*.7 + ns(vec2(run*.03, P.y*.06))*.4), flute = ns(vec2(run*.37, P.y*.045)), chip = ns(vec2(run*.83 + P.y*.21, P.y*.71)); // blue where the ice has just broken off, white where the sun has crumbled it

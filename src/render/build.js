@@ -2,7 +2,7 @@
 // `Geo` collects the pieces; `g.pen(K.net)` says what the next pieces are made of. Along with its colour every corner carries `tx`:
 // what it is made of, metres along the piece, metres across it (or height above the snow for things that fold), and the radius of a round bar.
 import * as THREE from 'three';
-import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js';
+import { G, use, material } from './shaders.js'; import { WIND } from '../wind.js'; import { MATTER, MT } from './matterGlsl.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export const K = { plain: 0, rail: 1, plastic: 2, plank: 3, log: 4, print: 5, flag: 6, net: 7, screen: 8, glass: 9, pole: 10, frame: 11, timber: 12, snow: 13, grate: 14, end: 15, bark: 16, stone: 17, shake: 18, batten: 19, board: 20, pane: 21, ice: 22, facade: 23, neon: 24, marquee: 25, shop: 26, upper: 27, crystal: 28, urban: 29, masonry: 30, asphalt: 31, home: 32, plaster: 33 };
@@ -102,27 +102,54 @@ const BUILT_V = `${POSE} uniform float uTime; uniform vec3 uCam; attribute vec3 
  vec3 e = uCam - w.xyz; if (tx.w > 0.){ float d = length(e), want = d*uPxl*.55; if (want > tx.w){ vA = tx.w/want; vec3 o = normalize(N); w.xyz += (o - e*max(dot(o, e), 0.)/(d*d))*(want - tx.w); } } // a bar thinner than a pixel is drawn a pixel wide and lets that much of what is behind it through (after E. Persson, "Phone-wire AA"). It never grows towards the eye: a pole behind a cloth would come through it
  vP = w.xyz; vN = N; vC = color; vR = rm; vT = tx; gl_Position = projectionMatrix*(viewMatrix*w); // in this order. The two matrices multiplied first mix the height above the sea into the depth: 3000 m up it was wrong by centimetres, and by a different amount in every frame
  if (k == 5. || k == 8.) gl_Position.z -= sign(dot(N, e))*3.6e-7*gl_Position.w; } // Print and screens lie a finger's width in front of what carries them, and far away the depth knows no finger's width. So they count as three of its steps nearer, and the print on the back as three further off`;
-const BUILT_F = /* glsl */`varying vec3 vP, vN, vC; varying vec4 vT; varying vec2 vR; varying float vA; uniform sampler2D uSigns, uLive, uLiveE, uStore, uUpper, uUrban, uUrbanM; uniform float uSnowLoad, uBias, uMs; uniform vec2 uWind;
+const BUILT_F = /* glsl */`varying vec3 vP, vN, vC; varying vec4 vT; varying vec2 vR; varying float vA; uniform sampler2D uSigns, uLive, uLiveE, uStore, uUpper, uUrban; uniform float uSnowLoad, uBias, uMs; uniform vec2 uWind; uniform vec3 uRockM;
+${MATTER}
 float ignB(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }
 float nz(vec2 p){ return texture2D(uNoise, p).r; }
+float bAo = 1., bLit = 1.; // open sky and sunlight that the small shapes of a scan leave
+// A scan laid on a piece. q: metres along the picture and down it, X and Y: those two ways in the world. n: hexagons to a repeat that break it up, or, below 0, how many steps its rows may be shifted by, for walls built in courses. deep: how deep its relief is walked through
+Matter skin(int i, vec2 q, vec3 X, vec3 Y, vec3 p1, vec3 p2, vec3 N, vec3 V, float n, float deep){ float s = uMt[i].x; vec2 dx = vec2(dot(p1, X), dot(p1, Y))*s, dy = vec2(dot(p2, X), dot(p2, Y))*s; q *= s; mtLong(q, dx, dy); if (mtLod(dx, dy) > 11.5) return Matter(vec3(1.), .5, vec2(0.), i == ${MT.enamel} ? .35 : .7, 1.);
+  if (n < 0.) q.x += floor(hash1(vec2(floor(q.y), float(i)))*-n)/-n; int l = mtSize(i, dx, dy); Matter m;
+  #if MT_POM > 0 && !defined(MT_NEED)
+  if (deep > .02){ if (n > 0.) q = mtHex(q, n); float h, v = max(dot(V, N), .08); q = mtDeep(i, q, vec3(dot(V, X), dot(V, Y), v), deep, l, h); bLit *= mtShade(i, q, vec3(dot(uSun, X), dot(uSun, Y), dot(uSun, N)), deep, l, h); m = mtRead(i, q, dx, dy, l); } else
+  #endif
+  if (n > 0.) m = mtFree(i, q, n, dx, dy, l); else m = mtRead(i, q, dx, dy, l); bAo *= m.ao; return m; }
+vec3 lean(vec3 N, vec3 X, vec3 Y, Matter m, float k){ return normalize(N + (X*m.n.x - Y*m.n.y)*k); }
 // Hot-dip galvanised steel after some winters: zinc turns to a dull grey skin of carbonate that no longer mirrors the sky, crystals as large as a coin show through it, water leaves streaks down it, rust comes from the edges and the welds, and rime grows where the wind blows from
-void steel(inout vec3 alb, inout float ro, inout float me, inout vec3 N, inout float sn, float near, vec3 T, vec3 B, float u, float v, float fw){
+void steel(inout vec3 alb, inout float ro, inout float me, inout vec3 N, inout float sn, float near, vec3 T, vec3 B, float u, float v, float fw, Matter z, vec3 zX, vec3 zY, Matter o){
   vec2 p = vP.xz*vec2(.9, .9) + vP.y*vec2(.37, .71), q = (abs(N.y) > .7 ? vP.xz : vec2(dot(vP.xz, vec2(-N.z, N.x)), vP.y)); float shine = me, big = nz(q*.21 + .3), mid = nz(q*.9), fine = nz(q*4.7), run = nz(vec2(q.x*3.1, q.y*.10 + .4)), sp = 0.;
   if (fw < .012){ vec2 c = q*34., i0 = floor(c), f0 = c - i0; float a = 9., id = 0.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++){ vec2 o = vec2(float(x), float(y)), h = vec2(hash1(i0 + o), hash1(i0 + o + 7.3)); vec2 r = o + h - f0; float d2 = dot(r, r); if (d2 < a){ a = d2; id = h.x; } } sp = (id - .5)*smoothstep(.012, .003, fw); N = normalize(N + (T*sp + B*(fract(id*7.7) - .5)*smoothstep(.012, .003, fw))*.10); }
   float wall = 1. - smoothstep(.5, .9, abs(N.y)), rust = smoothstep(.70, .86, run*.55 + big*.35 + fine*.25)*(.35 + .65*wall); alb = mix(alb, vec3(dot(alb, vec3(.33))), .6)*vec3(1.04, 1., .95)*(.44 + .24*mid + .16*(big - .5) + .22*sp)*mix(1., .80 + .34*run, wall); alb = mix(alb, vec3(.20, .105, .055)*(.7 + .6*fine), rust*.45);
+  alb *= mix(vec3(1.), z.c, .8*(1. - rust))*mix(vec3(1.), o.c, rust); N = lean(lean(N, zX, zY, z, .8*(1. - rust)), zX, zY, o, 1.5*rust); fine = mix(fine, z.r, .5);
   me = mix(.30, .16, mid)*shine/.55*(1. - rust); ro = clamp(.60 + .16*(fine - .5) - .5*sp*.2 + .2*rust, .4, .95); vec2 w = uWind; float lw = length(w); w = lw > .05 ? w/lw : vec2(0., 1.); float rime = smoothstep(.30, .85, -dot(N.xz, w)*.75 + (fine - .5)*.9 + (mid - .5)*.7)*(smoothstep(.80, 1., uSnowLoad)*.35 + .65*uWx.x)*wall; sn = max(sn, rime*.62); }
 void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normalize(vN); float face = dot(N, V); if (face < 0.) N = -N; float n = nz(vP.xz*.35 + vP.y*.2), al = vA, d = distance(uCam, vP), near = smoothstep(26., 5., d), ro = clamp(vR.x + (n - .5)*.16, .08, 1.), me = vR.y, sn = 0., wrap = 0., thru = 0.; vec3 alb = vC*(.86 + .28*n), glow = vec3(0.);
   vec3 p1 = dFdx(vP), p2 = dFdy(vP); vec2 u1 = dFdx(vT.yz), u2 = dFdy(vT.yz); vec3 T = cross(p2, N)*u1.x + cross(N, p1)*u2.x, B = cross(p2, N)*u1.y + cross(N, p1)*u2.y; T = dot(T, T) > 1e-16 ? normalize(T) : vec3(0.); B = dot(B, B) > 1e-16 ? normalize(B) : vec3(0.); float u = vT.y, v = vT.z, fw = max(length(u1), length(u2)); // T runs along the piece, B across
+  // Which scan a piece is made of and how it is laid on. All of them are read in one place: with a call of its own in every branch the driver needed six times as long to build this shader
+  float walk = smoothstep(1., .35, d*uMtK.z), sh = 1.7, sd = 0.; /* walk: how much of the relief is still walked through at this distance */ int si = -1; vec2 sq = vec2(u, v); vec3 sX = T, sY = B; bool rusty = false; float h1 = 0., h2 = 0.;
+  if (k == 3 || k == 12){ bool lac = dot(vC, vec3(.333)) > .36; /* painted white: then it is the paint that one sees, not the grain */ si = lac ? ${MT.painted} : k == 3 ? ${MT.wood} : ${MT.timber}; sh = lac ? 0. : 1.3; sd = lac ? 0. : walk; }
+  else if (k == 1){ si = ${MT.enamel}; rusty = true; }
+  else if (k == 4){ si = ${MT.timber}; sh = 1.3; sd = walk*.6; }
+  else if (k == 15){ si = ${MT.wood}; sh = 1.3; }
+  else if (k == 16){ si = ${MT.bark}; sq = vec2(v, u); sX = B; sY = T; sh = 1.3; sd = walk; }
+  else if (k == 17){ bool slab = abs(uRockM.y - ${MT.strata}.) < .5 && abs(uRockM.x - ${MT.basalt}.) < .5; /* where the mountain splits into slates, walls are piled up from them */ float z = slab ? .7 : .62; si = slab ? ${MT.stone} : ${MT.granite}; sq = vec2(u, -v)*z; sX = T*z; sY = -B*z; sh = -9.; sd = walk; }
+  else if (k == 18){ float r = v/.25, ri = floor(r), ci = floor(u/.16 + ri*2.37 + .8*sin(ri*7.1)); h1 = hash1(vec2(ci, ri)); h2 = hash1(vec2(ri, ci) + 9.); si = ${MT.wood}; sq = vec2(v + h1*7.3, u + h2*5.1); sX = B; sY = T; sh = 0.; }
+  else if (k == 19){ h1 = hash1(vec2(floor(u/.30), 3.)); si = ${MT.painted}; sq = vec2(v + h1*3.7, u + h1*1.9); sX = B; sY = T; sh = 0.; }
+  else if (k == 20){ float bi = floor(v/.235); h1 = hash1(vec2(bi, floor(u/3.7 + bi*.37))); si = ${MT.painted}; sq = vec2(u + h1*3.7, v + h1*1.9); sh = 0.; }
+  else if (k == 33){ si = ${MT.plaster}; sq = vec2(u, -v); sY = -B; sd = walk; }
+  else if (k == 30 || k == 31 || k == 11 && me > .3){ bool flatly = k == 31 || abs(N.y) > .7; sX = flatly ? vec3(1., 0., 0.) : normalize(vec3(-N.z, 0., N.x)); sY = flatly ? vec3(0., 0., 1.) : vec3(0., -1., 0.); sq = vec2(dot(vP, sX), dot(vP, sY)); // laid out over the town, not over the piece
+    if (k == 11){ si = ${MT.zinc}; rusty = true; } else if (k == 31){ si = ${MT.asphalt}; sd = walk; } else if (vR.y > .5){ si = vR.x > .5 ? ${MT.concrete} : ${MT.brick}; if (vR.x < .5){ sh = -5.; sd = walk; } } else if (vR.x > .5){ si = ${MT.cobble}; sh = -7.; sd = walk; }
+    else { vec2 b = sq/vec2(.926, .463); float row = floor(b.y); b.x += .5*mod(row, 2.); vec2 id = vec2(floor(b.x), row); h1 = hash1(id); h2 = hash1(id + 5.3); float turned = h2 > .5 ? 1. : -1.; si = ${MT.boulder}; sq = (sq*turned + id.yx*1.37)*1.6; sX *= turned*1.6; sY *= turned*1.6; } } // sawn blocks in courses, each from another part of the quarry
+  Matter m = Matter(vec3(1.), .5, vec2(0.), .7, 1.), o = m; if (si >= 0) m = skin(si, sq, sX, sY, p1, p2, N, V, sh, sd); if (rusty) o = skin(${MT.rust}, sq, sX, sY, p1, p2, N, V, 1.7, 0.);
   if (k == 1){ // painted steel that people slide on: the paint is gone on top, scratches run along it, and the sections are welded together
     float s = nz(vec2(u*.055, v*3.1)), s2 = nz(vec2(u*.17, v*11.)), big = nz(vec2(u*.11 + .3, .5)), wear = smoothstep(.42, .86, N.y + (s - .5)*.9 + (big - .5)*.7 + (s2 - .5)*.35), q = abs(fract(u/3. + .37) - .5)*3., bead = smoothstep(.013, .004, q)*step(fw, .03), heat = smoothstep(.07, .0, q); vec3 st = vec3(.56, .56, .57)*(.80 + .36*s2);
-    alb = mix(alb*(.75 + .5*s2), st, wear); alb = mix(alb, vec3(.24, .20, .17)*(.7 + .6*s2), heat*.55); alb = mix(alb, vec3(.21, .095, .045), smoothstep(.70, .84, nz(vec2(u*1.9, v*3.7)) + (1. - wear)*.08 - .14*N.y)*.6*(1. - wear)); me = mix(vR.y, 1., wear*(1. - heat*.4)); ro = mix(.42, .24 + .22*s2, wear); N = normalize(N + near*(B*((s2 - .5)*.55*wear + (n - .5)*.05) + T*bead*sign(fract(u/3. + .37) - .5)*.8)); sn = (1. - wear)*smoothstep(.56, .74, nz(vec2(u*.47, v*1.3))*.6 + s2*.4)*smoothstep(-.6, .2, N.y)*.55*sat(uSnowLoad); } // rime where no board rubs it off
+    alb = mix(alb*(.75 + .5*s2), st, wear); alb = mix(alb, vec3(.24, .20, .17)*(.7 + .6*s2), heat*.55); alb = mix(alb, vec3(.21, .095, .045), smoothstep(.70, .84, nz(vec2(u*1.9, v*3.7)) + (1. - wear)*.08 - .14*N.y)*.6*(1. - wear)); bAo = 1.; float bare = (1. - m.ao)*(1. - wear); alb = mix(alb*mix(1., m.c.g, .25), mix(st, vec3(.21, .095, .045)*o.c, smoothstep(.35, .75, s2)), bare); N = lean(N, T, B, m, .9*(1. - wear)); me = mix(vR.y, 1., max(wear, bare*.6)*(1. - heat*.4)); ro = mix(mix(.42, m.r, .5), .24 + .22*s2, wear); N = normalize(N + near*(B*((s2 - .5)*.55*wear + (n - .5)*.05) + T*bead*sign(fract(u/3. + .37) - .5)*.8)); sn = (1. - wear)*smoothstep(.56, .74, nz(vec2(u*.47, v*1.3))*.6 + s2*.4)*smoothstep(-.6, .2, N.y)*.55*sat(uSnowLoad); } // rime where no board rubs it off
   else if (k == 2){ // the plastic top of a box: scratched along its length, scuffed pale, screwed down in sheets
     float s = nz(vec2(u*.05, v*2.3)), s2 = nz(vec2(u*.21, v*9.)), big = nz(vec2(u*.07, v*.23 + .2)), scr = smoothstep(.56, .74, nz(vec2(u*.13 + s*.3, v*17.))), scuff = smoothstep(.40, .75, big + (s - .5)*.6 + (n - .5)*.5); alb = vC*(.9 + .2*n); float l = dot(alb, vec3(.33)); alb = mix(alb, mix(vec3(l), vec3(.78), l < .5 ? .30 : .0), scuff*.26 + scr*.24); alb *= 1. - .35*smoothstep(.70, .82, s)*(1. - scuff); ro = mix(.26, .55, sat(scuff*.7 + scr*.5)); N = normalize(N + near*B*(s2 - .5)*.35); me = 0.; float edge = vR.y > .05 ? min(v, vR.y - v) : .2, frost = smoothstep(.50, .78, scuff*.35 + big*.30 + s*.35); alb = mix(alb, vec3(.80, .82, .84), frost*.30*sat(uSnowLoad)); // snow ground into the scratches
     vec2 sc = vec2((abs(fract(u/.40) - .5))*.40, edge - .055); float r = length(sc); alb = mix(alb, vec3(.33, .33, .34)*(.6 + .8*s2), smoothstep(.0085, .0065, r)*smoothstep(.012, .003, fw)); sn = smoothstep(.055, .012, edge + (n + s2 - 1.)*.05)*.55*sat(uSnowLoad); float j = abs(fract(u/2.4) - .5)*2.4; alb *= 1. - .75*smoothstep(max(.004, fw), .0, j)*smoothstep(.03, .004, fw); }
   else if (k == 3 || k == 12){ // sawn timber: long grain, a different tone for every plank, grey where the weather has been at it
-    float g1 = nz(vec2(u*.10, v*1.7)), g2 = nz(vec2(u*.33, v*7.)), rg = .5 + .5*sin((v*95. + g1*26.)); alb = vC*(.62 + .55*g2 + .22*rg*near + .25*(n - .5)); alb = mix(alb, vec3(dot(alb, vec3(.36)))*1.15, .28 + .3*g1); ro = .82; N = normalize(N + near*B*((g2 - .5)*.7 + (rg - .5)*.12)); if (k == 3){ float w = smoothstep(.35, .7, N.y + (g1 - .5)); alb = mix(alb, alb*1.25 + .03, w); ro = mix(ro, .5, w); } }
+    float g1 = nz(vec2(u*.10, v*1.7)), g2 = nz(vec2(u*.33, v*7.)); m.c = mix(vec3(1.), m.c, si == ${MT.painted} ? .45 : .8); alb = vC*(.72 + .35*g2 + .25*(n - .5)); alb = mix(alb, vec3(dot(alb, vec3(.36)))*1.15, .28 + .3*g1)*m.c; ro = mix(.82, m.r, .7); N = lean(N, T, B, m, 1.); if (k == 3){ float w = smoothstep(.35, .7, N.y + (g1 - .5)); alb = mix(alb, alb*1.25 + .03, w); ro = mix(ro, .5, w); } }
   else if (k == 4){ // a peeled trunk, polished along the top by boards
-    float g1 = nz(vec2(u*.08, v*1.1)), g2 = nz(vec2(u*.30, v*5.)), top = smoothstep(.30, .85, N.y + (g1 - .5)*.8), crack = smoothstep(.62, .70, nz(vec2(u*.045 + .6, v*3.7))); vec3 bare = vec3(.40, .275, .165)*(.65 + .6*g2), brk = vec3(.085, .062, .048)*(.5 + 1.1*g2); alb = mix(brk, bare, smoothstep(.12, .5, N.y*.7 + (g1 - .42)*2.2)); alb = mix(alb, vec3(.46, .34, .22)*(.8 + .35*g2), top*.8)*(1. - .7*crack); ro = mix(.9, .42, top); N = normalize(N + near*(B*(g2 - .5)*mix(1.3, .35, top))); }
+    float g1 = nz(vec2(u*.08, v*1.1)), g2 = nz(vec2(u*.30, v*5.)), top = smoothstep(.30, .85, N.y + (g1 - .5)*.8), crack = smoothstep(.62, .70, nz(vec2(u*.045 + .6, v*3.7))); vec3 bare = vec3(.40, .275, .165)*(.65 + .6*g2), brk = vec3(.085, .062, .048)*(.5 + 1.1*g2); alb = mix(brk, bare, smoothstep(.12, .5, N.y*.7 + (g1 - .42)*2.2)); alb = mix(alb, vec3(.46, .34, .22)*(.8 + .35*g2), top*.8)*(1. - .7*crack); ro = mix(.9, .42, top); alb *= mix(vec3(1.), m.c, .85); N = normalize(N + near*(B*(g2 - .5)*mix(1.3, .35, top))); N = lean(N, T, B, m, mix(1., .45, top)); }
   else if (k == 5){ // print. On cloth (rough) it hangs in folds between its ties, on a panel the ink is knocked off here and there
     alb = texture2D(uSigns, vT.yz).rgb*vC; me = 0.; ro = vR.x; float c = nz(vP.xz*.9 + vP.y*.7), x = dot(vP, T), y = vP.y, cloth = step(.755, vR.x);
     vec2 a = texture2D(uNoise, vec2(x*.47 + y*.05, y*.10)).gb - .5, b = texture2D(uNoise, vec2(x*.19 + y*.24, y*.21 - x*.13)).gb - .5; vec3 up = cross(N, T); float fold = (a.x*1.5 + b.x*.9)*cloth;
@@ -139,17 +166,16 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   else if (k == 9){ alb = vec3(.012, .015, .017); ro = .05; }
   else if (k == 10){ float s = step(.5, fract(vT.y*1.4)); alb = vC*(.92 + .16*n); if (vC.b < .02 && vC.r > .5) alb = mix(alb, alb, s); wrap = .1; }
   else if (k == 14){ vec2 q = vec2(u/.12, v/.035), w = max(fwidth(q), 1e-4); vec2 a = smoothstep(.5 - .09 - w*.75, vec2(.5 - .09) + w*.25, abs(fract(q) - .5)); al = mix(max(a.x, a.y), .42, smoothstep(.4, 1., max(w.x, w.y))); }
-  else if (k == 15){ float a = nz(vec2(u*.35, v*1.3)), rg = .5 + .5*sin(v*210. + a*9.), cr = smoothstep(.78, .86, nz(vec2(u*1.1, .3)))*smoothstep(.02, .09, v); alb = vC*(.62 + .30*rg + .35*(a - .3))*(1. - .6*cr); ro = .8; } // rings in the cut end of a trunk
-  else if (k == 16){ float g1 = nz(vec2(u*.35, v*1.3)), g2 = nz(vec2(u*.8, v*4.1)); alb = vC*(.35 + 1.1*g2)*(.7 + .7*g1); ro = .95; N = normalize(N + near*(B*(g2 - .5)*1.9 + T*(g1 - .5)*.5)); }
-  else if (k == 17){ // boulders laid in mortar: every stone has its own colour and its own bulge, snow stays on their shoulders
-    vec2 p = vec2(u/.72, v/.50), i0 = floor(p), f0 = p - i0, g0 = vec2(0.), id = vec2(0.); float a = 9., b = 9.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++){ vec2 o = vec2(float(x), float(y)), c = i0 + o, h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3))))*43758.5453), r = o + .5 + (h - .5)*.74 - f0; float q = dot(r, r)*mix(.7, 1.4, fract(h.x*7.3)); if (q < a){ b = a; a = q; id = h; g0 = r; } else if (q < b) b = q; }
-    float e = sqrt(b) - sqrt(a), j = smoothstep(.015, .10, e), q = smoothstep(.42, .06, fw), g = nz(vec2(u*.55, v*.55) + id), g2 = nz(vec2(u*2.3, v*2.3)); alb = vC*mix(.96, mix(.58, 1.34, id.x)*(.72 + .56*g), q)*mix(vec3(1.), mix(vec3(.95, .99, 1.04), vec3(1.10, 1., .89), id.y), q)*mix(1., mix(.34, 1., j), q); ro = .93; N = normalize(N - (T*g0.x*1.2 + B*g0.y*1.5)*q*smoothstep(.0, .35, sqrt(a)) + near*(g2 - .5)*T*.5); sn = smoothstep(.22, .40, -g0.y + (g - .5)*.5)*j*sat(uSnowLoad*1.15)*q*.85*step(.2, abs(B.y)); }
+  else if (k == 15){ float a = nz(vec2(u*.35, v*1.3)), rg = .5 + .5*sin(v*210. + a*9.), cr = smoothstep(.78, .86, nz(vec2(u*1.1, .3)))*smoothstep(.02, .09, v); alb = vC*(.62 + .30*rg + .35*(a - .3))*(1. - .6*cr); ro = .8; alb *= mix(vec3(1.), m.c, .5); N = lean(N, T, B, m, .7); } // rings in the cut end of a trunk
+  else if (k == 16){ float g1 = nz(vec2(u*.35, v*1.3)), g2 = nz(vec2(u*.8, v*4.1)); alb = vC*(.72 + .4*g2)*(.8 + .4*g1)*m.c; ro = mix(.95, m.r, .5); N = lean(N, B, T, m, 1.2); }
+  else if (k == 17){ // stones laid in mortar, as the masons of the place had them: slabs where the rock splits into slabs (uRockM), blocks fitted into each other where it does not. Snow stays on their shoulders
+    float tone = nz(vec2(u, v)*.17), q = smoothstep(.42, .06, fw); N = lean(N, T, -B, m, 1.25); alb = vC*(.82 + .36*tone)*m.c; ro = mix(.93, m.r, .6); sn = smoothstep(.16, .42, m.n.y + (tone - .5)*.3)*sat(uSnowLoad*1.15)*q*.85*step(.2, abs(B.y))*smoothstep(.35, .55, m.h); }
   else if (k == 18){ // split cedar in courses: a shadow under every butt, no two the same grey, and a crust of snow where the wind has left one
-    float r = v/.25, ri = floor(r), rf = r - ri, c = u/.16 + ri*2.37 + .8*sin(ri*7.1), ci = floor(c), cf = c - ci, h = hash1(vec2(ci, ri)), h2 = hash1(vec2(ri, ci) + 9.), q = smoothstep(.17, .035, fw), g = nz(vec2(c*.9, v*.23)); alb = vC*mix(1., (.55 + .75*h)*(.72 + .56*g), q); alb = mix(alb, alb*vec3(1.25, 1.02, .80), step(.78, h2)*.5*q); alb *= mix(.90, mix(1., .30, smoothstep(.80 + .1*h2, .97, rf))*mix(1., .45, smoothstep(.07, .0, min(cf, 1. - cf))), q); ro = .92; N = normalize(N + q*(B*mix(.30, -.12, smoothstep(.0, .12, rf)) + T*(h - .5)*.22)); sn = smoothstep(.40, .66, nz(vec2(u*.11, v*.16))*.72 + .20*(1. - rf) + (g - .5)*.35 + (uSnowLoad - .75)*.5 + (N.y - .6)*.3)*step(-.1, N.y); }
+    float r = v/.25, ri = floor(r), rf = r - ri, c = u/.16 + ri*2.37 + .8*sin(ri*7.1), cf = fract(c), h = h1, q = smoothstep(.17, .035, fw), g = nz(vec2(c*.9, v*.23)); alb = vC*mix(1., (.55 + .75*h)*(.72 + .56*g), q); alb = mix(alb, alb*vec3(1.25, 1.02, .80), step(.78, h2)*.5*q); alb *= mix(vec3(1.), m.c, q); N = lean(N, B, T, m, 1.1*q); alb *= mix(.90, mix(1., .30, smoothstep(.80 + .1*h2, .97, rf))*mix(1., .45, smoothstep(.07, .0, min(cf, 1. - cf))), q); ro = .92; N = normalize(N + q*(B*mix(.30, -.12, smoothstep(.0, .12, rf)) + T*(h - .5)*.22)); sn = smoothstep(.40, .66, nz(vec2(u*.11, v*.16))*.72 + .20*(1. - rf) + (g - .5)*.35 + (uSnowLoad - .75)*.5 + (N.y - .6)*.3)*step(-.1, N.y); }
   else if (k == 19){ // boards that stand up, with a batten over every joint, paint that has seen ninety winters
-    float x = u/.30, bi = floor(x), bf = x - bi, h = hash1(vec2(bi, 3.)), q = smoothstep(.11, .02, fw), on = smoothstep(.0, .02, bf)*smoothstep(.20, .18, bf), st = nz(vec2(u*1.9, v*.10)), g = nz(vec2(u*5.1, v*.6)); alb = vC*(.80 + .22*h)*(.78 + .40*st); alb = mix(alb, vec3(.30, .27, .23)*(.6 + .8*g), smoothstep(.60, .78, st*.6 + g*.4)*.45); alb *= 1. - q*.55*smoothstep(.30, .20, bf)*step(.20, bf); ro = .8; N = normalize(N + q*T*(smoothstep(.17, .19, bf)*step(bf, .215) - smoothstep(.03, .0, bf))*.9 + near*T*(g - .5)*.3); }
+    float x = u/.30, bi = floor(x), bf = x - bi, h = h1, q = smoothstep(.11, .02, fw), on = smoothstep(.0, .02, bf)*smoothstep(.20, .18, bf), st = nz(vec2(u*1.9, v*.10)), g = nz(vec2(u*5.1, v*.6)); alb = vC*(.80 + .22*h)*(.78 + .40*st)*m.c; alb = mix(alb, vec3(.30, .27, .23)*(.6 + .8*g)*m.c, smoothstep(.60, .78, st*.6 + g*.4)*.45); alb *= 1. - q*.55*smoothstep(.30, .20, bf)*step(.20, bf); ro = mix(.8, m.r, .6); N = lean(N, B, T, m, 1.); N = normalize(N + q*T*(smoothstep(.17, .19, bf)*step(bf, .215) - smoothstep(.03, .0, bf))*.9 + near*T*(g - .5)*.3); }
   else if (k == 20){ // boards that lie down, each lapping over the one below
-    float x = v/.235, bi = floor(x), bf = x - bi, h = hash1(vec2(bi, floor(u/3.7 + bi*.37))), q = smoothstep(.14, .025, fw), st = nz(vec2(u*.21, v*1.3)), g = nz(vec2(u*.7, v*6.)); alb = vC*(.84 + .20*h)*(.80 + .36*st); alb = mix(alb, vec3(.30, .27, .23)*(.6 + .8*g), smoothstep(.62, .80, st*.5 + g*.5)*.4); alb *= 1. - q*.62*smoothstep(.86, .97, bf); ro = .8; N = normalize(N + q*B*mix(-.55, .10, smoothstep(.0, .10, bf))); }
+    float x = v/.235, bi = floor(x), bf = x - bi, h = h1, q = smoothstep(.14, .025, fw), st = nz(vec2(u*.21, v*1.3)), g = nz(vec2(u*.7, v*6.)); alb = vC*(.84 + .20*h)*(.80 + .36*st)*m.c; alb = mix(alb, vec3(.30, .27, .23)*(.6 + .8*g)*m.c, smoothstep(.62, .80, st*.5 + g*.5)*.4); alb *= 1. - q*.62*smoothstep(.86, .97, bf); ro = mix(.8, m.r, .6); N = lean(N, T, B, m, 1.); N = normalize(N + q*B*mix(-.55, .10, smoothstep(.0, .10, bf))); }
   else if (k == 21){ // a window: bars, panes that each lean a little their own way, lamps behind them, snow blown into the lower corners
     vec2 q = vec2(u, v), w = max(fwidth(q), 1e-4), a = abs(fract(q + .5) - .5), l = smoothstep(vec2(.055) + w*.8, max(vec2(.055) - w*.4, 0.), a); float bar = max(l.x, l.y), h = hash1(floor(q)), h2 = hash1(floor(q) + 5.); vec3 G = normalize(N + (T*(h - .5) + B*(h2 - .5))*.05), R = reflect(-V, G); float nv = max(dot(G, V), 0.), f = .07 + .93*pow(1. - nv, 5.); vec3 sky = R.y > .02 ? skyLod(R, 3.) : ambient(vP, R, 1.)*.8; glow = (sky*f + vec3(1., .56, .22)*vC.x*.030*(.5 + .8*h))*(1. - bar); alb = mix(vec3(.016, .017, .018), vec3(vC.y)*(.85 + .3*n), bar); ro = mix(.9, .7, bar); me = 0.; sn = smoothstep(.55, .12, v + (nz(vec2(u*.9, v*.9) + vP.xz) - .5)*1.3)*sat(uSnowLoad*1.2)*.9; }
   else if (k == 22){ ro = .10; wrap = .35; thru = .55; alb = vC*(.9 + .2*n); }
@@ -169,7 +195,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
   else if (k == 32){ // the wall of a house seen from afar (homes.js): bays along it, storeys up it, a window in each, the ground floor in plaster or stone
     vec2 q = vec2(u, v), w = clamp(fwidth(q), 1e-4, .5), a = abs(fract(q) - vec2(.5, .55)), l = smoothstep(vec2(.20, .225) + w*.7, max(vec2(.20, .225) - w*.7, 0.), a), m = smoothstep(vec2(.25, .27) + w*.7, max(vec2(.25, .27) - w*.7, 0.), a); float up = step(0., v), pane = l.x*l.y*up, h = hash1(floor(q)), nv = max(dot(N, V), 0.);
     vec3 foot = vR.y > .7 ? vec3(.20, .183, .165) : vR.y < .3 ? vec3(.63, .61, .55) : vec3(.36, .355, .34); alb = mix(foot, vC, smoothstep(vR.x - w.y*.5 - .01, vR.x + w.y*.5 + .01, v))*(.86 + .28*nz(vec2(u, v)*.7)); alb = mix(alb, vec3(.10, .08, .065), max(0., m.x*m.y*up - pane)*.8); alb = mix(alb, vec3(.016, .017, .018), pane); vec3 R = reflect(-V, N); glow = pane*(skyLod(vec3(R.x, abs(R.y) + .05, R.z), 4.)*(.07 + .93*pow(1. - nv, 5.)) + vec3(1., .56, .22)*.030*(.5 + .8*h)); ro = mix(.85, .3, pane); me = 0.; }
-  else if (k == 33){ float a = nz(vec2(u, v)*.11), b = nz(vec2(u, v)*.9), c = nz(vec2(u*.9, v*.05)); alb = vC*(.84 + .16*a + .12*b)*mix(1., .86 + .2*c, smoothstep(.45, .8, a)); ro = .92; N = normalize(N + near*(T*(b - .5) + B*(nz(vec2(v, u)*1.3) - .5))*.18); } // lime plaster on a house wall: trowelled by hand, and rain has run down it
+  else if (k == 33){ float a = nz(vec2(u, v)*.11), b = nz(vec2(u, v)*.9), c = nz(vec2(u*.9, v*.05)); alb = vC*(.84 + .16*a + .12*b)*mix(1., .86 + .2*c, smoothstep(.45, .8, a)); ro = .92; N = normalize(N + near*(T*(b - .5) + B*(nz(vec2(v, u)*1.3) - .5))*.18); alb *= m.c; N = lean(N, T, -B, m, 1.); ro = mix(ro, m.r, .5); } // lime plaster on a house wall: trowelled by hand, and rain has run down it
   else if (k == 23){ // Facades use one quad per wall. Keep the mullions in screen space as the windows recede.
     vec2 grid = vT.yz, aa = min(vec2(.25), fwidth(grid)*.6 + .002), q = abs(fract(grid) - .5);
     vec2 width = vec2(vR.x, .32), pane = 1. - smoothstep(width - aa, width + aa, q);
@@ -239,11 +265,16 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     bool conc = vR.x > .5 && vR.y > .5, brick = vR.x < .5 && vR.y > .5;
     bool cobble = vR.x > .5 && vR.y < .5, gran = vR.x < .5 && vR.y < .5;
     vec2 plane = horizontal ? vP.xz : vec2(dot(vP.xz, normalize(vec2(-N.z, N.x))), vP.y);
-    // One tile contains seven bricks across or three blocks of granite.
-    float scale = brick ? .70 : cobble ? .62 : gran ? .36 : .26;
-    vec2 uv = plane * scale;
-    vec2 gradX = dFdx(uv)*.49, gradY = dFdy(uv)*.49;
-    vec3 matC = textureGrad(uUrbanM, vR*.5 + .005 + fract(uv)*.49, gradX, gradY).rgb;
+    vec3 X = horizontal ? vec3(1., 0., 0.) : normalize(vec3(-N.z, 0., N.x)), Y = horizontal ? vec3(0., 0., 1.) : vec3(0., -1., 0.); vec2 q = vec2(dot(vP, X), dot(vP, Y));
+    vec3 matC; // what each of them is on the whole. The scan only says how a spot differs from that
+    if (brick){ matC = vec3(.212, .115, .083)*m.c; }
+    else if (cobble){ matC = vec3(.142, .143, .133)*m.c; }
+    else if (gran){ // sawn blocks in courses, each from another part of the quarry: the joints are worked out, not photographed, so they stay sharp however near you come
+      vec2 b = q/vec2(.926, .463); b.x += .5*mod(floor(b.y), 2.); vec2 f = (.5 - abs(fract(b) - .5))*vec2(.926, .463); float h = h1, e = min(f.x, f.y), w = max(fw*.7, d*.0006), j = smoothstep(.004 + w, max(.004 - w, 0.), e)*sat(.008/max(w, .004)), turned = h2 > .5 ? 1. : -1.;
+      m.n *= .35*turned; m.ao = mix(m.ao, 1., .5); matC = vec3(.452, .422, .365)*mix(.86, 1.14, h)*mix(vec3(.97, 1., 1.04), vec3(1.04, 1., .95), h2)*mix(vec3(1.), m.c, .45)*(1. - .62*j); N = normalize(N + (f.x < f.y ? X*sign(fract(b.x) - .5) : Y*sign(fract(b.y) - .5))*smoothstep(.012, .004, e)*smoothstep(.01, .002, w)*.5); }
+    else { // poured concrete: the boards of the form are in the scan, its panels and the holes of its ties are worked out
+      matC = vec3(.445, .439, .403)*m.c; if (!horizontal){ vec2 b = q/.9615, f = abs(fract(b) - .5)*.9615, a = .5 - abs(fract(b*.5) - .5); float w = max(d*.0006, .0005), r = length(f), hole = smoothstep(.022 + w, .022 - w, r), rim = smoothstep(.034 + w, .026, r) - hole, j = smoothstep(.005 + w, max(.005 - w, 0.), min(a.x, a.y)*1.923)*sat(.01/max(w, .005)); matC *= 1. - .55*hole - .10*rim - .45*j; } }
+    N = lean(N, X, Y, m, 1.);
     float flatSurf = smoothstep(.65, .92, N.y);
     // Broom-finished paving has aggregate and brush streaks, no form ties.
     if (conc && horizontal) {
@@ -260,13 +291,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
       alb *= 1. - seam * .34;
     }
     float lum = dot(matC, vec3(.299, .587, .114));
-    // Convert screen derivatives back to a surface gradient so relief
-    // stays fixed as the camera rotates and falls off at grazing angles.
-    vec3 r1 = cross(p2, N), r2 = cross(N, p1);
-    float det = dot(p1, r1), height = lum + grit*.10;
-    vec3 slope = r1*dFdx(height) + r2*dFdy(height);
-    N = normalize(N - near*sign(det)*slope*(conc ? .003 : .008)/max(abs(det), .000005));
-    ro = cobble ? mix(.63, .38, smoothstep(.10, .35, lum)) : gran ? mix(.6, .34, lum) : mix(.84, .50, lum);
+    ro = cobble ? mix(.63, .38, smoothstep(.10, .35, lum)) : gran ? mix(.6, .34, lum) : mix(.84, .50, lum); ro = clamp(ro + (m.r - .7)*.6, .2, .95);
     ro = mix(ro, .23, damp * .65);
     me = 0.;
     // Subtle windblown winter snow & slush dusting along edges without hiding the stone/concrete texture
@@ -280,6 +305,7 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     alb = vC * (.14 + .11*chips + .045*n) * (1. - .42*wet);
     ro = mix(.81,.30,wet) + chips*.12;
     N = normalize(N + near*.16*(T*chips + B*(n - .5)));
+    alb *= m.c; N = lean(N, vec3(1., 0., 0.), vec3(0., 0., 1.), m, 1. - .6*wet); ro = clamp(ro + (m.r - .8)*.5, .2, .95);
     me = 0.;
   }
   else if (k == 24 || k == 25){
@@ -294,18 +320,21 @@ void main(){ int k = int(vT.x + .5); vec3 V = normalize(uCam - vP), N = normaliz
     }
     alb = vC*ink*.32; glow = vC*(ink*2.55 + (k==25 ? .18 : .055)); me = 0.; ro = .68;
   }
-  if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); if (me > .3){ steel(alb, ro, me, N, sn, near, T, B, u, v, max(fw, d*.0012)); } } }
+  if (k == 11 || k == 12 || k == 16 || k == 19 || k == 20){ sn = smoothstep(.74, .93, N.y + (n - .5)*.42 + (uSnowLoad - .75)*.35); if (k == 11){ float g = nz(vec2(u*.4, v*2.)); alb *= .82 + .36*g; ro = clamp(ro + (g - .5)*.25, .1, 1.); if (me > .3){ steel(alb, ro, me, N, sn, near, T, B, u, v, max(fw, d*.0012), m, sX, sY, o); } } }
   if (k == 13) sn = 1.; else if (k != 7 && k != 8 && k != 14 && k != 21 && k != 22 && k != 28 && k != 30){ bool ridden = k == 1 || k == 2; float co = ridden ? uWx.x*.8 : max(uWx.x, smoothstep(.68, .84, uSnowLoad)); if (co > .01) sn = max(sn, co*smoothstep(.62, .88, N.y + (n - .5)*.5)); } // what has fallen lies on everything that is flat enough: signs, seats, barriers, and rails until somebody comes along
   #ifndef MIP
   if (al < .25 && uMs > .5){ if (al*4. <= ignB(gl_FragCoord.xy)) discard; al = .26; } // less than one of the four samples: some of the pixels get one, the rest none
   if (al < .99){ if (uMs < .5 || al < .02){ if (al <= ignB(gl_FragCoord.xy)) discard; al = 1.; } }
   #endif
-  float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), 1., sv, am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
+  #ifndef MT_NEED
+  float sv = sunVis(vP, N); vec3 am = ambient(vP, N, sv); vec3 c; if (k != 13) { c = lit(vP, N, V, alb*(1. - me), ro, mix(vec3(.04), k == 0 ? vC : alb, me), bAo, sv*bLit*mix(1., mtMicro(bAo, dot(N, uSun)), .8*smoothstep(60., 15., d)), am, wrap); if (thru > 0.) c += alb*uSunCol*sv*sat(-dot(N, uSun))*thru/PI; c += glow; }
   if (sn > .003){ float a = nz(vP.xz*.9), b = nz(vP.xz*2.7 + vP.y); vec3 S = normalize(N + vec3(a - .5, 0., b - .5)*.35); c = mix(c, snowLit(vP, S, N, V, d, sv, am, 1., .6, vec3(1.)), sn); }
-  gl_FragColor = vec4(applyFog(c, vP), al); }`;
-const uStore = { value: null }, uUpper = { value: null }, uUrban = { value: null }, uUrbanM = { value: null };
+  gl_FragColor = vec4(applyFog(c, vP), al);
+  #endif
+}`;
+const uStore = { value: null }, uUpper = { value: null }, uUrban = { value: null };
 export async function loadStreets() {
-  if (uStore.value && uUpper.value && uUrban.value && uUrbanM.value) return;
+  if (uStore.value && uUpper.value && uUrban.value) return;
   const load = async (uniform, name) => {
     if (uniform.value) return;
     const map = await new THREE.TextureLoader().loadAsync('./assets/img/' + name + '.webp');
@@ -313,9 +342,9 @@ export async function loadStreets() {
     map.anisotropy = 8;
     uniform.value = map;
   };
-  await Promise.all([load(uStore,'storefronts'), load(uUpper,'upper-floors'), load(uUrban,'urban-facades'), load(uUrbanM,'urban-materials')]);
+  await Promise.all([load(uStore,'storefronts'), load(uUpper,'upper-floors'), load(uUrban,'urban-facades')]);
 }
-export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad'), ...own, uStore, uUpper, uUrban, uUrbanM, uSigns: { value: signs() } } });
+export const propMaterial = () => material({ side: THREE.DoubleSide, alphaToCoverage: true, vert: BUILT_V, frag: BUILT_F, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uSnowLoad', 'uRockM'), ...own, uStore, uUpper, uUrban, uSigns: { value: signs() } } });
 export const plainDepth = side => new THREE.ShaderMaterial({ side: side ?? THREE.DoubleSide, uniforms: { ...use('uWind', 'uWindM', 'uGust', 'uGustT', 'uBlow', 'uNoise', 'uTime'), uFocus: own.uFocus, uPxl: own.uPxl }, vertexShader: `${POSE} uniform float uTime; attribute vec2 rm; varying float vK; void main(){ mat4 M = modelMatrix;
  #ifdef USE_INSTANCING
  M = M*instanceMatrix;

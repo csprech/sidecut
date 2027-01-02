@@ -203,7 +203,7 @@ This part is new. It is tested with several riders on one computer, and has had 
 
 ## FROM LOW TO ULTRA
 
-The first start measures your computer and picks Low, Medium, High or Ultra. Everything is plain JavaScript modules with three.js and WebGL 2. There is no build step. [How the snow is made](docs/graphics.md)
+The first start measures your computer and picks Low, Medium, High or Ultra. Everything is plain JavaScript modules with three.js and WebGL 2. There is no build step. Rock, bark, wood, walls and steel are 4K and 8K scans, packed by small neural networks and loaded piece by piece as you come near. [How the snow and the rest is made](docs/graphics.md)
 
 ## CONTROLS
 
@@ -249,7 +249,7 @@ A Linux server with one processor core and 1 GB of memory is enough. One command
 
 ## CREDITS
 
-Elevation from USGS, swisstopo, Natural Resources Canada, LINZ, IGN, Kartverket, the Geospatial Information Authority of Japan, the Polar Geospatial Center, Copernicus and others. Rider body from the Microsoft Rocketbox library (MIT). Textures from Poly Haven (CC0). Sounds from Freesound (CC0). Rendering with three.js (MIT). Typeface TeX Gyre Heros (GUST Font Licence).
+Elevation from USGS, swisstopo, Natural Resources Canada, LINZ, IGN, Kartverket, the Geospatial Information Authority of Japan, the Polar Geospatial Center, Copernicus and others. Rider body from the Microsoft Rocketbox library (MIT). Textures from Poly Haven and ambientCG (CC0). Sounds from Freesound (CC0). Rendering with three.js (MIT). Typeface TeX Gyre Heros (GUST Font Licence).
 
 [All credits and licences](docs/credits.md). Place and event names only say where a course was held. Not affiliated with any resort or event.
 

@@ -15,4 +15,4 @@ export const SAVINGS = [
 // ms for a whole picture. pix: the part that grows with the number of pixels drawn, fix: the part that does not
 export const WHOLE = { card: { fix: [.55, 1.20, 1.55, 1.95], pix: [.35, .30, 1.65, 1.95] }, main: { fix: [1.3, 1.7, 2.1, 2.3], pix: [0, 0, 0, 0] } };
 // Low, and less than that: for graphics built into the processor of a thin laptop, where even Low would be a slide show. Everything here needs new shaders or textures, so it is chosen while loading and never in the middle of a run. part: what is left of the cost of Low
-export const LITE = { custom: { scale: .5, shadow: 512, cascades: 1, beamAir: 0, taps: 1, lod: 1.3, near: 8, trees: .3, cards: .35, crowd: .2, particles: .2, bloom: 2, sky: 1024 }, part: { fix: .45, pix: .5 } };
+export const LITE = { custom: { scale: .5, shadow: 512, cascades: 1, beamAir: 0, taps: 1, lod: 1.3, near: 8, trees: .3, cards: .35, crowd: .2, particles: .2, bloom: 2, sky: 1024, scan: 0 }, part: { fix: .45, pix: .5 } };

@@ -13,7 +13,7 @@ function lump() { const P = [0.12, 1, -.08], X = [], n = 7, R = [[.42, .86], [.8
 export class Tips {
   constructor(engine) {
     this.e = engine; const g = this.g = new THREE.InstancedBufferGeometry(), [pos, ix] = lump(); g.setAttribute('position', pos); g.setIndex(ix); this.b = [['iA', 4], ['iB', 4], ['iC', 2]].map(([k, n]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); return b; }); g.instanceCount = 0;
-    const m = this.m = new THREE.Mesh(g, material({ vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: use('uRock', 'uRockN', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') })); m.frustumCulled = false; m.renderOrder = -6; m.visible = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; engine.scene.add(m);
+    const m = this.m = new THREE.Mesh(g, material({ vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: use('uRockM', 'uRockTint', 'uRockA', 'uRockB', 'uRockP', 'uRockS', 'uRockW') })); m.frustumCulled = false; m.renderOrder = -6; m.visible = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.userData.still = true; engine.scene.add(m);
     this.on = true; this.T = null; this.found = new Map(); this.at = NaN; engine.early.push(() => this.tick());
   }
   setQuality(k) { this.on = k > 0; this.at = NaN; }

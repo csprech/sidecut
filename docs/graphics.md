@@ -27,3 +27,25 @@ When the sun has left the snow, the clouds still see it. They are lit from their
 At night the street spots are lit by work lights on tripods, small lamps on the drop-ins and the street lamps round the place. The work lights are aimed, and each throws real shadows: the rider's shadow turns and splits as you pass from one lamp to the next. Frost and snow in the air light up in the beams, and a lamp that shines into the lens spreads a glare around itself. Low refreshes one lamp's shadows in every picture, Medium two, High and Ultra four, and the others take turns.
 
 The bounced light is a real-time approximation. It is not ray tracing.
+
+## Scanned surfaces
+
+Rock, bark, timber, painted boards, house walls, paving, asphalt, sheet metal and the steel of the lifts are real surfaces: nineteen scans of 4,096 dots a side, the two cliffs 8,192, each with its colour, relief, roughness and the light that reaches into its hollows. Snow stays as it is described above, worked out and not photographed, and everything that is made of it or lies under it is too. **Settings > Graphics > Scanned surfaces** sets how much of this there is. Off, or when the files cannot be loaded, the surfaces are worked out instead.
+
+![The same rock in Jackson before and after the scans](media/scans-jackson.jpg)
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| Memory for unpacked pieces, at most | 32 MB | 64 MB | 128 MB | 192 MB |
+| Relief with depth, out to | - | 12 m | 26 m | 36 m |
+| Hollows lie in the shade of their own edges | - | - | yes | yes |
+
+How it works, in the order in which a picture is made:
+
+- **Packed by small neural networks.** The eight numbers of every dot of all scans would be 4.5 GB. Each material has three small networks of 5,500 numbers, one for its finest size, one for the middle ones and one for the rest, that turn two small grids into those eight numbers again. Networks and grids together are 145 MB, 2.1 bits for each dot. Any piece can be unpacked alone. That happens on the graphics card (`tools/matter` packs them, [src/render/matterGlsl.js](../src/render/matterGlsl.js) unpacks).
+- **Only what is seen is there.** Seven or eight times a second the game draws the scene very small and writes down which piece of which surface at which size each dot needs. Those pieces are fetched, unpacked and kept; what was not looked at the longest makes room. Until a piece is there, its coarser one is shown ([src/render/matter.js](../src/render/matter.js)). WebGL 2 has no sparse textures, so the page table is the game's own.
+- **No repeats.** A surface is laid in six-sided patches, each cut from another part of the scan and fading into the next. Rock is laid on from three sides, so that nothing is stretched on a steep face. Which patch, direction, size and place a dot reads is drawn by lot in each picture, and the pictures before it add up to the average: one reading instead of many. Without upscaling there is no such memory, and the patches are blended in every picture.
+- **Depth.** The eye's way is followed into the relief and, from High up, the sun's way out of it again. Small hollows are darker by what the scan knows of them, for direct light too.
+- **Waiting for nothing.** The small picture is read back by a worker with its own graphics context, because reading it on the main thread would hold the game for several ms.
+
+Two more things spare the card work. Squares of the mountain on which only snow can lie are drawn with a shader that knows only snow. Mixed squares are drawn with it first and the long shader fills in the rest ([src/render/ground.js](../src/render/ground.js)). And the card works out which squares, houses, trees and cliffs are behind a ridge, from the depth of a picture a moment ago, so they are not drawn at all ([src/render/hidden.js](../src/render/hidden.js)).

@@ -1,0 +1,21 @@
+{
+ "cliff":    { "from": "polyhaven", "id": "marble_cliff_05",     "res": 8, "metres": 20 },
+ "crag":     { "from": "polyhaven", "id": "marble_cliff_02",     "res": 8, "metres": 6.8 },
+ "boulder":  { "from": "polyhaven", "id": "rock_boulder_dry",    "res": 4, "metres": 1.8 },
+ "basalt":   { "from": "polyhaven", "id": "dark_rock",           "res": 4, "metres": 2.4 },
+ "strata":   { "from": "polyhaven", "id": "marble_cliff_03",     "res": 4, "metres": 5.7 },
+ "wood":     { "from": "ambientcg", "id": "Wood062",             "res": 4, "metres": 1.0 },
+ "painted":  { "from": "ambientcg", "id": "PaintedWood009C",     "res": 4, "metres": 1.0 },
+ "timber":   { "from": "polyhaven", "id": "rough_wood",          "res": 4, "metres": 0.5, "turn": true },
+ "stone":    { "from": "polyhaven", "id": "castle_wall_slates",  "res": 4, "metres": 2.5 },
+ "granite":  { "from": "polyhaven", "id": "japanese_stone_wall", "res": 4, "metres": 1.9 },
+ "plaster":  { "from": "ambientcg", "id": "Plaster003",          "res": 4, "metres": 1.5 },
+ "concrete": { "from": "polyhaven", "id": "concrete_layers_02",  "res": 4, "metres": 2.0 },
+ "brick":    { "from": "polyhaven", "id": "brick_wall_001",      "res": 4, "metres": 1.15, "scan": 3.0 },
+ "cobble":   { "from": "polyhaven", "id": "cobblestone_floor_08","res": 4, "metres": 1.6, "scan": 2.0 },
+ "asphalt":  { "from": "polyhaven", "id": "asphalt_02",          "res": 4, "metres": 3.0 },
+ "zinc":     { "from": "ambientcg", "id": "Metal061C",           "res": 4, "metres": 0.8 },
+ "enamel":   { "from": "ambientcg", "id": "PaintedMetal004",     "res": 4, "metres": 1.0 },
+ "rust":     { "from": "polyhaven", "id": "rust_coarse_01",      "res": 4, "metres": 2.2 },
+ "bark":     { "from": "polyhaven", "id": "pine_bark",           "res": 4, "metres": 2.0 }
+}
